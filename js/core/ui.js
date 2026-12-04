@@ -80,6 +80,7 @@ const PAGES = [
   { id: 'history', label: 'Game History', icon: '📚', section: 'Reports' },
   { id: 'reports', label: 'Reports & Export', icon: '📤', section: 'Reports' },
   { id: 'backup', label: 'Backup & Restore', icon: '💾', section: 'System' },
+  { id: 'sync', label: 'Sync Kompetisi', icon: '🔄', section: 'System' },
   { id: 'settings', label: 'Settings', icon: '⚙️', section: 'System' },
 ];
 
@@ -126,6 +127,7 @@ async function renderPage(pageId) {
     case 'history': await renderHistory(); break;
     case 'reports': await renderReports(); break;
     case 'backup': await renderBackup(); break;
+    case 'sync': await renderSync(); break;
     case 'settings': await renderSettings(); break;
     default: content.innerHTML = '<div class="empty-state"><div class="empty-state-title">Page not found</div></div>';
   }

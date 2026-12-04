@@ -22,10 +22,11 @@ async function renderBoxScore() {
     <button class="btn btn-sm" style="background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.3)" onclick="showManualStatsModal('${state.selectedMatchId}')">📝 Edit Stats</button>
     <button class="btn btn-secondary btn-sm" onclick="exportBoxScoreCSV()">CSV</button>`;
   
-  const [events, players, roster] = await Promise.all([
+  const [events, players, roster, gsData] = await Promise.all([
     txGetAll('game_events','match_id',match.id),
     txGetAll('players'),
     txGetAll('match_rosters','match_id',match.id),
+    getSetting(`gs_match_${match.id}`, null),
   ]);
   
   const validEvents = events.filter(e=>!e.voided);
@@ -127,6 +128,20 @@ async function renderBoxScore() {
     </div>
   </div>
 
+  <!-- Detail Tabs -->
+  <div class="tab-bar">
+    <div class="tab ${(state.bsTab||'boxscore')==='boxscore'?'active':''}" onclick="switchBoxScoreTab('boxscore')">📊 Box Score</div>
+    <div class="tab ${state.bsTab==='shotchart'?'active':''}" onclick="switchBoxScoreTab('shotchart')">🎯 Shooting Chart ${gsData?.shotChart?.length ? `(${gsData.shotChart.length})` : ''}</div>
+    <div class="tab ${state.bsTab==='playbyplay'?'active':''}" onclick="switchBoxScoreTab('playbyplay')">📋 Play-by-Play ${gsData?.playByPlay?.length ? `(${gsData.playByPlay.length})` : ''}</div>
+  </div>
+
+  <div id="bs-tab-body">
+  ${state.bsTab === 'shotchart'
+    ? _renderMatchShotChart(gsData, match.home_team || teamName, match.opponent)
+    : state.bsTab === 'playbyplay'
+      ? _renderMatchPlayByPlay(gsData, match.home_team || teamName, match.opponent)
+      : `
+
   <!-- Home player box score (FIBA layout) -->
   <div class="card" style="margin-bottom:14px">
     <div class="card-header">
@@ -183,7 +198,231 @@ async function renderBoxScore() {
     ${!oppStored ? `<div style="font-size:11px;color:var(--text-muted);margin-top:6px;padding:0 4px">
       💡 Klik <strong>📝 Edit Stats</strong> → tab <strong>⚡ ${match.opponent}</strong> untuk input statistik lawan secara manual.
     </div>` : ''}
+  </div>
+
+  ${gsData?.awayBox?.length ? `
+  <!-- Opponent individual players (Genius Sports) -->
+  <div class="card" style="margin-bottom:14px">
+    <div class="card-header">
+      <span class="card-title">⚡ ${match.opponent} — Player Stats (Genius Sports)</span>
+      <span style="font-size:11px;color:var(--text-muted)">${gsData.awayBox.length} pemain</span>
+    </div>
+    <div class="tbl-wrap">
+      <table class="bs-tbl">
+        <thead>${fibaHead('<th>#</th><th class="col-name">Player</th><th>MIN</th>')}</thead>
+        <tbody>
+          ${gsData.awayBox.map(ap => {
+            const s = { ...ap, fgm: ap.fgm ?? (ap.pm2 + ap.pm3), fga: ap.fga ?? (ap.pa2 + ap.pa3), trb: ap.trb ?? (ap.orb + ap.drb) };
+            return `<tr>
+              <td class="td-num" style="color:var(--text-muted)">${ap.number ?? '—'}</td>
+              <td class="col-name" style="font-weight:600;white-space:nowrap">${ap.name}</td>
+              <td class="td-num" style="color:var(--text-muted)">${ap.minsText || minFmt(ap.minutes)}</td>
+              <td class="td-num" style="font-weight:700">${s.pts}</td>
+              ${fibaCells(s)}
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>` : ''}`}
   </div>`;
+  window._currentGsData = gsData;
+  window._currentGsTeams = { home: match.home_team || teamName, away: match.opponent };
+  if (state.bsTab === 'shotchart') _filterMatchShotChart();
+  if (state.bsTab === 'playbyplay') _filterMatchPbp();
+}
+
+async function switchBoxScoreTab(tab) {
+  state.bsTab = tab;
+  await renderBoxScore();
+}
+
+function _renderMatchShotChart(gsData, homeName, awayName) {
+  const shots = gsData?.shotChart || [];
+  if (!shots.length) {
+    return `<div class="card"><div class="empty-state" style="padding:40px 20px">
+      <div class="empty-state-icon">🎯</div>
+      <div class="empty-state-title">Belum ada data Shooting Chart</div>
+      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Sync pertandingan ini dari menu <strong>Sync Kompetisi</strong> untuk melihat shooting chart.</div>
+    </div></div>`;
+  }
+
+  const periods = [...new Set(shots.map(s => s.period))].sort((a, b) => a - b);
+  const players = [...new Set(shots.map(s => s.playerName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
+  return `
+  <div class="card">
+    <div class="card-header" style="flex-wrap:wrap;gap:10px">
+      <span class="card-title">🎯 Shooting Chart</span>
+      <div id="sc-summary-badges" style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px"></div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
+      <select class="form-select" id="sc-filter-team" onchange="_filterMatchShotChart()" style="width:auto;min-width:150px;font-size:12px">
+        <option value="all">Semua Tim</option>
+        <option value="home">${homeName}</option>
+        <option value="away">${awayName}</option>
+      </select>
+      <select class="form-select" id="sc-filter-period" onchange="_filterMatchShotChart()" style="width:auto;min-width:120px;font-size:12px">
+        <option value="all">Semua Kuarter</option>
+        ${periods.map(p => `<option value="${p}">${p <= 4 ? 'Q' + p : 'OT' + (p - 4)}</option>`).join('')}
+      </select>
+      <select class="form-select" id="sc-filter-result" onchange="_filterMatchShotChart()" style="width:auto;min-width:120px;font-size:12px">
+        <option value="all">Made & Missed</option>
+        <option value="made">Made Only</option>
+        <option value="missed">Missed Only</option>
+      </select>
+      <select class="form-select" id="sc-filter-player" onchange="_filterMatchShotChart()" style="width:auto;min-width:170px;font-size:12px">
+        <option value="all">Semua Pemain</option>
+        ${players.map(pl => `<option value="${pl.replace(/"/g, '&quot;')}">${pl}</option>`).join('')}
+      </select>
+    </div>
+
+    <div class="sc-court-wrap" id="sc-court-container">
+      <!-- Horizontal Full Basketball Court SVG (28m x 15m) -->
+      <svg class="sc-court-svg" viewBox="0 0 1000 536" preserveAspectRatio="none">
+        <rect x="0" y="0" width="1000" height="536" fill="#131c2e" />
+        <rect x="10" y="10" width="980" height="516" fill="none" stroke="#334155" stroke-width="2" />
+        <!-- Center line & circle -->
+        <line x1="500" y1="10" x2="500" y2="526" stroke="#334155" stroke-width="2" />
+        <circle cx="500" cy="268" r="64" fill="none" stroke="#334155" stroke-width="2" />
+        <!-- Left Paint & 3pt arc -->
+        <rect x="10" y="181" width="190" height="174" fill="rgba(59,130,246,0.06)" stroke="#334155" stroke-width="2" />
+        <circle cx="200" cy="268" r="64" fill="none" stroke="#334155" stroke-width="2" />
+        <path d="M 10 38 L 95 38 A 238 238 0 0 1 95 498 L 10 498" fill="none" stroke="#475569" stroke-width="2" />
+        <circle cx="62" cy="268" r="8" fill="none" stroke="#f59e0b" stroke-width="2.5" />
+        <line x1="48" y1="238" x2="48" y2="298" stroke="#94a3b8" stroke-width="3" />
+        <!-- Right Paint & 3pt arc -->
+        <rect x="800" y="181" width="190" height="174" fill="rgba(239,68,68,0.06)" stroke="#334155" stroke-width="2" />
+        <circle cx="800" cy="268" r="64" fill="none" stroke="#334155" stroke-width="2" />
+        <path d="M 990 38 L 905 38 A 238 238 0 0 0 905 498 L 990 498" fill="none" stroke="#475569" stroke-width="2" />
+        <circle cx="938" cy="268" r="8" fill="none" stroke="#f59e0b" stroke-width="2.5" />
+        <line x1="952" y1="238" x2="952" y2="298" stroke="#94a3b8" stroke-width="3" />
+      </svg>
+      <div id="sc-dots-layer"></div>
+    </div>
+
+    <div id="sc-hover-info" style="margin-top:10px;font-size:12px;color:var(--text-secondary);text-align:center;min-height:18px">
+      Arahkan kursor atau klik titik tembakan untuk melihat detail.
+    </div>
+    <div style="display:flex;gap:16px;justify-content:center;margin-top:8px;font-size:11px;color:var(--text-muted);flex-wrap:wrap">
+      <span>🟢 ${homeName} Made</span>
+      <span>🔴 ${homeName} Missed</span>
+      <span>🔵 ${awayName} Made</span>
+      <span>🟠 ${awayName} Missed</span>
+    </div>
+  </div>`;
+}
+
+function _filterMatchShotChart() {
+  const gsData = window._currentGsData;
+  const layer = document.getElementById('sc-dots-layer');
+  const badges = document.getElementById('sc-summary-badges');
+  if (!gsData?.shotChart || !layer) return;
+
+  const teamF   = document.getElementById('sc-filter-team')?.value || 'all';
+  const perF    = document.getElementById('sc-filter-period')?.value || 'all';
+  const resF    = document.getElementById('sc-filter-result')?.value || 'all';
+  const playerF = document.getElementById('sc-filter-player')?.value || 'all';
+
+  const filtered = gsData.shotChart.filter(s => {
+    if (teamF !== 'all' && s.side !== teamF) return false;
+    if (perF !== 'all' && String(s.period) !== perF) return false;
+    if (resF === 'made' && !s.made) return false;
+    if (resF === 'missed' && s.made) return false;
+    if (playerF !== 'all' && s.playerName !== playerF) return false;
+    return true;
+  });
+
+  const madeCount = filtered.filter(s => s.made).length;
+  const fgPct = filtered.length ? ((madeCount / filtered.length) * 100).toFixed(1) + '%' : '—';
+  if (badges) {
+    badges.innerHTML = `
+      <span class="badge badge-blue">Total: ${filtered.length}</span>
+      <span class="badge badge-green">Made: ${madeCount}</span>
+      <span class="badge badge-red">Missed: ${filtered.length - madeCount}</span>
+      <span class="badge badge-gray">FG%: ${fgPct}</span>`;
+  }
+
+  layer.innerHTML = filtered.map((s, idx) => {
+    const label = `Q${s.period} · #${s.playerNo || '?'} ${s.playerName || ''} — ${s.shotDesc} (${s.made ? 'MADE' : 'MISSED'})`;
+    return `<span class="sc-dot ${s.side} ${s.made ? 'made' : 'missed'}"
+      style="top:${s.top}%;left:${s.left}%"
+      title="${label.replace(/"/g, '&quot;')}"
+      onclick="document.getElementById('sc-hover-info').textContent=this.title"></span>`;
+  }).join('');
+}
+
+function _renderMatchPlayByPlay(gsData, homeName, awayName) {
+  const pbp = gsData?.playByPlay || [];
+  if (!pbp.length) {
+    return `<div class="card"><div class="empty-state" style="padding:40px 20px">
+      <div class="empty-state-icon">📋</div>
+      <div class="empty-state-title">Belum ada data Play-by-Play</div>
+      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Sync pertandingan ini dari menu <strong>Sync Kompetisi</strong> untuk melihat play-by-play.</div>
+    </div></div>`;
+  }
+
+  const periods = [...new Set(pbp.map(r => r.period))].sort((a, b) => a - b);
+
+  return `
+  <div class="card">
+    <div class="card-header" style="flex-wrap:wrap;gap:10px">
+      <span class="card-title">📋 Play-by-Play (${pbp.length} aksi)</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select class="form-select" id="pbp-filter-period" onchange="_filterMatchPbp()" style="width:auto;min-width:120px;font-size:12px">
+          <option value="all">Semua Kuarter</option>
+          ${periods.map(p => `<option value="${p}">${p <= 4 ? 'Period ' + p : 'OT ' + (p - 4)}</option>`).join('')}
+        </select>
+        <select class="form-select" id="pbp-filter-team" onchange="_filterMatchPbp()" style="width:auto;min-width:140px;font-size:12px">
+          <option value="all">Semua Tim</option>
+          <option value="home">${homeName}</option>
+          <option value="away">${awayName}</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer">
+          <input type="checkbox" id="pbp-filter-scoring" onchange="_filterMatchPbp()"> Poin saja
+        </label>
+      </div>
+    </div>
+    <div class="pbp-list" id="pbp-list-body"></div>
+  </div>`;
+}
+
+function _filterMatchPbp() {
+  const gsData = window._currentGsData;
+  const teams = window._currentGsTeams || { home: 'Home', away: 'Away' };
+  const body = document.getElementById('pbp-list-body');
+  if (!gsData?.playByPlay || !body) return;
+
+  const perF = document.getElementById('pbp-filter-period')?.value || 'all';
+  const teamF = document.getElementById('pbp-filter-team')?.value || 'all';
+  const scoringOnly = document.getElementById('pbp-filter-scoring')?.checked || false;
+
+  const filtered = gsData.playByPlay.filter(r => {
+    if (perF !== 'all' && String(r.period) !== perF) return false;
+    if (teamF !== 'all' && r.side !== teamF) return false;
+    if (scoringOnly && !r.isScoring) return false;
+    return true;
+  });
+
+  if (!filtered.length) {
+    body.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:13px">Tidak ada aksi untuk filter ini.</div>`;
+    return;
+  }
+
+  body.innerHTML = filtered.map(r => {
+    const teamBadge = r.side === 'home'
+      ? `<span class="badge badge-blue" style="font-size:10px">${teams.home}</span>`
+      : r.side === 'away'
+        ? `<span class="badge badge-red" style="font-size:10px">${teams.away}</span>`
+        : '';
+    return `<div class="pbp-item ${r.isScoring ? 'scoring' : ''} ${r.side === 'neutral' ? 'neutral' : ''}">
+      <span class="pbp-qtr">${r.period <= 4 ? 'Q' + r.period : 'OT' + (r.period - 4)}</span>
+      <span class="pbp-clk">${r.clock || '—'}</span>
+      <span class="pbp-scr">${r.score || '—'}</span>
+      <div>${teamBadge} <span style="margin-left:4px">${r.action}</span></div>
+    </div>`;
+  }).join('');
 }
 
 // Input nomor punggung langsung dari Box Score

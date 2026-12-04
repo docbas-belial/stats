@@ -1,0 +1,817 @@
+// ============================================================
+// GENIUS SPORTS SYNC (Kompetisi -> Box Score, Shot Chart, PBP)
+// ============================================================
+
+const _syncRuntime = {
+  activeCompId: null,
+  fetchedSchedule: null, // { compId, compUrl, compName, teams: [], matches: [] }
+  selectedMatchIds: new Set(),
+  teamFilter: '',
+  statusFilter: 'completed',
+  syncing: false,
+  progressText: '',
+};
+
+function _normalizeGeniusCompUrl(rawUrl) {
+  if (!rawUrl) return null;
+  const clean = rawUrl.trim();
+  const m = clean.match(/^(https?:\/\/[^/]+\/[^/]+\/[^/]+\/competition\/\d+)/i);
+  if (m) return { baseUrl: m[1], compId: m[1].match(/(\d+)$/)[1] };
+  return null;
+}
+
+async function _fetchGeniusDoc(url) {
+  const res = await fetch(url, { mode: 'cors' });
+  if (!res.ok) throw new Error(`HTTP ${res.status} saat mengambil ${url}`);
+  const html = await res.text();
+  return new DOMParser().parseFromString(html, 'text/html');
+}
+
+function _parseGeniusMinutes(str) {
+  if (!str) return null;
+  const s = str.trim();
+  if (!s || s === '-' || s === 'DNP') return null;
+  if (s.includes(':')) {
+    const [mm, ss] = s.split(':').map(n => parseInt(n, 10) || 0);
+    return Number((mm + ss / 60).toFixed(2));
+  }
+  const num = parseFloat(s);
+  return isNaN(num) ? null : num;
+}
+
+function _parseGeniusDate(raw) {
+  if (!raw) return now();
+  const d = new Date(raw.trim());
+  if (!isNaN(d.getTime())) return d.toISOString();
+  return now();
+}
+
+function _extractTeamIdFromHref(href) {
+  if (!href) return null;
+  const m = href.match(/\/team\/(\d+)/);
+  return m ? m[1] : null;
+}
+
+function _parseScheduleDoc(doc, baseUrl, compId) {
+  // Competition name
+  let compName = '';
+  const h1 = doc.querySelector('h1, .comp-name, .competition-title, .page-title');
+  if (h1) compName = h1.textContent.replace(/\s+/g, ' ').trim();
+  if (!compName) {
+    const titleEl = doc.querySelector('title');
+    compName = titleEl ? titleEl.textContent.replace(/\s+/g, ' ').trim() : '';
+  }
+  if (!compName) compName = `Competition #${compId}`;
+
+  const teamMap = new Map();
+  const matches = [];
+
+  const wraps = doc.querySelectorAll('.match-wrap');
+  wraps.forEach(wrap => {
+    const rawId = wrap.getAttribute('id') || '';
+    let gsMatchId = rawId.replace(/^extfix_/, '').trim();
+
+    const matchLinkEl = wrap.querySelector('a[href*="/match/"]');
+    const matchHref = matchLinkEl ? matchLinkEl.getAttribute('href') : '';
+    if (!gsMatchId && matchHref) {
+      const mm = matchHref.match(/\/match\/(\d+)/);
+      if (mm) gsMatchId = mm[1];
+    }
+    if (!gsMatchId) return;
+
+    const cls = wrap.className || '';
+    let status = 'scheduled';
+    if (cls.includes('STATUS_COMPLETE')) status = 'completed';
+    else if (cls.includes('STATUS_LIVE')) status = 'live';
+
+    const timeEl = wrap.querySelector('.match-time span');
+    const rawDate = timeEl ? timeEl.textContent.trim() : '';
+    const dateIso = _parseGeniusDate(rawDate);
+
+    const venueEl = wrap.querySelector('.venuename');
+    const venue = venueEl ? venueEl.textContent.replace(/\s+/g, ' ').trim() : '';
+
+    const homeWrap = wrap.querySelector('.home-team');
+    const awayWrap = wrap.querySelector('.away-team');
+
+    const homeName = homeWrap?.querySelector('.team-name-full')?.textContent?.replace(/\s+/g, ' ').trim()
+      || homeWrap?.querySelector('.teamnames')?.textContent?.replace(/\s+/g, ' ').trim()
+      || 'Home';
+    const awayName = awayWrap?.querySelector('.team-name-full')?.textContent?.replace(/\s+/g, ' ').trim()
+      || awayWrap?.querySelector('.teamnames')?.textContent?.replace(/\s+/g, ' ').trim()
+      || 'Away';
+
+    const homeHref = homeWrap?.querySelector('a[href*="/team/"]')?.getAttribute('href') || '';
+    const awayHref = awayWrap?.querySelector('a[href*="/team/"]')?.getAttribute('href') || '';
+    const homeTeamId = _extractTeamIdFromHref(homeHref);
+    const awayTeamId = _extractTeamIdFromHref(awayHref);
+
+    if (homeTeamId && homeName) teamMap.set(homeTeamId, homeName);
+    if (awayTeamId && awayName) teamMap.set(awayTeamId, awayName);
+
+    const homeScoreRaw = homeWrap?.querySelector('.homescore .fake-cell, .homescore')?.textContent?.trim() ?? '';
+    const awayScoreRaw = awayWrap?.querySelector('.awayscore .fake-cell, .awayscore')?.textContent?.trim() ?? '';
+    const homeScore = homeScoreRaw !== '' && !isNaN(parseInt(homeScoreRaw, 10)) ? parseInt(homeScoreRaw, 10) : null;
+    const awayScore = awayScoreRaw !== '' && !isNaN(parseInt(awayScoreRaw, 10)) ? parseInt(awayScoreRaw, 10) : null;
+
+    matches.push({
+      gsMatchId,
+      status,
+      rawDate,
+      dateIso,
+      venue,
+      homeTeamId,
+      homeName,
+      awayTeamId,
+      awayName,
+      homeScore,
+      awayScore,
+      matchBaseUrl: `${baseUrl}/match/${gsMatchId}`,
+    });
+  });
+
+  const teams = [...teamMap.entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  return { compId, compUrl: baseUrl, compName, teams, matches };
+}
+
+function _parseBoxScoreDoc(doc) {
+  const tables = [...doc.querySelectorAll('table.tableClass.footable, .boxscore table')];
+  // Ambil maksimal 2 tabel utama (Home & Away)
+  const teamTables = [];
+  for (const tbl of tables.slice(0, 2)) {
+    const ths = [...tbl.querySelectorAll('thead th')].map(th => th.textContent.trim().toLowerCase());
+    const idxOf = (...names) => {
+      for (const n of names) {
+        const i = ths.indexOf(n.toLowerCase());
+        if (i !== -1) return i;
+      }
+      return -1;
+    };
+
+    const iNo   = idxOf('no', '#');
+    const iName = idxOf('player', 'name');
+    const iMin  = idxOf('mins', 'min');
+    const iPts  = idxOf('pts');
+    const iFga  = idxOf('fga');
+    const iFgm  = idxOf('fgm');
+    const i2pa  = idxOf('2pa');
+    const i2pm  = idxOf('2pm');
+    const i3pa  = idxOf('3pa');
+    const i3pm  = idxOf('3pm');
+    const iFta  = idxOf('fta');
+    const iFtm  = idxOf('ftm');
+    const iOrb  = idxOf('off', 'orb');
+    const iDrb  = idxOf('def', 'drb');
+    const iReb  = idxOf('reb', 'trb');
+    const iAst  = idxOf('ast');
+    const iTo   = idxOf('to', 'tov');
+    const iStl  = idxOf('stl');
+    const iBlk  = idxOf('blk');
+    const iPf   = idxOf('pf');
+    const iEff  = idxOf('eff');
+
+    const players = [];
+    const rows = tbl.querySelectorAll('tbody tr');
+    rows.forEach(tr => {
+      const tds = [...tr.querySelectorAll('td')].map(td => td.textContent.replace(/\s+/g, ' ').trim());
+      if (!tds.length) return;
+      const name = iName !== -1 ? tds[iName] : '';
+      if (!name || /^(totals?|team|coach)/i.test(name)) return;
+
+      const numRaw = iNo !== -1 ? tds[iNo] : '';
+      const number = numRaw !== '' && !isNaN(parseInt(numRaw, 10)) ? parseInt(numRaw, 10) : null;
+      const intAt = idx => (idx !== -1 && tds[idx] !== undefined ? (parseInt(tds[idx], 10) || 0) : 0);
+      const floatAt = idx => (idx !== -1 && tds[idx] !== undefined ? (parseFloat(tds[idx]) || 0) : 0);
+
+      const pm2 = intAt(i2pm), pa2 = intAt(i2pa);
+      const pm3 = intAt(i3pm), pa3 = intAt(i3pa);
+      const ftm = intAt(iFtm), fta = intAt(iFta);
+      const fgm = iFgm !== -1 ? intAt(iFgm) : (pm2 + pm3);
+      const fga = iFga !== -1 ? intAt(iFga) : (pa2 + pa3);
+      const orb = intAt(iOrb), drb = intAt(iDrb);
+      const trb = iReb !== -1 ? intAt(iReb) : (orb + drb);
+
+      players.push({
+        number,
+        name,
+        minutes: _parseGeniusMinutes(iMin !== -1 ? tds[iMin] : ''),
+        minsText: iMin !== -1 ? tds[iMin] : '00:00',
+        pts: intAt(iPts),
+        fgm, fga,
+        pm2, pa2,
+        pm3, pa3,
+        ftm, fta,
+        orb, drb, trb,
+        ast: intAt(iAst),
+        tov: intAt(iTo),
+        stl: intAt(iStl),
+        blk: intAt(iBlk),
+        pf: intAt(iPf),
+        eff: floatAt(iEff),
+      });
+    });
+
+    teamTables.push(players);
+  }
+
+  return {
+    homePlayers: teamTables[0] || [],
+    awayPlayers: teamTables[1] || [],
+  };
+}
+
+function _parsePlayByPlayDoc(doc, swapped) {
+  const rows = [];
+  const els = doc.querySelectorAll('.play-by-play .pbpa');
+  els.forEach(el => {
+    const cls = el.className || '';
+    const perMatch = cls.match(/\bper_(\d+)\b/);
+    const period = perMatch ? parseInt(perMatch[1], 10) : 1;
+
+    let side = 'neutral';
+    if (cls.includes('pbpt1')) side = swapped ? 'away' : 'home';
+    else if (cls.includes('pbpt2')) side = swapped ? 'home' : 'away';
+
+    const scoreEl = el.querySelector('.pbpsc');
+    let score = scoreEl ? scoreEl.textContent.trim() : '';
+    if (swapped && score.includes('-')) {
+      const [s1, s2] = score.split('-');
+      score = `${s2}-${s1}`;
+    }
+
+    const timeEl = el.querySelector('.pbp-time');
+    let clock = '';
+    if (timeEl) {
+      clock = timeEl.textContent.replace(/P\d+/gi, '').replace(scoreEl?.textContent || '', '').replace(/\s+/g, ' ').trim();
+      // Trim trailing :00 on MM:SS:00
+      if (/^\d{2}:\d{2}:00$/.test(clock)) clock = clock.slice(0, 5);
+    }
+
+    const actionEl = el.querySelector('.pbp-action');
+    const action = actionEl ? actionEl.textContent.replace(/\s+/g, ' ').trim() : '';
+    if (!action) return;
+
+    const isScoring = cls.includes('scaction');
+    const typeMatch = cls.match(/\bpbpty([a-z0-9]+)\b/);
+    const actionType = typeMatch ? typeMatch[1] : 'other';
+
+    rows.push({ period, side, clock, score, action, isScoring, actionType });
+  });
+  return rows;
+}
+
+function _parseShotChartDoc(doc, homeTeamId, awayTeamId, swapped) {
+  const shots = [];
+  const markers = doc.querySelectorAll('.shot-chart .sc_img');
+  markers.forEach(el => {
+    const title = (el.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
+    const cls = el.className || '';
+
+    // Filter out non-shot events (e.g., personal fouls sometimes appear in Genius Sports shotchart)
+    if (/\bfoul\b/i.test(title) && !/\b(2pt|3pt)\b/i.test(title)) return;
+
+    const style = el.getAttribute('style') || '';
+    const topMatch = style.match(/top:\s*([\d.]+)%/i);
+    const leftMatch = style.match(/left:\s*([\d.]+)%/i);
+    if (!topMatch || !leftMatch) return;
+
+    const top = parseFloat(topMatch[1]);
+    const left = parseFloat(leftMatch[1]);
+
+    const perMatch = cls.match(/\bsc_per_(\d+)\b/);
+    const period = perMatch ? parseInt(perMatch[1], 10) : 1;
+
+    const tnMatch = cls.match(/\bsc_tn(\d+)\b/);
+    const gsTeamId = tnMatch ? tnMatch[1] : null;
+
+    let side = 'home';
+    if (gsTeamId && awayTeamId && gsTeamId === awayTeamId) side = swapped ? 'home' : 'away';
+    else if (gsTeamId && homeTeamId && gsTeamId === homeTeamId) side = swapped ? 'away' : 'home';
+    else if (cls.includes('black_')) side = swapped ? 'home' : 'away';
+    else if (cls.includes('white_')) side = swapped ? 'away' : 'home';
+
+    const made = cls.includes('_made') || /\b1\s*$/.test(title);
+    const is3pt = /\b3pt\b/i.test(title);
+
+    // Parse "22, Ahmad Reizo Rauf ALTHAF, 2pt pullupjumpshot 1"
+    let playerNo = '';
+    let playerName = '';
+    let shotDesc = title;
+    const parts = title.split(',').map(s => s.trim());
+    if (parts.length >= 3) {
+      playerNo = parts[0];
+      playerName = parts[1];
+      shotDesc = parts.slice(2).join(', ').replace(/\s+[01]\s*$/, '').trim();
+    }
+
+    shots.push({
+      top,
+      left,
+      period,
+      side,
+      made,
+      is3pt,
+      playerNo,
+      playerName,
+      shotDesc,
+      gsTeamId,
+    });
+  });
+  return shots;
+}
+
+function _sumPlayersToOppStats(players) {
+  const sum = { pts:0, pm2:0, pa2:0, pm3:0, pa3:0, ftm:0, fta:0, orb:0, drb:0, ast:0, stl:0, blk:0, tov:0, pf:0 };
+  for (const p of players) {
+    sum.pts += p.pts || 0;
+    sum.pm2 += p.pm2 || 0; sum.pa2 += p.pa2 || 0;
+    sum.pm3 += p.pm3 || 0; sum.pa3 += p.pa3 || 0;
+    sum.ftm += p.ftm || 0; sum.fta += p.fta || 0;
+    sum.orb += p.orb || 0; sum.drb += p.drb || 0;
+    sum.ast += p.ast || 0; sum.stl += p.stl || 0;
+    sum.blk += p.blk || 0; sum.tov += p.tov || 0;
+    sum.pf  += p.pf  || 0;
+  }
+  return sum;
+}
+
+function _buildEventsFromBoxScore(matchId, teamSide, statsList, playerIdMap, createdAt) {
+  const events = [];
+  const pushN = (n, type, pts, pid) => {
+    for (let i = 0; i < n; i++) {
+      events.push({
+        id: uuid(),
+        match_id: matchId,
+        player_id: pid,
+        team: teamSide,
+        type,
+        quarter: 1,
+        game_clock: '00:00',
+        points: pts,
+        voided: false,
+        created_at: createdAt,
+      });
+    }
+  };
+
+  for (const s of statsList) {
+    const pid = playerIdMap ? (playerIdMap[s.name.toLowerCase()] || null) : null;
+    pushN(s.pm2 || 0, '2PM', 2, pid);
+    pushN(Math.max(0, (s.pa2 || 0) - (s.pm2 || 0)), '2PA', 0, pid);
+    pushN(s.pm3 || 0, '3PM', 3, pid);
+    pushN(Math.max(0, (s.pa3 || 0) - (s.pm3 || 0)), '3PA', 0, pid);
+    pushN(s.ftm || 0, 'FTM', 1, pid);
+    pushN(Math.max(0, (s.fta || 0) - (s.ftm || 0)), 'FTA', 0, pid);
+    pushN(s.orb || 0, 'ORB', 0, pid);
+    pushN(s.drb || 0, 'DRB', 0, pid);
+    pushN(s.ast || 0, 'AST', 0, pid);
+    pushN(s.stl || 0, 'STL', 0, pid);
+    pushN(s.blk || 0, 'BLK', 0, pid);
+    pushN(s.tov || 0, 'TOV', 0, pid);
+    pushN(s.pf  || 0, 'PF',  0, pid);
+  }
+  return events;
+}
+
+async function _syncSingleMatch(comp, mMeta) {
+  const [bsDoc, pbpDoc, scDoc] = await Promise.all([
+    _fetchGeniusDoc(`${mMeta.matchBaseUrl}/boxscore?`),
+    _fetchGeniusDoc(`${mMeta.matchBaseUrl}/playbyplay?`),
+    _fetchGeniusDoc(`${mMeta.matchBaseUrl}/shotchart?`),
+  ]);
+
+  const rawBox = _parseBoxScoreDoc(bsDoc);
+  // Tentukan apakah posisi Home/Away perlu ditukar (jika user memilih "Tim Saya")
+  const swapped = Boolean(
+    comp.myTeamId &&
+    mMeta.awayTeamId === comp.myTeamId &&
+    mMeta.homeTeamId !== comp.myTeamId
+  );
+
+  const homeTeamName = swapped ? mMeta.awayName : mMeta.homeName;
+  const awayTeamName = swapped ? mMeta.homeName : mMeta.awayName;
+  const homeScore    = swapped ? mMeta.awayScore : mMeta.homeScore;
+  const awayScore    = swapped ? mMeta.homeScore : mMeta.awayScore;
+  const homeBox      = swapped ? rawBox.awayPlayers : rawBox.homePlayers;
+  const awayBox      = swapped ? rawBox.homePlayers : rawBox.awayPlayers;
+
+  const playByPlay   = _parsePlayByPlayDoc(pbpDoc, swapped);
+  const shotChart    = _parseShotChartDoc(scDoc, mMeta.homeTeamId, mMeta.awayTeamId, swapped);
+
+  // Cek apakah match sudah pernah disync sebelumnya
+  const matchIndex = (await getSetting('gs_match_index', {})) || {};
+  const existingLocalId = matchIndex[mMeta.gsMatchId] || null;
+  const existingMatch = existingLocalId ? await txGet('matches', existingLocalId) : null;
+  const matchId = existingMatch ? existingMatch.id : uuid();
+  const timestamp = now();
+
+  // Pastikan Season ada jika dipilih
+  let seasonId = comp.seasonId || null;
+  if (!seasonId) {
+    const seasons = await txGetAll('seasons');
+    const cur = seasons.find(s => s.is_current) || seasons[0];
+    if (cur) seasonId = cur.id;
+  }
+
+  // Upsert pemain Home ke tabel players agar bisa dianalisis di Player Analytics
+  const allPlayers = await txGetAll('players');
+  const playerByName = Object.fromEntries(allPlayers.map(p => [String(p.name).trim().toLowerCase(), p]));
+  const homePidMap = {};
+
+  for (const hp of homeBox) {
+    const key = hp.name.trim().toLowerCase();
+    let pRec = playerByName[key];
+    if (!pRec) {
+      pRec = {
+        id: uuid(),
+        name: hp.name.trim(),
+        number: hp.number,
+        position: null,
+        status: 'active',
+        created_at: timestamp,
+        updated_at: timestamp,
+      };
+      await txPut('players', pRec);
+      playerByName[key] = pRec;
+    } else if (pRec.number == null && hp.number != null) {
+      pRec.number = hp.number;
+      pRec.updated_at = timestamp;
+      await txPut('players', pRec);
+    }
+    homePidMap[key] = pRec.id;
+  }
+
+  // Bersihkan data lama jika re-sync
+  if (existingMatch) {
+    const [oldEvs, oldPms, oldRos] = await Promise.all([
+      txGetAll('game_events', 'match_id', matchId),
+      txGetAll('player_match_stats', 'match_id', matchId),
+      txGetAll('match_rosters', 'match_id', matchId),
+    ]);
+    for (const e of oldEvs) await txDelete('game_events', e.id);
+    for (const s of oldPms) await txDelete('player_match_stats', s.id);
+    for (const r of oldRos) await txDelete('match_rosters', r.id);
+  }
+
+  // Simpan match_rosters & player_match_stats untuk Home team
+  for (const hp of homeBox) {
+    const pid = homePidMap[hp.name.trim().toLowerCase()];
+    if (!pid) continue;
+    await txPut('match_rosters', { id: uuid(), match_id: matchId, player_id: pid, created_at: timestamp });
+    await txPut('player_match_stats', {
+      id: uuid(),
+      match_id: matchId,
+      player_id: pid,
+      minutes: hp.minutes,
+      pts: hp.pts,
+      pm2: hp.pm2, pa2: hp.pa2,
+      pm3: hp.pm3, pa3: hp.pa3,
+      ftm: hp.ftm, fta: hp.fta,
+      orb: hp.orb, drb: hp.drb,
+      ast: hp.ast, stl: hp.stl, blk: hp.blk, tov: hp.tov, pf: hp.pf,
+      created_at: timestamp,
+    });
+  }
+
+  // Generate game_events standar agar Box Score, Dashboard & Analytics berfungsi normal
+  const homeEvents = _buildEventsFromBoxScore(matchId, 'home', homeBox, homePidMap, timestamp);
+  const oppStats = _sumPlayersToOppStats(awayBox);
+  const awayEvents = _buildEventsFromBoxScore(matchId, 'away', [oppStats], null, timestamp);
+
+  for (const ev of [...homeEvents, ...awayEvents]) {
+    await txPut('game_events', ev);
+  }
+
+  // Simpan record Match
+  const matchObj = {
+    id: matchId,
+    date: mMeta.dateIso,
+    home_team: homeTeamName,
+    opponent: awayTeamName,
+    competition: comp.name,
+    season_id: seasonId,
+    venue: mMeta.venue || null,
+    category: 'tournament',
+    quarter_duration: 10,
+    status: mMeta.status === 'live' ? 'live' : 'completed',
+    home_score: homeScore,
+    away_score: awayScore,
+    opp_stats: oppStats,
+    notes: `Synced from Genius Sports (Match #${mMeta.gsMatchId})`,
+    created_at: existingMatch?.created_at || timestamp,
+    updated_at: timestamp,
+  };
+  await txPut('matches', matchObj);
+
+  // Simpan detail lengkap Genius Sports (Box Score kedua tim, Shot Chart, Play-by-Play) di settings
+  await setSetting(`gs_match_${matchId}`, {
+    gsMatchId: mMeta.gsMatchId,
+    compId: comp.compId,
+    sourceUrl: mMeta.matchBaseUrl,
+    homeTeamName,
+    awayTeamName,
+    homeBox,
+    awayBox,
+    shotChart,
+    playByPlay,
+    syncedAt: timestamp,
+  });
+
+  // Update index anti-duplikat
+  matchIndex[mMeta.gsMatchId] = matchId;
+  await setSetting('gs_match_index', matchIndex);
+
+  return matchId;
+}
+
+// ============================================================
+// UI: HALAMAN SYNC KOMPETISI
+// ============================================================
+async function renderSync() {
+  const content = document.getElementById('content');
+  const [savedComps, seasons, matchIndex] = await Promise.all([
+    getSetting('gs_competitions', []),
+    txGetAll('seasons'),
+    getSetting('gs_match_index', {}),
+  ]);
+  const comps = Array.isArray(savedComps) ? savedComps : [];
+  seasons.sort((a, b) => (b.start_year || 0) - (a.start_year || 0));
+
+  const activeComp = comps.find(c => c.id === _syncRuntime.activeCompId) || comps[0] || null;
+  if (activeComp && !_syncRuntime.activeCompId) _syncRuntime.activeCompId = activeComp.id;
+
+  const sched = _syncRuntime.fetchedSchedule;
+
+  content.innerHTML = `
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-header">
+      <span class="card-title">🔄 Tambah / Muat Kompetisi Genius Sports</span>
+      <span class="badge badge-blue">Box Score · Shot Chart · Play-by-Play</span>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+      <div style="flex:1;min-width:260px">
+        <label class="form-label">URL Kompetisi Genius Sports</label>
+        <input class="form-input" id="gs-comp-url" placeholder="https://hosted.dcd.shared.geniussports.com/IBF/en/competition/49607/teams?"
+          value="${activeComp ? activeComp.url : ''}">
+      </div>
+      <div style="width:170px">
+        <label class="form-label">Masukkan ke Season</label>
+        <select class="form-select" id="gs-comp-season">
+          <option value="">Otomatis (Current)</option>
+          ${seasons.map(s => `<option value="${s.id}" ${activeComp?.seasonId === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="loadGeniusCompetition()" ${_syncRuntime.syncing ? 'disabled' : ''}>
+        🔍 Muat Jadwal Kompetisi
+      </button>
+    </div>
+    <div style="font-size:11px;color:var(--text-muted);margin-top:8px">
+      Tempel link kompetisi dari <code>hosted.dcd.shared.geniussports.com</code>. Sistem hanya menarik kompetisi yang Anda pilih.
+    </div>
+  </div>
+
+  ${comps.length ? `
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-header">
+      <span class="card-title">Kompetisi Tersimpan (${comps.length})</span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${comps.map(c => `
+        <div style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--radius-sm);
+                    border:1px solid ${activeComp?.id === c.id ? 'var(--accent-primary)' : 'var(--border)'};
+                    background:${activeComp?.id === c.id ? 'rgba(59,130,246,0.12)' : 'var(--bg-elevated)'}">
+          <span style="cursor:pointer;font-size:13px;font-weight:600" onclick="selectSavedCompetition('${c.id}')">${c.name}</span>
+          <button class="btn btn-secondary btn-sm" style="padding:2px 6px;font-size:11px" onclick="deleteSavedCompetition('${c.id}')" title="Hapus dari daftar">✕</button>
+        </div>
+      `).join('')}
+    </div>
+  </div>` : ''}
+
+  ${sched ? _renderFetchedScheduleCard(sched, activeComp, matchIndex || {}) : `
+  <div class="card">
+    <div class="empty-state" style="padding:40px 20px">
+      <div class="empty-state-icon">🏀</div>
+      <div class="empty-state-title">Pilih atau Muat Kompetisi</div>
+      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">
+        Klik <strong>Muat Jadwal Kompetisi</strong> di atas untuk melihat daftar pertandingan dan memilih data yang ingin di-sync.
+      </div>
+    </div>
+  </div>`}`;
+}
+
+function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
+  const myTeamId = activeComp?.myTeamId || '';
+  let list = sched.matches || [];
+
+  if (_syncRuntime.statusFilter !== 'all') {
+    list = list.filter(m => m.status === _syncRuntime.statusFilter);
+  }
+  if (_syncRuntime.teamFilter) {
+    list = list.filter(m => m.homeTeamId === _syncRuntime.teamFilter || m.awayTeamId === _syncRuntime.teamFilter);
+  }
+
+  return `
+  <div class="card">
+    <div class="card-header" style="flex-wrap:wrap;gap:10px">
+      <div>
+        <div class="card-title">${sched.compName}</div>
+        <div style="font-size:12px;color:var(--text-muted)">${sched.matches.length} pertandingan ditemukan · ${sched.teams.length} tim</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <label style="font-size:12px;color:var(--text-muted);font-weight:600">Tim Saya (Home):</label>
+        <select class="form-select" style="width:auto;min-width:180px;font-size:12px" onchange="setCompMyTeam(this.value)">
+          <option value="">Sesuai Jadwal (Tanpa Swap)</option>
+          ${sched.teams.map(t => `<option value="${t.id}" ${myTeamId === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select class="form-select" style="width:140px;font-size:12px" onchange="_syncRuntime.statusFilter=this.value;renderSync()">
+          <option value="completed" ${_syncRuntime.statusFilter === 'completed' ? 'selected' : ''}>Completed</option>
+          <option value="all" ${_syncRuntime.statusFilter === 'all' ? 'selected' : ''}>Semua Status</option>
+          <option value="scheduled" ${_syncRuntime.statusFilter === 'scheduled' ? 'selected' : ''}>Scheduled</option>
+        </select>
+        <select class="form-select" style="width:180px;font-size:12px" onchange="_syncRuntime.teamFilter=this.value;renderSync()">
+          <option value="">Semua Tim</option>
+          ${sched.teams.map(t => `<option value="${t.id}" ${_syncRuntime.teamFilter === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
+        </select>
+        <button class="btn btn-secondary btn-sm" onclick="toggleSelectAllSyncMatches(true)">Pilih Semua (${list.length})</button>
+        <button class="btn btn-secondary btn-sm" onclick="toggleSelectAllSyncMatches(false)">Batal Pilih</button>
+      </div>
+      <button class="btn btn-primary" onclick="executeGeniusSync()" ${_syncRuntime.syncing || _syncRuntime.selectedMatchIds.size === 0 ? 'disabled' : ''}>
+        ${_syncRuntime.syncing ? `⏳ ${_syncRuntime.progressText}` : `⬇️ Sync Terpilih (${_syncRuntime.selectedMatchIds.size})`}
+      </button>
+    </div>
+
+    ${list.length === 0 ? `<div class="text-muted" style="text-align:center;padding:24px;font-size:13px">Tidak ada pertandingan yang cocok dengan filter.</div>` : `
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:36px"></th>
+            <th>Tanggal</th>
+            <th>Home</th>
+            <th>Skor</th>
+            <th>Away</th>
+            <th>Status</th>
+            <th>Sync</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list.map(m => {
+            const checked = _syncRuntime.selectedMatchIds.has(m.gsMatchId);
+            const alreadyId = matchIndex[m.gsMatchId];
+            return `<tr>
+              <td><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSyncMatch('${m.gsMatchId}', this.checked)"></td>
+              <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">${m.rawDate || m.dateIso.split('T')[0]}</td>
+              <td style="font-weight:600">${m.homeName}</td>
+              <td class="td-num" style="font-weight:700">${m.homeScore ?? '—'} – ${m.awayScore ?? '—'}</td>
+              <td style="font-weight:600">${m.awayName}</td>
+              <td><span class="badge ${m.status === 'completed' ? 'badge-green' : m.status === 'live' ? 'badge-red' : 'badge-gray'}">${m.status}</span></td>
+              <td>${alreadyId
+                ? `<button class="btn btn-secondary btn-sm" onclick="openBoxScore('${alreadyId}')">✓ Tersimpan</button>`
+                : `<span class="text-muted" style="font-size:12px">Belum</span>`}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>`}
+  </div>`;
+}
+
+async function loadGeniusCompetition() {
+  const rawUrl = document.getElementById('gs-comp-url')?.value || '';
+  const seasonId = document.getElementById('gs-comp-season')?.value || '';
+  const parsed = _normalizeGeniusCompUrl(rawUrl);
+  if (!parsed) {
+    toast('URL kompetisi Genius Sports tidak valid', 'error');
+    return;
+  }
+
+  try {
+    toast('Mengambil jadwal kompetisi…', 'info');
+    const doc = await _fetchGeniusDoc(`${parsed.baseUrl}/schedule?`);
+    const sched = _parseScheduleDoc(doc, parsed.baseUrl, parsed.compId);
+    _syncRuntime.fetchedSchedule = sched;
+    _syncRuntime.selectedMatchIds.clear();
+    _syncRuntime.teamFilter = '';
+
+    // Simpan ke daftar kompetisi tersimpan
+    const comps = (await getSetting('gs_competitions', [])) || [];
+    let comp = comps.find(c => c.compId === parsed.compId);
+    if (!comp) {
+      comp = {
+        id: uuid(),
+        compId: parsed.compId,
+        name: sched.compName,
+        url: parsed.baseUrl,
+        seasonId,
+        myTeamId: '',
+        createdAt: now(),
+      };
+      comps.push(comp);
+    } else {
+      comp.name = sched.compName;
+      comp.url = parsed.baseUrl;
+      if (seasonId) comp.seasonId = seasonId;
+    }
+    await setSetting('gs_competitions', comps);
+    _syncRuntime.activeCompId = comp.id;
+
+    toast(`Berhasil memuat ${sched.matches.length} pertandingan dari ${sched.compName}`, 'success');
+    await renderSync();
+  } catch (err) {
+    console.error('[GS Sync]', err);
+    toast('Gagal memuat kompetisi: ' + err.message, 'error');
+  }
+}
+
+async function selectSavedCompetition(compId) {
+  const comps = (await getSetting('gs_competitions', [])) || [];
+  const comp = comps.find(c => c.id === compId);
+  if (!comp) return;
+  _syncRuntime.activeCompId = comp.id;
+  document.getElementById('gs-comp-url').value = comp.url;
+  await loadGeniusCompetition();
+}
+
+async function deleteSavedCompetition(compId) {
+  const comps = ((await getSetting('gs_competitions', [])) || []).filter(c => c.id !== compId);
+  await setSetting('gs_competitions', comps);
+  if (_syncRuntime.activeCompId === compId) {
+    _syncRuntime.activeCompId = comps[0]?.id || null;
+    _syncRuntime.fetchedSchedule = null;
+  }
+  await renderSync();
+}
+
+async function setCompMyTeam(teamId) {
+  const comps = (await getSetting('gs_competitions', [])) || [];
+  const comp = comps.find(c => c.id === _syncRuntime.activeCompId);
+  if (comp) {
+    comp.myTeamId = teamId;
+    await setSetting('gs_competitions', comps);
+  }
+  await renderSync();
+}
+
+function toggleSyncMatch(gsMatchId, checked) {
+  if (checked) _syncRuntime.selectedMatchIds.add(gsMatchId);
+  else _syncRuntime.selectedMatchIds.delete(gsMatchId);
+  renderSync();
+}
+
+function toggleSelectAllSyncMatches(selectAll) {
+  const sched = _syncRuntime.fetchedSchedule;
+  if (!sched) return;
+  let list = sched.matches || [];
+  if (_syncRuntime.statusFilter !== 'all') list = list.filter(m => m.status === _syncRuntime.statusFilter);
+  if (_syncRuntime.teamFilter) list = list.filter(m => m.homeTeamId === _syncRuntime.teamFilter || m.awayTeamId === _syncRuntime.teamFilter);
+
+  if (selectAll) list.forEach(m => _syncRuntime.selectedMatchIds.add(m.gsMatchId));
+  else list.forEach(m => _syncRuntime.selectedMatchIds.delete(m.gsMatchId));
+  renderSync();
+}
+
+async function executeGeniusSync() {
+  const sched = _syncRuntime.fetchedSchedule;
+  if (!sched || _syncRuntime.selectedMatchIds.size === 0 || _syncRuntime.syncing) return;
+
+  const comps = (await getSetting('gs_competitions', [])) || [];
+  const comp = comps.find(c => c.id === _syncRuntime.activeCompId) || {
+    compId: sched.compId,
+    name: sched.compName,
+    seasonId: '',
+    myTeamId: '',
+  };
+
+  const targets = sched.matches.filter(m => _syncRuntime.selectedMatchIds.has(m.gsMatchId));
+  _syncRuntime.syncing = true;
+  let done = 0, failed = 0;
+
+  for (const m of targets) {
+    _syncRuntime.progressText = `${done + 1}/${targets.length}...`;
+    await renderSync();
+    try {
+      await _syncSingleMatch(comp, m);
+      done++;
+    } catch (err) {
+      console.error('[GS Sync Match Error]', m.gsMatchId, err);
+      failed++;
+    }
+  }
+
+  _syncRuntime.syncing = false;
+  _syncRuntime.progressText = '';
+  _syncRuntime.selectedMatchIds.clear();
+
+  if (failed === 0) toast(`✅ Berhasil sync ${done} pertandingan (Box Score, Shot Chart & Play-by-Play)!`, 'success');
+  else toast(`Sync selesai: ${done} berhasil, ${failed} gagal.`, 'warning');
+
+  await renderSync();
+}

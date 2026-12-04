@@ -17,6 +17,7 @@ const state = {
   selectedPlayer: null,
   selectedMatchId: null,
   bsView: 'list',          // Box Score: 'list' (daftar pertandingan) | 'detail'
+  bsTab: 'boxscore',       // Box Score detail tab: 'boxscore' | 'shotchart' | 'playbyplay'
   bsCompetition: null,     // Box Score: filter kompetisi
   dashSeason: '',          // Dashboard: filter season (id atau '')
   dashTeam: '',            // Dashboard: filter opponent team (nama lawan atau '')
