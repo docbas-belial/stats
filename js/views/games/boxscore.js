@@ -131,17 +131,14 @@ async function renderBoxScore() {
 
   <!-- Detail Tabs -->
   <div class="tab-bar">
-    <div class="tab ${(state.bsTab||'boxscore')==='boxscore'?'active':''}" onclick="switchBoxScoreTab('boxscore')">📊 Box Score</div>
-    <div class="tab ${state.bsTab==='shotchart'?'active':''}" onclick="switchBoxScoreTab('shotchart')">🎯 Shooting Chart ${gsData?.shotChart?.length ? `(${gsData.shotChart.length})` : ''}</div>
+    <div class="tab ${state.bsTab!=='playbyplay'?'active':''}" onclick="switchBoxScoreTab('boxscore')">📊 Box Score</div>
     <div class="tab ${state.bsTab==='playbyplay'?'active':''}" onclick="switchBoxScoreTab('playbyplay')">📋 Play-by-Play ${gsData?.playByPlay?.length ? `(${gsData.playByPlay.length})` : ''}</div>
   </div>
 
   <div id="bs-tab-body">
-  ${state.bsTab === 'shotchart'
-    ? _renderMatchShotChart(gsData, homeDisplay, match.opponent)
-    : state.bsTab === 'playbyplay'
-      ? _renderMatchPlayByPlay(gsData, homeDisplay, match.opponent)
-      : `
+  ${state.bsTab === 'playbyplay'
+    ? _renderMatchPlayByPlay(gsData, homeDisplay, match.opponent)
+    : `
 
   <!-- Home player box score (FIBA layout) -->
   <div class="card" style="margin-bottom:14px">

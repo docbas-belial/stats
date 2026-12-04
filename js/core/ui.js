@@ -75,6 +75,7 @@ const PAGES = [
   { id: 'matches', label: 'Matches', icon: '🗒️', section: 'Games' },
   { id: 'live', label: 'Live Tracker', icon: '🔴', section: 'Games' },
   { id: 'boxscore', label: 'Box Score', icon: '📊', section: 'Stats' },
+  { id: 'shotchart', label: 'Shooting Chart', icon: '🎯', section: 'Stats' },
   { id: 'analytics', label: 'Team Analytics', icon: '📈', section: 'Stats' },
   { id: 'player-analytics', label: 'Player Analytics', icon: '🏃', section: 'Stats' },
   { id: 'history', label: 'Game History', icon: '📚', section: 'Reports' },
@@ -122,6 +123,7 @@ async function renderPage(pageId) {
     case 'matches': await renderMatches(); break;
     case 'live': await renderLive(); break;
     case 'boxscore': await renderBoxScore(); break;
+    case 'shotchart': await renderShotChartPage(); break;
     case 'analytics': await renderAnalytics(); break;
     case 'player-analytics': await renderPlayerAnalytics(); break;
     case 'history': await renderHistory(); break;
