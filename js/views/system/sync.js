@@ -620,8 +620,14 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
   return `
   <div class="card">
     <div class="card-header" style="flex-wrap:wrap;gap:10px">
-      <div>
-        <div class="card-title">${sched.compName}</div>
+      <div style="flex:1;min-width:260px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+          <label for="gs-comp-name-edit" style="font-size:12px;color:var(--text-muted);font-weight:600">Nama Kompetisi:</label>
+          <input class="form-input" id="gs-comp-name-edit" value="${(activeComp?.name || sched.compName).replace(/"/g, '&quot;')}"
+            placeholder="Contoh: DBL Yogyakarta 2026"
+            style="max-width:340px;padding:5px 10px;font-size:13px;font-weight:700">
+          <button class="btn btn-secondary btn-sm" onclick="saveGeniusCompName()">💾 Simpan Nama</button>
+        </div>
         <div style="font-size:12px;color:var(--text-muted)">${sched.matches.length} pertandingan ditemukan · ${sched.teams.length} tim</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -720,19 +726,63 @@ async function loadGeniusCompetition() {
       };
       comps.push(comp);
     } else {
-      comp.name = sched.compName;
+      if (!comp.name) comp.name = sched.compName;
+      sched.compName = comp.name;
       comp.url = parsed.baseUrl;
       if (seasonId) comp.seasonId = seasonId;
     }
     await setSetting('gs_competitions', comps);
     _syncRuntime.activeCompId = comp.id;
 
-    toast(`Berhasil memuat ${sched.matches.length} pertandingan dari ${sched.compName}`, 'success');
+    toast(`Berhasil memuat ${sched.matches.length} pertandingan dari ${comp.name}`, 'success');
     await renderSync();
   } catch (err) {
     console.error('[GS Sync]', err);
     toast('Gagal memuat kompetisi: ' + err.message, 'error');
   }
+}
+
+async function saveGeniusCompName(silent = false) {
+  const newName = document.getElementById('gs-comp-name-edit')?.value?.trim();
+  if (!newName) {
+    if (!silent) toast('Nama kompetisi tidak boleh kosong', 'error');
+    return null;
+  }
+  const comps = (await getSetting('gs_competitions', [])) || [];
+  const comp = comps.find(c => c.id === _syncRuntime.activeCompId);
+  if (comp) {
+    comp.name = newName;
+    await setSetting('gs_competitions', comps);
+  }
+  if (_syncRuntime.fetchedSchedule) {
+    _syncRuntime.fetchedSchedule.compName = newName;
+  }
+  // Perbarui juga pertandingan yang sudah pernah disync dari kompetisi ini
+  if (comp?.compId) {
+    const matchIndex = (await getSetting('gs_match_index', {})) || {};
+    const localIds = Object.values(matchIndex);
+    let updatedCount = 0;
+    for (const mid of localIds) {
+      const gs = await getSetting(`gs_match_${mid}`, null);
+      if (gs && String(gs.compId) === String(comp.compId)) {
+        const m = await txGet('matches', mid);
+        if (m && m.competition !== newName) {
+          m.competition = newName;
+          m.updated_at = now();
+          await txPut('matches', m);
+          updatedCount++;
+        }
+      }
+    }
+    if (!silent) {
+      toast(updatedCount > 0 ? `Nama kompetisi disimpan & ${updatedCount} pertandingan diperbarui` : 'Nama kompetisi disimpan', 'success');
+      await renderSync();
+    }
+  } else if (!silent) {
+    toast('Nama kompetisi disimpan', 'success');
+    await renderSync();
+  }
+  return newName;
 }
 
 async function selectSavedCompetition(compId) {
@@ -786,13 +836,17 @@ async function executeGeniusSync() {
   const sched = _syncRuntime.fetchedSchedule;
   if (!sched || _syncRuntime.selectedMatchIds.size === 0 || _syncRuntime.syncing) return;
 
+  // Simpan nama kompetisi yang sedang diedit sebelum sync dimulai
+  const editedName = await saveGeniusCompName(true);
+
   const comps = (await getSetting('gs_competitions', [])) || [];
   const comp = comps.find(c => c.id === _syncRuntime.activeCompId) || {
     compId: sched.compId,
-    name: sched.compName,
+    name: editedName || sched.compName,
     seasonId: '',
     myTeamId: '',
   };
+  if (editedName) comp.name = editedName;
 
   const targets = sched.matches.filter(m => _syncRuntime.selectedMatchIds.has(m.gsMatchId));
   _syncRuntime.syncing = true;
