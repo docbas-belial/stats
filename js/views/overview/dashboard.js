@@ -24,42 +24,60 @@ async function renderDashboard() {
   seasons.sort((a,b) => (b.start_year || 0) - (a.start_year || 0));
   const seasonMap = Object.fromEntries(seasons.map(s => [s.id, s.name]));
 
-  // Unique opponent teams from matches
-  const allOpponents = [...new Set(matches.map(m => m.opponent).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+  // Unique teams from matches (both home_team and opponent)
+  const teamSet = new Set();
+  for (const m of matches) {
+    if (m.home_team) teamSet.add(m.home_team);
+    if (m.opponent)  teamSet.add(m.opponent);
+  }
+  const allTeams = [...teamSet].sort((a,b) => a.localeCompare(b));
 
   const allCompleted = matches.filter(m => m.status === 'completed' || m.status === 'archived');
   
-  // Filter by season and team (opponent) if selected
+  // Filter by season and team if selected
   let filtered = allCompleted;
   if (state.dashSeason) {
     filtered = filtered.filter(m => m.season_id === state.dashSeason);
   }
   if (state.dashTeam) {
-    filtered = filtered.filter(m => m.opponent === state.dashTeam);
+    filtered = filtered.filter(m => m.home_team === state.dashTeam || m.opponent === state.dashTeam);
   }
 
-  const wins = filtered.filter(m => (m.home_score || 0) > (m.away_score || 0));
-  const losses = filtered.filter(m => (m.home_score || 0) <= (m.away_score || 0) && m.home_score !== null && m.away_score !== null);
-  const avgPts = filtered.length ? (filtered.reduce((a,m)=>a+(m.home_score||0),0)/filtered.length).toFixed(1) : 'N/A';
-  const avgOpp = filtered.length ? (filtered.reduce((a,m)=>a+(m.away_score||0),0)/filtered.length).toFixed(1) : 'N/A';
+  // Helper to read score & side from selected team's perspective
+  const matchView = m => {
+    const isAwayTarget = Boolean(state.dashTeam && m.opponent === state.dashTeam && m.home_team !== state.dashTeam);
+    return {
+      myScore:  isAwayTarget ? m.away_score : m.home_score,
+      oppScore: isAwayTarget ? m.home_score : m.away_score,
+      oppLabel: isAwayTarget ? (m.home_team || 'Home') : m.opponent,
+      mySide:   isAwayTarget ? 'away' : 'home',
+      oppSide:  isAwayTarget ? 'home' : 'away',
+    };
+  };
+
+  const views = filtered.map(m => ({ m, ...matchView(m) }));
+  const wins   = views.filter(v => (v.myScore || 0) > (v.oppScore || 0));
+  const losses = views.filter(v => (v.myScore || 0) <= (v.oppScore || 0) && v.myScore !== null && v.oppScore !== null);
+  const avgPts = views.length ? (views.reduce((a,v)=>a+(v.myScore||0),0)/views.length).toFixed(1) : 'N/A';
+  const avgOpp = views.length ? (views.reduce((a,v)=>a+(v.oppScore||0),0)/views.length).toFixed(1) : 'N/A';
   const avgDiff = (avgPts !== 'N/A' && avgOpp !== 'N/A') ? (parseFloat(avgPts)-parseFloat(avgOpp)).toFixed(1) : 'N/A';
-  const winRate = filtered.length ? (wins.length/filtered.length*100).toFixed(0)+'%' : 'N/A';
+  const winRate = views.length ? (wins.length/views.length*100).toFixed(0)+'%' : 'N/A';
   
   // Last 5 matches from filtered results
-  const sortedFiltered = [...filtered].sort((a,b) => new Date(a.date||0) - new Date(b.date||0));
+  const sortedFiltered = [...views].sort((a,b) => new Date(a.m.date||0) - new Date(b.m.date||0));
   const last5 = sortedFiltered.slice(-5).reverse();
   
   // Advanced rating stats computed for filtered matches
   let offRtg='N/A', defRtg='N/A', netRtg='N/A';
-  if (filtered.length > 0) {
+  if (views.length > 0) {
     const allEvents = await txGetAll('game_events');
-    const matchIdSet = new Set(filtered.map(m => m.id));
-    const relevantEvents = allEvents.filter(e => matchIdSet.has(e.match_id) && !e.voided);
+    const sideByMatch = Object.fromEntries(views.map(v => [v.m.id, v]));
+    const relevantEvents = allEvents.filter(e => sideByMatch[e.match_id] && !e.voided);
     if (relevantEvents.length > 0) {
-      const homeEvents = relevantEvents.filter(e => e.team === 'home');
-      const awayEvents = relevantEvents.filter(e => e.team === 'away');
-      const ts = calcTeamBoxScore(homeEvents, 'home');
-      const os = calcTeamBoxScore(awayEvents, 'away');
+      const teamEvents = relevantEvents.filter(e => e.team === sideByMatch[e.match_id].mySide);
+      const oppEvents  = relevantEvents.filter(e => e.team === sideByMatch[e.match_id].oppSide);
+      const ts = calcTeamBoxScore(teamEvents.map(e => ({ ...e, team: 'home' })), 'home');
+      const os = calcTeamBoxScore(oppEvents.map(e => ({ ...e, team: 'away' })), 'away');
       const adv = calcAdvanced(ts, os);
       offRtg = adv.offRtg; defRtg = adv.defRtg; netRtg = adv.netRtg;
     }
@@ -68,21 +86,22 @@ async function renderDashboard() {
   const activePlayers = players.filter(p => p.status === 'active');
   const lastBackup = await getSetting('last_backup');
   const teamName = await getSetting('team_name', 'My Team');
+  const displayTitle = state.dashTeam || teamName;
 
   // Filter badge text
   let filterBadge = 'All Matches';
   if (state.dashSeason && state.dashTeam) {
-    filterBadge = `${seasonMap[state.dashSeason] || 'Season'} · vs ${state.dashTeam}`;
+    filterBadge = `${seasonMap[state.dashSeason] || 'Season'} · ${state.dashTeam}`;
   } else if (state.dashSeason) {
     filterBadge = `${seasonMap[state.dashSeason] || 'Season'} Stats`;
   } else if (state.dashTeam) {
-    filterBadge = `vs ${state.dashTeam}`;
+    filterBadge = state.dashTeam;
   }
 
   content.innerHTML = `
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
     <div>
-      <div style="font-size:24px;font-weight:800;color:var(--text-primary)">${teamName}</div>
+      <div style="font-size:24px;font-weight:800;color:var(--text-primary)">${displayTitle}</div>
       <div style="color:var(--text-muted);font-size:13px">
         ${filtered.length}${filtered.length !== allCompleted.length ? ` of ${allCompleted.length}` : ''} matches recorded · ${activePlayers.length} active players
       </div>
@@ -101,8 +120,8 @@ async function renderDashboard() {
       <div style="display:flex;align-items:center;gap:6px">
         <label for="dash-team-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Team:</label>
         <select class="form-select" id="dash-team-filter" onchange="changeDashboardFilter('team', this.value)" style="width:auto;min-width:150px;padding:6px 12px;font-size:13px">
-          <option value="">All Opponents</option>
-          ${allOpponents.map(opp => `<option value="${opp.replace(/"/g, '&quot;')}" ${state.dashTeam === opp ? 'selected' : ''}>${opp}</option>`).join('')}
+          <option value="">All Teams</option>
+          ${allTeams.map(tm => `<option value="${tm.replace(/"/g, '&quot;')}" ${state.dashTeam === tm ? 'selected' : ''}>${tm}</option>`).join('')}
         </select>
       </div>
 
@@ -141,15 +160,16 @@ async function renderDashboard() {
     <div class="card">
       <div class="card-header"><span class="card-title">Last 5 Matches</span></div>
       ${last5.length === 0 ? '<div class="text-muted" style="font-size:13px;text-align:center;padding:20px">No matches found for the selected filter</div>' :
-        `<div>${last5.map(m=>{
-          const win = (m.home_score || 0) > (m.away_score || 0);
-          return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-subtle)">
+        `<div>${last5.map(v=>{
+          const m = v.m;
+          const win = (v.myScore || 0) > (v.oppScore || 0);
+          return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-subtle);cursor:pointer" onclick="openBoxScore('${m.id}')">
             <div>
-              <div style="font-size:13px;font-weight:600">${m.opponent}</div>
+              <div style="font-size:13px;font-weight:600">vs ${v.oppLabel}</div>
               <div style="font-size:11px;color:var(--text-muted)">${m.date ? m.date.split('T')[0] : ''} · ${m.competition||'—'}</div>
             </div>
             <div style="display:flex;align-items:center;gap:10px">
-              <div style="font-size:15px;font-weight:700;font-variant-numeric:tabular-nums">${m.home_score??'—'}–${m.away_score??'—'}</div>
+              <div style="font-size:15px;font-weight:700;font-variant-numeric:tabular-nums">${v.myScore??'—'}–${v.oppScore??'—'}</div>
               <span class="badge ${win?'badge-green':'badge-red'}">${win?'W':'L'}</span>
             </div>
           </div>`;
