@@ -1,13 +1,137 @@
 // ============================================================
-// PLAYERS
+// PLAYERS (Multi-Team & Career Averages)
 // ============================================================
+function _fmtMinutesAvg(totalMins, gp) {
+  if (!gp || totalMins == null || totalMins <= 0) return '—';
+  const avgMin = totalMins / gp;
+  const totalSec = Math.round(avgMin * 60);
+  const mm = Math.floor(totalSec / 60);
+  const ss = totalSec % 60;
+  return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+}
+
+async function _buildPlayerDirectoryData() {
+  const [players, matches, events, rosters, pmStats] = await Promise.all([
+    txGetAll('players'),
+    txGetAll('matches'),
+    txGetAll('game_events'),
+    txGetAll('match_rosters'),
+    txGetAll('player_match_stats'),
+  ]);
+
+  const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived');
+  const gsEntries = await Promise.all(completed.map(m => getSetting(`gs_match_${m.id}`, null)));
+  const gsMap = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]]));
+
+  // Indeks pms per match+player
+  const pmsMap = {};
+  for (const s of pmStats) {
+    pmsMap[`${s.match_id}_${s.player_id}`] = s;
+  }
+
+  // Indeks player by lowercase name untuk mencocokkan data Genius Sports
+  const playerByName = {};
+  for (const p of players) {
+    const k = String(p.name || '').trim().toLowerCase();
+    if (k && !playerByName[k]) playerByName[k] = p;
+  }
+
+  const careerByPid = {};
+  const ensureCareer = pid => {
+    if (!careerByPid[pid]) {
+      careerByPid[pid] = {
+        gp: 0, minsSum: 0, minsGp: 0,
+        pts: 0, fgm: 0, fga: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0, fta: 0, ftm: 0,
+        teams: new Set(),
+        competitions: new Set(),
+      };
+    }
+    return careerByPid[pid];
+  };
+
+  const allTeamsSet = new Set();
+  const allCompsSet = new Set();
+
+  for (const m of completed) {
+    if (m.home_team) allTeamsSet.add(m.home_team);
+    if (m.opponent) allTeamsSet.add(m.opponent);
+    if (m.competition) allCompsSet.add(m.competition);
+
+    const gs = gsMap[m.id];
+    if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
+      const processBox = (box, teamLabel) => {
+        for (const row of (box || [])) {
+          const p = playerByName[String(row.name || '').trim().toLowerCase()];
+          if (!p) continue;
+          const c = ensureCareer(p.id);
+          c.gp += 1;
+          if (row.minutes != null && !isNaN(Number(row.minutes))) {
+            c.minsSum += Number(row.minutes);
+            c.minsGp += 1;
+          }
+          const fgm = row.fgm != null ? row.fgm : ((row.pm2 || 0) + (row.pm3 || 0));
+          const fga = row.fga != null ? row.fga : ((row.pa2 || 0) + (row.pa3 || 0));
+          const trb = row.trb != null ? row.trb : ((row.orb || 0) + (row.drb || 0));
+          c.pts += row.pts || 0;
+          c.fgm += fgm; c.fga += fga;
+          c.ftm += row.ftm || 0; c.fta += row.fta || 0;
+          c.trb += trb;
+          c.ast += row.ast || 0; c.stl += row.stl || 0; c.blk += row.blk || 0; c.tov += row.tov || 0;
+          if (teamLabel) c.teams.add(teamLabel);
+          if (m.competition) c.competitions.add(m.competition);
+        }
+      };
+      processBox(gs.homeBox, m.home_team || gs.homeTeamName);
+      processBox(gs.awayBox, m.opponent || gs.awayTeamName);
+    } else {
+      const mEvents = events.filter(e => e.match_id === m.id && !e.voided && e.player_id);
+      const pids = new Set(mEvents.map(e => e.player_id));
+      for (const r of rosters) if (r.match_id === m.id) pids.add(r.player_id);
+      for (const pid of pids) {
+        const pEvs = mEvents.filter(e => e.player_id === pid);
+        const s = calcBoxScore(pEvs, pid);
+        const c = ensureCareer(pid);
+        c.gp += 1;
+        const pms = pmsMap[`${m.id}_${pid}`];
+        if (pms?.minutes != null && !isNaN(Number(pms.minutes))) {
+          c.minsSum += Number(pms.minutes);
+          c.minsGp += 1;
+        }
+        c.pts += s.pts; c.fgm += s.fgm; c.fga += s.fga;
+        c.ftm += s.ftm; c.fta += s.fta; c.trb += s.trb;
+        c.ast += s.ast; c.stl += s.stl; c.blk += s.blk; c.tov += s.tov;
+        const side = pEvs[0]?.team || 'home';
+        const tName = side === 'away' ? m.opponent : m.home_team;
+        if (tName) c.teams.add(tName);
+        if (m.competition) c.competitions.add(m.competition);
+      }
+    }
+  }
+
+  return {
+    players,
+    careerByPid,
+    allTeams: [...allTeamsSet].sort((a, b) => a.localeCompare(b)),
+    allComps: [...allCompsSet].sort((a, b) => a.localeCompare(b)),
+    completed,
+    gsMap,
+    events,
+    rosters,
+    pmsMap,
+  };
+}
+
 async function renderPlayers() {
   const content = document.getElementById('content');
   const actionsEl = document.getElementById('topbar-actions');
   actionsEl.innerHTML = `<button class="btn btn-primary" onclick="showPlayerModal()">+ Add Player</button>`;
+  content.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
 
-  const [players, seasons] = await Promise.all([txGetAll('players'), txGetAll('seasons')]);
-  seasons.sort((a,b) => b.start_year - a.start_year);
+  const data = await _buildPlayerDirectoryData();
+  window._playerDirCache = data;
+
+  const { players, allTeams, allComps } = data;
+  players.sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || String(a.name).localeCompare(String(b.name)));
 
   const active = players.filter(p => p.status === 'active');
   const inactive = players.filter(p => p.status !== 'active');
@@ -15,78 +139,101 @@ async function renderPlayers() {
   content.innerHTML = `
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap">
     <input class="input-search" id="player-search" placeholder="Search players…" oninput="filterPlayers()">
-    <select class="form-select" id="player-filter" onchange="filterPlayers()" style="width:130px">
-      <option value="all">All Players</option>
-      <option value="active">Active</option>
-      <option value="inactive">Inactive</option>
+    <select class="form-select" id="player-team-filter" onchange="filterPlayers()" style="width:auto;min-width:170px">
+      <option value="">Semua Tim / Sekolah / Club</option>
+      ${allTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
     </select>
     <select class="form-select" id="player-gender-filter" onchange="filterPlayers()" style="width:120px">
       <option value="">Putra & Putri</option>
       <option value="Putra">Putra</option>
       <option value="Putri">Putri</option>
     </select>
-    <select class="form-select" id="player-level-filter" onchange="filterPlayers()" style="width:140px">
+    <select class="form-select" id="player-level-filter" onchange="filterPlayers()" style="width:175px">
       <option value="">Semua Level</option>
-      <option value="Elementary">Elementary</option>
-      <option value="Junior">Junior</option>
-      <option value="Senior">Senior</option>
-      <option value="University">University</option>
+      <option value="Senior High School">Senior High School</option>
+      <option value="Junior High School">Junior High School</option>
+      <option value="Universitas">Universitas</option>
+      <option value="Club">Club</option>
     </select>
-    <select class="form-select" id="player-season-filter" onchange="filterPlayers()" style="width:160px">
-      <option value="">All Seasons</option>
-      ${seasons.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+    <select class="form-select" id="player-comp-filter" onchange="filterPlayers()" style="width:auto;min-width:170px">
+      <option value="">Semua Kompetisi</option>
+      ${allComps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
     </select>
   </div>
   <div id="players-grid">
-    ${renderPlayersGrid(active, inactive)}
+    ${renderPlayersGrid(active, inactive, data.careerByPid)}
   </div>`;
 }
 
-function renderPlayersGrid(active, inactive) {
+function renderPlayersGrid(active, inactive, careerByPid = {}) {
   const all = [...active, ...inactive];
   if (!all.length) return `<div class="empty-state">
     <div class="empty-state-icon">👤</div>
-    <div class="empty-state-title">No players yet</div>
-    <div>Add your first player to get started.</div>
+    <div class="empty-state-title">No players found</div>
+    <div>Add your first player or adjust filters.</div>
     <button class="btn btn-primary" style="margin-top:12px" onclick="showPlayerModal()">Add Player</button>
   </div>`;
 
-  const makeTable = (list, colspan=9) => list.length
-    ? list.map(p => playerRow(p)).join('')
+  const headCols = `<tr>
+    <th>#</th><th>Player</th><th>Pos</th>
+    <th style="text-align:right">MIN</th>
+    <th style="text-align:right">PPG</th>
+    <th style="text-align:right">FG</th>
+    <th style="text-align:right">FG%</th>
+    <th style="text-align:right">RPG</th>
+    <th style="text-align:right">EFF</th>
+    <th>Status</th><th>Actions</th>
+  </tr>`;
+
+  const makeTable = (list, colspan = 11) => list.length
+    ? list.map(p => playerRow(p, careerByPid[p.id])).join('')
     : `<tr><td colspan="${colspan}" style="text-align:center;color:var(--text-muted);padding:20px">No players</td></tr>`;
 
   return `<div style="margin-bottom:20px">
     <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:.05em">Active (${active.length})</div>
     <div class="tbl-wrap">
-      <table><thead><tr>
-        <th>#</th><th>Player</th><th>Position</th><th>Height</th><th>Hand</th><th>Gender</th><th>Level</th><th>Status</th><th>Actions</th>
-      </tr></thead><tbody>${makeTable(active)}</tbody></table>
+      <table><thead>${headCols}</thead><tbody>${makeTable(active)}</tbody></table>
     </div>
   </div>
   ${inactive.length ? `<div>
     <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:.05em">Inactive / Archived (${inactive.length})</div>
     <div class="tbl-wrap">
-      <table><thead><tr><th>#</th><th>Player</th><th>Position</th><th>Height</th><th>Hand</th><th>Gender</th><th>Level</th><th>Status</th><th>Actions</th></tr></thead>
-      <tbody>${makeTable(inactive)}</tbody></table>
+      <table><thead>${headCols}</thead><tbody>${makeTable(inactive)}</tbody></table>
     </div>
   </div>` : ''}`;
 }
 
-function playerRow(p) {
-  const initials = (p.name||'?').split(' ').map(s=>s[0]).join('').slice(0,2).toUpperCase();
+function playerRow(p, c) {
+  const initials = (p.name || '?').split(' ').map(s => s[0]).join('').slice(0, 2).toUpperCase();
+  const gp = c?.gp || 0;
+  const minAvg = c && c.minsGp > 0 ? _fmtMinutesAvg(c.minsSum, c.minsGp) : '—';
+  const ppg = gp > 0 ? (c.pts / gp).toFixed(1) : '—';
+  const fgAvg = gp > 0 ? `${(c.fgm / gp).toFixed(1)}/${(c.fga / gp).toFixed(1)}` : '—';
+  const fgPct = c && c.fga > 0 ? ((c.fgm / c.fga) * 100).toFixed(1) + '%' : '—';
+  const rpg = gp > 0 ? (c.trb / gp).toFixed(1) : '—';
+  const effTotal = c ? (c.pts + c.trb + c.ast + c.stl + c.blk - c.tov - (c.fga - c.fgm) - (c.fta - c.ftm)) : 0;
+  const effAvg = gp > 0 ? (effTotal / gp).toFixed(1) : '—';
+  const effColor = gp > 0 ? (effTotal >= 0 ? 'var(--accent-success)' : 'var(--accent-danger)') : 'var(--text-muted)';
+  const teamSub = c && c.teams.size ? [...c.teams].join(', ') : (p.notes || '');
+
   return `<tr>
-    <td><span style="font-weight:700;font-size:15px;color:var(--accent-secondary)">${p.number||'—'}</span></td>
-    <td><div style="display:flex;align-items:center;gap:8px">
+    <td><span style="font-weight:700;font-size:15px;color:var(--accent-secondary)">${p.number ?? '—'}</span></td>
+    <td><div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="showPlayerStats('${p.id}')" title="Klik untuk melihat statistik pemain">
       <div class="player-avatar">${initials}</div>
-      <div><div style="font-weight:600">${p.name}</div><div class="td-muted" style="font-size:11px">${p.notes||''}</div></div>
+      <div>
+        <div style="font-weight:600;color:var(--text-primary)">${p.name}</div>
+        <div class="td-muted" style="font-size:11px">${teamSub}</div>
+      </div>
     </div></td>
-    <td>${p.position||'—'}</td>
-    <td>${p.height||'—'}</td>
-    <td>${p.dominant_hand||'—'}</td>
-    <td>${p.gender ? `<span class="badge ${p.gender==='Putra'?'badge-blue':'badge-yellow'}">${p.gender}</span>` : '—'}</td>
-    <td>${p.level ? `<span class="badge badge-gray">${p.level}</span>` : '—'}</td>
+    <td>${p.position || '—'}</td>
+    <td class="td-num" style="color:var(--text-secondary)">${minAvg}</td>
+    <td class="td-num" style="font-weight:700;color:var(--accent-primary)">${ppg}</td>
+    <td class="td-num">${fgAvg}</td>
+    <td class="td-num">${fgPct}</td>
+    <td class="td-num">${rpg}</td>
+    <td class="td-num" style="font-weight:700;color:${effColor}">${effAvg}</td>
     <td>
-      <span class="badge ${p.status==='active'?'badge-green':'badge-gray'}"
+      <span class="badge ${p.status === 'active' ? 'badge-green' : 'badge-gray'}"
         style="cursor:pointer;user-select:none" title="Klik untuk ubah status"
         onclick="showStatusPopup(event,'${p.id}','${p.status}')">
         ${p.status} ▾
@@ -105,7 +252,6 @@ function playerRow(p) {
 // ---- Status popup (click on badge) ----
 function showStatusPopup(event, playerId, currentStatus) {
   event.stopPropagation();
-  // Remove existing popup
   document.getElementById('status-popup')?.remove();
 
   const popup = document.createElement('div');
@@ -135,8 +281,6 @@ function showStatusPopup(event, playerId, currentStatus) {
     </button>`;
 
   document.body.appendChild(popup);
-
-  // Close on outside click
   const close = (e) => { if (!popup.contains(e.target)) { popup.remove(); document.removeEventListener('click', close); } };
   setTimeout(() => document.addEventListener('click', close), 10);
 }
@@ -154,35 +298,28 @@ async function setPlayerStatus(id, newStatus) {
 }
 
 async function filterPlayers() {
-  const search   = (document.getElementById('player-search')?.value || '').toLowerCase();
-  const filter   = document.getElementById('player-filter')?.value || 'all';
-  const gender   = document.getElementById('player-gender-filter')?.value || '';
-  const level    = document.getElementById('player-level-filter')?.value || '';
-  const seasonId = document.getElementById('player-season-filter')?.value || '';
+  const search = (document.getElementById('player-search')?.value || '').toLowerCase();
+  const team   = document.getElementById('player-team-filter')?.value || '';
+  const gender = document.getElementById('player-gender-filter')?.value || '';
+  const level  = document.getElementById('player-level-filter')?.value || '';
+  const comp   = document.getElementById('player-comp-filter')?.value || '';
 
-  let players = await txGetAll('players');
-  players.sort((a,b) => (a.number||999) - (b.number||999));
+  const data = window._playerDirCache || await _buildPlayerDirectoryData();
+  let players = [...data.players];
+  const careerByPid = data.careerByPid;
 
-  // Filter by season
-  if (seasonId) {
-    const matches  = await txGetAll('matches', 'season_id', seasonId);
-    const matchIds = matches.map(m => m.id);
-    const rosters  = await txGetAll('match_rosters');
-    const pidsInSeason = new Set(rosters.filter(r => matchIds.includes(r.match_id)).map(r => r.player_id));
-    const events = await txGetAll('game_events');
-    events.filter(e => matchIds.includes(e.match_id) && e.player_id).forEach(e => pidsInSeason.add(e.player_id));
-    players = players.filter(p => pidsInSeason.has(p.id));
-  }
+  players.sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || String(a.name).localeCompare(String(b.name)));
 
-  if (search)              players = players.filter(p => (p.name||'').toLowerCase().includes(search) || (p.number+'').includes(search));
-  if (filter==='active')   players = players.filter(p => p.status === 'active');
-  if (filter==='inactive') players = players.filter(p => p.status !== 'active');
-  if (gender)              players = players.filter(p => p.gender === gender);
-  if (level)               players = players.filter(p => p.level === level);
+  if (team)   players = players.filter(p => careerByPid[p.id]?.teams?.has(team));
+  if (comp)   players = players.filter(p => careerByPid[p.id]?.competitions?.has(comp));
+  if (search) players = players.filter(p => (p.name || '').toLowerCase().includes(search) || (p.number + '').includes(search));
+  if (gender) players = players.filter(p => p.gender === gender);
+  if (level)  players = players.filter(p => p.level === level);
 
   document.getElementById('players-grid').innerHTML = renderPlayersGrid(
     players.filter(p => p.status === 'active'),
-    players.filter(p => p.status !== 'active')
+    players.filter(p => p.status !== 'active'),
+    careerByPid
   );
 }
 
@@ -223,10 +360,10 @@ async function showPlayerModal(id = null) {
       <div class="form-group"><label class="form-label">Level</label>
         <select class="form-select" id="p-level">
           <option value="">Select…</option>
-          <option value="Elementary" ${player?.level==='Elementary'?'selected':''}>Elementary</option>
-          <option value="Junior"     ${player?.level==='Junior'    ?'selected':''}>Junior</option>
-          <option value="Senior"     ${player?.level==='Senior'    ?'selected':''}>Senior</option>
-          <option value="University" ${player?.level==='University'?'selected':''}>University</option>
+          <option value="Senior High School" ${player?.level==='Senior High School'?'selected':''}>Senior High School</option>
+          <option value="Junior High School" ${player?.level==='Junior High School'?'selected':''}>Junior High School</option>
+          <option value="Universitas"        ${player?.level==='Universitas'       ?'selected':''}>Universitas</option>
+          <option value="Club"               ${player?.level==='Club'              ?'selected':''}>Club</option>
         </select></div>
     </div>
     <div class="form-group"><label class="form-label">Coach Notes</label>
@@ -293,55 +430,77 @@ async function deletePlayer(id) {
   }, 'Delete');
 }
 
-// ---- Career Stats (averages + Efficiency) ----
+// ---- Career Stats (averages + Efficiency + Minutes) ----
 async function showPlayerStats(id) {
-  const [player, allEvents, allMatches, allRosters, seasons] = await Promise.all([
-    txGet('players', id),
-    txGetAll('game_events'),
-    txGetAll('matches'),
-    txGetAll('match_rosters'),
-    txGetAll('seasons'),
-  ]);
+  const data = window._playerDirCache || await _buildPlayerDirectoryData();
+  const player = data.players.find(p => p.id === id) || await txGet('players', id);
   if (!player) return;
 
-  seasons.sort((a,b) => b.start_year - a.start_year);
-  const seasonMap = Object.fromEntries(seasons.map(s => [s.id, s.name]));
+  const { completed, gsMap, events, rosters, pmsMap } = data;
+  const pNameLower = String(player.name || '').trim().toLowerCase();
 
-  // helper: compute stats for a set of events and game count
-  function computeAvg(events, gamesPlayed) {
-    const s = calcBoxScore(events, id);
-    const gp = gamesPlayed || 1;
-    const avg = (v) => gp > 0 ? (v / gp).toFixed(1) : '0.0';
-    // Efficiency = PTS + REB + AST + STL + BLK - TOV - (FGA-FGM) - (FTA-FTM)
-    const eff = s.pts + s.trb + s.ast + s.stl + s.blk - s.tov - (s.fga - s.fgm) - (s.fta - s.ftm);
-    return { s, gp, avg, eff };
-  }
-
-  // Build season selector options
-  const seasonOpts = seasons.map(s =>
-    `<option value="${s.id}">${s.name}</option>`
-  ).join('');
-
-  // Get matches this player appeared in (via roster or events)
-  function getPlayerMatchIds(matchIds) {
-    const rosterMatchIds = allRosters.filter(r => r.player_id === id).map(r => r.match_id);
-    const eventMatchIds  = allEvents.filter(e => e.player_id === id && !e.voided).map(e => e.match_id);
-    const all = new Set([...rosterMatchIds, ...eventMatchIds]);
-    return matchIds ? matchIds.filter(mid => all.has(mid)) : [...all];
-  }
-
-  function renderStatsForScope(seasonFilter) {
-    let matchPool;
-    if (seasonFilter === 'career') {
-      matchPool = allMatches.filter(m => m.status === 'completed' || m.status === 'archived');
+  // Kumpulkan semua pertandingan yang diikuti pemain ini + tim & kompetisinya
+  const playerMatchEntries = [];
+  for (const m of completed) {
+    const gs = gsMap[m.id];
+    if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
+      const hRow = (gs.homeBox || []).find(r => String(r.name || '').trim().toLowerCase() === pNameLower);
+      const aRow = (gs.awayBox || []).find(r => String(r.name || '').trim().toLowerCase() === pNameLower);
+      if (hRow) playerMatchEntries.push({ m, team: m.home_team || gs.homeTeamName, row: hRow });
+      if (aRow) playerMatchEntries.push({ m, team: m.opponent || gs.awayTeamName, row: aRow });
     } else {
-      matchPool = allMatches.filter(m => m.season_id === seasonFilter && (m.status === 'completed' || m.status === 'archived'));
+      const mEvents = events.filter(e => e.match_id === m.id && !e.voided && e.player_id === id);
+      const inRoster = rosters.some(r => r.match_id === m.id && r.player_id === id);
+      if (mEvents.length || inRoster) {
+        const side = mEvents[0]?.team || 'home';
+        const team = side === 'away' ? m.opponent : m.home_team;
+        const s = calcBoxScore(mEvents, id);
+        const pms = pmsMap[`${m.id}_${id}`];
+        playerMatchEntries.push({
+          m,
+          team,
+          row: { ...s, minutes: pms?.minutes ?? null },
+        });
+      }
     }
-    const matchIds     = matchPool.map(m => m.id);
-    const playerMatchIds = getPlayerMatchIds(matchIds);
-    const gp           = playerMatchIds.length;
-    const scopeEvents  = allEvents.filter(e => e.player_id === id && !e.voided && playerMatchIds.includes(e.match_id));
-    const { s, avg, eff } = computeAvg(scopeEvents, gp);
+  }
+
+  const pComps = [...new Set(playerMatchEntries.map(x => x.m.competition).filter(Boolean))].sort();
+  const pTeams = [...new Set(playerMatchEntries.map(x => x.team).filter(Boolean))].sort();
+
+  function renderStatsForScope(compFilter, teamFilter) {
+    let entries = playerMatchEntries;
+    if (compFilter) entries = entries.filter(x => x.m.competition === compFilter);
+    if (teamFilter) entries = entries.filter(x => x.team === teamFilter);
+
+    const gp = entries.length;
+    const s = {
+      pts:0, fgm:0, fga:0, pm2:0, pa2:0, pm3:0, pa3:0, ftm:0, fta:0,
+      orb:0, drb:0, trb:0, ast:0, stl:0, blk:0, tov:0, pf:0,
+    };
+    let minsSum = 0, minsGp = 0;
+
+    for (const { row } of entries) {
+      s.pts += row.pts || 0;
+      s.pm2 += row.pm2 || 0; s.pa2 += row.pa2 || 0;
+      s.pm3 += row.pm3 || 0; s.pa3 += row.pa3 || 0;
+      s.fgm += row.fgm != null ? row.fgm : ((row.pm2 || 0) + (row.pm3 || 0));
+      s.fga += row.fga != null ? row.fga : ((row.pa2 || 0) + (row.pa3 || 0));
+      s.ftm += row.ftm || 0; s.fta += row.fta || 0;
+      s.orb += row.orb || 0; s.drb += row.drb || 0;
+      s.trb += row.trb != null ? row.trb : ((row.orb || 0) + (row.drb || 0));
+      s.ast += row.ast || 0; s.stl += row.stl || 0;
+      s.blk += row.blk || 0; s.tov += row.tov || 0; s.pf += row.pf || 0;
+      if (row.minutes != null && !isNaN(Number(row.minutes))) {
+        minsSum += Number(row.minutes);
+        minsGp += 1;
+      }
+    }
+
+    const avg = (v) => gp > 0 ? (v / gp).toFixed(1) : '0.0';
+    const pct = (m, a) => a > 0 ? (m / a * 100).toFixed(1) + '%' : '—';
+    const eff = s.pts + s.trb + s.ast + s.stl + s.blk - s.tov - (s.fga - s.fgm) - (s.fta - s.ftm);
+    const minPerGame = _fmtMinutesAvg(minsSum, minsGp);
 
     return `
       <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--border);border-radius:8px;overflow:hidden;margin-bottom:14px">
@@ -352,22 +511,31 @@ async function showPlayerStats(id) {
           </div>`).join('')}
       </div>
 
-      <div style="background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:8px;padding:12px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between">
-        <div>
-          <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Efficiency (EFF)</div>
-          <div style="font-size:10px;color:var(--text-muted)">PTS+REB+AST+STL+BLK−TOV−(FGA−FGM)−(FTA−FTM)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+        <div style="background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between">
+          <div>
+            <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Efficiency (EFF)</div>
+            <div style="font-size:10px;color:var(--text-muted)">Per game average</div>
+          </div>
+          <div style="font-size:28px;font-weight:800;color:${eff>=0?'var(--accent-success)':'var(--accent-danger)'}">${gp>0?(eff/gp).toFixed(1):'—'}</div>
         </div>
-        <div style="font-size:32px;font-weight:800;color:${eff>=0?'var(--accent-success)':'var(--accent-danger)'}">${gp>0?(eff/gp).toFixed(1):'—'}</div>
+        <div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between">
+          <div>
+            <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Minutes / Game</div>
+            <div style="font-size:10px;color:var(--text-muted)">Avg play time</div>
+          </div>
+          <div style="font-size:28px;font-weight:800;color:var(--accent-secondary);font-variant-numeric:tabular-nums">${minPerGame}</div>
+        </div>
       </div>
 
       <div class="tbl-wrap"><table>
         <thead><tr><th>Statistik</th><th style="text-align:right">Per Game</th><th style="text-align:right">Total</th><th style="text-align:right">%</th></tr></thead>
         <tbody>
           <tr><td style="color:var(--text-muted);font-size:11px;padding:6px 12px" colspan="4">SHOOTING</td></tr>
-          <tr><td>Field Goals</td><td class="td-num">${avg(s.fgm)}/${avg(s.fga)}</td><td class="td-num">${s.fgm}/${s.fga}</td><td class="td-num">${fmtPct(s.fgPct)}</td></tr>
-          <tr><td>2-Point</td><td class="td-num">${avg(s.pm2)}/${avg(s.pa2)}</td><td class="td-num">${s.pm2}/${s.pa2}</td><td class="td-num">${fmtPct(s.p2Pct)}</td></tr>
-          <tr><td>3-Point</td><td class="td-num">${avg(s.pm3)}/${avg(s.pa3)}</td><td class="td-num">${s.pm3}/${s.pa3}</td><td class="td-num">${fmtPct(s.p3Pct)}</td></tr>
-          <tr><td>Free Throw</td><td class="td-num">${avg(s.ftm)}/${avg(s.fta)}</td><td class="td-num">${s.ftm}/${s.fta}</td><td class="td-num">${fmtPct(s.ftPct)}</td></tr>
+          <tr><td>Field Goals</td><td class="td-num">${avg(s.fgm)}/${avg(s.fga)}</td><td class="td-num">${s.fgm}/${s.fga}</td><td class="td-num">${pct(s.fgm, s.fga)}</td></tr>
+          <tr><td>2-Point</td><td class="td-num">${avg(s.pm2)}/${avg(s.pa2)}</td><td class="td-num">${s.pm2}/${s.pa2}</td><td class="td-num">${pct(s.pm2, s.pa2)}</td></tr>
+          <tr><td>3-Point</td><td class="td-num">${avg(s.pm3)}/${avg(s.pa3)}</td><td class="td-num">${s.pm3}/${s.pa3}</td><td class="td-num">${pct(s.pm3, s.pa3)}</td></tr>
+          <tr><td>Free Throw</td><td class="td-num">${avg(s.ftm)}/${avg(s.fta)}</td><td class="td-num">${s.ftm}/${s.fta}</td><td class="td-num">${pct(s.ftm, s.fta)}</td></tr>
           <tr><td style="color:var(--text-muted);font-size:11px;padding:6px 12px" colspan="4">REBOUNDING & DEFENSE</td></tr>
           <tr><td>Off Rebound</td><td class="td-num">${avg(s.orb)}</td><td class="td-num">${s.orb}</td><td class="td-num">—</td></tr>
           <tr><td>Def Rebound</td><td class="td-num">${avg(s.drb)}</td><td class="td-num">${s.drb}</td><td class="td-num">—</td></tr>
@@ -383,39 +551,47 @@ async function showPlayerStats(id) {
       <div style="font-size:11px;color:var(--text-muted);margin-top:8px">GP: ${gp} pertandingan · Avg = total ÷ GP</div>`;
   }
 
-  const initSeason = seasons[0]?.id || 'career';
-  const initContent = renderStatsForScope(initSeason || 'career');
+  const initContent = renderStatsForScope('', '');
 
   const root = document.getElementById('modal-root');
   root.innerHTML = `
   <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
-    <div class="modal" style="max-width:600px">
+    <div class="modal" style="max-width:640px">
       <div class="modal-header">
         <div>
           <div class="modal-title">${player.name} — Stats</div>
-          <div style="font-size:11px;color:var(--text-muted)">${player.position||''}${player.number?' · #'+player.number:''}</div>
+          <div style="font-size:11px;color:var(--text-muted)">${player.position||''}${player.number?' · #'+player.number:''}${pTeams.length?' · '+pTeams.join(', '):''}</div>
         </div>
         <button class="modal-close" onclick="closeModal()">✕</button>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px">
-        <span style="font-size:12px;color:var(--text-muted);font-weight:600">Season:</span>
-        <select class="form-select" id="stats-season-sel" onchange="refreshPlayerStatsView()" style="width:180px;font-size:13px">
-          <option value="career">— Career (All) —</option>
-          ${seasonOpts}
-        </select>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="font-size:12px;color:var(--text-muted);font-weight:600">Kompetisi:</span>
+          <select class="form-select" id="stats-comp-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:170px;font-size:13px">
+            <option value="">Semua Kompetisi</option>
+            ${pComps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
+          </select>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="font-size:12px;color:var(--text-muted);font-weight:600">Tim / Sekolah / Club:</span>
+          <select class="form-select" id="stats-team-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:160px;font-size:13px">
+            <option value="">Semua Tim</option>
+            ${pTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
+          </select>
+        </div>
       </div>
       <div id="stats-modal-body">${initContent}</div>
       <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal()">Tutup</button></div>
     </div>
   </div>`;
 
-  // Store context for refresh
-  window._statsCtx = { id, allEvents, allMatches, allRosters, seasons, seasonMap, renderStatsForScope };
+  window._statsCtx = { renderStatsForScope };
 }
 
 function refreshPlayerStatsView() {
-  const sel = document.getElementById('stats-season-sel')?.value || 'career';
+  const compSel = document.getElementById('stats-comp-sel')?.value || '';
+  const teamSel = document.getElementById('stats-team-sel')?.value || '';
   const ctx = window._statsCtx;
   if (!ctx) return;
-  document.getElementById('stats-modal-body').innerHTML = ctx.renderStatsForScope(sel);
+  document.getElementById('stats-modal-body').innerHTML = ctx.renderStatsForScope(compSel, teamSel);
 }

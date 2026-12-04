@@ -416,33 +416,37 @@ async function _syncSingleMatch(comp, mMeta) {
     if (cur) seasonId = cur.id;
   }
 
-  // Upsert pemain Home ke tabel players agar bisa dianalisis di Player Analytics
+  // Upsert pemain Home & Away ke tabel players (multi-team)
   const allPlayers = await txGetAll('players');
   const playerByName = Object.fromEntries(allPlayers.map(p => [String(p.name).trim().toLowerCase(), p]));
-  const homePidMap = {};
-
-  for (const hp of homeBox) {
-    const key = hp.name.trim().toLowerCase();
-    let pRec = playerByName[key];
-    if (!pRec) {
-      pRec = {
-        id: uuid(),
-        name: hp.name.trim(),
-        number: hp.number,
-        position: null,
-        status: 'active',
-        created_at: timestamp,
-        updated_at: timestamp,
-      };
-      await txPut('players', pRec);
-      playerByName[key] = pRec;
-    } else if (pRec.number == null && hp.number != null) {
-      pRec.number = hp.number;
-      pRec.updated_at = timestamp;
-      await txPut('players', pRec);
+  const upsertBoxPlayers = async (box) => {
+    const pidMap = {};
+    for (const bp of box) {
+      const key = bp.name.trim().toLowerCase();
+      let pRec = playerByName[key];
+      if (!pRec) {
+        pRec = {
+          id: uuid(),
+          name: bp.name.trim(),
+          number: bp.number,
+          position: null,
+          status: 'active',
+          created_at: timestamp,
+          updated_at: timestamp,
+        };
+        await txPut('players', pRec);
+        playerByName[key] = pRec;
+      } else if (pRec.number == null && bp.number != null) {
+        pRec.number = bp.number;
+        pRec.updated_at = timestamp;
+        await txPut('players', pRec);
+      }
+      pidMap[key] = pRec.id;
     }
-    homePidMap[key] = pRec.id;
-  }
+    return pidMap;
+  };
+  const homePidMap = await upsertBoxPlayers(homeBox);
+  await upsertBoxPlayers(awayBox);
 
   // Bersihkan data lama jika re-sync
   if (existingMatch) {
