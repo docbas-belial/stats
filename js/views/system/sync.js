@@ -490,9 +490,7 @@ async function _syncSingleMatch(comp, mMeta) {
   const oppStats = _sumPlayersToOppStats(awayBox);
   const awayEvents = _buildEventsFromBoxScore(matchId, 'away', [oppStats], null, timestamp);
 
-  for (const ev of [...homeEvents, ...awayEvents]) {
-    await txPut('game_events', ev);
-  }
+  await txMultiPut('game_events', [...homeEvents, ...awayEvents]);
 
   // Simpan record Match
   const matchObj = {

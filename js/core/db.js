@@ -142,10 +142,10 @@ function _renderSyncStatus() {
   txt.title = _syncMsg || '';
   if (!state.dbReady)           { dot.className = 'status-dot err';  txt.textContent = 'DB Error'; }
   else if (!_useSupabase)       { dot.className = 'status-dot warn'; txt.textContent = 'Local only'; }
-  else if (_syncState === 'error')   { dot.className = 'status-dot err';  txt.textContent = 'Sync error' + (n ? ` (${n} pending)` : ''); }
+  else if (_syncState === 'error')   { dot.className = 'status-dot err';  txt.textContent = 'Sync error' + (n ? ` (${n}) 🔄` : ' 🔄'); }
   else if (_syncState === 'offline') { dot.className = 'status-dot warn'; txt.textContent = 'Offline' + (n ? ` · ${n} pending` : ''); }
-  else if (_syncState === 'syncing' || n > 0) { dot.className = 'status-dot warn'; txt.textContent = 'Syncing…'; }
-  else                          { dot.className = 'status-dot ok';   txt.textContent = 'Synced'; }
+  else if (_syncState === 'syncing' || n > 0) { dot.className = 'status-dot warn'; txt.textContent = `Syncing${n ? ` (${n})` : '…'}`; }
+  else                          { dot.className = 'status-dot ok';   txt.textContent = 'Synced 🔄'; }
 }
 
 // --- Antrean kirim ke Supabase ---
@@ -192,7 +192,7 @@ async function _flush() {
           if (o.op !== 'upsert' || o.store !== first.store) break;
           for (const r of o.rows) map.set(r[k], r);
           if (o !== first) batch.push(o);
-          if (map.size >= 500) break;
+          if (map.size >= 200) break;
         }
         rows = [...map.values()];
       }
@@ -206,7 +206,7 @@ async function _flush() {
     _setSync('idle');
   } catch (e) {
     const msg = (e && e.message) ? e.message : String(e);
-    const isNet = !navigator.onLine || /fetch|network|load failed/i.test(msg);
+    const isNet = !navigator.onLine;
     if (isNet) {
       _setSync('offline', msg);
     } else {
@@ -325,6 +325,35 @@ async function _bgSync() {
   if (!_pulledOnce) setTimeout(_bgSync, 15000);
 }
 
+async function forceSyncNow() {
+  if (!_useSupabase || !_sb) {
+    toast('Supabase belum dikonfigurasi (mode lokal)', 'warning');
+    return;
+  }
+  if (!navigator.onLine) {
+    toast('Perangkat sedang offline', 'error');
+    return;
+  }
+  _retryDelay = 5000;
+  _lastErrToast = '';
+  toast('Menyinkronkan data dengan server…', 'info');
+  await _flush();
+  const ok = await _pullAll();
+  const pending = _pendingCount();
+  if (ok && pending === 0) {
+    toast('✅ Semua data tersinkron dengan server!', 'success');
+    _refreshUI();
+  } else if (pending > 0) {
+    toast(`Masih ada ${pending} antrean belum terkirim: ${_syncMsg || 'cek koneksi'}`, 'warning');
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state.dbReady && _useSupabase && navigator.onLine && !_flushing && !_pulling) {
+    _pullAll();
+  }
+});
+
 // --- CRUD helpers — semua instan dari cache, tulis diteruskan ke antrean ---
 
 async function txGet(storeName, id) {
@@ -356,8 +385,8 @@ async function txMultiPut(storeName, objs) {
   if (!objs || !objs.length) return;
   const k = keyOf(storeName);
   for (const obj of objs) _mem[storeName][obj[k]] = obj;
-  for (let i = 0; i < objs.length; i += 500) {
-    _enqueue({ op: 'upsert', store: storeName, rows: objs.slice(i, i + 500).map(_clone) });
+  for (let i = 0; i < objs.length; i += 200) {
+    _enqueue({ op: 'upsert', store: storeName, rows: objs.slice(i, i + 200).map(_clone) });
   }
   scheduleSave();
 }
