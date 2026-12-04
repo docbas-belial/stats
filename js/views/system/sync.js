@@ -430,16 +430,21 @@ async function _syncSingleMatch(comp, mMeta) {
           name: bp.name.trim(),
           number: bp.number,
           position: null,
+          gender: comp.gender || null,
           status: 'active',
           created_at: timestamp,
           updated_at: timestamp,
         };
         await txPut('players', pRec);
         playerByName[key] = pRec;
-      } else if (pRec.number == null && bp.number != null) {
-        pRec.number = bp.number;
-        pRec.updated_at = timestamp;
-        await txPut('players', pRec);
+      } else {
+        let changed = false;
+        if (pRec.number == null && bp.number != null) { pRec.number = bp.number; changed = true; }
+        if (!pRec.gender && comp.gender) { pRec.gender = comp.gender; changed = true; }
+        if (changed) {
+          pRec.updated_at = timestamp;
+          await txPut('players', pRec);
+        }
       }
       pidMap[key] = pRec.id;
     }
@@ -514,6 +519,7 @@ async function _syncSingleMatch(comp, mMeta) {
   await setSetting(`gs_match_${matchId}`, {
     gsMatchId: mMeta.gsMatchId,
     compId: comp.compId,
+    gender: comp.gender || '',
     sourceUrl: mMeta.matchBaseUrl,
     homeTeamName,
     awayTeamName,
@@ -625,8 +631,13 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
           <label for="gs-comp-name-edit" style="font-size:12px;color:var(--text-muted);font-weight:600">Nama Kompetisi:</label>
           <input class="form-input" id="gs-comp-name-edit" value="${(activeComp?.name || sched.compName).replace(/"/g, '&quot;')}"
             placeholder="Contoh: DBL Yogyakarta 2026"
-            style="max-width:340px;padding:5px 10px;font-size:13px;font-weight:700">
-          <button class="btn btn-secondary btn-sm" onclick="saveGeniusCompName()">💾 Simpan Nama</button>
+            style="max-width:280px;padding:5px 10px;font-size:13px;font-weight:700">
+          <select class="form-select" id="gs-comp-gender" onchange="setCompGender(this.value)" style="width:auto;min-width:130px;padding:5px 10px;font-size:12px">
+            <option value="" ${!activeComp?.gender ? 'selected' : ''}>Putra & Putri</option>
+            <option value="Putra" ${activeComp?.gender === 'Putra' ? 'selected' : ''}>Putra</option>
+            <option value="Putri" ${activeComp?.gender === 'Putri' ? 'selected' : ''}>Putri</option>
+          </select>
+          <button class="btn btn-secondary btn-sm" onclick="saveGeniusCompName()">💾 Simpan</button>
         </div>
         <div style="font-size:12px;color:var(--text-muted)">${sched.matches.length} pertandingan ditemukan · ${sched.teams.length} tim</div>
       </div>
@@ -742,8 +753,18 @@ async function loadGeniusCompetition() {
   }
 }
 
+async function setCompGender(gender) {
+  const comps = (await getSetting('gs_competitions', [])) || [];
+  const comp = comps.find(c => c.id === _syncRuntime.activeCompId);
+  if (comp) {
+    comp.gender = gender;
+    await setSetting('gs_competitions', comps);
+  }
+}
+
 async function saveGeniusCompName(silent = false) {
   const newName = document.getElementById('gs-comp-name-edit')?.value?.trim();
+  const genderVal = document.getElementById('gs-comp-gender')?.value || '';
   if (!newName) {
     if (!silent) toast('Nama kompetisi tidak boleh kosong', 'error');
     return null;
@@ -752,19 +773,36 @@ async function saveGeniusCompName(silent = false) {
   const comp = comps.find(c => c.id === _syncRuntime.activeCompId);
   if (comp) {
     comp.name = newName;
+    comp.gender = genderVal;
     await setSetting('gs_competitions', comps);
   }
   if (_syncRuntime.fetchedSchedule) {
     _syncRuntime.fetchedSchedule.compName = newName;
   }
-  // Perbarui juga pertandingan yang sudah pernah disync dari kompetisi ini
+  // Perbarui juga pertandingan & pemain yang sudah pernah disync dari kompetisi ini
   if (comp?.compId) {
     const matchIndex = (await getSetting('gs_match_index', {})) || {};
     const localIds = Object.values(matchIndex);
+    const allPlayers = genderVal ? await txGetAll('players') : [];
+    const playerByName = Object.fromEntries(allPlayers.map(p => [String(p.name || '').trim().toLowerCase(), p]));
     let updatedCount = 0;
     for (const mid of localIds) {
       const gs = await getSetting(`gs_match_${mid}`, null);
       if (gs && String(gs.compId) === String(comp.compId)) {
+        if (gs.gender !== genderVal) {
+          gs.gender = genderVal;
+          await setSetting(`gs_match_${mid}`, gs);
+        }
+        if (genderVal) {
+          for (const bp of [...(gs.homeBox || []), ...(gs.awayBox || [])]) {
+            const pRec = playerByName[String(bp.name || '').trim().toLowerCase()];
+            if (pRec && !pRec.gender) {
+              pRec.gender = genderVal;
+              pRec.updated_at = now();
+              await txPut('players', pRec);
+            }
+          }
+        }
         const m = await txGet('matches', mid);
         if (m && m.competition !== newName) {
           m.competition = newName;
@@ -775,11 +813,11 @@ async function saveGeniusCompName(silent = false) {
       }
     }
     if (!silent) {
-      toast(updatedCount > 0 ? `Nama kompetisi disimpan & ${updatedCount} pertandingan diperbarui` : 'Nama kompetisi disimpan', 'success');
+      toast(updatedCount > 0 ? `Kompetisi disimpan & ${updatedCount} pertandingan diperbarui` : 'Pengaturan kompetisi disimpan', 'success');
       await renderSync();
     }
   } else if (!silent) {
-    toast('Nama kompetisi disimpan', 'success');
+    toast('Pengaturan kompetisi disimpan', 'success');
     await renderSync();
   }
   return newName;
@@ -839,14 +877,17 @@ async function executeGeniusSync() {
   // Simpan nama kompetisi yang sedang diedit sebelum sync dimulai
   const editedName = await saveGeniusCompName(true);
 
+  const genderVal = document.getElementById('gs-comp-gender')?.value || '';
   const comps = (await getSetting('gs_competitions', [])) || [];
   const comp = comps.find(c => c.id === _syncRuntime.activeCompId) || {
     compId: sched.compId,
     name: editedName || sched.compName,
+    gender: genderVal,
     seasonId: '',
     myTeamId: '',
   };
   if (editedName) comp.name = editedName;
+  comp.gender = genderVal;
 
   const targets = sched.matches.filter(m => _syncRuntime.selectedMatchIds.has(m.gsMatchId));
   _syncRuntime.syncing = true;

@@ -4,6 +4,7 @@
 async function changeTeamAnalyticsFilter(type, value) {
   if (type === 'comp') state.taCompetition = decodeURIComponent(value);
   if (type === 'team') state.taTeam = value;
+  if (type === 'gender') state.taGender = value;
   await renderAnalytics();
 }
 
@@ -33,12 +34,18 @@ async function renderAnalytics() {
   const comps = [...compSet].sort();
   const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
 
+  const gsEntries = await Promise.all(completed.map(m => getSetting(`gs_match_${m.id}`, null)));
+  const genderByMatch = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]?.gender || '']));
+
   let filtered = completed;
   if (state.taCompetition) {
     filtered = filtered.filter(m => m.competition === state.taCompetition);
   }
   if (state.taTeam) {
     filtered = filtered.filter(m => m.home_team === state.taTeam || m.opponent === state.taTeam);
+  }
+  if (state.taGender) {
+    filtered = filtered.filter(m => genderByMatch[m.id] === state.taGender);
   }
 
   const sideByMatch = {};
@@ -84,6 +91,11 @@ async function renderAnalytics() {
         <select class="form-select" onchange="changeTeamAnalyticsFilter('team', this.value)" style="width:auto;min-width:170px;font-size:13px">
           <option value="">Semua Tim</option>
           ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${state.taTeam === t ? 'selected' : ''}>${t}</option>`).join('')}
+        </select>
+        <select class="form-select" onchange="changeTeamAnalyticsFilter('gender', this.value)" style="width:auto;min-width:120px;font-size:13px">
+          <option value="">Putra & Putri</option>
+          <option value="Putra" ${state.taGender === 'Putra' ? 'selected' : ''}>Putra</option>
+          <option value="Putri" ${state.taGender === 'Putri' ? 'selected' : ''}>Putri</option>
         </select>
       </div>
     </div>

@@ -458,11 +458,21 @@ async function changeBoxScoreCompetition(value) {
   await renderBoxScore();
 }
 
+async function changeBoxScoreGender(value) {
+  state.bsGender = value;
+  await renderBoxScore();
+}
+
 // Tampilan awal Box Score: daftar pertandingan (skor + tim) per kompetisi
 async function renderBoxScoreList(allMatches) {
   const content = document.getElementById('content');
   document.getElementById('topbar-actions').innerHTML = '';
-  const [events, teamName] = await Promise.all([txGetAll('game_events'), getSetting('team_name', 'My Team')]);
+  const [events, teamName, ...gsEntries] = await Promise.all([
+    txGetAll('game_events'),
+    getSetting('team_name', 'My Team'),
+    ...allMatches.map(m => getSetting(`gs_match_${m.id}`, null)),
+  ]);
+  const genderByMatch = Object.fromEntries(allMatches.map((m, i) => [m.id, gsEntries[i]?.gender || '']));
 
   const lastDate = {};
   for (const m of allMatches) {
@@ -475,7 +485,10 @@ async function renderBoxScoreList(allMatches) {
     state.bsCompetition = compKeys[0];   // default: kompetisi terbaru
   }
   const sel = state.bsCompetition;
-  const list = allMatches.filter(m => sel === '__all__' || (m.competition || '__none__') === sel);  // sudah urut terbaru
+  let list = allMatches.filter(m => sel === '__all__' || (m.competition || '__none__') === sel);  // sudah urut terbaru
+  if (state.bsGender) {
+    list = list.filter(m => genderByMatch[m.id] === state.bsGender);
+  }
 
   const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const cards = list.map(m => {
@@ -499,10 +512,17 @@ async function renderBoxScoreList(allMatches) {
 
   content.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-      <select class="form-select" onchange="changeBoxScoreCompetition(this.value)" style="width:auto;min-width:240px;font-size:13px">
-        ${compKeys.map(k => `<option value="${encodeURIComponent(k)}" ${k === sel ? 'selected' : ''}>${esc(compLabel(k))}</option>`).join('')}
-        <option value="${encodeURIComponent('__all__')}" ${sel === '__all__' ? 'selected' : ''}>Semua kompetisi</option>
-      </select>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select class="form-select" onchange="changeBoxScoreCompetition(this.value)" style="width:auto;min-width:240px;font-size:13px">
+          ${compKeys.map(k => `<option value="${encodeURIComponent(k)}" ${k === sel ? 'selected' : ''}>${esc(compLabel(k))}</option>`).join('')}
+          <option value="${encodeURIComponent('__all__')}" ${sel === '__all__' ? 'selected' : ''}>Semua kompetisi</option>
+        </select>
+        <select class="form-select" onchange="changeBoxScoreGender(this.value)" style="width:auto;min-width:125px;font-size:13px">
+          <option value="">Putra & Putri</option>
+          <option value="Putra" ${state.bsGender === 'Putra' ? 'selected' : ''}>Putra</option>
+          <option value="Putri" ${state.bsGender === 'Putri' ? 'selected' : ''}>Putri</option>
+        </select>
+      </div>
       <span style="font-size:12px;color:var(--text-muted)">${list.length} pertandingan · klik untuk lihat box score</span>
     </div>
     ${cards}`;

@@ -19,11 +19,15 @@ const state = {
   bsView: 'list',          // Box Score: 'list' (daftar pertandingan) | 'detail'
   bsTab: 'boxscore',       // Box Score detail tab: 'boxscore' | 'shotchart' | 'playbyplay'
   bsCompetition: null,     // Box Score: filter kompetisi
+  bsGender: '',            // Box Score: filter Putra/Putri
   dashSeason: '',          // Dashboard: filter season (id atau '')
   dashTeam: '',            // Dashboard: filter team (nama tim atau '')
+  dashGender: '',          // Dashboard: filter Putra/Putri
   taCompetition: '',       // Team Analytics: filter kompetisi
   taTeam: '',              // Team Analytics: filter team
+  taGender: '',            // Team Analytics: filter Putra/Putri
   paTeam: '',              // Player Analytics: filter team
+  paGender: '',            // Player Analytics: filter Putra/Putri
   lastBackup: null,
   dbReady: false,
   dbError: null,

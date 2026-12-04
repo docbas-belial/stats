@@ -13,6 +13,11 @@ async function changeAnalyticsTeam(value) {
   await renderPlayerAnalytics();
 }
 
+async function changeAnalyticsGender(value) {
+  state.paGender = value;
+  await renderPlayerAnalytics();
+}
+
 async function renderPlayerAnalytics() {
   const content = document.getElementById('content');
   const [players, events, matches, rosters] = await Promise.all([
@@ -58,6 +63,9 @@ async function renderPlayerAnalytics() {
   // Muat data Genius Sports per match jika ada (untuk mendukung multi-team lengkap Home & Away)
   const gsEntries = await Promise.all(compMatches.map(m => getSetting(`gs_match_${m.id}`, null)));
   const gsMap = Object.fromEntries(compMatches.map((m, idx) => [m.id, gsEntries[idx]]));
+  const filteredMatches = state.paGender
+    ? compMatches.filter(m => (gsMap[m.id]?.gender || '') === state.paGender)
+    : compMatches;
 
   // Agregasi statistik per pemain
   const aggMap = new Map();
@@ -83,7 +91,7 @@ async function renderPlayerAnalytics() {
     t.stl += s.stl || 0; t.blk += s.blk || 0; t.pf += s.pf || 0;
   };
 
-  for (const m of compMatches) {
+  for (const m of filteredMatches) {
     const gs = gsMap[m.id];
     const targetIsAway = Boolean(state.paTeam && m.opponent === state.paTeam && m.home_team !== state.paTeam);
     const targetIsHome = Boolean(!state.paTeam || m.home_team === state.paTeam);
@@ -154,10 +162,15 @@ async function renderPlayerAnalytics() {
           <option value="">Semua Tim</option>
           ${compTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${state.paTeam === t ? 'selected' : ''}>${t}</option>`).join('')}
         </select>
+        <select class="form-select" onchange="changeAnalyticsGender(this.value)" style="width:auto;min-width:120px;font-size:13px">
+          <option value="">Putra & Putri</option>
+          <option value="Putra" ${state.paGender === 'Putra' ? 'selected' : ''}>Putra</option>
+          <option value="Putri" ${state.paGender === 'Putri' ? 'selected' : ''}>Putri</option>
+        </select>
       </div>
     </div>
     <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px">
-      ${compMatches.length} pertandingan · ${rows.length} pemain · urut nomor punggung
+      ${filteredMatches.length} pertandingan · ${rows.length} pemain · urut nomor punggung
     </div>
     ${rows.length ? `
     <div class="tbl-wrap"><table class="bs-tbl">

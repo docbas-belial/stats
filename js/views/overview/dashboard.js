@@ -4,12 +4,14 @@
 async function changeDashboardFilter(type, value) {
   if (type === 'season') state.dashSeason = value;
   if (type === 'team') state.dashTeam = value;
+  if (type === 'gender') state.dashGender = value;
   await renderDashboard();
 }
 
 async function clearDashboardFilters() {
   state.dashSeason = '';
   state.dashTeam = '';
+  state.dashGender = '';
   await renderDashboard();
 }
 
@@ -33,14 +35,19 @@ async function renderDashboard() {
   const allTeams = [...teamSet].sort((a,b) => a.localeCompare(b));
 
   const allCompleted = matches.filter(m => m.status === 'completed' || m.status === 'archived');
+  const gsEntries = await Promise.all(allCompleted.map(m => getSetting(`gs_match_${m.id}`, null)));
+  const genderByMatch = Object.fromEntries(allCompleted.map((m, i) => [m.id, gsEntries[i]?.gender || '']));
   
-  // Filter by season and team if selected
+  // Filter by season, team, and gender if selected
   let filtered = allCompleted;
   if (state.dashSeason) {
     filtered = filtered.filter(m => m.season_id === state.dashSeason);
   }
   if (state.dashTeam) {
     filtered = filtered.filter(m => m.home_team === state.dashTeam || m.opponent === state.dashTeam);
+  }
+  if (state.dashGender) {
+    filtered = filtered.filter(m => genderByMatch[m.id] === state.dashGender);
   }
 
   // Helper to read score & side from selected team's perspective
@@ -125,7 +132,13 @@ async function renderDashboard() {
         </select>
       </div>
 
-      ${(state.dashSeason || state.dashTeam) ? `
+      <select class="form-select" id="dash-gender-filter" onchange="changeDashboardFilter('gender', this.value)" style="width:auto;min-width:120px;padding:6px 12px;font-size:13px">
+        <option value="">Putra & Putri</option>
+        <option value="Putra" ${state.dashGender === 'Putra' ? 'selected' : ''}>Putra</option>
+        <option value="Putri" ${state.dashGender === 'Putri' ? 'selected' : ''}>Putri</option>
+      </select>
+
+      ${(state.dashSeason || state.dashTeam || state.dashGender) ? `
         <button class="btn btn-secondary btn-sm" onclick="clearDashboardFilters()" style="padding:6px 10px;font-size:12px" title="Reset filter">✕ Reset</button>
       ` : ''}
 

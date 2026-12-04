@@ -34,6 +34,7 @@ async function renderShotChartPage() {
         matchId: m.id,
         date: dateStr,
         competition: compName,
+        gender: gs.gender || '',
         teamName,
         oppName,
       });
@@ -65,7 +66,7 @@ async function renderShotChartPage() {
       <div id="gsc-summary-badges" style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px"></div>
     </div>
 
-    <!-- Filter 1: Kompetisi & Tim (Sekolah / Universitas / Club) -->
+    <!-- Filter 1: Kompetisi, Tim & Putra/Putri -->
     <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center">
       <select class="form-select" id="gsc-comp" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:210px;font-size:13px">
         <option value="">Semua Kompetisi</option>
@@ -74,6 +75,11 @@ async function renderShotChartPage() {
       <select class="form-select" id="gsc-team" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:210px;font-size:13px">
         <option value="">Semua Tim / Sekolah / Univ / Club</option>
         ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
+      </select>
+      <select class="form-select" id="gsc-gender" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:130px;font-size:13px">
+        <option value="">Putra & Putri</option>
+        <option value="Putra">Putra</option>
+        <option value="Putri">Putri</option>
       </select>
     </div>
 
@@ -132,13 +138,15 @@ async function renderShotChartPage() {
 
 function onGlobalShotChartScopeChange() {
   const allShots = window._globalShotChartData || [];
-  const compF = document.getElementById('gsc-comp')?.value || '';
-  const teamF = document.getElementById('gsc-team')?.value || '';
+  const compF   = document.getElementById('gsc-comp')?.value || '';
+  const teamF   = document.getElementById('gsc-team')?.value || '';
+  const genderF = document.getElementById('gsc-gender')?.value || '';
   const playerSel = document.getElementById('gsc-player');
 
   let scoped = allShots;
-  if (compF) scoped = scoped.filter(s => s.competition === compF);
-  if (teamF) scoped = scoped.filter(s => s.teamName === teamF);
+  if (compF)   scoped = scoped.filter(s => s.competition === compF);
+  if (teamF)   scoped = scoped.filter(s => s.teamName === teamF);
+  if (genderF) scoped = scoped.filter(s => s.gender === genderF);
 
   if (playerSel) {
     const prev = playerSel.value;
@@ -154,6 +162,7 @@ function resetGlobalShotChartFilters() {
   const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
   setVal('gsc-comp', '');
   setVal('gsc-team', '');
+  setVal('gsc-gender', '');
   setVal('gsc-player', '');
   setVal('gsc-period', '');
   setVal('gsc-result', '');
@@ -168,6 +177,7 @@ function filterGlobalShotChart() {
 
   const compF   = document.getElementById('gsc-comp')?.value || '';
   const teamF   = document.getElementById('gsc-team')?.value || '';
+  const genderF = document.getElementById('gsc-gender')?.value || '';
   const playerF = document.getElementById('gsc-player')?.value || '';
   const perF    = document.getElementById('gsc-period')?.value || '';
   const resF    = document.getElementById('gsc-result')?.value || '';
@@ -175,6 +185,7 @@ function filterGlobalShotChart() {
   const filtered = allShots.filter(s => {
     if (compF && s.competition !== compF) return false;
     if (teamF && s.teamName !== teamF) return false;
+    if (genderF && s.gender !== genderF) return false;
     if (playerF && s.playerName !== playerF) return false;
     if (perF === 'ot' && s.period <= 4) return false;
     if (perF && perF !== 'ot' && String(s.period) !== perF) return false;
