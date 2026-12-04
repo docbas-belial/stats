@@ -621,9 +621,9 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
         <div style="font-size:12px;color:var(--text-muted)">${sched.matches.length} pertandingan ditemukan · ${sched.teams.length} tim</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <label style="font-size:12px;color:var(--text-muted);font-weight:600">Tim Saya (Home):</label>
-        <select class="form-select" style="width:auto;min-width:180px;font-size:12px" onchange="setCompMyTeam(this.value)">
-          <option value="">Sesuai Jadwal (Tanpa Swap)</option>
+        <label style="font-size:12px;color:var(--text-muted);font-weight:600">Fokus Tim (Opsional):</label>
+        <select class="form-select" style="width:auto;min-width:190px;font-size:12px" onchange="setCompMyTeam(this.value)">
+          <option value="">Sesuai Jadwal (Multi-Team)</option>
           ${sched.teams.map(t => `<option value="${t.id}" ${myTeamId === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
         </select>
       </div>

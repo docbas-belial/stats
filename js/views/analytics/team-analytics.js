@@ -1,23 +1,95 @@
 // ============================================================
-// ANALYTICS
+// ANALYTICS (Multi-Team)
 // ============================================================
+async function changeTeamAnalyticsFilter(type, value) {
+  if (type === 'comp') state.taCompetition = decodeURIComponent(value);
+  if (type === 'team') state.taTeam = value;
+  await renderAnalytics();
+}
+
 async function renderAnalytics() {
   const content = document.getElementById('content');
-  const [matches, events] = await Promise.all([txGetAll('matches'), txGetAll('game_events')]);
-  const completed = matches.filter(m=>m.status==='completed'||m.status==='archived');
-  const validEvents = events.filter(e=>!e.voided);
-  const teamName = await getSetting('team_name','My Team');
-  
+  const [matches, events, defaultTeamName] = await Promise.all([
+    txGetAll('matches'),
+    txGetAll('game_events'),
+    getSetting('team_name', 'My Team'),
+  ]);
+  const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived');
+  const validEvents = events.filter(e => !e.voided);
+
   if (!completed.length) {
     content.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📈</div><div class="empty-state-title">No completed matches</div></div>`;
     return;
   }
-  
-  const ts = calcTeamBoxScore(validEvents,'home');
-  const os = calcTeamBoxScore(validEvents,'away');
-  const adv = calcAdvanced(ts, os, completed.length * 40);
-  
+
+  // Daftar kompetisi & tim
+  const compSet = new Set();
+  const teamSet = new Set();
+  for (const m of completed) {
+    if (m.competition) compSet.add(m.competition);
+    if (m.home_team) teamSet.add(m.home_team);
+    if (m.opponent) teamSet.add(m.opponent);
+  }
+  const comps = [...compSet].sort();
+  const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
+
+  let filtered = completed;
+  if (state.taCompetition) {
+    filtered = filtered.filter(m => m.competition === state.taCompetition);
+  }
+  if (state.taTeam) {
+    filtered = filtered.filter(m => m.home_team === state.taTeam || m.opponent === state.taTeam);
+  }
+
+  const sideByMatch = {};
+  const views = filtered.map(m => {
+    const isAwayTarget = Boolean(state.taTeam && m.opponent === state.taTeam && m.home_team !== state.taTeam);
+    const view = {
+      m,
+      myScore: isAwayTarget ? m.away_score : m.home_score,
+      oppScore: isAwayTarget ? m.home_score : m.away_score,
+      oppLabel: isAwayTarget ? (m.home_team || 'Home') : m.opponent,
+      mySide: isAwayTarget ? 'away' : 'home',
+      oppSide: isAwayTarget ? 'home' : 'away',
+    };
+    sideByMatch[m.id] = view;
+    return view;
+  });
+
+  const relevantEvents = validEvents.filter(e => sideByMatch[e.match_id]);
+  const teamEvents = relevantEvents
+    .filter(e => e.team === sideByMatch[e.match_id].mySide)
+    .map(e => ({ ...e, team: 'home' }));
+  const oppEvents = relevantEvents
+    .filter(e => e.team === sideByMatch[e.match_id].oppSide)
+    .map(e => ({ ...e, team: 'away' }));
+
+  const ts = calcTeamBoxScore(teamEvents, 'home');
+  const os = calcTeamBoxScore(oppEvents, 'away');
+  const adv = calcAdvanced(ts, os, Math.max(1, filtered.length) * 40);
+  const displayTeam = state.taTeam || defaultTeamName;
+
   content.innerHTML = `
+  <div class="card" style="margin-bottom:16px;padding:12px 16px">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <div>
+        <div style="font-size:16px;font-weight:700">${displayTeam} — Team Analytics</div>
+        <div style="font-size:12px;color:var(--text-muted)">${filtered.length} pertandingan selesai</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select class="form-select" onchange="changeTeamAnalyticsFilter('comp', this.value)" style="width:auto;min-width:170px;font-size:13px">
+          <option value="">Semua Kompetisi</option>
+          ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${state.taCompetition === c ? 'selected' : ''}>${c}</option>`).join('')}
+        </select>
+        <select class="form-select" onchange="changeTeamAnalyticsFilter('team', this.value)" style="width:auto;min-width:170px;font-size:13px">
+          <option value="">Semua Tim</option>
+          ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${state.taTeam === t ? 'selected' : ''}>${t}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+  </div>
+
+  ${!filtered.length ? `<div class="empty-state"><div class="empty-state-title">Tidak ada pertandingan untuk filter ini</div></div>` : `
   <div class="grid-4" style="margin-bottom:16px">
     <div class="stat-tile stat-tile-accent">
       <div class="stat-tile-label">Off Rating</div>
@@ -59,7 +131,7 @@ async function renderAnalytics() {
     <div class="card">
       <div class="card-header"><span class="card-title">Four Factors</span></div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Factor</th><th>Home</th><th>Away</th></tr></thead>
+        <thead><tr><th>Factor</th><th>${state.taTeam || 'Team'}</th><th>Opp</th></tr></thead>
         <tbody>
           <tr><td>Shooting (eFG%)</td>
             <td class="td-num">${ts.fga>0?((ts.fgm+0.5*ts.pm3)/ts.fga*100).toFixed(1)+'%':'N/A'}</td>
@@ -86,19 +158,20 @@ async function renderAnalytics() {
   <div class="card" style="margin-top:16px">
     <div class="card-header"><span class="card-title">Game-by-Game Results</span></div>
     <div class="tbl-wrap">
-      <table><thead><tr><th>Date</th><th>Opponent</th><th>Us</th><th>Opp</th><th>Diff</th><th>Result</th></tr></thead>
-      <tbody>${completed.slice(-10).reverse().map(m=>{
-        const diff = (m.home_score??0)-(m.away_score??0);
+      <table><thead><tr><th>Date</th><th>Matchup</th><th>${state.taTeam || 'Team'}</th><th>Opp</th><th>Diff</th><th>Result</th></tr></thead>
+      <tbody>${views.slice().sort((a,b)=>new Date(b.m.date||0)-new Date(a.m.date||0)).slice(0,15).map(v=>{
+        const m = v.m;
+        const diff = (v.myScore??0)-(v.oppScore??0);
         const win = diff>0;
-        return `<tr>
+        return `<tr style="cursor:pointer" onclick="openBoxScore('${m.id}')">
           <td>${m.date?.split('T')[0]||'—'}</td>
-          <td>${m.opponent}</td>
-          <td class="td-num" style="font-weight:700">${m.home_score??'—'}</td>
-          <td class="td-num">${m.away_score??'—'}</td>
+          <td>vs ${v.oppLabel}</td>
+          <td class="td-num" style="font-weight:700">${v.myScore??'—'}</td>
+          <td class="td-num">${v.oppScore??'—'}</td>
           <td class="td-num" style="color:${diff>0?'var(--accent-success)':'var(--accent-danger)'}">${diff>0?'+':''}${diff}</td>
           <td><span class="badge ${win?'badge-green':'badge-red'}">${win?'W':'L'}</span></td>
         </tr>`;
       }).join('')}</tbody></table>
     </div>
-  </div>`;
+  </div>`}`;
 }

@@ -20,7 +20,10 @@ const state = {
   bsTab: 'boxscore',       // Box Score detail tab: 'boxscore' | 'shotchart' | 'playbyplay'
   bsCompetition: null,     // Box Score: filter kompetisi
   dashSeason: '',          // Dashboard: filter season (id atau '')
-  dashTeam: '',            // Dashboard: filter opponent team (nama lawan atau '')
+  dashTeam: '',            // Dashboard: filter team (nama tim atau '')
+  taCompetition: '',       // Team Analytics: filter kompetisi
+  taTeam: '',              // Team Analytics: filter team
+  paTeam: '',              // Player Analytics: filter team
   lastBackup: null,
   dbReady: false,
   dbError: null,

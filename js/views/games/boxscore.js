@@ -37,6 +37,7 @@ async function renderBoxScore() {
   const ts = calcTeamBoxScore(validEvents,'home');
   const os = calcTeamBoxScore(validEvents,'away');
   const teamName = await getSetting('team_name','My Team');
+  const homeDisplay = match.home_team || teamName;
   
   // Load player_match_stats for MIN
   const pmStats = await txGetAll('player_match_stats', 'match_id', match.id);
@@ -107,7 +108,7 @@ async function renderBoxScore() {
 
   content.innerHTML = `
   <div style="margin-bottom:14px">
-    <div style="font-size:20px;font-weight:800;margin-bottom:4px">${teamName} vs ${match.opponent}</div>
+    <div style="font-size:20px;font-weight:800;margin-bottom:4px">${homeDisplay} vs ${match.opponent}</div>
     <div style="color:var(--text-muted);font-size:13px">${match.date?.split('T')[0]||'—'} · ${match.competition||'—'} · ${match.category||''} · ${match.venue||'No venue'}</div>
     ${!scoreMatch && match.home_score !== null
       ? `<div style="color:var(--accent-warning);font-size:12px;margin-top:4px">⚠ Stored score (${match.home_score}) differs from event total (${calcHomeScore}). Events are primary source.</div>`
@@ -118,7 +119,7 @@ async function renderBoxScore() {
   <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-bottom:16px;
               background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px">
     <div style="text-align:center">
-      <div style="font-size:11px;font-weight:700;color:var(--accent-primary);text-transform:uppercase;margin-bottom:4px">${teamName}</div>
+      <div style="font-size:11px;font-weight:700;color:var(--accent-primary);text-transform:uppercase;margin-bottom:4px">${homeDisplay}</div>
       <div style="font-size:50px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1">${calcHomeScore}</div>
     </div>
     <div style="text-align:center;color:var(--text-muted);font-size:18px;font-weight:600">FINAL</div>
@@ -137,15 +138,15 @@ async function renderBoxScore() {
 
   <div id="bs-tab-body">
   ${state.bsTab === 'shotchart'
-    ? _renderMatchShotChart(gsData, match.home_team || teamName, match.opponent)
+    ? _renderMatchShotChart(gsData, homeDisplay, match.opponent)
     : state.bsTab === 'playbyplay'
-      ? _renderMatchPlayByPlay(gsData, match.home_team || teamName, match.opponent)
+      ? _renderMatchPlayByPlay(gsData, homeDisplay, match.opponent)
       : `
 
   <!-- Home player box score (FIBA layout) -->
   <div class="card" style="margin-bottom:14px">
     <div class="card-header">
-      <span class="card-title">${teamName} — Player Stats</span>
+      <span class="card-title">${homeDisplay} — Player Stats</span>
       <span style="font-size:11px;color:var(--text-muted)">${playerStats.length} pemain · urut nomor punggung</span>
     </div>
     <div class="tbl-wrap">
@@ -492,7 +493,7 @@ async function renderBoxScoreList(allMatches) {
         <span>${m.status === 'live' ? '<span class="badge badge-red">LIVE</span>' : esc(m.competition || '')}</span>
       </div>
       <div style="display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;margin-top:8px">
-        <div style="text-align:right;font-weight:700;font-size:14px;color:var(--accent-primary)">${esc(teamName)}</div>
+        <div style="text-align:right;font-weight:700;font-size:14px;color:var(--accent-primary)">${esc(m.home_team || teamName)}</div>
         <div style="font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap">${sc(hs,'home')} <span style="color:var(--text-muted);font-weight:500">–</span> ${sc(as,'away')}</div>
         <div style="text-align:left;font-weight:700;font-size:14px;color:var(--accent-danger)">${esc(m.opponent)}</div>
       </div>
