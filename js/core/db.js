@@ -44,8 +44,8 @@ const state = {
 // ============================================================
 
 // ⬇ KREDENSIAL SUPABASE
-const SUPABASE_URL = 'https://qnqzsghvzoxhfxenmtzg.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_ZtFmxhWJ0yiOXeUgARr8rw_8cDnkQQn';
+const SUPABASE_URL = 'https://dlgnymimhnlopanlqwph.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_ovaOlZ7YJ7bTD9GTRRR0Zw_JfJgDSas';
 
 const STORE_NAMES = [
   'players','seasons','competitions','matches','match_rosters',
@@ -167,7 +167,21 @@ async function _sendOp(o, rows) {
   const t = _sb.from(o.store);
   const k = keyOf(o.store);
   let res;
-  if (o.op === 'upsert')      res = await t.upsert(rows);
+  if (o.op === 'upsert') {
+    let payload = rows;
+    if (o.store === 'game_events') {
+      payload = rows.map(r => {
+        const clean = { ...r };
+        if (clean.period == null && clean.quarter != null) clean.period = clean.quarter;
+        if (!clean.source) clean.source = 'sync';
+        delete clean.quarter;
+        delete clean.game_clock;
+        delete clean.points;
+        return clean;
+      });
+    }
+    res = await t.upsert(payload);
+  }
   else if (o.op === 'delete') res = await t.delete().eq(k, o.id);
   else if (o.op === 'clear')  res = await t.delete().not(k, 'is', null);
   if (res && res.error) throw new Error(`${o.store}: ${res.error.message}`);

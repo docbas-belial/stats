@@ -340,18 +340,17 @@ function _sumPlayersToOppStats(players) {
 
 function _buildEventsFromBoxScore(matchId, teamSide, statsList, playerIdMap, createdAt) {
   const events = [];
-  const pushN = (n, type, pts, pid) => {
+  const pushN = (n, type, pid) => {
     for (let i = 0; i < n; i++) {
       events.push({
         id: uuid(),
         match_id: matchId,
+        period: 1,
         player_id: pid,
         team: teamSide,
         type,
-        quarter: 1,
-        game_clock: '00:00',
-        points: pts,
         voided: false,
+        source: 'genius_sports',
         created_at: createdAt,
       });
     }
@@ -359,19 +358,19 @@ function _buildEventsFromBoxScore(matchId, teamSide, statsList, playerIdMap, cre
 
   for (const s of statsList) {
     const pid = playerIdMap ? (playerIdMap[s.name.toLowerCase()] || null) : null;
-    pushN(s.pm2 || 0, '2PM', 2, pid);
-    pushN(Math.max(0, (s.pa2 || 0) - (s.pm2 || 0)), '2PA', 0, pid);
-    pushN(s.pm3 || 0, '3PM', 3, pid);
-    pushN(Math.max(0, (s.pa3 || 0) - (s.pm3 || 0)), '3PA', 0, pid);
-    pushN(s.ftm || 0, 'FTM', 1, pid);
-    pushN(Math.max(0, (s.fta || 0) - (s.ftm || 0)), 'FTA', 0, pid);
-    pushN(s.orb || 0, 'ORB', 0, pid);
-    pushN(s.drb || 0, 'DRB', 0, pid);
-    pushN(s.ast || 0, 'AST', 0, pid);
-    pushN(s.stl || 0, 'STL', 0, pid);
-    pushN(s.blk || 0, 'BLK', 0, pid);
-    pushN(s.tov || 0, 'TOV', 0, pid);
-    pushN(s.pf  || 0, 'PF',  0, pid);
+    pushN(s.pm2 || 0, '2PM', pid);
+    pushN(Math.max(0, (s.pa2 || 0) - (s.pm2 || 0)), '2PA', pid);
+    pushN(s.pm3 || 0, '3PM', pid);
+    pushN(Math.max(0, (s.pa3 || 0) - (s.pm3 || 0)), '3PA', pid);
+    pushN(s.ftm || 0, 'FTM', pid);
+    pushN(Math.max(0, (s.fta || 0) - (s.ftm || 0)), 'FTA', pid);
+    pushN(s.orb || 0, 'ORB', pid);
+    pushN(s.drb || 0, 'DRB', pid);
+    pushN(s.ast || 0, 'AST', pid);
+    pushN(s.stl || 0, 'STL', pid);
+    pushN(s.blk || 0, 'BLK', pid);
+    pushN(s.tov || 0, 'TOV', pid);
+    pushN(s.pf  || 0, 'PF',  pid);
   }
   return events;
 }
