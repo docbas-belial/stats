@@ -41,7 +41,7 @@ async function _buildPlayerDirectoryData() {
     if (!careerByPid[pid]) {
       careerByPid[pid] = {
         gp: 0, minsSum: 0, minsGp: 0,
-        pts: 0, fgm: 0, fga: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0, fta: 0, ftm: 0,
+        pts: 0, fgm: 0, fga: 0, pm3: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0, fta: 0, ftm: 0,
         teams: new Set(),
         competitions: new Set(),
       };
@@ -73,7 +73,7 @@ async function _buildPlayerDirectoryData() {
           const fga = row.fga != null ? row.fga : ((row.pa2 || 0) + (row.pa3 || 0));
           const trb = row.trb != null ? row.trb : ((row.orb || 0) + (row.drb || 0));
           c.pts += row.pts || 0;
-          c.fgm += fgm; c.fga += fga;
+          c.fgm += fgm; c.fga += fga; c.pm3 += row.pm3 || 0;
           c.ftm += row.ftm || 0; c.fta += row.fta || 0;
           c.trb += trb;
           c.ast += row.ast || 0; c.stl += row.stl || 0; c.blk += row.blk || 0; c.tov += row.tov || 0;
@@ -97,7 +97,7 @@ async function _buildPlayerDirectoryData() {
           c.minsSum += Number(pms.minutes);
           c.minsGp += 1;
         }
-        c.pts += s.pts; c.fgm += s.fgm; c.fga += s.fga;
+        c.pts += s.pts; c.fgm += s.fgm; c.fga += s.fga; c.pm3 += s.pm3 || 0;
         c.ftm += s.ftm; c.fta += s.fta; c.trb += s.trb;
         c.ast += s.ast; c.stl += s.stl; c.blk += s.blk; c.tov += s.tov;
         const side = pEvs[0]?.team || 'home';
@@ -175,17 +175,17 @@ function renderPlayersGrid(active, inactive, careerByPid = {}) {
   </div>`;
 
   const headCols = `<tr>
-    <th>#</th><th>Player</th><th>Pos</th>
+    <th>Player</th>
     <th style="text-align:right">MIN</th>
     <th style="text-align:right">PPG</th>
     <th style="text-align:right">FG</th>
     <th style="text-align:right">FG%</th>
     <th style="text-align:right">RPG</th>
     <th style="text-align:right">EFF</th>
-    <th>Status</th><th>Actions</th>
+    <th style="text-align:right">eFG%</th>
   </tr>`;
 
-  const makeTable = (list, colspan = 11) => list.length
+  const makeTable = (list, colspan = 8) => list.length
     ? list.map(p => playerRow(p, careerByPid[p.id])).join('')
     : `<tr><td colspan="${colspan}" style="text-align:center;color:var(--text-muted);padding:20px">No players</td></tr>`;
 
@@ -210,6 +210,7 @@ function playerRow(p, c) {
   const ppg = gp > 0 ? (c.pts / gp).toFixed(1) : '—';
   const fgAvg = gp > 0 ? `${(c.fgm / gp).toFixed(1)}/${(c.fga / gp).toFixed(1)}` : '—';
   const fgPct = c && c.fga > 0 ? ((c.fgm / c.fga) * 100).toFixed(1) + '%' : '—';
+  const efgPct = c && c.fga > 0 ? (((c.fgm + 0.5 * (c.pm3 || 0)) / c.fga) * 100).toFixed(1) + '%' : '—';
   const rpg = gp > 0 ? (c.trb / gp).toFixed(1) : '—';
   const effTotal = c ? (c.pts + c.trb + c.ast + c.stl + c.blk - c.tov - (c.fga - c.fgm) - (c.fta - c.ftm)) : 0;
   const effAvg = gp > 0 ? (effTotal / gp).toFixed(1) : '—';
@@ -217,7 +218,6 @@ function playerRow(p, c) {
   const teamSub = c && c.teams.size ? [...c.teams].join(', ') : (p.notes || '');
 
   return `<tr>
-    <td><span style="font-weight:700;font-size:15px;color:var(--accent-secondary)">${p.number ?? '—'}</span></td>
     <td><div style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="showPlayerStats('${p.id}')" title="Klik untuk melihat statistik pemain">
       <div class="player-avatar">${initials}</div>
       <div>
@@ -225,27 +225,13 @@ function playerRow(p, c) {
         <div class="td-muted" style="font-size:11px">${teamSub}</div>
       </div>
     </div></td>
-    <td>${p.position || '—'}</td>
     <td class="td-num" style="color:var(--text-secondary)">${minAvg}</td>
     <td class="td-num" style="font-weight:700;color:var(--accent-primary)">${ppg}</td>
     <td class="td-num">${fgAvg}</td>
     <td class="td-num">${fgPct}</td>
     <td class="td-num">${rpg}</td>
     <td class="td-num" style="font-weight:700;color:${effColor}">${effAvg}</td>
-    <td>
-      <span class="badge ${p.status === 'active' ? 'badge-green' : 'badge-gray'}"
-        style="cursor:pointer;user-select:none" title="Klik untuk ubah status"
-        onclick="showStatusPopup(event,'${p.id}','${p.status}')">
-        ${p.status} ▾
-      </span>
-    </td>
-    <td>
-      <div style="display:flex;gap:4px">
-        <button class="btn btn-secondary btn-sm" onclick="showPlayerModal('${p.id}')">Edit</button>
-        <button class="btn btn-secondary btn-sm" onclick="showPlayerStats('${p.id}')">Stats</button>
-        <button class="btn btn-danger btn-sm" onclick="deletePlayer('${p.id}')">Delete</button>
-      </div>
-    </td>
+    <td class="td-num" style="font-weight:600;color:var(--accent-secondary)">${efgPct}</td>
   </tr>`;
 }
 
@@ -581,7 +567,13 @@ async function showPlayerStats(id) {
         </div>
       </div>
       <div id="stats-modal-body">${initContent}</div>
-      <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal()">Tutup</button></div>
+      <div class="modal-footer" style="justify-content:space-between">
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-secondary btn-sm" onclick="closeModal();showPlayerModal('${player.id}')">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="closeModal();deletePlayer('${player.id}')">Delete</button>
+        </div>
+        <button class="btn btn-secondary" onclick="closeModal()">Tutup</button>
+      </div>
     </div>
   </div>`;
 

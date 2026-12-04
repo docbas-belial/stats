@@ -430,6 +430,7 @@ async function _syncSingleMatch(comp, mMeta) {
           number: bp.number,
           position: null,
           gender: comp.gender || null,
+          level: comp.level || null,
           status: 'active',
           created_at: timestamp,
           updated_at: timestamp,
@@ -440,6 +441,7 @@ async function _syncSingleMatch(comp, mMeta) {
         let changed = false;
         if (pRec.number == null && bp.number != null) { pRec.number = bp.number; changed = true; }
         if (!pRec.gender && comp.gender) { pRec.gender = comp.gender; changed = true; }
+        if (!pRec.level && comp.level) { pRec.level = comp.level; changed = true; }
         if (changed) {
           pRec.updated_at = timestamp;
           await txPut('players', pRec);
@@ -517,6 +519,8 @@ async function _syncSingleMatch(comp, mMeta) {
     gsMatchId: mMeta.gsMatchId,
     compId: comp.compId,
     gender: comp.gender || '',
+    level: comp.level || '',
+    year: comp.year || '',
     sourceUrl: mMeta.matchBaseUrl,
     homeTeamName,
     awayTeamName,
@@ -620,16 +624,29 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
     list = list.filter(m => m.homeTeamId === _syncRuntime.teamFilter || m.awayTeamId === _syncRuntime.teamFilter);
   }
 
+  const defaultYear = activeComp?.year || (sched.matches?.[0]?.dateIso ? new Date(sched.matches[0].dateIso).getFullYear() : new Date().getFullYear());
+  const yearsList = [2027, 2026, 2025, 2024, 2023, 2022];
   return `
   <div class="card">
     <div class="card-header" style="flex-wrap:wrap;gap:10px">
       <div style="flex:1;min-width:260px">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
           <label for="gs-comp-name-edit" style="font-size:12px;color:var(--text-muted);font-weight:600">Nama Kompetisi:</label>
           <input class="form-input" id="gs-comp-name-edit" value="${(activeComp?.name || sched.compName).replace(/"/g, '&quot;')}"
             placeholder="Contoh: DBL Yogyakarta 2026"
-            style="max-width:280px;padding:5px 10px;font-size:13px;font-weight:700">
-          <select class="form-select" id="gs-comp-gender" onchange="setCompGender(this.value)" style="width:auto;min-width:130px;padding:5px 10px;font-size:12px">
+            style="max-width:240px;padding:5px 10px;font-size:13px;font-weight:700">
+          <select class="form-select" id="gs-comp-year" onchange="setCompMeta('year', this.value)" style="width:auto;min-width:95px;padding:5px 10px;font-size:12px">
+            <option value="">Tahun</option>
+            ${yearsList.map(y => `<option value="${y}" ${String(defaultYear) === String(y) ? 'selected' : ''}>${y}</option>`).join('')}
+          </select>
+          <select class="form-select" id="gs-comp-level" onchange="setCompMeta('level', this.value)" style="width:auto;min-width:160px;padding:5px 10px;font-size:12px">
+            <option value="" ${!activeComp?.level ? 'selected' : ''}>Semua Level</option>
+            <option value="Senior High School" ${activeComp?.level === 'Senior High School' ? 'selected' : ''}>Senior High School</option>
+            <option value="Junior High School" ${activeComp?.level === 'Junior High School' ? 'selected' : ''}>Junior High School</option>
+            <option value="Universitas" ${activeComp?.level === 'Universitas' ? 'selected' : ''}>Universitas</option>
+            <option value="Club" ${activeComp?.level === 'Club' ? 'selected' : ''}>Club</option>
+          </select>
+          <select class="form-select" id="gs-comp-gender" onchange="setCompGender(this.value)" style="width:auto;min-width:125px;padding:5px 10px;font-size:12px">
             <option value="" ${!activeComp?.gender ? 'selected' : ''}>Putra & Putri</option>
             <option value="Putra" ${activeComp?.gender === 'Putra' ? 'selected' : ''}>Putra</option>
             <option value="Putri" ${activeComp?.gender === 'Putri' ? 'selected' : ''}>Putri</option>
@@ -751,10 +768,14 @@ async function loadGeniusCompetition() {
 }
 
 async function setCompGender(gender) {
+  await setCompMeta('gender', gender);
+}
+
+async function setCompMeta(field, value) {
   const comps = (await getSetting('gs_competitions', [])) || [];
   const comp = comps.find(c => c.id === _syncRuntime.activeCompId);
   if (comp) {
-    comp.gender = gender;
+    comp[field] = value;
     await setSetting('gs_competitions', comps);
   }
 }
@@ -762,6 +783,8 @@ async function setCompGender(gender) {
 async function saveGeniusCompName(silent = false) {
   const newName = document.getElementById('gs-comp-name-edit')?.value?.trim();
   const genderVal = document.getElementById('gs-comp-gender')?.value || '';
+  const levelVal  = document.getElementById('gs-comp-level')?.value || '';
+  const yearVal   = document.getElementById('gs-comp-year')?.value || '';
   if (!newName) {
     if (!silent) toast('Nama kompetisi tidak boleh kosong', 'error');
     return null;
@@ -771,6 +794,8 @@ async function saveGeniusCompName(silent = false) {
   if (comp) {
     comp.name = newName;
     comp.gender = genderVal;
+    comp.level = levelVal;
+    comp.year = yearVal;
     await setSetting('gs_competitions', comps);
   }
   if (_syncRuntime.fetchedSchedule) {
@@ -780,23 +805,29 @@ async function saveGeniusCompName(silent = false) {
   if (comp?.compId) {
     const matchIndex = (await getSetting('gs_match_index', {})) || {};
     const localIds = Object.values(matchIndex);
-    const allPlayers = genderVal ? await txGetAll('players') : [];
+    const allPlayers = (genderVal || levelVal) ? await txGetAll('players') : [];
     const playerByName = Object.fromEntries(allPlayers.map(p => [String(p.name || '').trim().toLowerCase(), p]));
     let updatedCount = 0;
     for (const mid of localIds) {
       const gs = await getSetting(`gs_match_${mid}`, null);
       if (gs && String(gs.compId) === String(comp.compId)) {
-        if (gs.gender !== genderVal) {
+        if (gs.gender !== genderVal || gs.level !== levelVal || gs.year !== yearVal) {
           gs.gender = genderVal;
+          gs.level = levelVal;
+          gs.year = yearVal;
           await setSetting(`gs_match_${mid}`, gs);
         }
-        if (genderVal) {
+        if (genderVal || levelVal) {
           for (const bp of [...(gs.homeBox || []), ...(gs.awayBox || [])]) {
             const pRec = playerByName[String(bp.name || '').trim().toLowerCase()];
-            if (pRec && !pRec.gender) {
-              pRec.gender = genderVal;
-              pRec.updated_at = now();
-              await txPut('players', pRec);
+            if (pRec) {
+              let pChanged = false;
+              if (genderVal && !pRec.gender) { pRec.gender = genderVal; pChanged = true; }
+              if (levelVal && !pRec.level) { pRec.level = levelVal; pChanged = true; }
+              if (pChanged) {
+                pRec.updated_at = now();
+                await txPut('players', pRec);
+              }
             }
           }
         }
@@ -875,16 +906,22 @@ async function executeGeniusSync() {
   const editedName = await saveGeniusCompName(true);
 
   const genderVal = document.getElementById('gs-comp-gender')?.value || '';
+  const levelVal  = document.getElementById('gs-comp-level')?.value || '';
+  const yearVal   = document.getElementById('gs-comp-year')?.value || '';
   const comps = (await getSetting('gs_competitions', [])) || [];
   const comp = comps.find(c => c.id === _syncRuntime.activeCompId) || {
     compId: sched.compId,
     name: editedName || sched.compName,
     gender: genderVal,
+    level: levelVal,
+    year: yearVal,
     seasonId: '',
     myTeamId: '',
   };
   if (editedName) comp.name = editedName;
   comp.gender = genderVal;
+  comp.level = levelVal;
+  comp.year = yearVal;
 
   const targets = sched.matches.filter(m => _syncRuntime.selectedMatchIds.has(m.gsMatchId));
   _syncRuntime.syncing = true;
