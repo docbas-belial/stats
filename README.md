@@ -25,7 +25,7 @@ stats/
     │   └── merge.js            # Team & player deduplication + persistent aliases
     └── views/
         ├── overview/           # dashboard.js
-        ├── roster/             # players.js, seasons.js
+        ├── roster/             # players.js, teams.js, seasons.js
         ├── games/              # matches.js, live.js, manual-stats.js, boxscore.js
         ├── analytics/          # shot-chart.js, team-analytics.js, player-analytics.js
         ├── reports/            # history.js, export.js

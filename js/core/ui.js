@@ -71,7 +71,7 @@ async function updateStatusBar() {
 const PAGES = [
   { id: 'dashboard', label: 'Dashboard', icon: '⬛', section: 'Overview' },
   { id: 'players', label: 'Players', icon: '👤', section: 'Roster' },
-  { id: 'seasons', label: 'Seasons', icon: '📅', section: 'Roster' },
+  { id: 'teams', label: 'Teams', icon: '🛡️', section: 'Roster' },
   { id: 'matches', label: 'Matches', icon: '🗒️', section: 'Games' },
   { id: 'live', label: 'Live Tracker', icon: '🔴', section: 'Games' },
   { id: 'boxscore', label: 'Box Score', icon: '📊', section: 'Stats' },
@@ -119,7 +119,7 @@ async function renderPage(pageId) {
   switch (pageId) {
     case 'dashboard': await renderDashboard(); break;
     case 'players': await renderPlayers(); break;
-    case 'seasons': await renderSeasons(); break;
+    case 'teams': await renderTeams(); break;
     case 'matches': await renderMatches(); break;
     case 'live': await renderLive(); break;
     case 'boxscore': await renderBoxScore(); break;
