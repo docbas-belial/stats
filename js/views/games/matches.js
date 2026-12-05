@@ -1,36 +1,88 @@
 // ============================================================
 // MATCHES
 // ============================================================
+function _matchYear(m, gs) {
+  if (gs?.year) return String(gs.year);
+  if (m.date && /^\d{4}/.test(m.date)) return m.date.slice(0, 4);
+  return '';
+}
+
+function _matchAgeGroup(m, gs) {
+  if (gs?.ageGroup) return gs.ageGroup;
+  if (m.ageGroup) return m.ageGroup;
+  const hay = `${m.competition || ''} ${m.home_team || ''} ${m.opponent || ''}`;
+  const hit = hay.match(/\bU(1[2-8])\b/i);
+  return hit ? `U${hit[1]}` : '';
+}
+
 async function renderMatches() {
   const content = document.getElementById('content');
   document.getElementById('topbar-actions').innerHTML = `<button class="btn btn-primary" onclick="showNewMatchModal()">+ New Match</button>`;
-  const [matches, seasons] = await Promise.all([txGetAll('matches'), txGetAll('seasons')]);
+  const matches = await txGetAll('matches');
   matches.sort((a,b) => new Date(b.date||0) - new Date(a.date||0));
-  const seasonMap = Object.fromEntries(seasons.map(s => [s.id, s.name]));
 
-  // Collect unique competition/tournament values
-  const competitions = [...new Set(matches.map(m => m.competition).filter(Boolean))].sort();
+  const gsEntries = await Promise.all(matches.map(m => getSetting(`gs_match_${m.id}`, null)));
+  const metaByMatch = {};
+  const teamSet = new Set();
+  const yearSet = new Set();
+  const compSet = new Set();
+
+  matches.forEach((m, i) => {
+    const gs = gsEntries[i];
+    const yr = _matchYear(m, gs);
+    metaByMatch[m.id] = {
+      gender: gs?.gender || '',
+      level: gs?.level || m.level || '',
+      ageGroup: _matchAgeGroup(m, gs),
+      year: yr,
+    };
+    if (m.home_team) teamSet.add(m.home_team);
+    if (m.opponent)  teamSet.add(m.opponent);
+    if (yr) yearSet.add(yr);
+    if (m.competition) compSet.add(m.competition);
+  });
+
+  const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
+  const years = [...yearSet].sort((a, b) => b.localeCompare(a));
+  const competitions = [...compSet].sort((a, b) => a.localeCompare(b));
 
   content.innerHTML = `
   <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
-    <input class="input-search" id="match-search" placeholder="Search opponent / competition…" oninput="filterMatches()" style="width:220px">
-    <select class="form-select" id="match-status-filter" onchange="filterMatches()" style="width:130px">
-      <option value="all">All Statuses</option>
-      <option value="scheduled">Scheduled</option>
-      <option value="live">Live</option>
-      <option value="completed">Completed</option>
+    <input class="input-search" id="match-search" placeholder="Search team / competition…" oninput="filterMatches()" style="width:200px">
+    <select class="form-select" id="match-team-filter" onchange="filterMatches()" style="width:auto;min-width:165px">
+      <option value="">All Teams</option>
+      ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
     </select>
-    <select class="form-select" id="match-season-filter" onchange="filterMatches()" style="width:150px">
-      <option value="">All Seasons</option>
-      ${seasons.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+    <select class="form-select" id="match-level-filter" onchange="onMatchLevelChange()" style="width:auto;min-width:155px">
+      <option value="">All Levels</option>
+      ${BSM_LEVELS.map(lv => `<option value="${lv}">${lv}</option>`).join('')}
     </select>
-    <select class="form-select" id="match-comp-filter" onchange="filterMatches()" style="width:160px">
+    <select class="form-select" id="match-age-filter" onchange="filterMatches()" style="width:auto;min-width:110px;display:none">
+      <option value="">All U12–U18</option>
+      ${BSM_CLUB_AGES.map(a => `<option value="${a}">${a}</option>`).join('')}
+    </select>
+    <select class="form-select" id="match-gender-filter" onchange="filterMatches()" style="width:125px">
+      <option value="">Putra & Putri</option>
+      <option value="Putra">Putra</option>
+      <option value="Putri">Putri</option>
+    </select>
+    <select class="form-select" id="match-year-filter" onchange="filterMatches()" style="width:105px">
+      <option value="">All Years</option>
+      ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
+    </select>
+    <select class="form-select" id="match-comp-filter" onchange="filterMatches()" style="width:auto;min-width:165px">
       <option value="">All Competitions</option>
+      ${competitions.map(c => `<option value="__comp__${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
       <option value="regular">Regular Season</option>
       <option value="friendly">Friendly</option>
       <option value="playoff">Playoff</option>
       <option value="tournament">Tournament</option>
-      ${competitions.map(c => `<option value="__comp__${c}">${c}</option>`).join('')}
+    </select>
+    <select class="form-select" id="match-status-filter" onchange="filterMatches()" style="width:125px">
+      <option value="all">All Statuses</option>
+      <option value="scheduled">Scheduled</option>
+      <option value="live">Live</option>
+      <option value="completed">Completed</option>
     </select>
     <select class="form-select" id="match-result-filter" onchange="filterMatches()" style="width:110px">
       <option value="">All Results</option>
@@ -40,11 +92,21 @@ async function renderMatches() {
   </div>
   <div id="match-count-label" style="font-size:12px;color:var(--text-muted);margin-bottom:8px"></div>
   <div class="tbl-wrap" id="matches-table-wrap">
-    ${renderMatchesTable(matches, seasonMap)}
+    ${renderMatchesTable(matches, metaByMatch, '')}
   </div>`;
   window._allMatches  = matches;
-  window._seasonMap   = seasonMap;
+  window._matchMeta   = metaByMatch;
   updateMatchCountLabel(matches.length);
+}
+
+function onMatchLevelChange() {
+  const lv = document.getElementById('match-level-filter')?.value || '';
+  const ageEl = document.getElementById('match-age-filter');
+  if (ageEl) {
+    ageEl.style.display = lv === 'Club' ? '' : 'none';
+    if (lv !== 'Club') ageEl.value = '';
+  }
+  filterMatches();
 }
 
 function updateMatchCountLabel(n) {
@@ -52,25 +114,30 @@ function updateMatchCountLabel(n) {
   if (el) el.textContent = `Menampilkan ${n} pertandingan`;
 }
 
-function renderMatchesTable(matches, seasonMap) {
+function renderMatchesTable(matches, metaByMatch = {}, selectedTeam = '') {
   if (!matches.length) return `<div class="empty-state"><div class="empty-state-icon">🗒️</div><div class="empty-state-title">No matches found</div><div>Coba ubah filter atau tambah pertandingan baru.</div></div>`;
 
-  const catBadge = { regular:'badge-blue', friendly:'badge-gray', playoff:'badge-yellow', tournament:'badge-yellow' };
-
   return `<table><thead><tr>
-    <th>Date</th><th>Opponent</th><th>Competition</th><th>Category</th><th>Season</th><th>Score</th><th>Status</th><th>Actions</th>
+    <th>Date</th><th>Matchup</th><th>Competition</th><th>Level</th><th>Score</th><th>Status</th><th>Actions</th>
   </tr></thead>
   <tbody>${matches.map(m => {
-    const win  = m.home_score != null && m.away_score != null && m.home_score > m.away_score;
-    const loss = m.home_score != null && m.away_score != null && m.home_score < m.away_score;
+    const isAway = Boolean(selectedTeam && m.opponent === selectedTeam && m.home_team !== selectedTeam);
+    const myScore  = isAway ? m.away_score : m.home_score;
+    const oppScore = isAway ? m.home_score : m.away_score;
+    const win  = myScore != null && oppScore != null && myScore > oppScore;
+    const loss = myScore != null && oppScore != null && myScore < oppScore;
+    const matchup = selectedTeam
+      ? `vs ${(isAway ? m.home_team : m.opponent) || '—'}`
+      : (m.home_team ? `${m.home_team} vs ${m.opponent || '—'}` : (m.opponent || '—'));
+    const meta = metaByMatch[m.id] || {};
+    const lvLabel = [meta.level, meta.ageGroup, meta.gender].filter(Boolean).join(' · ') || '—';
     return `<tr>
       <td style="white-space:nowrap">${m.date ? m.date.split('T')[0] : '—'}</td>
-      <td style="font-weight:600">${m.opponent || '—'}</td>
+      <td style="font-weight:600">${matchup}</td>
       <td class="td-muted">${m.competition || '—'}</td>
-      <td><span class="badge ${catBadge[m.category]||'badge-gray'}" style="font-size:10px">${m.category||'—'}</span></td>
-      <td class="td-muted">${seasonMap[m.season_id] || '—'}</td>
+      <td class="td-muted" style="font-size:12px">${lvLabel}</td>
       <td>
-        <span style="font-weight:700;font-variant-numeric:tabular-nums">${m.home_score ?? '—'}–${m.away_score ?? '—'}</span>
+        <span style="font-weight:700;font-variant-numeric:tabular-nums">${myScore ?? '—'}–${oppScore ?? '—'}</span>
         ${m.status === 'completed' ? `<span class="badge ${win?'badge-green':loss?'badge-red':'badge-gray'}" style="margin-left:4px">${win?'W':loss?'L':'D'}</span>` : ''}
       </td>
       <td><span class="badge ${m.status==='live'?'badge-red':m.status==='completed'?'badge-green':m.status==='scheduled'?'badge-blue':'badge-gray'}">${m.status}</span></td>
@@ -88,19 +155,29 @@ function renderMatchesTable(matches, seasonMap) {
 }
 
 async function filterMatches() {
-  const search  = (document.getElementById('match-search')?.value || '').toLowerCase();
-  const status  = document.getElementById('match-status-filter')?.value  || 'all';
-  const seasonId= document.getElementById('match-season-filter')?.value  || '';
-  const comp    = document.getElementById('match-comp-filter')?.value    || '';
-  const result  = document.getElementById('match-result-filter')?.value  || '';
+  const search   = (document.getElementById('match-search')?.value || '').toLowerCase();
+  const team     = document.getElementById('match-team-filter')?.value   || '';
+  const level    = document.getElementById('match-level-filter')?.value  || '';
+  const ageGroup = document.getElementById('match-age-filter')?.value    || '';
+  const gender   = document.getElementById('match-gender-filter')?.value || '';
+  const year     = document.getElementById('match-year-filter')?.value   || '';
+  const status   = document.getElementById('match-status-filter')?.value || 'all';
+  const comp     = document.getElementById('match-comp-filter')?.value   || '';
+  const result   = document.getElementById('match-result-filter')?.value || '';
 
   let matches = window._allMatches || [];
+  const metaMap = window._matchMeta || {};
 
-  if (search)   matches = matches.filter(m =>
+  if (search) matches = matches.filter(m =>
+    (m.home_team || '').toLowerCase().includes(search) ||
     (m.opponent || '').toLowerCase().includes(search) ||
     (m.competition || '').toLowerCase().includes(search));
+  if (team)   matches = matches.filter(m => m.home_team === team || m.opponent === team);
+  if (level)  matches = matches.filter(m => (metaMap[m.id]?.level || '') === level);
+  if (level === 'Club' && ageGroup) matches = matches.filter(m => (metaMap[m.id]?.ageGroup || '') === ageGroup);
+  if (gender) matches = matches.filter(m => (metaMap[m.id]?.gender || '') === gender);
+  if (year)   matches = matches.filter(m => (metaMap[m.id]?.year || '') === year);
   if (status !== 'all') matches = matches.filter(m => m.status === status);
-  if (seasonId) matches = matches.filter(m => m.season_id === seasonId);
   if (comp) {
     if (comp.startsWith('__comp__')) {
       const compName = comp.slice(8);
@@ -109,10 +186,17 @@ async function filterMatches() {
       matches = matches.filter(m => m.category === comp);
     }
   }
-  if (result === 'W') matches = matches.filter(m => m.home_score != null && m.home_score > m.away_score);
-  if (result === 'L') matches = matches.filter(m => m.home_score != null && m.home_score < m.away_score);
+  if (result === 'W' || result === 'L') {
+    matches = matches.filter(m => {
+      const isAway = Boolean(team && m.opponent === team && m.home_team !== team);
+      const myScore  = isAway ? m.away_score : m.home_score;
+      const oppScore = isAway ? m.home_score : m.away_score;
+      if (myScore == null || oppScore == null) return false;
+      return result === 'W' ? myScore > oppScore : myScore < oppScore;
+    });
+  }
 
-  document.getElementById('matches-table-wrap').innerHTML = renderMatchesTable(matches, window._seasonMap || {});
+  document.getElementById('matches-table-wrap').innerHTML = renderMatchesTable(matches, metaMap, team);
   updateMatchCountLabel(matches.length);
 }
 

@@ -9,6 +9,7 @@ async function changeDashboardFilter(type, value) {
     if (value !== 'Club') state.dashAgeGroup = '';
   }
   if (type === 'ageGroup') state.dashAgeGroup = value;
+  if (type === 'year') state.dashYear = value;
   if (type === 'team') state.dashTeam = value;
   if (type === 'gender') state.dashGender = value;
   await renderDashboard();
@@ -18,6 +19,7 @@ async function clearDashboardFilters() {
   state.dashCompetition = '';
   state.dashLevel = '';
   state.dashAgeGroup = '';
+  state.dashYear = '';
   state.dashTeam = '';
   state.dashGender = '';
   await renderDashboard();
@@ -44,18 +46,25 @@ async function renderDashboard() {
   const genderByMatch = Object.fromEntries(allCompleted.map((m, i) => [m.id, gsEntries[i]?.gender || '']));
   const levelByMatch = Object.fromEntries(allCompleted.map((m, i) => [m.id, gsEntries[i]?.level || m.level || '']));
   const ageGroupByMatch = Object.fromEntries(allCompleted.map((m, i) => [m.id, _inferMatchAgeGroup(m, gsEntries[i])]));
+  const yearByMatch = Object.fromEntries(allCompleted.map((m, i) => [m.id, gsEntries[i]?.year ? String(gsEntries[i].year) : (m.date && /^\d{4}/.test(m.date) ? m.date.slice(0, 4) : '')]));
 
-  // Unique competitions from completed matches
+  // Unique competitions & years from completed matches
   const compSet = new Set();
+  const yearSet = new Set();
   for (const m of allCompleted) {
     if (m.competition) compSet.add(m.competition);
+    if (yearByMatch[m.id]) yearSet.add(yearByMatch[m.id]);
   }
   const allCompetitions = [...compSet].sort((a, b) => a.localeCompare(b));
+  const allYears = [...yearSet].sort((a, b) => b.localeCompare(a));
   if (state.dashCompetition && !compSet.has(state.dashCompetition)) {
     state.dashCompetition = '';
   }
+  if (state.dashYear && !yearSet.has(state.dashYear)) {
+    state.dashYear = '';
+  }
 
-  // Scope matches by Competition, Level, Club Age Group, and Gender before picking Team
+  // Scope matches by Competition, Level, Club Age Group, Year, and Gender before picking Team
   let scoped = allCompleted;
   if (state.dashCompetition) {
     scoped = scoped.filter(m => m.competition === state.dashCompetition);
@@ -65,6 +74,9 @@ async function renderDashboard() {
   }
   if (state.dashLevel === 'Club' && state.dashAgeGroup) {
     scoped = scoped.filter(m => ageGroupByMatch[m.id] === state.dashAgeGroup);
+  }
+  if (state.dashYear) {
+    scoped = scoped.filter(m => yearByMatch[m.id] === state.dashYear);
   }
   if (state.dashGender) {
     scoped = scoped.filter(m => genderByMatch[m.id] === state.dashGender);
@@ -163,7 +175,7 @@ async function renderDashboard() {
 
   const lastBackup = await getSetting('last_backup');
   const displayTitle = selectedTeam || defaultTeamName;
-  const hasSecondaryFilters = Boolean(state.dashCompetition || state.dashLevel || state.dashAgeGroup || state.dashTeam || state.dashGender);
+  const hasSecondaryFilters = Boolean(state.dashCompetition || state.dashLevel || state.dashAgeGroup || state.dashYear || state.dashTeam || state.dashGender);
 
   content.innerHTML = `
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
@@ -203,6 +215,14 @@ async function renderDashboard() {
           </select>
         </div>
       ` : ''}
+
+      <div style="display:flex;align-items:center;gap:6px">
+        <label for="dash-year-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Year:</label>
+        <select class="form-select" id="dash-year-filter" onchange="changeDashboardFilter('year', this.value)" style="width:auto;min-width:95px;padding:6px 12px;font-size:13px">
+          <option value="">All Years</option>
+          ${allYears.map(y => `<option value="${y}" ${state.dashYear === y ? 'selected' : ''}>${y}</option>`).join('')}
+        </select>
+      </div>
 
       <div style="display:flex;align-items:center;gap:6px">
         <label for="dash-team-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Team:</label>

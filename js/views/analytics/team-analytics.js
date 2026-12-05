@@ -3,6 +3,12 @@
 // ============================================================
 async function changeTeamAnalyticsFilter(type, value) {
   if (type === 'comp') state.taCompetition = decodeURIComponent(value);
+  if (type === 'level') {
+    state.taLevel = value;
+    if (value !== 'Club') state.taAgeGroup = '';
+  }
+  if (type === 'ageGroup') state.taAgeGroup = value;
+  if (type === 'year') state.taYear = value;
   if (type === 'team') state.taTeam = value;
   if (type === 'gender') state.taGender = value;
   await renderAnalytics();
@@ -36,10 +42,23 @@ async function renderAnalytics() {
 
   const gsEntries = await Promise.all(completed.map(m => getSetting(`gs_match_${m.id}`, null)));
   const genderByMatch = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]?.gender || '']));
+  const levelByMatch  = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]?.level || m.level || '']));
+  const ageByMatch    = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]?.ageGroup || m.ageGroup || '']));
+  const yearByMatch   = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]?.year ? String(gsEntries[i].year) : (m.date && /^\d{4}/.test(m.date) ? m.date.slice(0, 4) : '')]));
+  const years = [...new Set(Object.values(yearByMatch).filter(Boolean))].sort((a, b) => b.localeCompare(a));
 
   let filtered = completed;
   if (state.taCompetition) {
     filtered = filtered.filter(m => m.competition === state.taCompetition);
+  }
+  if (state.taLevel) {
+    filtered = filtered.filter(m => levelByMatch[m.id] === state.taLevel);
+  }
+  if (state.taLevel === 'Club' && state.taAgeGroup) {
+    filtered = filtered.filter(m => ageByMatch[m.id] === state.taAgeGroup);
+  }
+  if (state.taYear) {
+    filtered = filtered.filter(m => yearByMatch[m.id] === state.taYear);
   }
   if (state.taTeam) {
     filtered = filtered.filter(m => m.home_team === state.taTeam || m.opponent === state.taTeam);
@@ -84,11 +103,25 @@ async function renderAnalytics() {
         <div style="font-size:12px;color:var(--text-muted)">${filtered.length} pertandingan selesai</div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <select class="form-select" onchange="changeTeamAnalyticsFilter('comp', this.value)" style="width:auto;min-width:170px;font-size:13px">
+        <select class="form-select" onchange="changeTeamAnalyticsFilter('comp', this.value)" style="width:auto;min-width:165px;font-size:13px">
           <option value="">Semua Kompetisi</option>
           ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${state.taCompetition === c ? 'selected' : ''}>${c}</option>`).join('')}
         </select>
-        <select class="form-select" onchange="changeTeamAnalyticsFilter('team', this.value)" style="width:auto;min-width:170px;font-size:13px">
+        <select class="form-select" onchange="changeTeamAnalyticsFilter('level', this.value)" style="width:auto;min-width:150px;font-size:13px">
+          <option value="">All Levels</option>
+          ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.taLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+        </select>
+        ${state.taLevel === 'Club' ? `
+          <select class="form-select" onchange="changeTeamAnalyticsFilter('ageGroup', this.value)" style="width:auto;min-width:105px;font-size:13px">
+            <option value="">U12–U18</option>
+            ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.taAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
+          </select>
+        ` : ''}
+        <select class="form-select" onchange="changeTeamAnalyticsFilter('year', this.value)" style="width:auto;min-width:95px;font-size:13px">
+          <option value="">All Years</option>
+          ${years.map(y => `<option value="${y}" ${state.taYear === y ? 'selected' : ''}>${y}</option>`).join('')}
+        </select>
+        <select class="form-select" onchange="changeTeamAnalyticsFilter('team', this.value)" style="width:auto;min-width:165px;font-size:13px">
           <option value="">Semua Tim</option>
           ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${state.taTeam === t ? 'selected' : ''}>${t}</option>`).join('')}
         </select>

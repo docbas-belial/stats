@@ -4,6 +4,12 @@
 async function changeTeamsFilter(type, value) {
   if (type === 'team') state.teamsTeam = value;
   if (type === 'comp') state.teamsComp = decodeURIComponent(value);
+  if (type === 'level') {
+    state.teamsLevel = value;
+    if (value !== 'Club') state.teamsAgeGroup = '';
+  }
+  if (type === 'ageGroup') state.teamsAgeGroup = value;
+  if (type === 'year') state.teamsYear = value;
   if (type === 'gender') state.teamsGender = value;
   await renderTeams();
 }
@@ -11,6 +17,9 @@ async function changeTeamsFilter(type, value) {
 async function clearTeamsFilters() {
   state.teamsTeam = '';
   state.teamsComp = '';
+  state.teamsLevel = '';
+  state.teamsAgeGroup = '';
+  state.teamsYear = '';
   state.teamsGender = '';
   await renderTeams();
 }
@@ -28,25 +37,43 @@ async function renderTeams() {
   const gsEntries = await Promise.all(completed.map(m => getSetting(`gs_match_${m.id}`, null)));
   const gsByMatch = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]]));
 
-  // Build lists of all competitions and teams
+  const yearByMatch = {};
+  const levelByMatch = {};
+  const ageByMatch = {};
   const compSet = new Set();
+  const yearSet = new Set();
   const teamSet = new Set();
+
   for (const m of completed) {
-    if (state.teamsGender && (gsByMatch[m.id]?.gender || '') !== state.teamsGender) continue;
+    const gs = gsByMatch[m.id];
+    const yr = gs?.year ? String(gs.year) : (m.date && /^\d{4}/.test(m.date) ? m.date.slice(0, 4) : '');
+    const lv = gs?.level || m.level || '';
+    const ag = gs?.ageGroup || m.ageGroup || '';
+    yearByMatch[m.id] = yr;
+    levelByMatch[m.id] = lv;
+    ageByMatch[m.id] = ag;
     if (m.competition) compSet.add(m.competition);
+    if (yr) yearSet.add(yr);
+
+    if (state.teamsGender && (gs?.gender || '') !== state.teamsGender) continue;
+    if (state.teamsLevel && lv !== state.teamsLevel) continue;
+    if (state.teamsLevel === 'Club' && state.teamsAgeGroup && ag !== state.teamsAgeGroup) continue;
+    if (state.teamsYear && yr !== state.teamsYear) continue;
     if (state.teamsComp && m.competition !== state.teamsComp) continue;
     if (m.home_team) teamSet.add(m.home_team);
     if (m.opponent)  teamSet.add(m.opponent);
   }
   const allComps = [...compSet].sort((a, b) => a.localeCompare(b));
+  const allYears = [...yearSet].sort((a, b) => b.localeCompare(a));
   const allTeams = [...teamSet].sort((a, b) => a.localeCompare(b));
 
   if (state.teamsComp && !compSet.has(state.teamsComp)) state.teamsComp = '';
+  if (state.teamsYear && !yearSet.has(state.teamsYear)) state.teamsYear = '';
   if (state.teamsTeam && !teamSet.has(state.teamsTeam)) state.teamsTeam = '';
   const selectedTeam = state.teamsTeam;
 
   const esc = s => String(s || '').replace(/"/g, '&quot;');
-  const hasFilters = Boolean(selectedTeam || state.teamsComp || state.teamsGender);
+  const hasFilters = Boolean(selectedTeam || state.teamsComp || state.teamsLevel || state.teamsAgeGroup || state.teamsYear || state.teamsGender);
 
   const filterBar = `
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
@@ -59,18 +86,29 @@ async function renderTeams() {
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:6px">
         <label for="teams-team-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Team:</label>
-        <select class="form-select" id="teams-team-filter" onchange="changeTeamsFilter('team', this.value)" style="width:auto;min-width:180px;padding:6px 12px;font-size:13px">
+        <select class="form-select" id="teams-team-filter" onchange="changeTeamsFilter('team', this.value)" style="width:auto;min-width:170px;padding:6px 12px;font-size:13px">
           <option value="" ${!selectedTeam ? 'selected' : ''}>— Pilih Tim —</option>
           ${allTeams.map(tm => `<option value="${esc(tm)}" ${selectedTeam === tm ? 'selected' : ''}>${tm}</option>`).join('')}
         </select>
       </div>
-      <div style="display:flex;align-items:center;gap:6px">
-        <label for="teams-comp-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Competition:</label>
-        <select class="form-select" id="teams-comp-filter" onchange="changeTeamsFilter('comp', this.value)" style="width:auto;min-width:160px;padding:6px 12px;font-size:13px">
-          <option value="">All Competitions</option>
-          ${allComps.map(c => `<option value="${encodeURIComponent(c)}" ${state.teamsComp === c ? 'selected' : ''}>${c}</option>`).join('')}
+      <select class="form-select" id="teams-comp-filter" onchange="changeTeamsFilter('comp', this.value)" style="width:auto;min-width:155px;padding:6px 12px;font-size:13px">
+        <option value="">All Competitions</option>
+        ${allComps.map(c => `<option value="${encodeURIComponent(c)}" ${state.teamsComp === c ? 'selected' : ''}>${c}</option>`).join('')}
+      </select>
+      <select class="form-select" id="teams-level-filter" onchange="changeTeamsFilter('level', this.value)" style="width:auto;min-width:150px;padding:6px 12px;font-size:13px">
+        <option value="">All Levels</option>
+        ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.teamsLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+      </select>
+      ${state.teamsLevel === 'Club' ? `
+        <select class="form-select" id="teams-age-filter" onchange="changeTeamsFilter('ageGroup', this.value)" style="width:auto;min-width:105px;padding:6px 12px;font-size:13px">
+          <option value="">U12–U18</option>
+          ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.teamsAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
         </select>
-      </div>
+      ` : ''}
+      <select class="form-select" id="teams-year-filter" onchange="changeTeamsFilter('year', this.value)" style="width:auto;min-width:95px;padding:6px 12px;font-size:13px">
+        <option value="">All Years</option>
+        ${allYears.map(y => `<option value="${y}" ${state.teamsYear === y ? 'selected' : ''}>${y}</option>`).join('')}
+      </select>
       <select class="form-select" id="teams-gender-filter" onchange="changeTeamsFilter('gender', this.value)" style="width:auto;min-width:120px;padding:6px 12px;font-size:13px">
         <option value="">Putra & Putri</option>
         <option value="Putra" ${state.teamsGender === 'Putra' ? 'selected' : ''}>Putra</option>
@@ -90,9 +128,12 @@ async function renderTeams() {
     return;
   }
 
-  // Filter matches for selectedTeam (+ optional comp & gender)
+  // Filter matches for selectedTeam (+ optional comp, level, year, gender)
   let teamMatches = completed.filter(m => m.home_team === selectedTeam || m.opponent === selectedTeam);
   if (state.teamsGender) teamMatches = teamMatches.filter(m => (gsByMatch[m.id]?.gender || '') === state.teamsGender);
+  if (state.teamsLevel)  teamMatches = teamMatches.filter(m => levelByMatch[m.id] === state.teamsLevel);
+  if (state.teamsLevel === 'Club' && state.teamsAgeGroup) teamMatches = teamMatches.filter(m => ageByMatch[m.id] === state.teamsAgeGroup);
+  if (state.teamsYear)   teamMatches = teamMatches.filter(m => yearByMatch[m.id] === state.teamsYear);
   if (state.teamsComp)   teamMatches = teamMatches.filter(m => m.competition === state.teamsComp);
 
   const views = teamMatches.map(m => {
