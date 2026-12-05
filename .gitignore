@@ -1,0 +1,12 @@
+# Agent / Skill tooling (local)
+.agents/
+.hermes/
+skills/
+skills-lock.json
+.antislop-pixel/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.log
+node_modules/
