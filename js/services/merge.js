@@ -28,6 +28,20 @@ function _suggestTeamDuplicates(teams) {
   return suggestions;
 }
 
+function _nearWord(a, b) {
+  if (a === b) return true;
+  if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, diffs = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++diffs > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else { i++; j++; }
+  }
+  return diffs + (a.length - i) + (b.length - j) <= 1;
+}
+
 function _suggestPlayerDuplicates(players, careerByPid) {
   const suggestions = [];
   const seen = new Set();
@@ -40,8 +54,12 @@ function _suggestPlayerDuplicates(players, careerByPid) {
       const tb = _normTokens(b.name);
       if (tb.length < 2) continue;
       const [shorter, longer] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
-      const longerSet = new Set(longer);
-      if (!shorter.every(w => longerSet.has(w))) continue;
+      let exactCount = 0;
+      const allMatch = shorter.every(w => {
+        if (longer.includes(w)) { exactCount++; return true; }
+        return longer.some(lw => _nearWord(w, lw));
+      });
+      if (!allMatch || exactCount < 2) continue;
       const key = `${a.id}_${b.id}`;
       if (seen.has(key)) continue;
       seen.add(key);

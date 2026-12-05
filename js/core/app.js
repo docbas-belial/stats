@@ -18,17 +18,14 @@ async function initApp() {
 
     setProgress(20, 'Loading data…');
 
-    // 1) Muat cache lokal (instan)
-    let hadData = _loadFromStorage();
+    // 1) Muat cache lokal (instan dari IndexedDB / localStorage)
+    let hadData = await _loadFromStorage();
     let pullOk = true;
 
-    // 2) Tarik data terbaru dari Supabase saat startup (jika online) agar Dashboard langsung lengkap
-    if (_useSupabase && (!hadData || navigator.onLine)) {
-      setProgress(35, 'Syncing latest data…');
-      pullOk = await Promise.race([
-        _pullAll(),
-        new Promise(r => setTimeout(() => r(false), 5000)),
-      ]);
+    // 2) Jika cache kosong, tunggu sync penuh dari Supabase sebelum membuka UI
+    if (_useSupabase && !hadData) {
+      setProgress(35, 'Downloading data…');
+      pullOk = await _pullAll();
       hadData = Object.keys(_mem.players).length > 0;
     }
     // Jangan tulis nilai default kalau belum bisa membaca server (hindari menimpa data asli)

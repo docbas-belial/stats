@@ -50,7 +50,9 @@ function _initSupabase() {
   }
 }
 
-// --- Cache lokal (sumber data untuk semua pembacaan) ---
+// --- Cache lokal (IndexedDB tanpa batas 5MB + fallback localStorage) ---
+const IDB_NAME = 'bsm_cache_db';
+const IDB_STORE = 'kv';
 const OUTBOX_KEY = 'bsm_outbox_v1';
 const SYNC_FLAG  = 'bsm_sb_synced_v1';
 const _mem = {};
@@ -58,29 +60,73 @@ for (const s of STORE_NAMES) _mem[s] = {};
 let _outbox = [];            // [{op:'upsert'|'delete'|'clear', store, rows?, id?}]
 let _saveTimer = null;
 
+function _openCacheDB() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') return reject(new Error('No IndexedDB'));
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+        req.result.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function _idbGet(key) {
+  try {
+    const db = await _openCacheDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => resolve(req.result ?? null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch { return null; }
+}
+async function _idbSet(key, val) {
+  try {
+    const db = await _openCacheDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(val, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (e) { console.warn('[BSM] IDB save failed:', e.message); }
+}
+
 function scheduleSave() {
   if (_saveTimer) clearTimeout(_saveTimer);
   _saveTimer = setTimeout(_persistNow, 300);
 }
 function _persistNow() {
-  try { localStorage.setItem(LS_KEY, JSON.stringify(_mem)); }
-  catch (e) { console.warn('[BSM] localStorage save failed:', e.message); }
-  try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(_outbox)); }
-  catch (e) { console.warn('[BSM] outbox save failed:', e.message); }
+  _idbSet(LS_KEY, _mem);
+  _idbSet(OUTBOX_KEY, _outbox);
+  try { localStorage.setItem(LS_KEY, JSON.stringify(_mem)); } catch (e) { /* quota 5MB */ }
+  try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(_outbox)); } catch (e) { /* abaikan */ }
 }
-function _loadFromStorage() {
+async function _loadFromStorage() {
   let ok = false;
   try {
-    const raw = localStorage.getItem(LS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
+    let parsed = await _idbGet(LS_KEY);
+    if (!parsed) {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) parsed = JSON.parse(raw);
+    }
+    if (parsed) {
       for (const s of STORE_NAMES) if (parsed[s]) _mem[s] = parsed[s];
-      ok = true;
+      ok = STORE_NAMES.some(s => Object.keys(_mem[s]).length > 0);
     }
   } catch (e) { /* abaikan */ }
   try {
-    const ob = localStorage.getItem(OUTBOX_KEY);
-    if (ob) _outbox = JSON.parse(ob) || [];
+    const obIdb = await _idbGet(OUTBOX_KEY);
+    if (Array.isArray(obIdb)) {
+      _outbox = obIdb;
+    } else {
+      const ob = localStorage.getItem(OUTBOX_KEY);
+      if (ob) _outbox = JSON.parse(ob) || [];
+    }
   } catch (e) { _outbox = []; }
   return ok;
 }
