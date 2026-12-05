@@ -20,6 +20,7 @@ async function clearDashboardFilters() {
   state.dashCompetition = '';
   state.dashLevel = '';
   state.dashAgeGroup = '';
+  state.dashTeam = '';
   state.dashGender = '';
   await renderDashboard();
 }
@@ -81,9 +82,9 @@ async function renderDashboard() {
   const availableTeams = [...teamSet].sort((a, b) => a.localeCompare(b));
   const defaultTeamName = await getSetting('team_name', 'My Team');
 
-  // Always scope numbers to a single selected team
-  if (!state.dashTeam || !teamSet.has(state.dashTeam)) {
-    state.dashTeam = teamSet.has(defaultTeamName) ? defaultTeamName : (availableTeams[0] || '');
+  // Do not auto-select a team on initial load; only clear if current selection is no longer in scoped teams
+  if (state.dashTeam && !teamSet.has(state.dashTeam)) {
+    state.dashTeam = '';
   }
   const selectedTeam = state.dashTeam;
 
@@ -165,14 +166,16 @@ async function renderDashboard() {
 
   const lastBackup = await getSetting('last_backup');
   const displayTitle = selectedTeam || defaultTeamName;
-  const hasSecondaryFilters = Boolean(state.dashCompetition || state.dashLevel || state.dashAgeGroup || state.dashGender);
+  const hasSecondaryFilters = Boolean(state.dashCompetition || state.dashLevel || state.dashAgeGroup || state.dashTeam || state.dashGender);
 
   content.innerHTML = `
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
     <div>
       <div style="font-size:24px;font-weight:800;color:var(--text-primary)">${displayTitle}</div>
       <div style="color:var(--text-muted);font-size:13px">
-        ${filtered.length} matches recorded · ${teamActivePlayersCount} active players
+        ${selectedTeam
+          ? `${filtered.length} matches recorded · ${teamActivePlayersCount} active players`
+          : 'Pilih tim pada filter di atas untuk menampilkan statistik'}
       </div>
     </div>
     
@@ -207,10 +210,8 @@ async function renderDashboard() {
       <div style="display:flex;align-items:center;gap:6px">
         <label for="dash-team-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Team:</label>
         <select class="form-select" id="dash-team-filter" onchange="changeDashboardFilter('team', this.value)" style="width:auto;min-width:150px;padding:6px 12px;font-size:13px">
-          ${availableTeams.length === 0
-            ? '<option value="">No teams</option>'
-            : availableTeams.map(tm => `<option value="${tm.replace(/"/g, '&quot;')}" ${selectedTeam === tm ? 'selected' : ''}>${tm}</option>`).join('')
-          }
+          <option value="" ${!selectedTeam ? 'selected' : ''}>— Select Team —</option>
+          ${availableTeams.map(tm => `<option value="${tm.replace(/"/g, '&quot;')}" ${selectedTeam === tm ? 'selected' : ''}>${tm}</option>`).join('')}
         </select>
       </div>
 
@@ -226,6 +227,25 @@ async function renderDashboard() {
     </div>
   </div>
   
+  ${!selectedTeam ? `
+  <div class="card" style="margin-bottom:16px;text-align:center;padding:32px 20px">
+    <div style="font-size:28px;margin-bottom:8px">🏀</div>
+    <div style="font-size:15px;font-weight:700;color:var(--text-primary);margin-bottom:4px">Pilih Tim Terlebih Dahulu</div>
+    <div style="font-size:13px;color:var(--text-muted)">Pilih tim (atau filter kompetisi lalu pilih tim) pada dropdown di atas untuk menampilkan angka statistik.</div>
+  </div>
+  <div style="margin-bottom:16px">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Quick Actions</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn btn-primary btn-lg" onclick="navigate('live')" style="width:100%;justify-content:center">🔴 Start Live Game</button>
+        <button class="btn btn-secondary" onclick="showNewMatchModal()" style="width:100%;justify-content:center">➕ Schedule Match</button>
+        <button class="btn btn-secondary" onclick="navigate('matches')" style="width:100%;justify-content:center">📝 Input Stats Manual</button>
+        <button class="btn btn-secondary" onclick="navigate('players')" style="width:100%;justify-content:center">👤 Manage Players</button>
+        <button class="btn btn-secondary" onclick="navigate('reports')" style="width:100%;justify-content:center">📤 Export Data</button>
+      </div>
+    </div>
+  </div>
+  ` : `
   <div class="grid-4" style="margin-bottom:16px">
     <div class="stat-tile stat-tile-accent">
       <div class="stat-tile-label">Record</div>
@@ -280,6 +300,7 @@ async function renderDashboard() {
       </div>
     </div>
   </div>
+  `}
   
   <div class="card">
     <div class="card-header">

@@ -390,15 +390,35 @@ async function _syncSingleMatch(comp, mMeta) {
     mMeta.homeTeamId !== comp.myTeamId
   );
 
-  const homeTeamName = swapped ? mMeta.awayName : mMeta.homeName;
-  const awayTeamName = swapped ? mMeta.homeName : mMeta.awayName;
+  const [teamAliases, playerAliases] = await Promise.all([
+    getSetting('team_aliases', {}),
+    getSetting('player_aliases', {}),
+  ]);
+  const resolveTeamAlias = name => {
+    const n = String(name || '').trim();
+    return (teamAliases && teamAliases[n]) || n;
+  };
+  const resolvePlayerName = name => {
+    const n = String(name || '').trim();
+    return (playerAliases && playerAliases[n.toLowerCase()]) || n;
+  };
+
+  const homeTeamName = resolveTeamAlias(swapped ? mMeta.awayName : mMeta.homeName);
+  const awayTeamName = resolveTeamAlias(swapped ? mMeta.homeName : mMeta.awayName);
   const homeScore    = swapped ? mMeta.awayScore : mMeta.homeScore;
   const awayScore    = swapped ? mMeta.homeScore : mMeta.awayScore;
   const homeBox      = swapped ? rawBox.awayPlayers : rawBox.homePlayers;
   const awayBox      = swapped ? rawBox.homePlayers : rawBox.awayPlayers;
 
+  for (const bp of [...homeBox, ...awayBox]) {
+    if (bp.name) bp.name = resolvePlayerName(bp.name);
+  }
+
   const playByPlay   = _parsePlayByPlayDoc(pbpDoc, swapped);
   const shotChart    = _parseShotChartDoc(scDoc, mMeta.homeTeamId, mMeta.awayTeamId, swapped);
+  for (const sc of shotChart) {
+    if (sc.player) sc.player = resolvePlayerName(sc.player);
+  }
 
   // Cek apakah match sudah pernah disync sebelumnya
   const matchIndex = (await getSetting('gs_match_index', {})) || {};
