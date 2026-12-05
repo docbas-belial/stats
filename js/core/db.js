@@ -20,7 +20,9 @@ const state = {
   bsTab: 'boxscore',       // Box Score detail tab: 'boxscore' | 'shotchart' | 'playbyplay'
   bsCompetition: null,     // Box Score: filter kompetisi
   bsGender: '',            // Box Score: filter Putra/Putri
-  dashSeason: '',          // Dashboard: filter season (id atau '')
+  dashCompetition: '',     // Dashboard: filter kompetisi (nama kompetisi atau '')
+  dashLevel: '',           // Dashboard: filter level (Senior High School, Junior High School, Universitas, Club)
+  dashAgeGroup: '',        // Dashboard: filter kelompok umur khusus Club (U12-U18)
   dashTeam: '',            // Dashboard: filter team (nama tim atau '')
   dashGender: '',          // Dashboard: filter Putra/Putri
   taCompetition: '',       // Team Analytics: filter kompetisi

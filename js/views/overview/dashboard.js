@@ -1,58 +1,99 @@
 // ============================================================
 // DASHBOARD
 // ============================================================
+const DASH_LEVELS = ['Senior High School', 'Junior High School', 'Universitas', 'Club'];
+const DASH_CLUB_AGES = ['U12', 'U13', 'U14', 'U15', 'U16', 'U17', 'U18'];
+
 async function changeDashboardFilter(type, value) {
-  if (type === 'season') state.dashSeason = value;
+  if (type === 'competition') state.dashCompetition = decodeURIComponent(value);
+  if (type === 'level') {
+    state.dashLevel = value;
+    if (value !== 'Club') state.dashAgeGroup = '';
+  }
+  if (type === 'ageGroup') state.dashAgeGroup = value;
   if (type === 'team') state.dashTeam = value;
   if (type === 'gender') state.dashGender = value;
   await renderDashboard();
 }
 
 async function clearDashboardFilters() {
-  state.dashSeason = '';
-  state.dashTeam = '';
+  state.dashCompetition = '';
+  state.dashLevel = '';
+  state.dashAgeGroup = '';
   state.dashGender = '';
   await renderDashboard();
+}
+
+function _inferMatchAgeGroup(m, gs) {
+  if (gs?.ageGroup) return gs.ageGroup;
+  if (m.ageGroup) return m.ageGroup;
+  const hay = `${m.competition || ''} ${m.home_team || ''} ${m.opponent || ''}`;
+  const hit = hay.match(/\bU(1[2-8])\b/i);
+  return hit ? `U${hit[1]}` : '';
 }
 
 async function renderDashboard() {
   const content = document.getElementById('content');
   content.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
   
-  const [matches, players, seasons] = await Promise.all([
-    txGetAll('matches'), txGetAll('players'), txGetAll('seasons'),
+  const [matches, players, allEvents, rosters] = await Promise.all([
+    txGetAll('matches'), txGetAll('players'), txGetAll('game_events'), txGetAll('match_rosters'),
   ]);
-
-  seasons.sort((a,b) => (b.start_year || 0) - (a.start_year || 0));
-  const seasonMap = Object.fromEntries(seasons.map(s => [s.id, s.name]));
-
-  // Unique teams from matches (both home_team and opponent)
-  const teamSet = new Set();
-  for (const m of matches) {
-    if (m.home_team) teamSet.add(m.home_team);
-    if (m.opponent)  teamSet.add(m.opponent);
-  }
-  const allTeams = [...teamSet].sort((a,b) => a.localeCompare(b));
 
   const allCompleted = matches.filter(m => m.status === 'completed' || m.status === 'archived');
   const gsEntries = await Promise.all(allCompleted.map(m => getSetting(`gs_match_${m.id}`, null)));
+  const gsByMatch = Object.fromEntries(allCompleted.map((m, i) => [m.id, gsEntries[i]]));
   const genderByMatch = Object.fromEntries(allCompleted.map((m, i) => [m.id, gsEntries[i]?.gender || '']));
-  
-  // Filter by season, team, and gender if selected
-  let filtered = allCompleted;
-  if (state.dashSeason) {
-    filtered = filtered.filter(m => m.season_id === state.dashSeason);
+  const levelByMatch = Object.fromEntries(allCompleted.map((m, i) => [m.id, gsEntries[i]?.level || m.level || '']));
+  const ageGroupByMatch = Object.fromEntries(allCompleted.map((m, i) => [m.id, _inferMatchAgeGroup(m, gsEntries[i])]));
+
+  // Unique competitions from completed matches
+  const compSet = new Set();
+  for (const m of allCompleted) {
+    if (m.competition) compSet.add(m.competition);
   }
-  if (state.dashTeam) {
-    filtered = filtered.filter(m => m.home_team === state.dashTeam || m.opponent === state.dashTeam);
+  const allCompetitions = [...compSet].sort((a, b) => a.localeCompare(b));
+  if (state.dashCompetition && !compSet.has(state.dashCompetition)) {
+    state.dashCompetition = '';
+  }
+
+  // Scope matches by Competition, Level, Club Age Group, and Gender before picking Team
+  let scoped = allCompleted;
+  if (state.dashCompetition) {
+    scoped = scoped.filter(m => m.competition === state.dashCompetition);
+  }
+  if (state.dashLevel) {
+    scoped = scoped.filter(m => levelByMatch[m.id] === state.dashLevel);
+  }
+  if (state.dashLevel === 'Club' && state.dashAgeGroup) {
+    scoped = scoped.filter(m => ageGroupByMatch[m.id] === state.dashAgeGroup);
   }
   if (state.dashGender) {
-    filtered = filtered.filter(m => genderByMatch[m.id] === state.dashGender);
+    scoped = scoped.filter(m => genderByMatch[m.id] === state.dashGender);
   }
+
+  // Unique teams from scoped matches
+  const teamSet = new Set();
+  for (const m of scoped) {
+    if (m.home_team) teamSet.add(m.home_team);
+    if (m.opponent)  teamSet.add(m.opponent);
+  }
+  const availableTeams = [...teamSet].sort((a, b) => a.localeCompare(b));
+  const defaultTeamName = await getSetting('team_name', 'My Team');
+
+  // Always scope numbers to a single selected team
+  if (!state.dashTeam || !teamSet.has(state.dashTeam)) {
+    state.dashTeam = teamSet.has(defaultTeamName) ? defaultTeamName : (availableTeams[0] || '');
+  }
+  const selectedTeam = state.dashTeam;
+
+  const filtered = selectedTeam
+    ? scoped.filter(m => m.home_team === selectedTeam || m.opponent === selectedTeam)
+    : [];
 
   // Helper to read score & side from selected team's perspective
   const matchView = m => {
-    const isAwayTarget = Boolean(state.dashTeam && m.opponent === state.dashTeam && m.home_team !== state.dashTeam);
+    const isAwayTarget = Boolean(selectedTeam && m.opponent === selectedTeam && m.home_team !== selectedTeam);
     return {
       myScore:  isAwayTarget ? m.away_score : m.home_score,
       oppScore: isAwayTarget ? m.home_score : m.away_score,
@@ -77,7 +118,6 @@ async function renderDashboard() {
   // Advanced rating stats computed for filtered matches
   let offRtg='N/A', defRtg='N/A', netRtg='N/A';
   if (views.length > 0) {
-    const allEvents = await txGetAll('game_events');
     const sideByMatch = Object.fromEntries(views.map(v => [v.m.id, v]));
     const relevantEvents = allEvents.filter(e => sideByMatch[e.match_id] && !e.voided);
     if (relevantEvents.length > 0) {
@@ -89,46 +129,88 @@ async function renderDashboard() {
       offRtg = adv.offRtg; defRtg = adv.defRtg; netRtg = adv.netRtg;
     }
   }
-  
-  const activePlayers = players.filter(p => p.status === 'active');
-  const lastBackup = await getSetting('last_backup');
-  const teamName = await getSetting('team_name', 'My Team');
-  const displayTitle = state.dashTeam || teamName;
 
-  // Filter badge text
-  let filterBadge = 'All Matches';
-  if (state.dashSeason && state.dashTeam) {
-    filterBadge = `${seasonMap[state.dashSeason] || 'Season'} · ${state.dashTeam}`;
-  } else if (state.dashSeason) {
-    filterBadge = `${seasonMap[state.dashSeason] || 'Season'} Stats`;
-  } else if (state.dashTeam) {
-    filterBadge = state.dashTeam;
+  // Count active players belonging to the selected team (from its filtered matches)
+  const activePlayers = players.filter(p => p.status === 'active');
+  const activeById = new Map(activePlayers.map(p => [p.id, p]));
+  const activeByName = new Map();
+  for (const p of activePlayers) {
+    const k = String(p.name || '').trim().toLowerCase();
+    if (k && !activeByName.has(k)) activeByName.set(k, p.id);
   }
+  const teamPlayerIds = new Set();
+  for (const v of views) {
+    const m = v.m;
+    const gs = gsByMatch[m.id];
+    if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
+      const box = v.mySide === 'away' ? gs.awayBox : gs.homeBox;
+      for (const row of (box || [])) {
+        const pid = activeByName.get(String(row.name || '').trim().toLowerCase());
+        if (pid) teamPlayerIds.add(pid);
+      }
+    } else {
+      for (const e of allEvents) {
+        if (e.match_id === m.id && !e.voided && e.player_id && e.team === v.mySide && activeById.has(e.player_id)) {
+          teamPlayerIds.add(e.player_id);
+        }
+      }
+      for (const r of rosters) {
+        if (r.match_id === m.id && r.player_id && activeById.has(r.player_id)) {
+          teamPlayerIds.add(r.player_id);
+        }
+      }
+    }
+  }
+  const teamActivePlayersCount = teamPlayerIds.size;
+
+  const lastBackup = await getSetting('last_backup');
+  const displayTitle = selectedTeam || defaultTeamName;
+  const hasSecondaryFilters = Boolean(state.dashCompetition || state.dashLevel || state.dashAgeGroup || state.dashGender);
 
   content.innerHTML = `
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
     <div>
       <div style="font-size:24px;font-weight:800;color:var(--text-primary)">${displayTitle}</div>
       <div style="color:var(--text-muted);font-size:13px">
-        ${filtered.length}${filtered.length !== allCompleted.length ? ` of ${allCompleted.length}` : ''} matches recorded · ${activePlayers.length} active players
+        ${filtered.length} matches recorded · ${teamActivePlayersCount} active players
       </div>
     </div>
     
-    <!-- Filter Bar: Season & Team Dropdowns -->
+    <!-- Filter Bar: Competition, Level, Club Age Group, Team, Gender -->
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:6px">
-        <label for="dash-season-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Season:</label>
-        <select class="form-select" id="dash-season-filter" onchange="changeDashboardFilter('season', this.value)" style="width:auto;min-width:140px;padding:6px 12px;font-size:13px">
-          <option value="">All Seasons</option>
-          ${seasons.map(s => `<option value="${s.id}" ${state.dashSeason === s.id ? 'selected' : ''}>${s.name}${s.is_current ? ' (Current)' : ''}</option>`).join('')}
+        <label for="dash-comp-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Competition:</label>
+        <select class="form-select" id="dash-comp-filter" onchange="changeDashboardFilter('competition', this.value)" style="width:auto;min-width:150px;padding:6px 12px;font-size:13px">
+          <option value="">All Competitions</option>
+          ${allCompetitions.map(c => `<option value="${encodeURIComponent(c)}" ${state.dashCompetition === c ? 'selected' : ''}>${c}</option>`).join('')}
         </select>
       </div>
 
       <div style="display:flex;align-items:center;gap:6px">
+        <label for="dash-level-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Level:</label>
+        <select class="form-select" id="dash-level-filter" onchange="changeDashboardFilter('level', this.value)" style="width:auto;min-width:155px;padding:6px 12px;font-size:13px">
+          <option value="">All Levels</option>
+          ${DASH_LEVELS.map(lv => `<option value="${lv}" ${state.dashLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+        </select>
+      </div>
+
+      ${state.dashLevel === 'Club' ? `
+        <div style="display:flex;align-items:center;gap:6px">
+          <label for="dash-age-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Age:</label>
+          <select class="form-select" id="dash-age-filter" onchange="changeDashboardFilter('ageGroup', this.value)" style="width:auto;min-width:110px;padding:6px 12px;font-size:13px">
+            <option value="">All U12–U18</option>
+            ${DASH_CLUB_AGES.map(age => `<option value="${age}" ${state.dashAgeGroup === age ? 'selected' : ''}>${age}</option>`).join('')}
+          </select>
+        </div>
+      ` : ''}
+
+      <div style="display:flex;align-items:center;gap:6px">
         <label for="dash-team-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Team:</label>
         <select class="form-select" id="dash-team-filter" onchange="changeDashboardFilter('team', this.value)" style="width:auto;min-width:150px;padding:6px 12px;font-size:13px">
-          <option value="">All Teams</option>
-          ${allTeams.map(tm => `<option value="${tm.replace(/"/g, '&quot;')}" ${state.dashTeam === tm ? 'selected' : ''}>${tm}</option>`).join('')}
+          ${availableTeams.length === 0
+            ? '<option value="">No teams</option>'
+            : availableTeams.map(tm => `<option value="${tm.replace(/"/g, '&quot;')}" ${selectedTeam === tm ? 'selected' : ''}>${tm}</option>`).join('')
+          }
         </select>
       </div>
 
@@ -138,11 +220,9 @@ async function renderDashboard() {
         <option value="Putri" ${state.dashGender === 'Putri' ? 'selected' : ''}>Putri</option>
       </select>
 
-      ${(state.dashSeason || state.dashTeam || state.dashGender) ? `
+      ${hasSecondaryFilters ? `
         <button class="btn btn-secondary btn-sm" onclick="clearDashboardFilters()" style="padding:6px 10px;font-size:12px" title="Reset filter">✕ Reset</button>
       ` : ''}
-
-      <div class="quarter-badge" style="font-size:13px;padding:6px 14px">${filterBadge}</div>
     </div>
   </div>
   

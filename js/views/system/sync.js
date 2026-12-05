@@ -520,6 +520,7 @@ async function _syncSingleMatch(comp, mMeta) {
     compId: comp.compId,
     gender: comp.gender || '',
     level: comp.level || '',
+    ageGroup: comp.ageGroup || '',
     year: comp.year || '',
     sourceUrl: mMeta.matchBaseUrl,
     homeTeamName,
@@ -646,6 +647,12 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
             <option value="Universitas" ${activeComp?.level === 'Universitas' ? 'selected' : ''}>Universitas</option>
             <option value="Club" ${activeComp?.level === 'Club' ? 'selected' : ''}>Club</option>
           </select>
+          ${activeComp?.level === 'Club' ? `
+            <select class="form-select" id="gs-comp-age" onchange="setCompMeta('ageGroup', this.value)" style="width:auto;min-width:105px;padding:5px 10px;font-size:12px">
+              <option value="" ${!activeComp?.ageGroup ? 'selected' : ''}>U12–U18</option>
+              ${['U12','U13','U14','U15','U16','U17','U18'].map(a => `<option value="${a}" ${activeComp?.ageGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
+            </select>
+          ` : ''}
           <select class="form-select" id="gs-comp-gender" onchange="setCompGender(this.value)" style="width:auto;min-width:125px;padding:5px 10px;font-size:12px">
             <option value="" ${!activeComp?.gender ? 'selected' : ''}>Putra & Putri</option>
             <option value="Putra" ${activeComp?.gender === 'Putra' ? 'selected' : ''}>Putra</option>
@@ -776,7 +783,9 @@ async function setCompMeta(field, value) {
   const comp = comps.find(c => c.id === _syncRuntime.activeCompId);
   if (comp) {
     comp[field] = value;
+    if (field === 'level' && value !== 'Club') comp.ageGroup = '';
     await setSetting('gs_competitions', comps);
+    if (field === 'level') await renderSync();
   }
 }
 
@@ -784,6 +793,7 @@ async function saveGeniusCompName(silent = false) {
   const newName = document.getElementById('gs-comp-name-edit')?.value?.trim();
   const genderVal = document.getElementById('gs-comp-gender')?.value || '';
   const levelVal  = document.getElementById('gs-comp-level')?.value || '';
+  const ageVal    = levelVal === 'Club' ? (document.getElementById('gs-comp-age')?.value || '') : '';
   const yearVal   = document.getElementById('gs-comp-year')?.value || '';
   if (!newName) {
     if (!silent) toast('Nama kompetisi tidak boleh kosong', 'error');
@@ -795,6 +805,7 @@ async function saveGeniusCompName(silent = false) {
     comp.name = newName;
     comp.gender = genderVal;
     comp.level = levelVal;
+    comp.ageGroup = ageVal;
     comp.year = yearVal;
     await setSetting('gs_competitions', comps);
   }
@@ -811,9 +822,10 @@ async function saveGeniusCompName(silent = false) {
     for (const mid of localIds) {
       const gs = await getSetting(`gs_match_${mid}`, null);
       if (gs && String(gs.compId) === String(comp.compId)) {
-        if (gs.gender !== genderVal || gs.level !== levelVal || gs.year !== yearVal) {
+        if (gs.gender !== genderVal || gs.level !== levelVal || (gs.ageGroup || '') !== ageVal || gs.year !== yearVal) {
           gs.gender = genderVal;
           gs.level = levelVal;
+          gs.ageGroup = ageVal;
           gs.year = yearVal;
           await setSetting(`gs_match_${mid}`, gs);
         }
@@ -907,6 +919,7 @@ async function executeGeniusSync() {
 
   const genderVal = document.getElementById('gs-comp-gender')?.value || '';
   const levelVal  = document.getElementById('gs-comp-level')?.value || '';
+  const ageVal    = levelVal === 'Club' ? (document.getElementById('gs-comp-age')?.value || '') : '';
   const yearVal   = document.getElementById('gs-comp-year')?.value || '';
   const comps = (await getSetting('gs_competitions', [])) || [];
   const comp = comps.find(c => c.id === _syncRuntime.activeCompId) || {
@@ -914,6 +927,7 @@ async function executeGeniusSync() {
     name: editedName || sched.compName,
     gender: genderVal,
     level: levelVal,
+    ageGroup: ageVal,
     year: yearVal,
     seasonId: '',
     myTeamId: '',
@@ -921,6 +935,7 @@ async function executeGeniusSync() {
   if (editedName) comp.name = editedName;
   comp.gender = genderVal;
   comp.level = levelVal;
+  comp.ageGroup = ageVal;
   comp.year = yearVal;
 
   const targets = sched.matches.filter(m => _syncRuntime.selectedMatchIds.has(m.gsMatchId));
