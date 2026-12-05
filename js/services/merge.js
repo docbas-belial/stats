@@ -119,7 +119,7 @@ async function showMergeTeamsModal() {
   });
 }
 
-async function mergeTeams(sourceTeam, targetTeam, reopenModal = false) {
+async function mergeTeams(sourceTeam, targetTeam, reopenModal = false, silent = false) {
   if (!sourceTeam || !targetTeam || sourceTeam === targetTeam) return;
   const matches = await txGetAll('matches');
   const ts = now();
@@ -154,6 +154,7 @@ async function mergeTeams(sourceTeam, targetTeam, reopenModal = false) {
   if (state.paTeam === sourceTeam) state.paTeam = targetTeam;
 
   window._playerDirCache = null;
+  if (silent) return;
   toast(`Tim "${sourceTeam}" digabung ke "${targetTeam}" (${updatedMatches} match diperbarui)`, 'success');
   if (reopenModal) {
     closeModal();
@@ -230,14 +231,14 @@ async function showMergePlayersModal() {
   });
 }
 
-async function mergePlayers(sourceId, targetId, reopenModal = false) {
+async function mergePlayers(sourceId, targetId, reopenModal = false, silent = false) {
   if (!sourceId || !targetId || sourceId === targetId) return;
   const [srcPlayer, dstPlayer] = await Promise.all([
     txGet('players', sourceId),
     txGet('players', targetId),
   ]);
   if (!srcPlayer || !dstPlayer) {
-    toast('Pemain tidak ditemukan', 'error');
+    if (!silent) toast('Pemain tidak ditemukan', 'error');
     return;
   }
 
@@ -323,6 +324,7 @@ async function mergePlayers(sourceId, targetId, reopenModal = false) {
 
   await txDelete('players', sourceId);
   window._playerDirCache = null;
+  if (silent) return;
   toast(`"${srcPlayer.name}" digabung ke "${dstPlayer.name}"`, 'success');
 
   if (reopenModal) {
@@ -331,5 +333,33 @@ async function mergePlayers(sourceId, targetId, reopenModal = false) {
     await showMergePlayersModal();
   } else {
     await renderPlayers();
+  }
+}
+
+async function autoMergeObviousDuplicates() {
+  const matches = await txGetAll('matches');
+  const teamSet = new Set();
+  for (const m of matches) {
+    if (m.home_team) teamSet.add(m.home_team);
+    if (m.opponent)  teamSet.add(m.opponent);
+  }
+  const teamSuggs = _suggestTeamDuplicates([...teamSet].sort((a, b) => a.localeCompare(b)));
+  for (const s of teamSuggs) {
+    await mergeTeams(s.source, s.target, false, true);
+  }
+
+  // Also merge obvious same-team player duplicates (e.g. "Faustino Archangelo LOVATYA" -> "Faustino Archangelo lovatya WINDIYANA")
+  const data = await _buildPlayerDirectoryData();
+  const playerSuggs = _suggestPlayerDuplicates(data.players || [], data.careerByPid || {});
+  const mergedIds = new Set();
+  for (const s of playerSuggs) {
+    if (mergedIds.has(s.source.id) || mergedIds.has(s.target.id)) continue;
+    const srcTeams = data.careerByPid[s.source.id]?.teams || new Set();
+    const dstTeams = data.careerByPid[s.target.id]?.teams || new Set();
+    const shareTeam = srcTeams.size === 0 || dstTeams.size === 0 || [...srcTeams].some(t => dstTeams.has(t));
+    if (shareTeam) {
+      mergedIds.add(s.source.id);
+      await mergePlayers(s.source.id, s.target.id, false, true);
+    }
   }
 }

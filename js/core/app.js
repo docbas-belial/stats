@@ -22,10 +22,13 @@ async function initApp() {
     let hadData = _loadFromStorage();
     let pullOk = true;
 
-    // 2) Perangkat baru / cache kosong → ambil dulu dari Supabase
-    if (_useSupabase && !hadData) {
-      setProgress(35, 'Downloading data…');
-      pullOk = await _pullAll();
+    // 2) Tarik data terbaru dari Supabase saat startup (jika online) agar Dashboard langsung lengkap
+    if (_useSupabase && (!hadData || navigator.onLine)) {
+      setProgress(35, 'Syncing latest data…');
+      pullOk = await Promise.race([
+        _pullAll(),
+        new Promise(r => setTimeout(() => r(false), 5000)),
+      ]);
       hadData = Object.keys(_mem.players).length > 0;
     }
     // Jangan tulis nilai default kalau belum bisa membaca server (hindari menimpa data asli)
@@ -51,6 +54,9 @@ async function initApp() {
     document.getElementById('app').style.display     = 'flex';
 
     buildNav();
+    if (typeof autoMergeObviousDuplicates === 'function') {
+      await autoMergeObviousDuplicates();
+    }
     await navigate('dashboard');
     await updateStatusBar();
 

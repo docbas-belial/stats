@@ -33,7 +33,6 @@ function _inferMatchAgeGroup(m, gs) {
 
 async function renderDashboard() {
   const content = document.getElementById('content');
-  content.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
   
   const [matches, players, allEvents, rosters] = await Promise.all([
     txGetAll('matches'), txGetAll('players'), txGetAll('game_events'), txGetAll('match_rosters'),

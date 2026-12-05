@@ -281,7 +281,12 @@ async function _pullAll() {
     _persistNow();
     _pulledOnce = true;
     ok = true;
-    if (changed) setTimeout(_refreshUI, 0);
+    if (changed) {
+      setTimeout(async () => {
+        if (typeof autoMergeObviousDuplicates === 'function') await autoMergeObviousDuplicates();
+        _refreshUI();
+      }, 0);
+    }
   } catch (e) {
     const msg = (e && e.message) ? e.message : String(e);
     console.error('[BSM pull]', msg);
