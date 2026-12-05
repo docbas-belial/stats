@@ -1,39 +1,6 @@
 // ============================================================
-// DATABASE ENGINE — SQLite via IndexedDB (OPFS-ready fallback)
+// DATABASE ENGINE — LocalStorage Cache + Supabase Sync
 // ============================================================
-// Since OPFS requires cross-origin isolation headers (COOP/COEP) 
-// which aren't available in the artifact iframe, we use IndexedDB
-// as a persistent storage backend with SQLite-like transaction semantics.
-// In a real deployment (localhost/HTTPS with COOP/COEP headers),
-// replace this with @sqlite.org/sqlite-wasm + OPFS adapter.
-// ============================================================
-
-const SCHEMA_VERSION = 3;
-const LS_KEY = 'bsm_data_v3';
-
-const state = {
-  currentPage: 'dashboard',
-  liveMatch: null,
-  selectedPlayer: null,
-  selectedMatchId: null,
-  bsView: 'list',          // Box Score: 'list' (daftar pertandingan) | 'detail'
-  bsTab: 'boxscore',       // Box Score detail tab: 'boxscore' | 'shotchart' | 'playbyplay'
-  bsCompetition: null,     // Box Score: filter kompetisi
-  bsGender: '',            // Box Score: filter Putra/Putri
-  dashCompetition: '',     // Dashboard: filter kompetisi (nama kompetisi atau '')
-  dashLevel: '',           // Dashboard: filter level (Senior High School, Junior High School, Universitas, Club)
-  dashAgeGroup: '',        // Dashboard: filter kelompok umur khusus Club (U12-U18)
-  dashTeam: '',            // Dashboard: filter team (nama tim atau '')
-  dashGender: '',          // Dashboard: filter Putra/Putri
-  taCompetition: '',       // Team Analytics: filter kompetisi
-  taTeam: '',              // Team Analytics: filter team
-  taGender: '',            // Team Analytics: filter Putra/Putri
-  paTeam: '',              // Player Analytics: filter team
-  paGender: '',            // Player Analytics: filter Putra/Putri
-  lastBackup: null,
-  dbReady: false,
-  dbError: null,
-};
 
 // ============================================================
 // SUPABASE STORAGE ENGINE  (v2 — cache lokal + sinkron latar belakang)
@@ -45,9 +12,7 @@ const state = {
 // Jika Supabase tidak tersedia, app tetap jalan penuh dari localStorage.
 // ============================================================
 
-// ⬇ KREDENSIAL SUPABASE
-const SUPABASE_URL = 'https://dlgnymimhnlopanlqwph.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_ovaOlZ7YJ7bTD9GTRRR0Zw_JfJgDSas';
+// Supabase client & credentials loaded from js/config/constants.js
 
 const STORE_NAMES = [
   'players','seasons','competitions','matches','match_rosters',

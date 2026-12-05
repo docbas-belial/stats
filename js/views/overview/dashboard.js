@@ -1,8 +1,6 @@
 // ============================================================
 // DASHBOARD
 // ============================================================
-const DASH_LEVELS = ['Senior High School', 'Junior High School', 'Universitas', 'Club'];
-const DASH_CLUB_AGES = ['U12', 'U13', 'U14', 'U15', 'U16', 'U17', 'U18'];
 
 async function changeDashboardFilter(type, value) {
   if (type === 'competition') state.dashCompetition = decodeURIComponent(value);
@@ -193,7 +191,7 @@ async function renderDashboard() {
         <label for="dash-level-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Level:</label>
         <select class="form-select" id="dash-level-filter" onchange="changeDashboardFilter('level', this.value)" style="width:auto;min-width:155px;padding:6px 12px;font-size:13px">
           <option value="">All Levels</option>
-          ${DASH_LEVELS.map(lv => `<option value="${lv}" ${state.dashLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+          ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.dashLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
         </select>
       </div>
 
@@ -202,7 +200,7 @@ async function renderDashboard() {
           <label for="dash-age-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Age:</label>
           <select class="form-select" id="dash-age-filter" onchange="changeDashboardFilter('ageGroup', this.value)" style="width:auto;min-width:110px;padding:6px 12px;font-size:13px">
             <option value="">All U12–U18</option>
-            ${DASH_CLUB_AGES.map(age => `<option value="${age}" ${state.dashAgeGroup === age ? 'selected' : ''}>${age}</option>`).join('')}
+            ${BSM_CLUB_AGES.map(age => `<option value="${age}" ${state.dashAgeGroup === age ? 'selected' : ''}>${age}</option>`).join('')}
           </select>
         </div>
       ` : ''}
