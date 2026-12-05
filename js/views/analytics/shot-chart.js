@@ -14,16 +14,22 @@ async function renderShotChartPage() {
   const allShots = [];
   const compSet = new Set();
   const teamSet = new Set();
+  const yearSet = new Set();
 
   completed.forEach((m, idx) => {
     const gs = gsEntries[idx];
     if (!gs?.shotChart?.length) return;
-    const compName = m.competition || '(Tanpa kompetisi)';
+    const compName = m.competition || '(No Competition)';
     const homeName = m.home_team || gs.homeTeamName || 'Home';
     const awayName = m.opponent || gs.awayTeamName || 'Away';
+    const yearStr  = gs.year ? String(gs.year) : (m.date && /^\d{4}/.test(m.date) ? m.date.slice(0, 4) : '');
+    const levelStr = gs.level || m.level || '';
+    const ageStr   = gs.ageGroup || m.ageGroup || '';
+
     compSet.add(compName);
     if (homeName) teamSet.add(homeName);
     if (awayName) teamSet.add(awayName);
+    if (yearStr)  yearSet.add(yearStr);
 
     const dateStr = m.date ? m.date.split('T')[0] : '';
     for (const s of gs.shotChart) {
@@ -35,6 +41,9 @@ async function renderShotChartPage() {
         date: dateStr,
         competition: compName,
         gender: gs.gender || '',
+        level: levelStr,
+        ageGroup: ageStr,
+        year: yearStr,
         teamName,
         oppName,
       });
@@ -46,9 +55,9 @@ async function renderShotChartPage() {
     <div class="card">
       <div class="empty-state" style="padding:48px 20px">
         <div class="empty-state-icon">🎯</div>
-        <div class="empty-state-title">Belum ada data Shooting Chart</div>
+        <div class="empty-state-title">No Shooting Chart Data Yet</div>
         <div style="font-size:13px;color:var(--text-muted);margin-top:6px">
-          Sync pertandingan dari menu <strong>Sync Kompetisi</strong> terlebih dahulu untuk melihat shooting chart.
+          Sync matches from <strong>Sync Kompetisi</strong> first to view shooting charts.
         </div>
       </div>
     </div>`;
@@ -58,6 +67,7 @@ async function renderShotChartPage() {
   window._globalShotChartData = allShots;
   const comps = [...compSet].sort((a, b) => a.localeCompare(b));
   const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
+  const years = [...yearSet].sort((a, b) => b.localeCompare(a));
 
   content.innerHTML = `
   <div class="card">
@@ -66,30 +76,42 @@ async function renderShotChartPage() {
       <div id="gsc-summary-badges" style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px"></div>
     </div>
 
-    <!-- Filter 1: Kompetisi, Tim & Putra/Putri -->
+    <!-- Filter 1: Competition, Level, Year, Team, Gender -->
     <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center">
-      <select class="form-select" id="gsc-comp" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:210px;font-size:13px">
-        <option value="">Semua Kompetisi</option>
+      <select class="form-select" id="gsc-comp" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:190px;font-size:13px">
+        <option value="">All Competitions</option>
         ${comps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
       </select>
-      <select class="form-select" id="gsc-team" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:210px;font-size:13px">
-        <option value="">Semua Tim / Sekolah / Univ / Club</option>
+      <select class="form-select" id="gsc-level" onchange="onGlobalShotChartLevelChange()" style="width:auto;min-width:155px;font-size:13px">
+        <option value="">All Levels</option>
+        ${BSM_LEVELS.map(lv => `<option value="${lv}">${lv}</option>`).join('')}
+      </select>
+      <select class="form-select" id="gsc-age" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:110px;font-size:13px;display:none">
+        <option value="">All U12–U18</option>
+        ${BSM_CLUB_AGES.map(a => `<option value="${a}">${a}</option>`).join('')}
+      </select>
+      <select class="form-select" id="gsc-year" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:105px;font-size:13px">
+        <option value="">All Years</option>
+        ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
+      </select>
+      <select class="form-select" id="gsc-team" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:190px;font-size:13px">
+        <option value="">All Teams</option>
         ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
       </select>
-      <select class="form-select" id="gsc-gender" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:130px;font-size:13px">
-        <option value="">Putra & Putri</option>
+      <select class="form-select" id="gsc-gender" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:125px;font-size:13px">
+        <option value="">All Genders</option>
         <option value="Putra">Putra</option>
         <option value="Putri">Putri</option>
       </select>
     </div>
 
-    <!-- Filter 2: Pemain, Q1-Q4, Made & Missed -->
+    <!-- Filter 2: Player, Quarter, Result -->
     <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
       <select class="form-select" id="gsc-player" onchange="filterGlobalShotChart()" style="width:auto;min-width:200px;font-size:12px">
-        <option value="">Semua Pemain</option>
+        <option value="">All Players</option>
       </select>
       <select class="form-select" id="gsc-period" onchange="filterGlobalShotChart()" style="width:auto;min-width:130px;font-size:12px">
-        <option value="">Semua Kuarter</option>
+        <option value="">All Quarters</option>
         <option value="1">Q1</option>
         <option value="2">Q2</option>
         <option value="3">Q3</option>
@@ -125,7 +147,7 @@ async function renderShotChartPage() {
     </div>
 
     <div id="gsc-hover-info" style="margin-top:10px;font-size:12px;color:var(--text-secondary);text-align:center;min-height:18px">
-      Arahkan kursor atau klik titik tembakan untuk melihat detail.
+      Select a competition or team above to display shots on the court.
     </div>
     <div style="display:flex;gap:16px;justify-content:center;margin-top:8px;font-size:11px;color:var(--text-muted);flex-wrap:wrap">
       <span>🟢 Made</span>
@@ -136,22 +158,38 @@ async function renderShotChartPage() {
   onGlobalShotChartScopeChange();
 }
 
+function onGlobalShotChartLevelChange() {
+  const lv = document.getElementById('gsc-level')?.value || '';
+  const ageEl = document.getElementById('gsc-age');
+  if (ageEl) {
+    ageEl.style.display = lv === 'Club' ? '' : 'none';
+    if (lv !== 'Club') ageEl.value = '';
+  }
+  onGlobalShotChartScopeChange();
+}
+
 function onGlobalShotChartScopeChange() {
   const allShots = window._globalShotChartData || [];
   const compF   = document.getElementById('gsc-comp')?.value || '';
+  const levelF  = document.getElementById('gsc-level')?.value || '';
+  const ageF    = document.getElementById('gsc-age')?.value || '';
+  const yearF   = document.getElementById('gsc-year')?.value || '';
   const teamF   = document.getElementById('gsc-team')?.value || '';
   const genderF = document.getElementById('gsc-gender')?.value || '';
   const playerSel = document.getElementById('gsc-player');
 
   let scoped = allShots;
   if (compF)   scoped = scoped.filter(s => s.competition === compF);
+  if (levelF)  scoped = scoped.filter(s => s.level === levelF);
+  if (levelF === 'Club' && ageF) scoped = scoped.filter(s => s.ageGroup === ageF);
+  if (yearF)   scoped = scoped.filter(s => s.year === yearF);
   if (teamF)   scoped = scoped.filter(s => s.teamName === teamF);
   if (genderF) scoped = scoped.filter(s => s.gender === genderF);
 
   if (playerSel) {
     const prev = playerSel.value;
     const players = [...new Set(scoped.map(s => s.playerName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    playerSel.innerHTML = `<option value="">Semua Pemain (${players.length})</option>` +
+    playerSel.innerHTML = `<option value="">All Players (${players.length})</option>` +
       players.map(p => `<option value="${p.replace(/"/g, '&quot;')}" ${prev === p ? 'selected' : ''}>${p}</option>`).join('');
   }
 
@@ -161,6 +199,11 @@ function onGlobalShotChartScopeChange() {
 function resetGlobalShotChartFilters() {
   const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
   setVal('gsc-comp', '');
+  setVal('gsc-level', '');
+  setVal('gsc-age', '');
+  const ageEl = document.getElementById('gsc-age');
+  if (ageEl) ageEl.style.display = 'none';
+  setVal('gsc-year', '');
   setVal('gsc-team', '');
   setVal('gsc-gender', '');
   setVal('gsc-player', '');
@@ -173,17 +216,32 @@ function filterGlobalShotChart() {
   const allShots = window._globalShotChartData || [];
   const layer = document.getElementById('gsc-dots-layer');
   const badges = document.getElementById('gsc-summary-badges');
+  const hoverInfo = document.getElementById('gsc-hover-info');
   if (!layer) return;
 
   const compF   = document.getElementById('gsc-comp')?.value || '';
+  const levelF  = document.getElementById('gsc-level')?.value || '';
+  const ageF    = document.getElementById('gsc-age')?.value || '';
+  const yearF   = document.getElementById('gsc-year')?.value || '';
   const teamF   = document.getElementById('gsc-team')?.value || '';
   const genderF = document.getElementById('gsc-gender')?.value || '';
   const playerF = document.getElementById('gsc-player')?.value || '';
   const perF    = document.getElementById('gsc-period')?.value || '';
   const resF    = document.getElementById('gsc-result')?.value || '';
 
+  // Keep court empty until user selects a Competition or Team (or Player)
+  if (!compF && !teamF && !playerF) {
+    layer.innerHTML = '';
+    if (badges) badges.innerHTML = '';
+    if (hoverInfo) hoverInfo.textContent = 'Select a competition or team above to display shots on the court.';
+    return;
+  }
+
   const filtered = allShots.filter(s => {
     if (compF && s.competition !== compF) return false;
+    if (levelF && s.level !== levelF) return false;
+    if (levelF === 'Club' && ageF && s.ageGroup !== ageF) return false;
+    if (yearF && s.year !== yearF) return false;
     if (teamF && s.teamName !== teamF) return false;
     if (genderF && s.gender !== genderF) return false;
     if (playerF && s.playerName !== playerF) return false;
@@ -203,6 +261,7 @@ function filterGlobalShotChart() {
       <span class="badge badge-red">Missed: ${filtered.length - madeCount}</span>
       <span class="badge badge-gray">FG%: ${fgPct}</span>`;
   }
+  if (hoverInfo) hoverInfo.textContent = 'Hover or click a shot dot to view details.';
 
   layer.innerHTML = filtered.map(s => {
     const qLabel = s.period <= 4 ? `Q${s.period}` : `OT${s.period - 4}`;
