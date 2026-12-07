@@ -15,6 +15,8 @@ const _h2h = {
   gender: '',
   teamA: '',
   teamB: '',
+  playerTeamA: '',
+  playerTeamB: '',
   playerA: '',
   playerB: '',
 };
@@ -45,6 +47,45 @@ function _cmpRow(label, valA, valB, { lowerBetter = false, neutral = false } = {
     <td style="text-align:center;color:var(--text-muted);font-size:12px;font-weight:600">${_esc(label)}</td>
     <td class="td-num" style="text-align:center;${styleB}">${_esc(valB)}</td>
   </tr>`;
+}
+
+function _renderTeamHistoryCard(teamName, views) {
+  const sorted = [...views].sort((a, b) => new Date(b.m.date || 0) - new Date(a.m.date || 0));
+  return `
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Match History — ${_esc(teamName)} (${sorted.length})</span>
+        <span style="font-size:12px;color:var(--text-muted)">Click row for Box Score</span>
+      </div>
+      ${sorted.length ? `
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Date</th><th>Opponent</th><th>Score</th><th style="text-align:center">Result</th></tr></thead>
+          <tbody>
+            ${sorted.map(v => {
+              const hasScore = v.myScore != null && v.oppScore != null;
+              let resLabel = '—';
+              let resClass = 'badge-gray';
+              if (hasScore) {
+                if (v.myScore > v.oppScore) {
+                  resLabel = 'W';
+                  resClass = 'badge-green';
+                } else if (v.myScore < v.oppScore) {
+                  resLabel = 'L';
+                  resClass = 'badge-red';
+                } else {
+                  resLabel = 'D';
+                }
+              }
+              return `<tr style="cursor:pointer" onclick="openBoxScore('${_esc(v.m.id)}')">
+                <td style="white-space:nowrap">${v.m.date ? _esc(v.m.date.split('T')[0]) : '—'}</td>
+                <td>${_esc(v.oppLabel)}</td>
+                <td style="font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap">${v.myScore ?? '—'}–${v.oppScore ?? '—'}</td>
+                <td style="text-align:center"><span class="badge ${resClass}">${resLabel}</span></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table></div>` : `<div class="empty-state" style="padding:20px"><div class="empty-state-title">No matches in scope</div></div>`}
+    </div>`;
 }
 
 function _renderTeamComparison(ctx, scoped) {
@@ -84,7 +125,7 @@ function _renderTeamComparison(ctx, scoped) {
       <div class="card empty-state" style="padding:36px 20px;text-align:center">
         <div class="empty-state-icon">⚔️</div>
         <div class="empty-state-title">Select Team A &amp; Team B</div>
-        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose two teams above to compare Ratings, Four Factors, and direct Matchup History.</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose two teams above to compare Ratings, Four Factors, and Match History.</div>
       </div>`;
   }
 
@@ -94,9 +135,38 @@ function _renderTeamComparison(ctx, scoped) {
   const aggB = aggregateTeamMatches(mB, _h2h.teamB, { gsMap: ctx.gsMap, events: ctx.events, defaultTeamName: ctx.defaultTeamName });
 
   const pctOrNa = v => (v === 'N/A' ? 'N/A' : `${v}%`);
-  const direct = scoped.filter(m =>
-    (m.home_team === _h2h.teamA && m.opponent === _h2h.teamB)
-    || (m.home_team === _h2h.teamB && m.opponent === _h2h.teamA));
+  const direct = scoped
+    .filter(m =>
+      (m.home_team === _h2h.teamA && m.opponent === _h2h.teamB)
+      || (m.home_team === _h2h.teamB && m.opponent === _h2h.teamA))
+    .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+
+  const directHtml = direct.length ? `
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-header">
+        <span class="card-title">Direct Head-to-Head (${direct.length})</span>
+        <span style="font-size:12px;color:var(--text-muted)">Click a match to open Box Score</span>
+      </div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Date</th><th>Competition</th><th>Matchup</th><th>Score</th><th>Winner</th></tr></thead>
+        <tbody>
+          ${direct.map(m => {
+            const hs = m.home_score;
+            const as = m.away_score;
+            const winner = hs != null && as != null
+              ? (hs > as ? m.home_team : as > hs ? m.opponent : 'Draw')
+              : '—';
+            return `<tr style="cursor:pointer" onclick="openBoxScore('${_esc(m.id)}')">
+              <td style="white-space:nowrap">${m.date ? _esc(m.date.split('T')[0]) : '—'}</td>
+              <td class="td-muted">${_esc(m.competition || '—')}</td>
+              <td style="font-weight:600">${_esc(m.home_team || '—')} vs ${_esc(m.opponent || '—')}</td>
+              <td style="font-weight:700;font-variant-numeric:tabular-nums">${hs ?? '—'}–${as ?? '—'}</td>
+              <td><span class="badge ${winner === _h2h.teamA ? 'badge-blue' : winner === _h2h.teamB ? 'badge-green' : 'badge-gray'}">${_esc(winner)}</span></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table></div>
+    </div>` : '';
 
   return selectorsHtml + `
     <div class="grid-2" style="margin-bottom:16px">
@@ -143,35 +213,25 @@ function _renderTeamComparison(ctx, scoped) {
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">Matchup History (${direct.length})</span>
-        <span style="font-size:12px;color:var(--text-muted)">Click a match to open Box Score</span>
-      </div>
-      ${direct.length ? `
-        <div class="tbl-wrap"><table>
-          <thead><tr><th>Date</th><th>Competition</th><th>Matchup</th><th>Score</th><th>Winner</th></tr></thead>
-          <tbody>
-            ${direct.map(m => {
-              const hs = m.home_score;
-              const as = m.away_score;
-              const winner = hs != null && as != null
-                ? (hs > as ? m.home_team : as > hs ? m.opponent : 'Draw')
-                : '—';
-              return `<tr style="cursor:pointer" onclick="openBoxScore('${_esc(m.id)}')">
-                <td style="white-space:nowrap">${m.date ? _esc(m.date.split('T')[0]) : '—'}</td>
-                <td class="td-muted">${_esc(m.competition || '—')}</td>
-                <td style="font-weight:600">${_esc(m.home_team || '—')} vs ${_esc(m.opponent || '—')}</td>
-                <td style="font-weight:700;font-variant-numeric:tabular-nums">${hs ?? '—'}–${as ?? '—'}</td>
-                <td><span class="badge ${winner === _h2h.teamA ? 'badge-blue' : winner === _h2h.teamB ? 'badge-green' : 'badge-gray'}">${_esc(winner)}</span></td>
-              </tr>`;
-            }).join('')}
-          </tbody>
-        </table></div>` : `<div class="empty-state" style="padding:24px"><div class="empty-state-title">No direct matchups yet</div><div style="font-size:12px;color:var(--text-muted);margin-top:4px">These two teams have not played each other in the selected filter scope.</div></div>`}
+    ${directHtml}
+
+    <div class="grid-2">
+      ${_renderTeamHistoryCard(_h2h.teamA, aggA.views)}
+      ${_renderTeamHistoryCard(_h2h.teamB, aggB.views)}
     </div>`;
 }
 
 function _renderPlayerComparison(ctx, scoped) {
+  const teamSet = new Set();
+  for (const m of scoped) {
+    if (m.home_team) teamSet.add(m.home_team);
+    if (m.opponent) teamSet.add(m.opponent);
+  }
+  const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
+
+  if (_h2h.playerTeamA && !teamSet.has(_h2h.playerTeamA)) _h2h.playerTeamA = '';
+  if (_h2h.playerTeamB && !teamSet.has(_h2h.playerTeamB)) _h2h.playerTeamB = '';
+
   const playersAgg = aggregatePlayerStats(scoped, {
     gsMap: ctx.gsMap,
     events: ctx.events,
@@ -181,9 +241,17 @@ function _renderPlayerComparison(ctx, scoped) {
     defaultTeamName: ctx.defaultTeamName,
   }).sort((a, b) => a.name.localeCompare(b.name) || (a.team || '').localeCompare(b.team || ''));
 
+  const filterByTeam = team => (
+    team
+      ? playersAgg.filter(p => p.team === team || p.teams?.includes(team))
+      : playersAgg
+  );
+  const playersA = filterByTeam(_h2h.playerTeamA);
+  const playersB = filterByTeam(_h2h.playerTeamB);
+
   const byKey = new Map(playersAgg.map(p => [p.key, p]));
-  if (_h2h.playerA && !byKey.has(_h2h.playerA)) _h2h.playerA = '';
-  if (_h2h.playerB && !byKey.has(_h2h.playerB)) _h2h.playerB = '';
+  if (_h2h.playerA && !playersA.some(p => p.key === _h2h.playerA)) _h2h.playerA = '';
+  if (_h2h.playerB && !playersB.some(p => p.key === _h2h.playerB)) _h2h.playerB = '';
 
   const optLabel = p => `${p.name}${p.team ? ` (${p.team})` : ''} — ${p.gp} GP`;
 
@@ -191,18 +259,28 @@ function _renderPlayerComparison(ctx, scoped) {
     <div class="card" style="margin-bottom:16px">
       <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center">
         <div>
+          <label class="form-label" style="margin-bottom:4px">Team A</label>
+          <select class="form-select" style="margin-bottom:8px" onchange="setH2hField('playerTeamA', this.value)">
+            <option value="">All Teams</option>
+            ${teams.map(t => `<option value="${_esc(t)}" ${_h2h.playerTeamA === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
+          </select>
           <label class="form-label" style="margin-bottom:4px">Player A</label>
           <select class="form-select" onchange="setH2hField('playerA', this.value)">
             <option value="">— Select Player A —</option>
-            ${playersAgg.map(p => `<option value="${_esc(p.key)}" ${_h2h.playerA === p.key ? 'selected' : ''}>${_esc(optLabel(p))}</option>`).join('')}
+            ${playersA.map(p => `<option value="${_esc(p.key)}" ${_h2h.playerA === p.key ? 'selected' : ''}>${_esc(optLabel(p))}</option>`).join('')}
           </select>
         </div>
         <div style="font-weight:800;color:var(--text-muted);padding-top:18px;font-size:13px">VS</div>
         <div>
+          <label class="form-label" style="margin-bottom:4px">Team B</label>
+          <select class="form-select" style="margin-bottom:8px" onchange="setH2hField('playerTeamB', this.value)">
+            <option value="">All Teams</option>
+            ${teams.map(t => `<option value="${_esc(t)}" ${_h2h.playerTeamB === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
+          </select>
           <label class="form-label" style="margin-bottom:4px">Player B</label>
           <select class="form-select" onchange="setH2hField('playerB', this.value)">
             <option value="">— Select Player B —</option>
-            ${playersAgg.map(p => `<option value="${_esc(p.key)}" ${_h2h.playerB === p.key ? 'selected' : ''}>${_esc(optLabel(p))}</option>`).join('')}
+            ${playersB.map(p => `<option value="${_esc(p.key)}" ${_h2h.playerB === p.key ? 'selected' : ''}>${_esc(optLabel(p))}</option>`).join('')}
           </select>
         </div>
       </div>
@@ -308,6 +386,10 @@ export function renderHeadToHeadTab(ctx) {
 export function setH2hField(field, value) {
   _h2h[field] = value;
   if (field === 'level' && value !== 'Club') _h2h.ageGroup = '';
+  if (field === 'mode' && value === 'players') {
+    if (_h2h.teamA) _h2h.playerTeamA = _h2h.teamA;
+    if (_h2h.teamB) _h2h.playerTeamB = _h2h.teamB;
+  }
   const container = document.getElementById('games-tab-content');
   if (container && window._gamesCtx) {
     container.innerHTML = renderHeadToHeadTab(window._gamesCtx);
