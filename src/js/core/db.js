@@ -323,8 +323,36 @@ function _refreshUI() {
   updateStatusBar();
 }
 
+const PULL_CONCURRENCY = 2;
+const LOG_STORE_LIMITS = { backup_history: 20 };
+const SKIP_PULL_STORES = new Set(['audit_log']);
+
+async function mapWithConcurrency(items, limit, fn) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(Math.max(1, limit), items.length);
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (nextIndex < items.length) {
+      const idx = nextIndex++;
+      results[idx] = await fn(items[idx], idx);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 async function _fetchTable(s) {
   const k = keyOf(s);
+  const logLimit = LOG_STORE_LIMITS[s];
+  if (logLimit) {
+    const { data, error } = await _sb
+      .from(s)
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(logLimit);
+    if (error) throw new Error(`${s}: ${error.message}`);
+    return [s, data || []];
+  }
   const { data: first, error } = await _sb
     .from(s)
     .select('*')
@@ -350,8 +378,9 @@ async function _pullAll({ silent = false } = {}) {
   if (!silent) _setSync('syncing');
   let ok = false;
   try {
-    // Ambil semua tabel paralel; halaman tambahan (>1000 baris) juga diambil paralel
-    const results = await Promise.all(STORE_NAMES.map(_fetchTable));
+    // Tarik tabel dengan batas konkurensi agar Supabase Free/Nano tidak timeout; lewati audit_log
+    const pullStores = STORE_NAMES.filter(s => !SKIP_PULL_STORES.has(s));
+    const results = await mapWithConcurrency(pullStores, PULL_CONCURRENCY, _fetchTable);
 
     let firstSync = true;
     try { firstSync = !localStorage.getItem(SYNC_FLAG); } catch (e) {}
@@ -372,6 +401,7 @@ async function _pullAll({ silent = false } = {}) {
         try { localStorage.setItem('bsm_pre_sync', JSON.stringify(_mem)); } catch (e) {}
       }
       const fresh = {};
+      for (const s of STORE_NAMES) fresh[s] = { ..._mem[s] };
       for (const [s, rows] of results) {
         const k = keyOf(s);
         fresh[s] = {};
@@ -407,17 +437,39 @@ async function _pullAll({ silent = false } = {}) {
   return ok;
 }
 
+const BG_PULL_BASE_DELAY_MS = 15000;
+const BG_PULL_MAX_DELAY_MS = 5 * 60 * 1000; // 5 menit
 let _bgBusy = false;
+let _bgPullDelay = BG_PULL_BASE_DELAY_MS;
+let _bgTimer = null;
+
+function nextBackoffDelay(currentMs, maxMs = BG_PULL_MAX_DELAY_MS) {
+  return Math.min(currentMs * 2, maxMs);
+}
+
 async function _bgSync() {
   if (!_useSupabase || _bgBusy) return;
+  if (_bgTimer) {
+    clearTimeout(_bgTimer);
+    _bgTimer = null;
+  }
   _bgBusy = true;
+  let pulledOk = _pulledOnce;
   try {
     await _flush();
-    if (!_pulledOnce) await _pullAll();
+    if (!_pulledOnce) {
+      pulledOk = await _pullAll();
+    }
   } finally {
     _bgBusy = false;
   }
-  if (!_pulledOnce) setTimeout(_bgSync, 15000);
+  if (pulledOk || _pulledOnce) {
+    _bgPullDelay = BG_PULL_BASE_DELAY_MS;
+  } else {
+    const delay = _bgPullDelay;
+    _bgPullDelay = nextBackoffDelay(_bgPullDelay);
+    _bgTimer = setTimeout(_bgSync, delay);
+  }
 }
 
 async function forceSyncNow() {
@@ -525,6 +577,6 @@ export {
   _initSupabase, _loadFromStorage, _pullAll, _bgSync, _scheduleFlush,
   _renderSyncStatus, forceSyncNow, scheduleSave,
   txGet, txPut, txDelete, txMultiDelete, txGetAll, txMultiPut, txClear,
-  collectOutboxBatch,
+  collectOutboxBatch, mapWithConcurrency, nextBackoffDelay,
   getSetting, setSetting, audit,
 };
