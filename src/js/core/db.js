@@ -255,6 +255,8 @@ async function _flush() {
 
 // --- Tarik data dari Supabase (latar belakang / pertama kali) ---
 let _pulledOnce = false;
+let _lastPullAt = 0;
+const VISIBILITY_PULL_COOLDOWN_MS = 60000;
 
 function _applyToMem(mem, o) {
   const k = keyOf(o.store);
@@ -276,7 +278,7 @@ function _refreshUI() {
 }
 
 async function _pullAll() {
-  if (!_useSupabase || !_sb) return false;
+  if (!_useSupabase || !_sb || _pulling) return false;
   if (!navigator.onLine) { _setSync('offline'); return false; }
   _pulling = true;
   _setSync('syncing');
@@ -328,6 +330,7 @@ async function _pullAll() {
     try { localStorage.setItem(SYNC_FLAG, '1'); } catch (e) {}
     _persistNow();
     _pulledOnce = true;
+    _lastPullAt = Date.now();
     ok = true;
     if (changed) {
       setTimeout(async () => {
@@ -383,7 +386,9 @@ async function forceSyncNow() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && state.dbReady && _useSupabase && navigator.onLine && !_flushing && !_pulling) {
+  if (document.hidden || !state.dbReady || !_useSupabase || !navigator.onLine) return;
+  if (_outbox.length && !_flushing && !_pulling) _scheduleFlush(0);
+  if (!_flushing && !_pulling && (Date.now() - _lastPullAt > VISIBILITY_PULL_COOLDOWN_MS)) {
     _pullAll();
   }
 });
