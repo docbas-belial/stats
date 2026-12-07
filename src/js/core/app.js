@@ -15,7 +15,7 @@ import {
   uuid,
   now,
 } from './db.js';
-import { buildNav, navigate, toast, updateStatusBar } from './ui.js';
+import { buildNav, initHistory, navigate, parseLocationHash, toast, updateStatusBar } from './ui.js';
 import { autoMergeObviousDuplicates } from '../services/merge.js';
 
 // ============================================================
@@ -65,8 +65,14 @@ export async function initApp() {
     document.getElementById('db-init').style.display = 'none';
     document.getElementById('app').style.display     = 'flex';
 
+    const initialRoute = parseLocationHash();
+    if (initialRoute.pageId === 'boxscore') {
+      state.bsView = initialRoute.bsView;
+      state.selectedMatchId = initialRoute.selectedMatchId;
+    }
+    initHistory();
     buildNav();
-    await navigate('dashboard');
+    await navigate(initialRoute.pageId, { historyMode: 'replace' });
     await updateStatusBar();
 
     if (!hadData && safeToInit) await maybeSeedDemo();
@@ -90,8 +96,14 @@ export async function initApp() {
       state.dbReady = true;
       document.getElementById('db-init').style.display = 'none';
       document.getElementById('app').style.display     = 'flex';
+      const initialRoute = parseLocationHash();
+      if (initialRoute.pageId === 'boxscore') {
+        state.bsView = initialRoute.bsView;
+        state.selectedMatchId = initialRoute.selectedMatchId;
+      }
+      initHistory();
       buildNav();
-      await navigate('dashboard');
+      await navigate(initialRoute.pageId, { historyMode: 'replace' });
     }, 800);
   }
 }

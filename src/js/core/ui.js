@@ -191,26 +191,116 @@ export function buildNav() {
 }
 
 export async function navigateFromMenu(pageId) {
-  if (pageId === 'boxscore') state.bsView = 'list';
+  if (pageId === 'boxscore') {
+    state.bsView = 'list';
+    state.selectedMatchId = null;
+  }
   toggleSidebar(false);
   await navigate(pageId);
 }
 
-export async function navigate(pageId) {
-  state.currentPage = pageId;
+export function buildRouteState(pageId) {
+  const validPageId = PAGES.some(p => p.id === pageId) ? pageId : 'dashboard';
+  const isBoxScoreDetail = validPageId === 'boxscore' && state.bsView === 'detail' && Boolean(state.selectedMatchId);
+  return {
+    pageId: validPageId,
+    bsView: isBoxScoreDetail ? 'detail' : 'list',
+    selectedMatchId: isBoxScoreDetail ? state.selectedMatchId : null,
+  };
+}
+
+export function buildRouteHash(routeState) {
+  if (routeState.pageId === 'boxscore' && routeState.bsView === 'detail' && routeState.selectedMatchId) {
+    return `#boxscore?match=${encodeURIComponent(routeState.selectedMatchId)}`;
+  }
+  return `#${routeState.pageId}`;
+}
+
+export function parseLocationHash(hash = typeof window !== 'undefined' ? window.location.hash : '') {
+  const raw = String(hash || '').replace(/^#/, '');
+  const [pagePart, queryPart = ''] = raw.split('?');
+  const pageId = PAGES.some(p => p.id === pagePart) ? pagePart : 'dashboard';
+  if (pageId === 'boxscore') {
+    const params = new URLSearchParams(queryPart);
+    const matchId = params.get('match');
+    if (matchId) {
+      return { pageId: 'boxscore', bsView: 'detail', selectedMatchId: matchId };
+    }
+  }
+  return { pageId, bsView: 'list', selectedMatchId: null };
+}
+
+function isSameHistoryState(current, next) {
+  return Boolean(current)
+    && current.pageId === next.pageId
+    && current.bsView === next.bsView
+    && current.selectedMatchId === next.selectedMatchId;
+}
+
+function syncBrowserHistory(routeState, historyMode) {
+  if (historyMode === 'none' || typeof window === 'undefined' || !window.history) return;
+  const targetHash = buildRouteHash(routeState);
+  if (historyMode === 'replace') {
+    window.history.replaceState(routeState, '', targetHash);
+    return;
+  }
+  if (window.location.hash === targetHash && isSameHistoryState(window.history.state, routeState)) {
+    window.history.replaceState(routeState, '', targetHash);
+    return;
+  }
+  window.history.pushState(routeState, '', targetHash);
+}
+
+let _historyInitialized = false;
+
+export function initHistory() {
+  if (_historyInitialized || typeof window === 'undefined') return;
+  _historyInitialized = true;
+  window.addEventListener('popstate', async (event) => {
+    const nextRoute = event.state?.pageId
+      ? {
+          pageId: PAGES.some(p => p.id === event.state.pageId) ? event.state.pageId : 'dashboard',
+          bsView: event.state.bsView === 'detail' && event.state.selectedMatchId ? 'detail' : 'list',
+          selectedMatchId: event.state.bsView === 'detail' ? event.state.selectedMatchId || null : null,
+        }
+      : parseLocationHash(window.location.hash);
+
+    closeModal();
+    toggleSidebar(false);
+
+    if (nextRoute.pageId === 'boxscore') {
+      state.bsView = nextRoute.bsView;
+      state.selectedMatchId = nextRoute.selectedMatchId;
+    } else {
+      state.bsView = 'list';
+      state.selectedMatchId = null;
+    }
+
+    await navigate(nextRoute.pageId, { historyMode: 'none' });
+  });
+}
+
+export async function navigate(pageId, options = {}) {
+  const historyMode = options.historyMode || 'push';
+  const routeState = buildRouteState(pageId);
+  const resolvedPageId = routeState.pageId;
+
+  syncBrowserHistory(routeState, historyMode);
+
+  state.currentPage = resolvedPageId;
   document.querySelectorAll('.nav-item').forEach(el => {
     el.classList.remove('active');
     el.removeAttribute('aria-current');
   });
-  const el = document.querySelector(`[data-page="${pageId}"]`);
+  const el = document.querySelector(`[data-page="${resolvedPageId}"]`);
   if (el) {
     el.classList.add('active');
     el.setAttribute('aria-current', 'page');
   }
-  const page = PAGES.find(p => p.id === pageId);
-  document.getElementById('page-title').textContent = page?.label || pageId;
+  const page = PAGES.find(p => p.id === resolvedPageId);
+  document.getElementById('page-title').textContent = page?.label || resolvedPageId;
   document.getElementById('topbar-actions').innerHTML = '';
-  await renderPage(pageId);
+  await renderPage(resolvedPageId);
 }
 
 export async function openBoxScore(matchId) {

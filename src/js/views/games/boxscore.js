@@ -449,8 +449,8 @@ async function setPlayerNumber(playerId, raw) {
 
 async function backToBoxScoreList() {
   state.bsView = 'list';
-  document.getElementById('topbar-actions').innerHTML = '';
-  await renderBoxScore();
+  state.selectedMatchId = null;
+  await navigate('boxscore');
 }
 
 async function changeBoxScoreFilter(type, value) {
@@ -575,7 +575,8 @@ async function renderBoxScoreList(allMatches) {
 
 async function changeBoxScoreMatch(id) {
   state.selectedMatchId = id;
-  await renderBoxScore();
+  state.bsView = 'detail';
+  await navigate('boxscore');
 }
 
 async function exportBoxScoreCSV() {
