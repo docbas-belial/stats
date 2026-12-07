@@ -172,15 +172,8 @@ async function renderTeams() {
   }
   const compList = Object.values(compStats).sort((a, b) => b.gp - a.gp || a.name.localeCompare(b.name));
 
-  // Four Factors (Dean Oliver)
   const sideByMatch = Object.fromEntries(views.map(v => [v.m.id, v]));
   const relEvents = allEvents.filter(e => sideByMatch[e.match_id] && !e.voided);
-  const teamEvents = relEvents.filter(e => e.team === sideByMatch[e.match_id].mySide).map(e => ({ ...e, team: 'home' }));
-  const oppEvents  = relEvents.filter(e => e.team === sideByMatch[e.match_id].oppSide).map(e => ({ ...e, team: 'away' }));
-  const ts = calcTeamBoxScore(teamEvents, 'home');
-  const os = calcTeamBoxScore(oppEvents, 'away');
-  const advTeam = calcAdvanced(ts, os, Math.max(1, views.length) * 40);
-  const advOpp  = calcAdvanced(os, ts, Math.max(1, views.length) * 40);
 
   // Aggregate per-player stats strictly for this team's filtered matches
   const playerById = new Map(players.map(p => [p.id, p]));
@@ -193,7 +186,7 @@ async function renderTeams() {
   const pAgg = {};
   const ensureAgg = (key, name, id = null) => {
     if (!pAgg[key]) {
-      pAgg[key] = { id, name, gp: 0, pts: 0, fgm: 0, fga: 0, ftm: 0, fta: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0 };
+      pAgg[key] = { id, name, gp: 0, pts: 0, fgm: 0, fga: 0, ftm: 0, fta: 0, drb: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0 };
     }
     return pAgg[key];
   };
@@ -211,12 +204,13 @@ async function renderTeams() {
         const a = ensureAgg(key, pRec?.name || rawName, pRec?.id || null);
         const fgm = row.fgm != null ? row.fgm : ((row.pm2 || 0) + (row.pm3 || 0));
         const fga = row.fga != null ? row.fga : ((row.pa2 || 0) + (row.pa3 || 0));
-        const trb = row.trb != null ? row.trb : ((row.orb || 0) + (row.drb || 0));
+        const drb = row.drb != null ? row.drb : 0;
+        const trb = row.trb != null ? row.trb : ((row.orb || 0) + drb);
         a.gp++;
         a.pts += row.pts || 0;
         a.fgm += fgm; a.fga += fga;
         a.ftm += row.ftm || 0; a.fta += row.fta || 0;
-        a.trb += trb;
+        a.drb += drb; a.trb += trb;
         a.ast += row.ast || 0; a.stl += row.stl || 0; a.blk += row.blk || 0; a.tov += row.tov || 0;
       }
     } else {
@@ -230,7 +224,7 @@ async function renderTeams() {
         const a = ensureAgg(pid, pRec?.name || 'Unknown', pid);
         a.gp++;
         a.pts += s.pts; a.fgm += s.fgm; a.fga += s.fga;
-        a.ftm += s.ftm; a.fta += s.fta; a.trb += s.trb;
+        a.ftm += s.ftm; a.fta += s.fta; a.drb += s.drb || 0; a.trb += s.trb;
         a.ast += s.ast; a.stl += s.stl; a.blk += s.blk; a.tov += s.tov;
       }
     }
@@ -242,6 +236,8 @@ async function renderTeams() {
       ...a,
       ppg: a.gp > 0 ? a.pts / a.gp : 0,
       rpg: a.gp > 0 ? a.trb / a.gp : 0,
+      drbAvg: a.gp > 0 ? a.drb / a.gp : 0,
+      stocksAvg: a.gp > 0 ? (a.stl + a.blk) / a.gp : 0,
       effAvg: a.gp > 0 ? effTotal / a.gp : 0,
       fgPctVal: a.fga > 0 ? (a.fgm / a.fga * 100) : 0,
     };
@@ -251,6 +247,7 @@ async function renderTeams() {
   const topEff = [...teamPlayersList].sort((a, b) => b.effAvg - a.effAvg).slice(0, 5);
   const topFg  = teamPlayersList.filter(a => a.fga >= 10).sort((a, b) => b.fgPctVal - a.fgPctVal).slice(0, 5);
   const topReb = [...teamPlayersList].sort((a, b) => b.rpg - a.rpg).slice(0, 5);
+  const topDef = [...teamPlayersList].sort((a, b) => b.stocksAvg - a.stocksAvg || b.drbAvg - a.drbAvg).slice(0, 5);
 
   const renderTopCard = (title, list, valFn, subFn, emptyMsg = 'No data yet') => `
   <div class="card">
@@ -296,54 +293,23 @@ async function renderTeams() {
     </div>
   </div>
 
-  <div class="grid-2" style="margin-bottom:16px">
-    <div class="card">
-      <div class="card-header"><span class="card-title">Competitions</span></div>
-      ${compList.length === 0 ? '<div class="text-muted" style="font-size:13px;text-align:center;padding:16px">No competitions yet</div>' : `
-        <div class="tbl-wrap"><table>
-          <thead><tr><th>Competition</th><th>Level</th><th style="text-align:right">GP</th><th style="text-align:right">W–L</th><th style="text-align:right">PPG</th></tr></thead>
-          <tbody>${compList.map(c => `
-            <tr>
-              <td style="font-weight:600">${c.name}</td>
-              <td class="td-muted" style="font-size:12px">${c.level}${c.gender !== '—' ? ' · ' + c.gender : ''}</td>
-              <td class="td-num">${c.gp}</td>
-              <td class="td-num">${c.w}–${c.l}</td>
-              <td class="td-num">${(c.pts / c.gp).toFixed(1)}</td>
-            </tr>
-          `).join('')}</tbody>
-        </table></div>
-      `}
-    </div>
-
-    <div class="card">
-      <div class="card-header"><span class="card-title">Four Factors (Dean Oliver)</span></div>
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-header"><span class="card-title">Competitions</span></div>
+    ${compList.length === 0 ? '<div class="text-muted" style="font-size:13px;text-align:center;padding:16px">No competitions yet</div>' : `
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Factor</th><th style="text-align:right">${selectedTeam}</th><th style="text-align:right">Opponent</th></tr></thead>
-        <tbody>
+        <thead><tr><th>Competition</th><th>Level</th><th style="text-align:right">GP</th><th style="text-align:right">W–L</th><th style="text-align:right">PPG</th><th style="text-align:right">Opp PPG</th></tr></thead>
+        <tbody>${compList.map(c => `
           <tr>
-            <td>Shooting (eFG%)</td>
-            <td class="td-num" style="font-weight:700">${advTeam.efgPct !== 'N/A' ? advTeam.efgPct + '%' : 'N/A'}</td>
-            <td class="td-num">${advOpp.efgPct !== 'N/A' ? advOpp.efgPct + '%' : 'N/A'}</td>
+            <td style="font-weight:600">${c.name}</td>
+            <td class="td-muted" style="font-size:12px">${c.level}${c.gender !== '—' ? ' · ' + c.gender : ''}</td>
+            <td class="td-num">${c.gp}</td>
+            <td class="td-num">${c.w}–${c.l}</td>
+            <td class="td-num">${(c.pts / c.gp).toFixed(1)}</td>
+            <td class="td-num" style="color:var(--text-muted)">${(c.oppPts / c.gp).toFixed(1)}</td>
           </tr>
-          <tr>
-            <td>Turnover Rate (TOV%)</td>
-            <td class="td-num" style="font-weight:700">${advTeam.tovPct !== 'N/A' ? advTeam.tovPct + '%' : 'N/A'}</td>
-            <td class="td-num">${advOpp.tovPct !== 'N/A' ? advOpp.tovPct + '%' : 'N/A'}</td>
-          </tr>
-          <tr>
-            <td>Off. Rebounding (ORB%)</td>
-            <td class="td-num" style="font-weight:700">${advTeam.orbPct !== 'N/A' ? advTeam.orbPct + '%' : 'N/A'}</td>
-            <td class="td-num">${advOpp.orbPct !== 'N/A' ? advOpp.orbPct + '%' : 'N/A'}</td>
-          </tr>
-          <tr>
-            <td>Free Throw Rate (FTA/FGA)</td>
-            <td class="td-num" style="font-weight:700">${advTeam.ftRate}</td>
-            <td class="td-num">${advOpp.ftRate}</td>
-          </tr>
-        </tbody>
+        `).join('')}</tbody>
       </table></div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Dean Oliver's 4 Factors: Shooting (eFG%), Turnovers (TOV%), Rebounding (ORB%), and Free Throws (FTA/FGA).</div>
-    </div>
+    `}
   </div>
 
   <div style="font-size:14px;font-weight:700;color:var(--text-primary);margin-bottom:10px">Top 5 Performers</div>
@@ -352,6 +318,7 @@ async function renderTeams() {
     ${renderTopCard('Top 5 Efficiency (EFF)', topEff, p => p.effAvg.toFixed(1), p => `${p.gp} GP · ${p.ppg.toFixed(1)} PPG`)}
     ${renderTopCard('Top 5 FG% (Min. 10 FGA)', topFg, p => p.fgPctVal.toFixed(1) + '%', p => `${p.fgm}/${p.fga} FG · ${p.gp} GP`, 'No players with ≥ 10 FGA yet')}
     ${renderTopCard('Top 5 Rebounds (RPG)', topReb, p => p.rpg.toFixed(1), p => `${p.gp} GP · ${p.trb} REB total`)}
+    ${renderTopCard('Top 5 Defense (Stocks/G)', topDef, p => p.stocksAvg.toFixed(1), p => `${(p.stl / p.gp).toFixed(1)} STL · ${(p.blk / p.gp).toFixed(1)} BLK · ${p.drbAvg.toFixed(1)} DRB`)}
   </div>`;
 }
 

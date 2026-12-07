@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildPlayerMatchEntries,
   computePlayerScopeStats,
+  renderPlayerStatsBodyHtml,
 } from '../src/js/services/player-report.js';
 
 describe('player-report service', () => {
@@ -62,5 +63,23 @@ describe('player-report service', () => {
     const year2026 = computePlayerScopeStats(entries, '', '', '2026');
     expect(year2026.gp).toBe(1);
     expect(year2026.s.pts).toBe(6);
+  });
+
+  it('renders FIBA defense metrics (Stocks, Personal Fouls under REBOUNDING & DEFENSE, and Per-40 Min)', () => {
+    const entries = [
+      {
+        m: { id: 'm1', date: '2026-02-10', competition: 'DBL Jogja' },
+        team: 'SMA A',
+        row: { pts: 12, fgm: 5, fga: 10, drb: 4, trb: 5, stl: 2, blk: 1, pf: 3, minutes: 20 },
+      },
+    ];
+    const html = renderPlayerStatsBodyHtml(entries);
+    expect(html).toContain('Stocks (STL + BLK)');
+    expect(html).toContain('Per-40 Min (FIBA)');
+    expect(html).toContain('DRB/40');
+    expect(html).toContain('STL/40');
+    expect(html).toContain('BLK/40');
+    // Personal Fouls appears before PLAYMAKING
+    expect(html.indexOf('Personal Fouls')).toBeLessThan(html.indexOf('PLAYMAKING'));
   });
 });

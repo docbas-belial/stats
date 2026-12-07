@@ -86,15 +86,22 @@ export function computePlayerScopeStats(entries, compFilter = '', teamFilter = '
   const compCount = new Set(filtered.map(x => x.m.competition).filter(Boolean)).size;
   const minPerGame = fmtMinutesAvg(minsSum, minsGp);
   const minTotal = minsGp > 0 ? fmtMinutesAvg(minsSum, 1) : '—';
+  const stocks = s.stl + s.blk;
+  const per40 = v => minsSum > 0 ? (v / minsSum * 40).toFixed(1) : null;
+  const drbPer40 = per40(s.drb);
+  const stlPer40 = per40(s.stl);
+  const blkPer40 = per40(s.blk);
 
   return {
     gp, s, avg, pct, eff, effAvg, efgPct, tsPct, compCount, minPerGame, minTotal,
+    minsSum, stocks, drbPer40, stlPer40, blkPer40,
   };
 }
 
 export function renderPlayerStatsBodyHtml(entries, compFilter = '', teamFilter = '', yearFilter = '') {
   const {
     gp, s, avg, pct, eff, effAvg, efgPct, tsPct, compCount, minPerGame, minTotal,
+    minsSum, stocks, drbPer40, stlPer40, blkPer40,
   } = computePlayerScopeStats(entries, compFilter, teamFilter, yearFilter);
 
   return `
@@ -159,16 +166,28 @@ export function renderPlayerStatsBodyHtml(entries, compFilter = '', teamFilter =
         <tr><td>2-Point</td><td class="td-num">${avg(s.pm2)}/${avg(s.pa2)}</td><td class="td-num">${s.pm2}/${s.pa2}</td><td class="td-num">${pct(s.pm2, s.pa2)}</td></tr>
         <tr><td>3-Point</td><td class="td-num">${avg(s.pm3)}/${avg(s.pa3)}</td><td class="td-num">${s.pm3}/${s.pa3}</td><td class="td-num">${pct(s.pm3, s.pa3)}</td></tr>
         <tr><td>Free Throw</td><td class="td-num">${avg(s.ftm)}/${avg(s.fta)}</td><td class="td-num">${s.ftm}/${s.fta}</td><td class="td-num">${pct(s.ftm, s.fta)}</td></tr>
-        <tr><td style="color:var(--text-muted);font-size:11px;padding:6px 12px" colspan="4">REBOUNDING & DEFENSE</td></tr>
+        <tr><td style="color:var(--text-muted);font-size:11px;padding:6px 12px" colspan="4">REBOUNDING &amp; DEFENSE</td></tr>
         <tr><td>Off Rebound</td><td class="td-num">${avg(s.orb)}</td><td class="td-num">${s.orb}</td><td class="td-num">—</td></tr>
         <tr><td>Def Rebound</td><td class="td-num">${avg(s.drb)}</td><td class="td-num">${s.drb}</td><td class="td-num">—</td></tr>
         <tr><td>Total Rebound</td><td class="td-num">${avg(s.trb)}</td><td class="td-num">${s.trb}</td><td class="td-num">—</td></tr>
         <tr><td>Steals</td><td class="td-num">${avg(s.stl)}</td><td class="td-num">${s.stl}</td><td class="td-num">—</td></tr>
         <tr><td>Blocks</td><td class="td-num">${avg(s.blk)}</td><td class="td-num">${s.blk}</td><td class="td-num">—</td></tr>
+        <tr><td>Stocks (STL + BLK)</td><td class="td-num" style="font-weight:600;color:var(--accent-primary)">${avg(stocks)}</td><td class="td-num">${stocks}</td><td class="td-num">—</td></tr>
+        <tr><td>Personal Fouls</td><td class="td-num" style="color:var(--accent-warning)">${avg(s.pf)}</td><td class="td-num">${s.pf}</td><td class="td-num">—</td></tr>
+        ${minsSum > 0 ? `
+        <tr><td colspan="4" style="padding:8px 12px;background:rgba(16,185,129,.06)">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12px">
+            <span style="font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em">Per-40 Min (FIBA)</span>
+            <div style="display:flex;gap:14px;font-variant-numeric:tabular-nums">
+              <span><span style="color:var(--text-muted)">DRB/40</span> <strong>${drbPer40}</strong></span>
+              <span><span style="color:var(--text-muted)">STL/40</span> <strong>${stlPer40}</strong></span>
+              <span><span style="color:var(--text-muted)">BLK/40</span> <strong>${blkPer40}</strong></span>
+            </div>
+          </div>
+        </td></tr>` : ''}
         <tr><td style="color:var(--text-muted);font-size:11px;padding:6px 12px" colspan="4">PLAYMAKING</td></tr>
         <tr><td>Assists</td><td class="td-num">${avg(s.ast)}</td><td class="td-num">${s.ast}</td><td class="td-num">—</td></tr>
         <tr><td>Turnovers</td><td class="td-num" style="color:var(--accent-danger)">${avg(s.tov)}</td><td class="td-num">${s.tov}</td><td class="td-num">—</td></tr>
-        <tr><td>Personal Fouls</td><td class="td-num" style="color:var(--accent-warning)">${avg(s.pf)}</td><td class="td-num">${s.pf}</td><td class="td-num">—</td></tr>
       </tbody>
     </table></div>
     <div style="font-size:11px;color:var(--text-muted);margin-top:8px">GP: ${gp} ${gp === 1 ? 'game' : 'games'} · Avg = total ÷ GP</div>`;

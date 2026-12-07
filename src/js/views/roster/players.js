@@ -52,7 +52,7 @@ async function _buildPlayerDirectoryData() {
     if (!careerByPid[pid]) {
       careerByPid[pid] = {
         gp: 0, minsSum: 0, minsGp: 0,
-        pts: 0, fgm: 0, fga: 0, pm3: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0, fta: 0, ftm: 0,
+        pts: 0, fgm: 0, fga: 0, pm3: 0, drb: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0, fta: 0, ftm: 0,
         teams: new Set(),
         competitions: new Set(),
         levels: new Set(),
@@ -80,11 +80,13 @@ async function _buildPlayerDirectoryData() {
     c.pm3 += stats.pm3;
     c.ftm += stats.ftm;
     c.fta += stats.fta;
+    c.drb += stats.drb;
     c.trb += stats.trb;
     c.ast += stats.ast;
     c.stl += stats.stl;
     c.blk += stats.blk;
     c.tov += stats.tov;
+    c.pf += stats.pf;
 
     if (team) c.teams.add(team);
     if (competition) c.competitions.add(competition);
@@ -105,11 +107,13 @@ async function _buildPlayerDirectoryData() {
       pm3: stats.pm3,
       ftm: stats.ftm,
       fta: stats.fta,
+      drb: stats.drb,
       trb: stats.trb,
       ast: stats.ast,
       stl: stats.stl,
       blk: stats.blk,
       tov: stats.tov,
+      pf: stats.pf,
     });
   };
 
@@ -136,7 +140,8 @@ async function _buildPlayerDirectoryData() {
           if (!p) continue;
           const fgm = row.fgm != null ? row.fgm : ((row.pm2 || 0) + (row.pm3 || 0));
           const fga = row.fga != null ? row.fga : ((row.pa2 || 0) + (row.pa3 || 0));
-          const trb = row.trb != null ? row.trb : ((row.orb || 0) + (row.drb || 0));
+          const drb = row.drb != null ? row.drb : 0;
+          const trb = row.trb != null ? row.trb : ((row.orb || 0) + drb);
           addEntry(p.id, p, {
             team: teamLabel,
             competition: m.competition,
@@ -152,11 +157,13 @@ async function _buildPlayerDirectoryData() {
               pm3: row.pm3 || 0,
               ftm: row.ftm || 0,
               fta: row.fta || 0,
+              drb,
               trb,
               ast: row.ast || 0,
               stl: row.stl || 0,
               blk: row.blk || 0,
               tov: row.tov || 0,
+              pf: row.pf || 0,
             },
           });
         }
@@ -188,11 +195,13 @@ async function _buildPlayerDirectoryData() {
             pm3: s.pm3 || 0,
             ftm: s.ftm,
             fta: s.fta,
+            drb: s.drb || 0,
             trb: s.trb,
             ast: s.ast,
             stl: s.stl,
             blk: s.blk,
             tov: s.tov,
+            pf: s.pf || 0,
           },
         });
       }
@@ -287,11 +296,15 @@ function renderPlayersGrid(active, inactive, careerByPid = {}) {
     <th style="text-align:right">FG</th>
     <th style="text-align:right">FG%</th>
     <th style="text-align:right">RPG</th>
+    <th style="text-align:right" title="Defensive Rebounds per game">DRB</th>
+    <th style="text-align:right" title="Steals per game">STL</th>
+    <th style="text-align:right" title="Blocks per game">BLK</th>
+    <th style="text-align:right" title="Personal Fouls per game">PF</th>
     <th style="text-align:right">EFF</th>
     <th style="text-align:right">eFG%</th>
   </tr>`;
 
-  const makeTable = (list, colspan = 8) => list.length
+  const makeTable = (list, colspan = 12) => list.length
     ? list.map(p => playerRow(p, careerByPid[p.id])).join('')
     : `<tr><td colspan="${colspan}" style="text-align:center;color:var(--text-muted);padding:20px">No players</td></tr>`;
 
@@ -318,6 +331,10 @@ function playerRow(p, c) {
   const fgPct = c && c.fga > 0 ? ((c.fgm / c.fga) * 100).toFixed(1) + '%' : '—';
   const efgPct = c && c.fga > 0 ? (((c.fgm + 0.5 * (c.pm3 || 0)) / c.fga) * 100).toFixed(1) + '%' : '—';
   const rpg = gp > 0 ? (c.trb / gp).toFixed(1) : '—';
+  const drbAvg = gp > 0 ? (c.drb / gp).toFixed(1) : '—';
+  const stlAvg = gp > 0 ? (c.stl / gp).toFixed(1) : '—';
+  const blkAvg = gp > 0 ? (c.blk / gp).toFixed(1) : '—';
+  const pfAvg = gp > 0 ? (c.pf / gp).toFixed(1) : '—';
   const effTotal = c ? (c.pts + c.trb + c.ast + c.stl + c.blk - c.tov - (c.fga - c.fgm) - (c.fta - c.ftm)) : 0;
   const effAvg = gp > 0 ? (effTotal / gp).toFixed(1) : '—';
   const effColor = gp > 0 ? (effTotal >= 0 ? 'var(--accent-success)' : 'var(--accent-danger)') : 'var(--text-muted)';
@@ -336,6 +353,10 @@ function playerRow(p, c) {
     <td class="td-num">${fgAvg}</td>
     <td class="td-num">${fgPct}</td>
     <td class="td-num">${rpg}</td>
+    <td class="td-num" style="color:var(--text-secondary)">${drbAvg}</td>
+    <td class="td-num" style="color:var(--text-secondary)">${stlAvg}</td>
+    <td class="td-num" style="color:var(--text-secondary)">${blkAvg}</td>
+    <td class="td-num" style="color:var(--accent-warning)">${pfAvg}</td>
     <td class="td-num" style="font-weight:700;color:${effColor}">${effAvg}</td>
     <td class="td-num" style="font-weight:600;color:var(--accent-secondary)">${efgPct}</td>
   </tr>`;
@@ -402,7 +423,7 @@ function _aggregateScopedEntries(entries, { year = '', comp = '', level = '', ag
 
   const agg = {
     gp: 0, minsSum: 0, minsGp: 0,
-    pts: 0, fgm: 0, fga: 0, pm3: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0, fta: 0, ftm: 0,
+    pts: 0, fgm: 0, fga: 0, pm3: 0, drb: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0, fta: 0, ftm: 0,
     teams: new Set(),
     competitions: new Set(),
   };
@@ -418,11 +439,13 @@ function _aggregateScopedEntries(entries, { year = '', comp = '', level = '', ag
     agg.pm3 += e.pm3;
     agg.ftm += e.ftm;
     agg.fta += e.fta;
+    agg.drb += e.drb || 0;
     agg.trb += e.trb;
     agg.ast += e.ast;
     agg.stl += e.stl;
     agg.blk += e.blk;
     agg.tov += e.tov;
+    agg.pf += e.pf || 0;
     if (e.team) agg.teams.add(e.team);
     if (e.competition) agg.competitions.add(e.competition);
   }
