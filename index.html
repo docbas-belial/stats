@@ -6,12 +6,9 @@
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="description" content="Basketball Statistics Manager — Offline PWA for team stats tracking">
+<link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+<link rel="apple-touch-icon" href="/icons/icon.svg">
 <title>Basketball Stats Manager</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/layout.css">
-<link rel="stylesheet" href="css/components.css">
-<link rel="stylesheet" href="css/live-tracker.css">
 </head>
 <body>
 
@@ -28,6 +25,7 @@
 </div>
 
 <div id="app" style="display:none">
+  <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
   <nav id="sidebar">
     <div class="sidebar-header">
       <div class="sidebar-logo">
@@ -37,14 +35,17 @@
     </div>
     <div class="sidebar-nav" id="nav-menu"></div>
     <div class="sidebar-footer">
-      <div class="status-row" style="cursor:pointer" onclick="forceSyncNow()" title="Klik untuk sinkronisasi dengan server Supabase"><div class="status-dot" id="dot-db"></div><span id="status-db">Database</span></div>
+      <div class="status-row" style="cursor:pointer" onclick="forceSyncNow()" title="Click to sync with Supabase server"><div class="status-dot" id="dot-db"></div><span id="status-db">Database</span></div>
       <div class="status-row"><div class="status-dot" id="dot-backup"></div><span id="status-backup">No backup yet</span></div>
       <div class="status-row"><div class="status-dot" id="dot-offline"></div><span id="status-offline">Offline</span></div>
     </div>
   </nav>
   <div id="main">
     <div id="topbar">
-      <div class="topbar-title" id="page-title">Dashboard</div>
+      <div class="topbar-left">
+        <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation menu">☰</button>
+        <div class="topbar-title" id="page-title">Dashboard</div>
+      </div>
       <div class="topbar-actions" id="topbar-actions"></div>
     </div>
     <div id="content"></div>
@@ -54,37 +55,6 @@
 <div id="toast-container"></div>
 <div id="modal-root"></div>
 
-<!-- Config & State -->
-<script src="js/config/constants.js"></script>
-<script src="js/config/state.js"></script>
-
-<!-- Core Engine -->
-<script src="js/core/db.js"></script>
-<script src="js/core/stats.js"></script>
-<script src="js/core/ui.js"></script>
-
-<!-- Services -->
-<script src="js/services/merge.js"></script>
-
-<!-- Feature Modules -->
-<script src="js/views/overview/dashboard.js"></script>
-<script src="js/views/roster/players.js"></script>
-<script src="js/views/roster/teams.js"></script>
-<script src="js/views/roster/seasons.js"></script>
-<script src="js/views/games/matches.js"></script>
-<script src="js/views/games/live.js"></script>
-<script src="js/views/games/manual-stats.js"></script>
-<script src="js/views/games/boxscore.js"></script>
-<script src="js/views/analytics/shot-chart.js"></script>
-<script src="js/views/analytics/team-analytics.js"></script>
-<script src="js/views/analytics/player-analytics.js"></script>
-<script src="js/views/reports/history.js"></script>
-<script src="js/views/reports/export.js"></script>
-<script src="js/views/system/backup.js"></script>
-<script src="js/views/system/sync.js"></script>
-<script src="js/views/system/settings.js"></script>
-
-<!-- App Boot -->
-<script src="js/core/app.js"></script>
+<script type="module" src="/src/main.js"></script>
 </body>
 </html>
