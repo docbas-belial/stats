@@ -1,0 +1,71 @@
+import { describe, it, expect } from 'vitest';
+import {
+  extractMatchYear,
+  extractMatchAgeGroup,
+  buildMatchMetaMap,
+  filterMatchesByScope,
+  aggregateTeamMatches,
+  aggregatePlayerStats,
+} from '../src/js/core/match-utils.js';
+
+describe('match-utils', () => {
+  it('extracts match year and ageGroup from gs_match_ or match fallback', () => {
+    expect(extractMatchYear({ date: '2025-08-12' }, null)).toBe('2025');
+    expect(extractMatchYear({ date: '2025-08-12' }, { year: 2024 })).toBe('2024');
+    expect(extractMatchAgeGroup({ competition: 'Kejurda U16 Putra' }, null)).toBe('U16');
+    expect(extractMatchAgeGroup({ competition: 'League', ageGroup: 'U14' }, null)).toBe('U14');
+    expect(extractMatchAgeGroup({ competition: 'League', ageGroup: 'U14' }, { ageGroup: 'U18' })).toBe('U18');
+  });
+
+  it('filters matches by scope including Club ageGroup and gender', () => {
+    const matches = [
+      { id: 'm1', date: '2025-02-01', competition: 'DBL', home_team: 'SMA A', opponent: 'SMA B', status: 'completed' },
+      { id: 'm2', date: '2025-03-01', competition: 'Kejurda', home_team: 'Club X', opponent: 'Club Y', status: 'completed' },
+    ];
+    const gsEntries = [
+      { year: '2025', level: 'Senior High School', gender: 'Putra' },
+      { year: '2025', level: 'Club', ageGroup: 'U16', gender: 'Putri' },
+    ];
+    const { metaByMatch } = buildMatchMetaMap(matches, gsEntries);
+
+    expect(filterMatchesByScope(matches, metaByMatch, { level: 'Club', ageGroup: 'U16' }).map(m => m.id)).toEqual(['m2']);
+    expect(filterMatchesByScope(matches, metaByMatch, { gender: 'Putra' }).map(m => m.id)).toEqual(['m1']);
+  });
+
+  it('aggregates team and player stats across gs_match_ and game_events sources', () => {
+    const matches = [
+      { id: 'm1', home_team: 'Team A', opponent: 'Team B', home_score: 60, away_score: 50, status: 'completed' },
+      { id: 'm2', home_team: 'Team B', opponent: 'Team A', home_score: 45, away_score: 55, status: 'completed' },
+    ];
+    const gsMap = {
+      m1: {
+        homeBox: [{ name: 'Budi', number: 7, minutes: 30, pts: 20, pm2: 6, pa2: 10, pm3: 2, pa3: 4, ftm: 2, fta: 2, orb: 1, drb: 4, ast: 5, stl: 2, blk: 1, tov: 2, pf: 1 }],
+        awayBox: [{ name: 'Andi', number: 10, minutes: 28, pts: 18, pm2: 6, pa2: 12, pm3: 2, pa3: 5, ftm: 0, fta: 0, orb: 2, drb: 3, ast: 3, stl: 1, blk: 0, tov: 3, pf: 2 }],
+      },
+      m2: null,
+    };
+    const players = [
+      { id: 'p-budi', name: 'Budi', number: 7 },
+      { id: 'p-andi', name: 'Andi', number: 10 },
+    ];
+    const events = [
+      { match_id: 'm2', team: 'away', player_id: 'p-budi', type: '3PM', voided: false },
+      { match_id: 'm2', team: 'away', player_id: 'p-budi', type: 'AST', voided: false },
+      { match_id: 'm2', team: 'home', player_id: 'p-andi', type: '2PM', voided: false },
+    ];
+
+    const teamA = aggregateTeamMatches(matches, 'Team A', { gsMap, events });
+    expect(teamA.gp).toBe(2);
+    expect(teamA.wins).toBe(2);
+    expect(teamA.losses).toBe(0);
+    expect(teamA.ts.pts).toBe(23);
+    expect(teamA.os.pts).toBe(20);
+
+    const pStats = aggregatePlayerStats(matches, { gsMap, events, players });
+    const budi = pStats.find(p => p.id === 'p-budi');
+    expect(budi.gp).toBe(2);
+    expect(budi.pts).toBe(23);
+    expect(budi.ast).toBe(6);
+    expect(budi.ppg).toBeCloseTo(11.5);
+  });
+});

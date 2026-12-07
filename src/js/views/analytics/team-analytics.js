@@ -1,3 +1,5 @@
+import { loadMatchMetaMap, filterMatchesByScope, aggregateTeamMatches } from '../../core/match-utils.js';
+
 // ============================================================
 // ANALYTICS (Multi-Team)
 // ============================================================
@@ -36,31 +38,17 @@ async function renderAnalytics() {
   }
   const comps = [...compSet].sort();
 
-  const gsEntries = await Promise.all(completed.map(m => getSetting(`gs_match_${m.id}`, null)));
-  const gsByMatch = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]]));
-  const genderByMatch = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]?.gender || '']));
-  const levelByMatch  = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]?.level || m.level || '']));
-  const ageByMatch    = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]?.ageGroup || m.ageGroup || '']));
-  const yearByMatch   = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]?.year ? String(gsEntries[i].year) : (m.date && /^\d{4}/.test(m.date) ? m.date.slice(0, 4) : '')]));
-  const years = [...new Set(Object.values(yearByMatch).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+  const { gsMap, metaByMatch } = await loadMatchMetaMap(completed, getSetting);
+  const years = [...new Set(Object.values(metaByMatch).map(m => m.year).filter(Boolean))].sort((a, b) => b.localeCompare(a));
 
   // Scope dulu sebelum membangun daftar Team agar opsi Team sesuai filter Level / Year / Comp / Gender
-  let scoped = completed;
-  if (state.taCompetition) {
-    scoped = scoped.filter(m => m.competition === state.taCompetition);
-  }
-  if (state.taLevel) {
-    scoped = scoped.filter(m => levelByMatch[m.id] === state.taLevel);
-  }
-  if (state.taLevel === 'Club' && state.taAgeGroup) {
-    scoped = scoped.filter(m => ageByMatch[m.id] === state.taAgeGroup);
-  }
-  if (state.taYear) {
-    scoped = scoped.filter(m => yearByMatch[m.id] === state.taYear);
-  }
-  if (state.taGender) {
-    scoped = scoped.filter(m => genderByMatch[m.id] === state.taGender);
-  }
+  const scoped = filterMatchesByScope(completed, metaByMatch, {
+    competition: state.taCompetition,
+    level: state.taLevel,
+    ageGroup: state.taAgeGroup,
+    year: state.taYear,
+    gender: state.taGender,
+  });
 
   const teamSet = new Set();
   for (const m of scoped) {
@@ -76,93 +64,13 @@ async function renderAnalytics() {
     ? scoped.filter(m => m.home_team === state.taTeam || m.opponent === state.taTeam)
     : scoped;
 
-  const sideByMatch = {};
-  const views = filtered.map(m => {
-    const isAwayTarget = Boolean(state.taTeam && m.opponent === state.taTeam && m.home_team !== state.taTeam);
-    const view = {
-      m,
-      myScore: isAwayTarget ? m.away_score : m.home_score,
-      oppScore: isAwayTarget ? m.home_score : m.away_score,
-      oppLabel: isAwayTarget ? (m.home_team || 'Home') : m.opponent,
-      mySide: isAwayTarget ? 'away' : 'home',
-      oppSide: isAwayTarget ? 'home' : 'away',
-    };
-    sideByMatch[m.id] = view;
-    return view;
+  const agg = aggregateTeamMatches(filtered, state.taTeam, {
+    gsMap,
+    events: validEvents,
+    defaultTeamName,
   });
-
-  const emptyBox = () => ({
-    pts: 0, fgm: 0, fga: 0, pm2: 0, pa2: 0, pm3: 0, pa3: 0,
-    ftm: 0, fta: 0, orb: 0, drb: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0,
-  });
-  const addBoxRows = (acc, box) => {
-    for (const row of (box || [])) {
-      const pm3 = row.pm3 || 0;
-      const pa3 = row.pa3 || 0;
-      const fgm = row.fgm != null ? row.fgm : ((row.pm2 || 0) + pm3);
-      const fga = row.fga != null ? row.fga : ((row.pa2 || 0) + pa3);
-      const pm2 = row.pm2 != null ? row.pm2 : Math.max(0, fgm - pm3);
-      const pa2 = row.pa2 != null ? row.pa2 : Math.max(0, fga - pa3);
-      const orb = row.orb || 0;
-      const drb = row.drb || 0;
-      const trb = row.trb != null ? row.trb : (orb + drb);
-      acc.pts += row.pts || 0;
-      acc.fgm += fgm; acc.fga += fga;
-      acc.pm2 += pm2; acc.pa2 += pa2;
-      acc.pm3 += pm3; acc.pa3 += pa3;
-      acc.ftm += row.ftm || 0; acc.fta += row.fta || 0;
-      acc.orb += orb; acc.drb += drb; acc.trb += trb;
-      acc.ast += row.ast || 0; acc.stl += row.stl || 0;
-      acc.blk += row.blk || 0; acc.tov += row.tov || 0;
-      acc.pf  += row.pf  || 0;
-    }
-  };
-  const mergeBox = (acc, s) => {
-    for (const k of Object.keys(acc)) acc[k] += s[k] || 0;
-  };
-
-  const ts = emptyBox();
-  const os = emptyBox();
-  for (const v of views) {
-    const m = v.m;
-    const gs = gsByMatch[m.id];
-    const mEvs = validEvents.filter(e => e.match_id === m.id);
-    if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
-      const myBox  = v.mySide === 'away' ? gs.awayBox : gs.homeBox;
-      const oppBox = v.mySide === 'away' ? gs.homeBox : gs.awayBox;
-      if (myBox?.length) addBoxRows(ts, myBox);
-      else mergeBox(ts, calcTeamBoxScore(mEvs, v.mySide));
-      if (oppBox?.length) addBoxRows(os, oppBox);
-      else mergeBox(os, calcTeamBoxScore(mEvs, v.oppSide));
-    } else {
-      mergeBox(ts, calcTeamBoxScore(mEvs, v.mySide));
-      const oppEvBox = calcTeamBoxScore(mEvs, v.oppSide);
-      if (oppEvBox.pts === 0 && oppEvBox.fga === 0 && v.mySide === 'home' && m.opp_stats) {
-        const opp = m.opp_stats;
-        const pm2 = opp.pm2 || 0, pa2 = opp.pa2 || 0, pm3 = opp.pm3 || 0, pa3 = opp.pa3 || 0;
-        const orb = opp.orb || 0, drb = opp.drb || 0;
-        mergeBox(os, {
-          pts: opp.pts || 0,
-          fgm: pm2 + pm3, fga: pa2 + pa3, pm2, pa2, pm3, pa3,
-          ftm: opp.ftm || 0, fta: opp.fta || 0,
-          orb, drb, trb: orb + drb,
-          ast: opp.ast || 0, stl: opp.stl || 0, blk: opp.blk || 0, tov: opp.tov || 0, pf: opp.pf || 0,
-        });
-      } else {
-        mergeBox(os, oppEvBox);
-      }
-    }
-  }
-
-  const gp = filtered.length;
-  const adv = calcAdvanced(ts, os, Math.max(1, gp) * 40);
-  const advOpp = calcAdvanced(os, ts, Math.max(1, gp) * 40);
-  const oppPpg = gp > 0
-    ? (views.reduce((a, v) => a + (v.oppScore ?? 0), 0) / gp).toFixed(1)
-    : 'N/A';
-  const drbPct = (ts.drb + os.orb) > 0
-    ? ((ts.drb / (ts.drb + os.orb)) * 100).toFixed(1) + '%'
-    : 'N/A';
+  const { ts, os, gp, adv, advOpp, oppPpg, views } = agg;
+  const drbPct = agg.drbPct === 'N/A' ? 'N/A' : agg.drbPct + '%';
   const spg = gp > 0 ? (ts.stl / gp).toFixed(1) : 'N/A';
   const bpg = gp > 0 ? (ts.blk / gp).toFixed(1) : 'N/A';
   const pfPg = gp > 0 ? (ts.pf / gp).toFixed(1) : 'N/A';

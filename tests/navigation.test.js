@@ -66,6 +66,14 @@ function createBrowserMocks() {
   const contentEl = { innerHTML: '' };
   const modalRootEl = { innerHTML: '' };
 
+  const fallbackEl = {
+    innerHTML: '',
+    textContent: '',
+    value: '',
+    style: {},
+    classList: { toggle: vi.fn(), add: vi.fn(), remove: vi.fn(), contains: () => false },
+    setAttribute: vi.fn(),
+  };
   const mockDocument = {
     querySelectorAll: () => [],
     querySelector: () => null,
@@ -75,7 +83,7 @@ function createBrowserMocks() {
       if (id === 'topbar-actions') return actionsEl;
       if (id === 'content') return contentEl;
       if (id === 'modal-root') return modalRootEl;
-      return null;
+      return fallbackEl;
     },
   };
 
@@ -122,6 +130,13 @@ describe('SPA browser history navigation', () => {
     const { mockWindow, mockDocument, historyStack, getIndex } = createBrowserMocks();
     vi.stubGlobal('window', mockWindow);
     vi.stubGlobal('document', mockDocument);
+    vi.stubGlobal('state', state);
+    vi.stubGlobal('txGetAll', vi.fn(async () => []));
+    vi.stubGlobal('txGet', vi.fn(async () => null));
+    vi.stubGlobal('getSetting', vi.fn(async (_k, defVal = null) => defVal));
+    vi.stubGlobal('escapeHtml', (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+    vi.stubGlobal('BSM_LEVELS', ['Senior High School', 'Junior High School', 'Universitas', 'Club']);
+    vi.stubGlobal('BSM_CLUB_AGES', ['U12', 'U13', 'U14', 'U15', 'U16', 'U17', 'U18']);
 
     try {
       initHistory();

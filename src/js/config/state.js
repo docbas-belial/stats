@@ -45,6 +45,7 @@ export const state = {
   playersAgeGroup: '',     // Players page: filter U12-U18
   playersGender: '',       // Players page: filter Putra/Putri
   playersTeam: '',         // Players page: filter team
+  gamesTab: 'matches',     // Games page: 'matches' | 'h2h' | 'leaderboard'
   lastBackup: null,
   dbReady: false,
   dbError: null,

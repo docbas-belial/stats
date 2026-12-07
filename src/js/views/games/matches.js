@@ -1,18 +1,60 @@
+import { state } from '../../config/state.js';
+import {
+  extractMatchYear,
+  extractMatchAgeGroup,
+  loadMatchMetaMap,
+  filterMatchesByScope,
+} from '../../core/match-utils.js';
+import { renderHeadToHeadTab } from './matches-h2h.js';
+import { renderLeaderboardTab } from './matches-leaderboard.js';
+
 // ============================================================
 // MATCHES
 // ============================================================
-function _matchYear(m, gs) {
-  if (gs?.year) return String(gs.year);
-  if (m.date && /^\d{4}/.test(m.date)) return m.date.slice(0, 4);
-  return '';
+const _matchYear = extractMatchYear;
+const _matchAgeGroup = extractMatchAgeGroup;
+
+function _gamesTabBarHtml(activeTab) {
+  const tabs = [
+    ['matches', 'Matches'],
+    ['h2h', 'Head-to-Head'],
+    ['leaderboard', 'Competition Leaderboard'],
+  ];
+  return `<div class="tab-bar" role="tablist">
+    ${tabs.map(([id, label]) => `
+      <div class="tab ${activeTab === id ? 'active' : ''}" role="tab" aria-selected="${activeTab === id}" onclick="switchGamesTab('${id}')">${label}</div>
+    `).join('')}
+  </div>`;
 }
 
-function _matchAgeGroup(m, gs) {
-  if (gs?.ageGroup) return gs.ageGroup;
-  if (m.ageGroup) return m.ageGroup;
-  const hay = `${m.competition || ''} ${m.home_team || ''} ${m.opponent || ''}`;
-  const hit = hay.match(/\bU(1[2-8])\b/i);
-  return hit ? `U${hit[1]}` : '';
+async function _ensureGamesCtx(matches, gsMap, metaByMatch) {
+  if (window._gamesCtx && window._gamesCtx.matches === matches) return window._gamesCtx;
+  const [events, players, rosters, pmsList, defaultTeamName] = await Promise.all([
+    txGetAll('game_events'),
+    txGetAll('players'),
+    txGetAll('match_rosters'),
+    txGetAll('player_match_stats'),
+    getSetting('team_name', 'My Team'),
+  ]);
+  const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived');
+  const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
+  window._gamesCtx = {
+    matches,
+    completed,
+    gsMap,
+    metaByMatch,
+    events,
+    players,
+    rosters,
+    pmsMap,
+    defaultTeamName,
+  };
+  return window._gamesCtx;
+}
+
+async function switchGamesTab(tabId) {
+  state.gamesTab = tabId;
+  await renderMatches();
 }
 
 async function renderMatches() {
@@ -21,32 +63,39 @@ async function renderMatches() {
   const matches = await txGetAll('matches');
   matches.sort((a,b) => new Date(b.date||0) - new Date(a.date||0));
 
-  const gsEntries = await Promise.all(matches.map(m => getSetting(`gs_match_${m.id}`, null)));
-  const metaByMatch = {};
+  const { gsMap, metaByMatch } = await loadMatchMetaMap(matches, getSetting);
+  window._allMatches = matches;
+  window._matchMeta  = metaByMatch;
+  window._gamesCtx   = null;
+
+  const activeTab = state.gamesTab || 'matches';
+  const tabBar = _gamesTabBarHtml(activeTab);
+
+  if (activeTab === 'h2h' || activeTab === 'leaderboard') {
+    const ctx = await _ensureGamesCtx(matches, gsMap, metaByMatch);
+    const body = activeTab === 'h2h' ? renderHeadToHeadTab(ctx) : renderLeaderboardTab(ctx);
+    content.innerHTML = `${tabBar}<div id="games-tab-content">${body}</div>`;
+    return;
+  }
+
   const teamSet = new Set();
   const yearSet = new Set();
   const compSet = new Set();
 
-  matches.forEach((m, i) => {
-    const gs = gsEntries[i];
-    const yr = _matchYear(m, gs);
-    metaByMatch[m.id] = {
-      gender: gs?.gender || '',
-      level: gs?.level || m.level || '',
-      ageGroup: _matchAgeGroup(m, gs),
-      year: yr,
-    };
+  for (const m of matches) {
+    const yr = metaByMatch[m.id]?.year;
     if (m.home_team) teamSet.add(m.home_team);
     if (m.opponent)  teamSet.add(m.opponent);
     if (yr) yearSet.add(yr);
     if (m.competition) compSet.add(m.competition);
-  });
+  }
 
   const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
   const years = [...yearSet].sort((a, b) => b.localeCompare(a));
   const competitions = [...compSet].sort((a, b) => a.localeCompare(b));
 
-  content.innerHTML = `
+  content.innerHTML = `${tabBar}
+  <div id="games-tab-content">
   <div class="filter-bar">
     <input class="input-search" id="match-search" placeholder="Search team / competition…" oninput="filterMatches()" style="width:200px">
     <select class="form-select" id="match-year-filter" onchange="filterMatches()" style="width:105px">
@@ -97,9 +146,8 @@ async function renderMatches() {
       <div class="empty-state-title">Select Competition &amp; Team First</div>
       <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a competition and team from the filter above to view matches.</div>
     </div>
+  </div>
   </div>`;
-  window._allMatches  = matches;
-  window._matchMeta   = metaByMatch;
 }
 
 function onMatchLevelChange() {
@@ -174,19 +222,16 @@ async function filterMatches() {
 
   // Cascade Team options based on Year, Competition, Level, Age, and Gender
   if (teamEl) {
-    let scoped = allMatches;
-    if (year)   scoped = scoped.filter(m => (metaMap[m.id]?.year || '') === year);
-    if (comp) {
-      if (comp.startsWith('__comp__')) {
-        const compName = comp.slice(8);
-        scoped = scoped.filter(m => m.competition === compName);
-      } else {
-        scoped = scoped.filter(m => m.category === comp);
-      }
-    }
-    if (level)  scoped = scoped.filter(m => (metaMap[m.id]?.level || '') === level);
-    if (level === 'Club' && ageGroup) scoped = scoped.filter(m => (metaMap[m.id]?.ageGroup || '') === ageGroup);
-    if (gender) scoped = scoped.filter(m => (metaMap[m.id]?.gender || '') === gender);
+    const compName = comp.startsWith('__comp__') ? comp.slice(8) : '';
+    const catName = comp && !comp.startsWith('__comp__') ? comp : '';
+    const scoped = filterMatchesByScope(allMatches, metaMap, {
+      year,
+      competition: compName,
+      category: catName,
+      level,
+      ageGroup,
+      gender,
+    });
 
     const tSet = new Set();
     for (const m of scoped) {
@@ -211,26 +256,19 @@ async function filterMatches() {
     return;
   }
 
-  let matches = allMatches;
-
-  if (search) matches = matches.filter(m =>
-    (m.home_team || '').toLowerCase().includes(search) ||
-    (m.opponent || '').toLowerCase().includes(search) ||
-    (m.competition || '').toLowerCase().includes(search));
-  if (team)   matches = matches.filter(m => m.home_team === team || m.opponent === team);
-  if (level)  matches = matches.filter(m => (metaMap[m.id]?.level || '') === level);
-  if (level === 'Club' && ageGroup) matches = matches.filter(m => (metaMap[m.id]?.ageGroup || '') === ageGroup);
-  if (gender) matches = matches.filter(m => (metaMap[m.id]?.gender || '') === gender);
-  if (year)   matches = matches.filter(m => (metaMap[m.id]?.year || '') === year);
-  if (status !== 'all') matches = matches.filter(m => m.status === status);
-  if (comp) {
-    if (comp.startsWith('__comp__')) {
-      const compName = comp.slice(8);
-      matches = matches.filter(m => m.competition === compName);
-    } else {
-      matches = matches.filter(m => m.category === comp);
-    }
-  }
+  const compName = comp.startsWith('__comp__') ? comp.slice(8) : '';
+  const catName = comp && !comp.startsWith('__comp__') ? comp : '';
+  let matches = filterMatchesByScope(allMatches, metaMap, {
+    search,
+    team,
+    level,
+    ageGroup,
+    gender,
+    year,
+    status,
+    competition: compName,
+    category: catName,
+  });
   if (result === 'W' || result === 'L') {
     matches = matches.filter(m => {
       const isAway = Boolean(team && m.opponent === team && m.home_team !== team);
@@ -365,6 +403,7 @@ async function viewBoxScore(matchId) { await openBoxScore(matchId); }
 Object.assign(window, {
   _matchYear,
   _matchAgeGroup,
+  switchGamesTab,
   renderMatches,
   onMatchLevelChange,
   updateMatchCountLabel,

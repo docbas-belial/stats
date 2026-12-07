@@ -1,6 +1,25 @@
+import {
+  loadMatchMetaMap,
+  filterMatchesByScope,
+  aggregatePlayerStats,
+  computePlayerDerived,
+  createEmptyBox,
+  mergeBoxInto,
+  fmtMinutesAvg,
+  fmtMinutesTotal,
+  fmtPctStr,
+} from '../../core/match-utils.js';
+
 // ============================================================
 // PLAYER ANALYTICS (Multi-Team)
 // ============================================================
+let _paViewMode = 'all';
+
+function changePlayerAnalyticsViewMode(mode) {
+  _paViewMode = mode;
+  renderPlayerAnalytics();
+}
+
 async function changePlayerAnalyticsFilter(type, value) {
   if (type === 'year') state.paYear = value;
   if (type === 'comp') state.paCompetition = decodeURIComponent(value);
@@ -12,22 +31,6 @@ async function changePlayerAnalyticsFilter(type, value) {
   if (type === 'gender') state.paGender = value;
   if (type === 'team') state.paTeam = value;
   await renderPlayerAnalytics();
-}
-
-function _paFmtMinutes(minsSum, gp) {
-  if (!gp) return '—';
-  const totalSec = Math.round((minsSum / gp) * 60);
-  const mm = Math.floor(totalSec / 60);
-  const ss = totalSec % 60;
-  return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
-}
-
-function _paFmtTotalMinutes(minsSum, hasAny) {
-  if (!hasAny) return '—';
-  const totalSec = Math.round(minsSum * 60);
-  const mm = Math.floor(totalSec / 60);
-  const ss = totalSec % 60;
-  return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
 }
 
 function showPlayerAnalyticsFibaModal(idx) {
@@ -43,8 +46,8 @@ function showPlayerAnalyticsFibaModal(idx) {
   const ts  = (s.fga + 0.44 * s.fta) > 0 ? (s.pts / (2 * (s.fga + 0.44 * s.fta)) * 100).toFixed(1) + '%' : '—';
   const poss = s.fga + 0.44 * s.fta + s.tov;
   const ppp = poss > 0 ? (s.pts / poss).toFixed(2) : '—';
-  const minTotal = _paFmtTotalMinutes(s.minsSum, s.minsGp > 0);
-  const minAvg   = _paFmtMinutes(s.minsSum, s.minsGp);
+  const minTotal = fmtMinutesTotal(s.minsSum, s.minsGp > 0);
+  const minAvg   = fmtMinutesAvg(s.minsSum, s.minsGp);
 
   const bodyHtml = `
     <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
@@ -157,20 +160,15 @@ async function renderPlayerAnalytics() {
     return;
   }
 
-  const gsEntries = await Promise.all(done.map(m => getSetting(`gs_match_${m.id}`, null)));
-  const gsMap = Object.fromEntries(done.map((m, idx) => [m.id, gsEntries[idx]]));
+  const { gsMap, metaByMatch } = await loadMatchMetaMap(done, getSetting);
   const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
-
-  const genderByMatch = Object.fromEntries(done.map((m, i) => [m.id, gsEntries[i]?.gender || '']));
-  const levelByMatch  = Object.fromEntries(done.map((m, i) => [m.id, gsEntries[i]?.level || m.level || '']));
-  const ageByMatch    = Object.fromEntries(done.map((m, i) => [m.id, gsEntries[i]?.ageGroup || m.ageGroup || '']));
-  const yearByMatch   = Object.fromEntries(done.map((m, i) => [m.id, gsEntries[i]?.year ? String(gsEntries[i].year) : (m.date && /^\d{4}/.test(m.date) ? m.date.slice(0, 4) : '')]));
 
   const compSet = new Set();
   const yearSet = new Set();
   for (const m of done) {
     if (m.competition) compSet.add(m.competition);
-    if (yearByMatch[m.id]) yearSet.add(yearByMatch[m.id]);
+    const yr = metaByMatch[m.id]?.year;
+    if (yr) yearSet.add(yr);
   }
   const comps = [...compSet].sort((a, b) => a.localeCompare(b));
   const years = [...yearSet].sort((a, b) => b.localeCompare(a));
@@ -178,12 +176,13 @@ async function renderPlayerAnalytics() {
   if (state.paYear && !yearSet.has(state.paYear)) state.paYear = '';
   if (state.paCompetition && !compSet.has(state.paCompetition)) state.paCompetition = '';
 
-  let scoped = done;
-  if (state.paYear) scoped = scoped.filter(m => yearByMatch[m.id] === state.paYear);
-  if (state.paCompetition) scoped = scoped.filter(m => m.competition === state.paCompetition);
-  if (state.paLevel) scoped = scoped.filter(m => levelByMatch[m.id] === state.paLevel);
-  if (state.paLevel === 'Club' && state.paAgeGroup) scoped = scoped.filter(m => ageByMatch[m.id] === state.paAgeGroup);
-  if (state.paGender) scoped = scoped.filter(m => genderByMatch[m.id] === state.paGender);
+  const scoped = filterMatchesByScope(done, metaByMatch, {
+    year: state.paYear,
+    competition: state.paCompetition,
+    level: state.paLevel,
+    ageGroup: state.paAgeGroup,
+    gender: state.paGender,
+  });
 
   const teamSet = new Set();
   for (const m of scoped) {
@@ -245,110 +244,85 @@ async function renderPlayerAnalytics() {
 
   const filteredMatches = scoped.filter(m => m.home_team === state.paTeam || m.opponent === state.paTeam);
 
-  // Agregasi statistik per pemain
-  const aggMap = new Map();
-  const emptyAgg = (name, number) => ({
-    name,
-    number: number ?? null,
-    gp: 0,
-    minsSum: 0,
-    minsGp: 0,
-    pts:0, fgm:0, fga:0, pm2:0, pa2:0, pm3:0, pa3:0, ftm:0, fta:0,
-    orb:0, drb:0, trb:0, ast:0, tov:0, stl:0, blk:0, pf:0,
+  const aggList = aggregatePlayerStats(filteredMatches, {
+    gsMap,
+    events,
+    players,
+    rosters,
+    pmsMap,
+    teamFilter: state.paTeam,
   });
-  const addStats = (key, name, number, s, countGame = true) => {
-    if (!aggMap.has(key)) aggMap.set(key, emptyAgg(name, number));
-    const t = aggMap.get(key);
-    if (t.number == null && number != null) t.number = number;
-    if (countGame) t.gp += 1;
-    if (s.minutes != null && !isNaN(Number(s.minutes))) {
-      t.minsSum += Number(s.minutes);
-      t.minsGp += 1;
-    } else if (s.minsSum) {
-      t.minsSum += s.minsSum;
-      t.minsGp += s.minsGp || 0;
-    }
-    t.pts += s.pts || 0;
-    t.pm2 += s.pm2 || 0; t.pa2 += s.pa2 || 0;
-    t.pm3 += s.pm3 || 0; t.pa3 += s.pa3 || 0;
-    t.fgm += (s.fgm != null ? s.fgm : (s.pm2||0)+(s.pm3||0));
-    t.fga += (s.fga != null ? s.fga : (s.pa2||0)+(s.pa3||0));
-    t.ftm += s.ftm || 0; t.fta += s.fta || 0;
-    t.orb += s.orb || 0; t.drb += s.drb || 0;
-    t.trb += (s.trb != null ? s.trb : (s.orb||0)+(s.drb||0));
-    t.ast += s.ast || 0; t.tov += s.tov || 0;
-    t.stl += s.stl || 0; t.blk += s.blk || 0; t.pf += s.pf || 0;
-  };
 
-  for (const m of filteredMatches) {
-    const gs = gsMap[m.id];
-    const targetIsAway = m.opponent === state.paTeam && m.home_team !== state.paTeam;
-    const targetIsHome = m.home_team === state.paTeam;
-
-    if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
-      if (targetIsHome && gs.homeBox?.length) {
-        for (const hp of gs.homeBox) addStats(hp.name.trim().toLowerCase(), hp.name.trim(), hp.number, hp);
-      } else if (targetIsAway && gs.awayBox?.length) {
-        for (const ap of gs.awayBox) addStats(ap.name.trim().toLowerCase(), ap.name.trim(), ap.number, ap);
-      }
-    } else {
-      const side = targetIsAway ? 'away' : 'home';
-      const matchEvents = events.filter(e => !e.voided && e.match_id === m.id && e.team === side);
-      const playedIds = new Set(matchEvents.map(e => e.player_id).filter(Boolean));
-      if (side === 'home') {
-        for (const r of rosters) if (r.match_id === m.id) playedIds.add(r.player_id);
-      }
-      for (const pid of playedIds) {
-        const p = players.find(pl => pl.id === pid);
-        if (!p) continue;
-        const pms = pmsMap[`${m.id}_${pid}`];
-        addStats(p.id, p.name, p.number, { ...calcBoxScore(matchEvents, pid), minutes: pms?.minutes ?? null });
-      }
-    }
-  }
-
-  const rows = [...aggMap.values()].map(s => ({ p: { name: s.name, number: s.number }, s }));
+  const rows = aggList.map(s => ({ p: { name: s.name, number: s.number }, s }));
   rows.sort((a, b) => {
     const na = (a.p.number == null || a.p.number === '') ? Infinity : Number(a.p.number);
     const nb = (b.p.number == null || b.p.number === '') ? Infinity : Number(b.p.number);
     return na - nb || String(a.p.name).localeCompare(String(b.p.name));
   });
 
-  const teamTot = emptyAgg('TEAM TOTAL', null);
-  for (const r of rows) addStats('__total__', 'TEAM TOTAL', null, r.s, false);
-  const tot = aggMap.get('__total__') || teamTot;
+  const totRaw = { gp: filteredMatches.length, minsSum: 0, minsGp: 0, ...createEmptyBox() };
+  for (const r of rows) mergeBoxInto(totRaw, r.s);
+  const tot = { ...totRaw, ...computePlayerDerived(totRaw) };
 
-  const pct = (m, a) => a > 0 ? (m / a * 100).toFixed(1) + '%' : '—';
-  const efg = s => s.fga > 0 ? ((s.fgm + 0.5 * s.pm3) / s.fga * 100).toFixed(1) + '%' : '—';
-  const ts  = s => (s.fga + 0.44 * s.fta) > 0 ? (s.pts / (2 * (s.fga + 0.44 * s.fta)) * 100).toFixed(1) + '%' : '—';
-  const ppp = s => {
-    const poss = s.fga + 0.44 * s.fta + s.tov;
-    return poss > 0 ? (s.pts / poss).toFixed(2) : '—';
-  };
+  const fmt1 = (v, gpVal) => (gpVal > 0 ? (v / gpVal).toFixed(1) : '0.0');
+  const fmtAstTov = s => (s.tov > 0 ? (s.ast / s.tov).toFixed(2) : '—');
+  const fmtEffPg = s => (s.gp > 0 ? (s.eff / s.gp).toFixed(1) : '—');
+  const fmtEfg = s => (s.efgPctVal != null ? s.efgPctVal.toFixed(1) + '%' : '—');
+  const fmtTs = s => (s.tsPctVal != null ? s.tsPctVal.toFixed(1) + '%' : '—');
+  const fmtPpp = s => (s.pppVal != null ? s.pppVal.toFixed(2) : '—');
+
+  const mode = _paViewMode;
+  const showShooting = mode === 'all' || mode === 'shooting';
+  const showAllAround = mode === 'all' || mode === 'allaround';
+
+  const headerCols = `
+    <th>GP</th>
+    <th>PPG</th>
+    ${showShooting ? '<th>2PT%</th><th>3PT%</th><th>FT%</th>' : ''}
+    ${showAllAround ? '<th>REB</th><th>APG</th><th>SPG</th><th>BPG</th><th>AST/TOV</th>' : ''}
+    ${showShooting ? '<th>eFG%</th><th>TS%</th><th>PPP</th>' : ''}
+    ${showAllAround ? '<th>EFF</th>' : ''}`;
 
   const cells = (s, gpVal) => `
     <td class="td-num">${gpVal}</td>
-    <td class="td-num">${pct(s.pm2, s.pa2)}</td>
-    <td class="td-num">${pct(s.pm3, s.pa3)}</td>
-    <td class="td-num">${pct(s.ftm, s.fta)}</td>
-    <td class="td-num" style="font-weight:600">${s.trb}</td>
-    <td class="td-num">${efg(s)}</td>
-    <td class="td-num">${ts(s)}</td>
-    <td class="td-num" style="font-weight:700;color:var(--accent-primary)">${ppp(s)}</td>`;
+    <td class="td-num" style="font-weight:700">${fmt1(s.pts, gpVal)}</td>
+    ${showShooting ? `
+      <td class="td-num">${fmtPctStr(s.pm2, s.pa2)}</td>
+      <td class="td-num">${fmtPctStr(s.pm3, s.pa3)}</td>
+      <td class="td-num">${fmtPctStr(s.ftm, s.fta)}</td>` : ''}
+    ${showAllAround ? `
+      <td class="td-num" style="font-weight:600">${s.trb}</td>
+      <td class="td-num">${fmt1(s.ast, gpVal)}</td>
+      <td class="td-num">${fmt1(s.stl, gpVal)}</td>
+      <td class="td-num">${fmt1(s.blk, gpVal)}</td>
+      <td class="td-num">${fmtAstTov(s)}</td>` : ''}
+    ${showShooting ? `
+      <td class="td-num">${fmtEfg(s)}</td>
+      <td class="td-num">${fmtTs(s)}</td>
+      <td class="td-num" style="font-weight:700;color:var(--accent-primary)">${fmtPpp(s)}</td>` : ''}
+    ${showAllAround ? `
+      <td class="td-num" style="font-weight:700;color:${s.eff >= 0 ? 'var(--accent-success)' : 'var(--accent-danger)'}">${fmtEffPg(s)}</td>` : ''}`;
 
   const scopeParts = [state.paYear, state.paCompetition, state.paLevel, state.paAgeGroup, state.paGender === 'Putra' ? 'Men' : state.paGender === 'Putri' ? 'Women' : ''].filter(Boolean);
   window._paCtx = { rows, team: state.paTeam, scopeLabel: scopeParts.join(' · ') };
 
   content.innerHTML = filterBar + `
   <div class="card">
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px">
-      ${filteredMatches.length} matches · ${rows.length} players · click a player name for full FIBA box score
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+      <div style="font-size:12px;color:var(--text-muted)">
+        ${filteredMatches.length} matches · ${rows.length} players · click a player name for full FIBA box score
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn btn-sm ${mode === 'all' ? 'btn-primary' : 'btn-secondary'}" onclick="changePlayerAnalyticsViewMode('all')">All Stats</button>
+        <button type="button" class="btn btn-sm ${mode === 'shooting' ? 'btn-primary' : 'btn-secondary'}" onclick="changePlayerAnalyticsViewMode('shooting')">Shooting &amp; Efficiency</button>
+        <button type="button" class="btn btn-sm ${mode === 'allaround' ? 'btn-primary' : 'btn-secondary'}" onclick="changePlayerAnalyticsViewMode('allaround')">All-Around &amp; Defense</button>
+      </div>
     </div>
     ${rows.length ? `
     <div class="tbl-wrap"><table class="bs-tbl">
       <thead><tr>
         <th>#</th><th class="col-name">Player</th>
-        <th>GP</th><th>2PT%</th><th>3PT%</th><th>FT%</th><th>REB</th><th>eFG%</th><th>TS%</th><th>PPP</th>
+        ${headerCols}
       </tr></thead>
       <tbody>${rows.map(({ p, s }, idx) => `
         <tr>
@@ -373,6 +347,7 @@ async function renderPlayerAnalytics() {
 }
 
 Object.assign(window, {
+  changePlayerAnalyticsViewMode,
   changePlayerAnalyticsFilter,
   showPlayerAnalyticsFibaModal,
   renderPlayerAnalytics,
