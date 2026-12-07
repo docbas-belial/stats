@@ -456,13 +456,19 @@ async function showPlayerStats(id) {
     }
   }
 
+  const _entryYear = m => {
+    const raw = m?.date || m?.created_at || '';
+    return /^\d{4}/.test(raw) ? raw.slice(0, 4) : '';
+  };
   const pComps = [...new Set(playerMatchEntries.map(x => x.m.competition).filter(Boolean))].sort();
   const pTeams = [...new Set(playerMatchEntries.map(x => x.team).filter(Boolean))].sort();
+  const pYears = [...new Set(playerMatchEntries.map(x => _entryYear(x.m)).filter(Boolean))].sort((a, b) => b.localeCompare(a));
 
-  function renderStatsForScope(compFilter, teamFilter) {
+  function renderStatsForScope(compFilter, teamFilter, yearFilter = '') {
     let entries = playerMatchEntries;
     if (compFilter) entries = entries.filter(x => x.m.competition === compFilter);
     if (teamFilter) entries = entries.filter(x => x.team === teamFilter);
+    if (yearFilter) entries = entries.filter(x => _entryYear(x.m) === yearFilter);
 
     const gp = entries.length;
     const s = {
@@ -503,6 +509,16 @@ async function showPlayerStats(id) {
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+        <div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <div>
+            <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Minutes / Game</div>
+            <div style="font-size:10px;color:var(--text-muted)">Avg play time</div>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+            <div style="font-size:28px;font-weight:800;color:var(--accent-secondary);font-variant-numeric:tabular-nums">${minPerGame}</div>
+            <span style="font-size:11px;font-weight:700;color:var(--text-secondary);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.25);border-radius:6px;padding:2px 7px;white-space:nowrap">${gp} ${gp === 1 ? 'game' : 'games'}</span>
+          </div>
+        </div>
         <div style="background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between">
           <div>
             <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Efficiency (EFF)</div>
@@ -510,17 +526,10 @@ async function showPlayerStats(id) {
           </div>
           <div style="font-size:28px;font-weight:800;color:${eff>=0?'var(--accent-success)':'var(--accent-danger)'}">${gp>0?(eff/gp).toFixed(1):'—'}</div>
         </div>
-        <div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between">
-          <div>
-            <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Minutes / Game</div>
-            <div style="font-size:10px;color:var(--text-muted)">Avg play time</div>
-          </div>
-          <div style="font-size:28px;font-weight:800;color:var(--accent-secondary);font-variant-numeric:tabular-nums">${minPerGame}</div>
-        </div>
       </div>
 
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Statistik</th><th style="text-align:right">Per Game</th><th style="text-align:right">Total</th><th style="text-align:right">%</th></tr></thead>
+        <thead><tr><th>Statistics</th><th style="text-align:right">Per Game</th><th style="text-align:right">Total</th><th style="text-align:right">%</th></tr></thead>
         <tbody>
           <tr><td style="color:var(--text-muted);font-size:11px;padding:6px 12px" colspan="4">SHOOTING</td></tr>
           <tr><td>Field Goals</td><td class="td-num">${avg(s.fgm)}/${avg(s.fga)}</td><td class="td-num">${s.fgm}/${s.fga}</td><td class="td-num">${pct(s.fgm, s.fga)}</td></tr>
@@ -539,10 +548,10 @@ async function showPlayerStats(id) {
           <tr><td>Personal Fouls</td><td class="td-num" style="color:var(--accent-warning)">${avg(s.pf)}</td><td class="td-num">${s.pf}</td><td class="td-num">—</td></tr>
         </tbody>
       </table></div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:8px">GP: ${gp} pertandingan · Avg = total ÷ GP</div>`;
+      <div style="font-size:11px;color:var(--text-muted);margin-top:8px">GP: ${gp} ${gp === 1 ? 'game' : 'games'} · Avg = total ÷ GP</div>`;
   }
 
-  const initContent = renderStatsForScope('', '');
+  const initContent = renderStatsForScope('', '', '');
 
   const root = document.getElementById('modal-root');
   root.innerHTML = `
@@ -557,17 +566,24 @@ async function showPlayerStats(id) {
       </div>
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:6px">
-          <span style="font-size:12px;color:var(--text-muted);font-weight:600">Kompetisi:</span>
-          <select class="form-select" id="stats-comp-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:170px;font-size:13px">
-            <option value="">Semua Kompetisi</option>
+          <span style="font-size:12px;color:var(--text-muted);font-weight:600">Competition:</span>
+          <select class="form-select" id="stats-comp-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:155px;font-size:13px">
+            <option value="">All Competitions</option>
             ${pComps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
           </select>
         </div>
         <div style="display:flex;align-items:center;gap:6px">
-          <span style="font-size:12px;color:var(--text-muted);font-weight:600">Tim / Sekolah / Club:</span>
-          <select class="form-select" id="stats-team-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:160px;font-size:13px">
-            <option value="">Semua Tim</option>
+          <span style="font-size:12px;color:var(--text-muted);font-weight:600">Team / School / Club:</span>
+          <select class="form-select" id="stats-team-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:145px;font-size:13px">
+            <option value="">All Teams</option>
             ${pTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
+          </select>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="font-size:12px;color:var(--text-muted);font-weight:600">Year:</span>
+          <select class="form-select" id="stats-year-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:105px;font-size:13px">
+            <option value="">All Years</option>
+            ${pYears.map(y => `<option value="${y}">${y}</option>`).join('')}
           </select>
         </div>
       </div>
@@ -577,7 +593,7 @@ async function showPlayerStats(id) {
           <button class="btn btn-secondary btn-sm" onclick="closeModal();showPlayerModal('${player.id}')">Edit</button>
           <button class="btn btn-danger btn-sm" onclick="closeModal();deletePlayer('${player.id}')">Delete</button>
         </div>
-        <button class="btn btn-secondary" onclick="closeModal()">Tutup</button>
+        <button class="btn btn-secondary" onclick="closeModal()">Close</button>
       </div>
     </div>
   </div>`;
@@ -588,9 +604,10 @@ async function showPlayerStats(id) {
 function refreshPlayerStatsView() {
   const compSel = document.getElementById('stats-comp-sel')?.value || '';
   const teamSel = document.getElementById('stats-team-sel')?.value || '';
+  const yearSel = document.getElementById('stats-year-sel')?.value || '';
   const ctx = window._statsCtx;
   if (!ctx) return;
-  document.getElementById('stats-modal-body').innerHTML = ctx.renderStatsForScope(compSel, teamSel);
+  document.getElementById('stats-modal-body').innerHTML = ctx.renderStatsForScope(compSel, teamSel, yearSel);
 }
 
 
