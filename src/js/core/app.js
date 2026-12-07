@@ -107,6 +107,11 @@ export async function initApp() {
       }
     });
 
+    // 4) Auto-check ringan kompetisi Genius Sports yang masih Ongoing (1x per sesi)
+    import('../views/system/sync.js')
+      .then(m => m.autoSyncOngoingCompetitions?.())
+      .catch(e => console.warn('[BSM] Auto-sync ongoing skipped:', e));
+
   } catch (err) {
     console.error('[BSM] Init error:', err);
     if (statusEl) statusEl.textContent = 'Error — ' + err.message;
