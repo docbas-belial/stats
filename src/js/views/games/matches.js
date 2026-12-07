@@ -47,7 +47,7 @@ async function renderMatches() {
   const competitions = [...compSet].sort((a, b) => a.localeCompare(b));
 
   content.innerHTML = `
-  <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
+  <div class="filter-bar">
     <input class="input-search" id="match-search" placeholder="Search team / competition…" oninput="filterMatches()" style="width:200px">
     <select class="form-select" id="match-team-filter" onchange="filterMatches()" style="width:auto;min-width:165px">
       <option value="">All Teams</option>

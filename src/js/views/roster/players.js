@@ -142,7 +142,7 @@ async function renderPlayers() {
   const inactive = players.filter(p => p.status !== 'active');
 
   content.innerHTML = `
-  <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap">
+  <div class="filter-bar">
     <input class="input-search" id="player-search" placeholder="Search players…" oninput="filterPlayers()">
     <select class="form-select" id="player-team-filter" onchange="filterPlayers()" style="width:auto;min-width:170px">
       <option value="">All Teams</option>

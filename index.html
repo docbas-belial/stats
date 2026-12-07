@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#0f172a">
+<meta name="theme-color" content="#0b1120">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="description" content="Basketball Statistics Manager — Offline PWA for team stats tracking">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -13,46 +13,52 @@
 <body>
 
 <div id="db-init" class="db-init-screen">
-  <img src="/images/your-stats-logo.png" alt="Your Stats" style="max-width:240px;height:auto;margin-bottom:4px">
+  <img src="/images/your-stats-logo.png" alt="Your Stats" width="240" height="72" style="max-width:220px;height:auto;margin-bottom:4px">
   <div style="font-size:15px;font-weight:600;color:var(--text-secondary)">Basketball Stats Manager</div>
-  <div id="init-status" style="color:var(--text-secondary);font-size:13px">Initializing database…</div>
-  <div style="width:280px">
+  <div id="init-status" style="color:var(--text-muted);font-size:13px">Initializing database…</div>
+  <div style="width:260px;max-width:100%">
     <div class="progress-bar" style="height:4px">
       <div class="progress-fill" id="init-progress" style="width:0%"></div>
     </div>
   </div>
-  <div id="init-error" style="color:var(--accent-danger);font-size:12px;max-width:400px;display:none"></div>
+  <div id="init-error" style="color:var(--accent-danger-text);font-size:12px;max-width:400px;display:none"></div>
 </div>
 
 <div id="app" style="display:none">
   <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
-  <nav id="sidebar">
+  <nav id="sidebar" aria-label="Main navigation">
     <div class="sidebar-header">
       <div class="sidebar-logo">
-        <img src="/icons/icon-192.png" alt="Your Stats" width="22" height="22" style="border-radius:4px">
-        YOUR STATS
+        <img src="/icons/icon-192.png" alt="" width="24" height="24" style="border-radius:6px">
+        <span>YOUR STATS</span>
       </div>
     </div>
     <div class="sidebar-nav" id="nav-menu"></div>
     <div class="sidebar-footer">
-      <div class="status-row" style="cursor:pointer" onclick="forceSyncNow()" title="Click to sync with Supabase server"><div class="status-dot" id="dot-db"></div><span id="status-db">Database</span></div>
-      <div class="status-row"><div class="status-dot" id="dot-backup"></div><span id="status-backup">No backup yet</span></div>
-      <div class="status-row"><div class="status-dot" id="dot-offline"></div><span id="status-offline">Offline</span></div>
+      <button type="button" class="status-row status-row-btn" onclick="forceSyncNow()" title="Click to sync with Supabase server">
+        <span class="status-dot" id="dot-db"></span>
+        <span id="status-db">Database</span>
+      </button>
+      <div class="status-row"><span class="status-dot" id="dot-backup"></span><span id="status-backup">No backup yet</span></div>
+      <div class="status-row"><span class="status-dot" id="dot-offline"></span><span id="status-offline">Offline</span></div>
     </div>
   </nav>
-  <div id="main">
-    <div id="topbar">
+  <main id="main">
+    <header id="topbar">
       <div class="topbar-left">
-        <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation menu">☰</button>
-        <div class="topbar-title" id="page-title">Dashboard</div>
+        <button type="button" id="sidebar-toggle-btn" class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="sidebar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          <span class="sidebar-toggle-label">Menu</span>
+        </button>
+        <h1 class="topbar-title" id="page-title">Dashboard</h1>
       </div>
       <div class="topbar-actions" id="topbar-actions"></div>
-    </div>
+    </header>
     <div id="content"></div>
-  </div>
+  </main>
 </div>
 
-<div id="toast-container"></div>
+<div id="toast-container" aria-live="polite"></div>
 <div id="modal-root"></div>
 
 <script type="module" src="/src/main.js"></script>

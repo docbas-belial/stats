@@ -177,89 +177,109 @@ async function renderDashboard() {
   const displayTitle = selectedTeam || defaultTeamName;
   const hasSecondaryFilters = Boolean(state.dashCompetition || state.dashLevel || state.dashAgeGroup || state.dashYear || state.dashTeam || state.dashGender);
 
+  const quickActionButtons = `
+    <button type="button" class="btn btn-primary btn-lg" onclick="navigate('live')" style="width:100%">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M16.24 7.76a6 6 0 010 8.49m-8.48-.01a6 6 0 010-8.49"/></svg>
+      Start Live Game
+    </button>
+    <button type="button" class="btn btn-secondary" onclick="showNewMatchModal()" style="width:100%">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      Schedule Match
+    </button>
+    <button type="button" class="btn btn-secondary" onclick="navigate('matches')" style="width:100%">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      Input Stats Manual
+    </button>
+    <button type="button" class="btn btn-secondary" onclick="navigate('players')" style="width:100%">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+      Manage Players
+    </button>
+    <button type="button" class="btn btn-secondary" onclick="navigate('reports')" style="width:100%">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+      Export Data
+    </button>`;
+
   content.innerHTML = `
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
+  <div class="section-header" style="margin-bottom:14px">
     <div>
-      <div style="font-size:24px;font-weight:800;color:var(--text-primary)">${displayTitle}</div>
-      <div style="color:var(--text-muted);font-size:13px">
+      <div style="font-size:24px;font-weight:800;color:var(--text-primary);letter-spacing:-0.01em">${escapeHtml(displayTitle)}</div>
+      <div style="color:var(--text-muted);font-size:13px;margin-top:2px">
         ${selectedTeam
           ? `${filtered.length} matches recorded · ${teamActivePlayersCount} active players`
-          : 'Select a team above to view statistics'}
+          : 'Select a team in the filter bar below to view statistics'}
       </div>
     </div>
-    
-    <!-- Filter Bar: Competition, Level, Club Age Group, Team, Gender -->
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-      <div style="display:flex;align-items:center;gap:6px">
-        <label for="dash-comp-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Competition:</label>
-        <select class="form-select" id="dash-comp-filter" onchange="changeDashboardFilter('competition', this.value)" style="width:auto;min-width:150px;padding:6px 12px;font-size:13px">
-          <option value="">All Competitions</option>
-          ${allCompetitions.map(c => `<option value="${encodeURIComponent(c)}" ${state.dashCompetition === c ? 'selected' : ''}>${c}</option>`).join('')}
+    ${hasSecondaryFilters ? `
+      <button type="button" class="btn btn-secondary btn-sm" onclick="clearDashboardFilters()" title="Reset all filters">Reset Filters</button>
+    ` : ''}
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="filter-bar">
+    <div class="filter-field">
+      <label class="filter-label" for="dash-comp-filter">Competition</label>
+      <select class="form-select" id="dash-comp-filter" onchange="changeDashboardFilter('competition', this.value)" style="width:auto;min-width:155px">
+        <option value="">All Competitions</option>
+        ${allCompetitions.map(c => `<option value="${encodeURIComponent(c)}" ${state.dashCompetition === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label class="filter-label" for="dash-level-filter">Level</label>
+      <select class="form-select" id="dash-level-filter" onchange="changeDashboardFilter('level', this.value)" style="width:auto;min-width:150px">
+        <option value="">All Levels</option>
+        ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.dashLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+      </select>
+    </div>
+
+    ${state.dashLevel === 'Club' ? `
+      <div class="filter-field">
+        <label class="filter-label" for="dash-age-filter">Age</label>
+        <select class="form-select" id="dash-age-filter" onchange="changeDashboardFilter('ageGroup', this.value)" style="width:auto;min-width:115px">
+          <option value="">All U12–U18</option>
+          ${BSM_CLUB_AGES.map(age => `<option value="${age}" ${state.dashAgeGroup === age ? 'selected' : ''}>${age}</option>`).join('')}
         </select>
       </div>
+    ` : ''}
 
-      <div style="display:flex;align-items:center;gap:6px">
-        <label for="dash-level-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Level:</label>
-        <select class="form-select" id="dash-level-filter" onchange="changeDashboardFilter('level', this.value)" style="width:auto;min-width:155px;padding:6px 12px;font-size:13px">
-          <option value="">All Levels</option>
-          ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.dashLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
-        </select>
-      </div>
+    <div class="filter-field">
+      <label class="filter-label" for="dash-year-filter">Year</label>
+      <select class="form-select" id="dash-year-filter" onchange="changeDashboardFilter('year', this.value)" style="width:auto;min-width:105px">
+        <option value="">All Years</option>
+        ${allYears.map(y => `<option value="${y}" ${state.dashYear === y ? 'selected' : ''}>${y}</option>`).join('')}
+      </select>
+    </div>
 
-      ${state.dashLevel === 'Club' ? `
-        <div style="display:flex;align-items:center;gap:6px">
-          <label for="dash-age-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Age:</label>
-          <select class="form-select" id="dash-age-filter" onchange="changeDashboardFilter('ageGroup', this.value)" style="width:auto;min-width:110px;padding:6px 12px;font-size:13px">
-            <option value="">All U12–U18</option>
-            ${BSM_CLUB_AGES.map(age => `<option value="${age}" ${state.dashAgeGroup === age ? 'selected' : ''}>${age}</option>`).join('')}
-          </select>
-        </div>
-      ` : ''}
+    <div class="filter-field">
+      <label class="filter-label" for="dash-team-filter">Team</label>
+      <select class="form-select" id="dash-team-filter" onchange="changeDashboardFilter('team', this.value)" style="width:auto;min-width:165px">
+        <option value="" ${!selectedTeam ? 'selected' : ''}>Select Team…</option>
+        ${availableTeams.map(tm => `<option value="${tm.replace(/"/g, '&quot;')}" ${selectedTeam === tm ? 'selected' : ''}>${escapeHtml(tm)}</option>`).join('')}
+      </select>
+    </div>
 
-      <div style="display:flex;align-items:center;gap:6px">
-        <label for="dash-year-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Year:</label>
-        <select class="form-select" id="dash-year-filter" onchange="changeDashboardFilter('year', this.value)" style="width:auto;min-width:95px;padding:6px 12px;font-size:13px">
-          <option value="">All Years</option>
-          ${allYears.map(y => `<option value="${y}" ${state.dashYear === y ? 'selected' : ''}>${y}</option>`).join('')}
-        </select>
-      </div>
-
-      <div style="display:flex;align-items:center;gap:6px">
-        <label for="dash-team-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Team:</label>
-        <select class="form-select" id="dash-team-filter" onchange="changeDashboardFilter('team', this.value)" style="width:auto;min-width:150px;padding:6px 12px;font-size:13px">
-          <option value="" ${!selectedTeam ? 'selected' : ''}>— Select Team —</option>
-          ${availableTeams.map(tm => `<option value="${tm.replace(/"/g, '&quot;')}" ${selectedTeam === tm ? 'selected' : ''}>${tm}</option>`).join('')}
-        </select>
-      </div>
-
-      <select class="form-select" id="dash-gender-filter" onchange="changeDashboardFilter('gender', this.value)" style="width:auto;min-width:120px;padding:6px 12px;font-size:13px">
+    <div class="filter-field">
+      <label class="filter-label" for="dash-gender-filter">Gender</label>
+      <select class="form-select" id="dash-gender-filter" onchange="changeDashboardFilter('gender', this.value)" style="width:auto;min-width:120px">
         <option value="">All Genders</option>
         <option value="Putra" ${state.dashGender === 'Putra' ? 'selected' : ''}>Men</option>
         <option value="Putri" ${state.dashGender === 'Putri' ? 'selected' : ''}>Women</option>
       </select>
-
-      ${hasSecondaryFilters ? `
-        <button class="btn btn-secondary btn-sm" onclick="clearDashboardFilters()" style="padding:6px 10px;font-size:12px" title="Reset filter">✕ Reset</button>
-      ` : ''}
     </div>
   </div>
   
   ${!selectedTeam ? `
-  <div class="card" style="margin-bottom:16px;text-align:center;padding:32px 20px">
-    <div style="font-size:28px;margin-bottom:8px">🏀</div>
-    <div style="font-size:15px;font-weight:700;color:var(--text-primary);margin-bottom:4px">Select a Team First</div>
-    <div style="font-size:13px;color:var(--text-muted)">Select a team (or filter by competition then select a team) above to display statistics.</div>
+  <div class="card empty-state" style="margin-bottom:16px">
+    <div class="empty-state-icon">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 000 18M12 3a14 14 0 010 18"/></svg>
+    </div>
+    <div class="empty-state-title">Select a Team First</div>
+    <div style="font-size:13px;color:var(--text-muted);max-width:420px;margin:0 auto">Choose a team from the filter bar above to view its win-loss record, scoring averages, ratings, and recent matches.</div>
   </div>
-  <div style="margin-bottom:16px">
-    <div class="card">
-      <div class="card-header"><span class="card-title">Quick Actions</span></div>
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <button class="btn btn-primary btn-lg" onclick="navigate('live')" style="width:100%;justify-content:center">🔴 Start Live Game</button>
-        <button class="btn btn-secondary" onclick="showNewMatchModal()" style="width:100%;justify-content:center">➕ Schedule Match</button>
-        <button class="btn btn-secondary" onclick="navigate('matches')" style="width:100%;justify-content:center">📝 Input Stats Manual</button>
-        <button class="btn btn-secondary" onclick="navigate('players')" style="width:100%;justify-content:center">👤 Manage Players</button>
-        <button class="btn btn-secondary" onclick="navigate('reports')" style="width:100%;justify-content:center">📤 Export Data</button>
-      </div>
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-header"><span class="card-title">Quick Actions</span></div>
+    <div class="quick-actions-grid">
+      ${quickActionButtons}
     </div>
   </div>
   ` : `
@@ -274,14 +294,14 @@ async function renderDashboard() {
       <div class="stat-tile-value">${avgPts}</div>
       <div class="stat-tile-sub">Opp: ${avgOpp} · Diff: ${avgDiff}</div>
     </div>
-    <div class="stat-tile" style="border-left:3px solid #8b5cf6">
+    <div class="stat-tile">
       <div class="stat-tile-label">Off Rating</div>
-      <div class="stat-tile-value" style="color:#a78bfa">${offRtg}</div>
+      <div class="stat-tile-value">${offRtg}</div>
       <div class="stat-tile-sub">Points per 100 possessions</div>
     </div>
-    <div class="stat-tile" style="border-left:3px solid #ec4899">
+    <div class="stat-tile">
       <div class="stat-tile-label">Net Rating</div>
-      <div class="stat-tile-value" style="color:${netRtg!=='N/A' && parseFloat(netRtg)>=0 ? '#34d399':'#f87171'}">${netRtg}</div>
+      <div class="stat-tile-value" style="color:${netRtg!=='N/A' && parseFloat(netRtg)>=0 ? 'var(--accent-success-text)':'var(--accent-danger-text)'}">${netRtg}</div>
       <div class="stat-tile-sub">Off ${offRtg} · Def ${defRtg}</div>
     </div>
   </div>
@@ -289,31 +309,27 @@ async function renderDashboard() {
   <div class="grid-2" style="margin-bottom:16px">
     <div class="card">
       <div class="card-header"><span class="card-title">Last 5 Matches</span></div>
-      ${last5.length === 0 ? '<div class="text-muted" style="font-size:13px;text-align:center;padding:20px">No matches found for the selected filter</div>' :
-        `<div>${last5.map(v=>{
+      ${last5.length === 0 ? '<div class="text-muted" style="font-size:13px;text-align:center;padding:24px">No matches found for the selected filter</div>' :
+        `<div class="match-list">${last5.map(v=>{
           const m = v.m;
           const win = (v.myScore || 0) > (v.oppScore || 0);
-          return `<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-subtle);cursor:pointer" onclick="openBoxScore('${m.id}')">
+          return `<button type="button" class="match-list-row" onclick="openBoxScore('${m.id}')">
             <div>
-              <div style="font-size:13px;font-weight:600">vs ${v.oppLabel}</div>
-              <div style="font-size:11px;color:var(--text-muted)">${m.date ? m.date.split('T')[0] : ''} · ${m.competition||'—'}</div>
+              <div style="font-size:13px;font-weight:600">vs ${escapeHtml(v.oppLabel)}</div>
+              <div style="font-size:12px;color:var(--text-muted)">${m.date ? m.date.split('T')[0] : ''} · ${escapeHtml(m.competition||'—')}</div>
             </div>
-            <div style="display:flex;align-items:center;gap:10px">
+            <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
               <div style="font-size:15px;font-weight:700;font-variant-numeric:tabular-nums">${v.myScore??'—'}–${v.oppScore??'—'}</div>
               <span class="badge ${win?'badge-green':'badge-red'}">${win?'W':'L'}</span>
             </div>
-          </div>`;
+          </button>`;
         }).join('')}</div>`
       }
     </div>
     <div class="card">
       <div class="card-header"><span class="card-title">Quick Actions</span></div>
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <button class="btn btn-primary btn-lg" onclick="navigate('live')" style="width:100%;justify-content:center">🔴 Start Live Game</button>
-        <button class="btn btn-secondary" onclick="showNewMatchModal()" style="width:100%;justify-content:center">➕ Schedule Match</button>
-        <button class="btn btn-secondary" onclick="navigate('matches')" style="width:100%;justify-content:center">📝 Input Stats Manual</button>
-        <button class="btn btn-secondary" onclick="navigate('players')" style="width:100%;justify-content:center">👤 Manage Players</button>
-        <button class="btn btn-secondary" onclick="navigate('reports')" style="width:100%;justify-content:center">📤 Export Data</button>
+      <div class="quick-actions-list">
+        ${quickActionButtons}
       </div>
     </div>
   </div>
@@ -324,10 +340,10 @@ async function renderDashboard() {
       <span class="card-title">System Status</span>
       <span class="badge badge-green">Operational</span>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;font-size:12px">
-      <div><div class="text-muted">Database</div><div style="font-weight:600">IndexedDB (Persistent)</div></div>
-      <div><div class="text-muted">Last Backup</div><div style="font-weight:600">${lastBackup ? new Date(lastBackup).toLocaleDateString() : 'Never'}</div></div>
-      <div><div class="text-muted">Total Players</div><div style="font-weight:600">${players.length} (${activePlayers.length} active)</div></div>
+    <div class="grid-3" style="font-size:13px">
+      <div><div class="text-muted" style="font-size:12px">Database</div><div style="font-weight:600;margin-top:2px">IndexedDB (Persistent)</div></div>
+      <div><div class="text-muted" style="font-size:12px">Last Backup</div><div style="font-weight:600;margin-top:2px">${lastBackup ? new Date(lastBackup).toLocaleDateString() : 'Never'}</div></div>
+      <div><div class="text-muted" style="font-size:12px">Total Players</div><div style="font-weight:600;margin-top:2px">${players.length} (${activePlayers.length} active)</div></div>
     </div>
   </div>`;
 }

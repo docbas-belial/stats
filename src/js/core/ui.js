@@ -25,12 +25,14 @@ export function showModal(title, bodyHtml, onConfirm, confirmLabel = 'Save') {
     <div class="modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
       <div class="modal-header">
         <div class="modal-title">${escapeHtml(title)}</div>
-        <button class="modal-close" onclick="closeModal()" aria-label="Close modal">✕</button>
+        <button type="button" class="modal-close" onclick="closeModal()" aria-label="Close modal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <div id="modal-body">${bodyHtml}</div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-        ${onConfirm ? `<button class="btn btn-primary" onclick="window._modalConfirm()">${escapeHtml(confirmLabel)}</button>` : `<button class="btn btn-secondary" onclick="closeModal()">${escapeHtml(confirmLabel)}</button>`}
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        ${onConfirm ? `<button type="button" class="btn btn-primary" onclick="window._modalConfirm()">${escapeHtml(confirmLabel)}</button>` : `<button type="button" class="btn btn-secondary" onclick="closeModal()">${escapeHtml(confirmLabel)}</button>`}
       </div>
     </div>
   </div>`;
@@ -58,15 +60,20 @@ export function toast(msg, type = 'info') {
   const container = document.getElementById('toast-container');
   const el = document.createElement('div');
   el.className = `toast toast-${type}`;
-  const icons = { success: '✓', error: '✕', warning: '⚠', info: 'ℹ' };
+  const icons = {
+    success: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
+    error: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg>',
+    warning: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
+    info: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>',
+  };
   const color = type === 'success'
-    ? 'var(--accent-success)'
+    ? 'var(--accent-success-text)'
     : type === 'error'
-      ? 'var(--accent-danger)'
+      ? 'var(--accent-danger-text)'
       : type === 'warning'
         ? 'var(--accent-warning)'
-        : 'var(--accent-primary)';
-  el.innerHTML = `<span style="color:${color}">${icons[type] || '•'}</span><span>${escapeHtml(msg)}</span>`;
+        : 'var(--accent-primary-text)';
+  el.innerHTML = `<span style="color:${color};display:inline-flex;align-items:center;margin-top:1px;flex-shrink:0">${icons[type] || icons.info}</span><span>${escapeHtml(msg)}</span>`;
   container.appendChild(el);
   setTimeout(() => {
     el.style.opacity = '0';
@@ -78,13 +85,31 @@ export function toast(msg, type = 'info') {
 // ============================================================
 // MOBILE SIDEBAR DRAWER
 // ============================================================
+let _sidebarEscHandler = null;
+
 export function toggleSidebar(forceOpen) {
   const sidebar = document.getElementById('sidebar');
   const backdrop = document.getElementById('sidebar-backdrop');
+  const toggleBtn = document.getElementById('sidebar-toggle-btn');
   if (!sidebar) return;
   const open = typeof forceOpen === 'boolean' ? forceOpen : !sidebar.classList.contains('open');
   sidebar.classList.toggle('open', open);
   if (backdrop) backdrop.classList.toggle('open', open);
+  if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(open));
+
+  if (open) {
+    if (_sidebarEscHandler) document.removeEventListener('keydown', _sidebarEscHandler);
+    _sidebarEscHandler = (e) => {
+      if (e.key === 'Escape') {
+        toggleSidebar(false);
+        toggleBtn?.focus();
+      }
+    };
+    document.addEventListener('keydown', _sidebarEscHandler);
+  } else if (_sidebarEscHandler) {
+    document.removeEventListener('keydown', _sidebarEscHandler);
+    _sidebarEscHandler = null;
+  }
 }
 
 // ============================================================
@@ -116,21 +141,38 @@ export async function updateStatusBar() {
 // ============================================================
 // NAVIGATION (with lazy-loaded route modules)
 // ============================================================
+const NAV_ICONS = {
+  dashboard: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>',
+  players: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>',
+  teams: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+  matches: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+  live: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M16.24 7.76a6 6 0 010 8.49m-8.48-.01a6 6 0 010-8.49m11.31-2.82a10 10 0 010 14.14m-14.14 0a10 10 0 010-14.14"/></svg>',
+  boxscore: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v18H3z"/><path d="M3 9h18M9 21V9"/></svg>',
+  shotchart: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg>',
+  analytics: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>',
+  'player-analytics': '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>',
+  history: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  reports: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>',
+  backup: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>',
+  sync: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 00-15.5-6.36L3 8"/><path d="M3 3v5h5M3 12a9 9 0 0015.5 6.36L21 16"/><path d="M21 21v-5h-5"/></svg>',
+  settings: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>',
+};
+
 export const PAGES = [
-  { id: 'dashboard', label: 'Dashboard', icon: '⬛', section: 'Overview' },
-  { id: 'players', label: 'Players', icon: '👤', section: 'Roster' },
-  { id: 'teams', label: 'Teams', icon: '🛡️', section: 'Roster' },
-  { id: 'matches', label: 'Matches', icon: '🗒️', section: 'Games' },
-  { id: 'live', label: 'Live Tracker', icon: '🔴', section: 'Games' },
-  { id: 'boxscore', label: 'Box Score', icon: '📊', section: 'Stats' },
-  { id: 'shotchart', label: 'Shooting Chart', icon: '🎯', section: 'Stats' },
-  { id: 'analytics', label: 'Team Analytics', icon: '📈', section: 'Stats' },
-  { id: 'player-analytics', label: 'Player Analytics', icon: '🏃', section: 'Stats' },
-  { id: 'history', label: 'Game History', icon: '📚', section: 'Reports' },
-  { id: 'reports', label: 'Reports & Export', icon: '📤', section: 'Reports' },
-  { id: 'backup', label: 'Backup & Restore', icon: '💾', section: 'System' },
-  { id: 'sync', label: 'Sync Competitions', icon: '🔄', section: 'System' },
-  { id: 'settings', label: 'Settings', icon: '⚙️', section: 'System' },
+  { id: 'dashboard', label: 'Dashboard', section: 'Overview' },
+  { id: 'players', label: 'Players', section: 'Roster' },
+  { id: 'teams', label: 'Teams', section: 'Roster' },
+  { id: 'matches', label: 'Matches', section: 'Games' },
+  { id: 'live', label: 'Live Tracker', section: 'Games' },
+  { id: 'boxscore', label: 'Box Score', section: 'Stats' },
+  { id: 'shotchart', label: 'Shooting Chart', section: 'Stats' },
+  { id: 'analytics', label: 'Team Analytics', section: 'Stats' },
+  { id: 'player-analytics', label: 'Player Analytics', section: 'Stats' },
+  { id: 'history', label: 'Game History', section: 'Reports' },
+  { id: 'reports', label: 'Reports & Export', section: 'Reports' },
+  { id: 'backup', label: 'Backup & Restore', section: 'System' },
+  { id: 'sync', label: 'Sync Competitions', section: 'System' },
+  { id: 'settings', label: 'Settings', section: 'System' },
 ];
 
 export function buildNav() {
@@ -142,8 +184,9 @@ export function buildNav() {
       sectionHtml = `<div class="nav-section">${p.section}</div>`;
       lastSection = p.section;
     }
-    return `${sectionHtml}<div class="nav-item" onclick="navigateFromMenu('${p.id}')" data-page="${p.id}">
-      <span>${p.icon}</span><span>${p.label}</span></div>`;
+    const iconSvg = NAV_ICONS[p.id] || '';
+    return `${sectionHtml}<button type="button" class="nav-item" onclick="navigateFromMenu('${p.id}')" data-page="${p.id}">
+      <span class="nav-item-icon">${iconSvg}</span><span>${p.label}</span></button>`;
   }).join('');
 }
 
@@ -155,9 +198,15 @@ export async function navigateFromMenu(pageId) {
 
 export async function navigate(pageId) {
   state.currentPage = pageId;
-  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(el => {
+    el.classList.remove('active');
+    el.removeAttribute('aria-current');
+  });
   const el = document.querySelector(`[data-page="${pageId}"]`);
-  if (el) el.classList.add('active');
+  if (el) {
+    el.classList.add('active');
+    el.setAttribute('aria-current', 'page');
+  }
   const page = PAGES.find(p => p.id === pageId);
   document.getElementById('page-title').textContent = page?.label || pageId;
   document.getElementById('topbar-actions').innerHTML = '';
@@ -211,7 +260,7 @@ export async function renderPage(pageId) {
       <div class="card" style="max-width:460px;margin:32px auto;text-align:center;padding:28px">
         <div style="font-size:16px;font-weight:700;color:var(--text-primary);margin-bottom:8px">Failed to load page</div>
         <div style="font-size:13px;color:var(--text-secondary);margin-bottom:16px">${escapeHtml(err?.message || 'Check your connection and try again.')}</div>
-        <button class="btn btn-primary" onclick="navigate('${escapeHtml(pageId)}')">Retry</button>
+        <button type="button" class="btn btn-primary" onclick="navigate('${escapeHtml(pageId)}')">Retry</button>
       </div>`;
   }
 }
