@@ -411,10 +411,13 @@ async function saveManualStats(matchId) {
 
   // 1. Void existing events
   const existing = await txGetAll('game_events', 'match_id', matchId);
-  for (const ev of existing) {
-    ev.voided = true; ev.voided_at = createdAt;
-    ev.voided_reason = 'replaced_by_manual_input';
-    await txPut('game_events', ev);
+  if (existing.length) {
+    for (const ev of existing) {
+      ev.voided = true;
+      ev.voided_at = createdAt;
+      ev.voided_reason = 'replaced_by_manual_input';
+    }
+    await txMultiPut('game_events', existing);
   }
 
   // 2. Generate home player events

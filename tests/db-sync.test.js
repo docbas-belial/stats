@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 vi.stubGlobal('window', { addEventListener: vi.fn() });
 vi.stubGlobal('document', { addEventListener: vi.fn(), hidden: false });
 
-const { collectOutboxBatch, mapWithConcurrency, nextBackoffDelay } = await import('../src/js/core/db.js');
+const { collectOutboxBatch, mapWithConcurrency, nextBackoffDelay, _fetchTable } = await import('../src/js/core/db.js');
 
 describe('collectOutboxBatch', () => {
   it('merges upserts for the same table even when interleaved with other tables', () => {
@@ -73,5 +73,37 @@ describe('pull concurrency and backoff', () => {
     expect(nextBackoffDelay(60000)).toBe(120000);
     expect(nextBackoffDelay(240000)).toBe(300000);
     expect(nextBackoffDelay(300000)).toBe(300000);
+  });
+
+  it('uses keyset cursor pagination (.gt + .limit) instead of OFFSET in _fetchTable', async () => {
+    const page1 = Array.from({ length: 1000 }, (_, i) => ({ id: `id-${String(i).padStart(4, '0')}` }));
+    const page2 = [{ id: 'id-1000' }, { id: 'id-1001' }];
+    const calls = [];
+
+    const mockSb = {
+      from(table) {
+        const stateQuery = { table, gt: null, limit: null, order: null };
+        const builder = {
+          select() { return builder; },
+          order(col, opts) { stateQuery.order = { col, opts }; return builder; },
+          gt(col, val) { stateQuery.gt = { col, val }; return builder; },
+          limit(n) { stateQuery.limit = n; return builder; },
+          then(resolve) {
+            calls.push({ ...stateQuery });
+            const data = stateQuery.gt === null ? page1 : page2;
+            return Promise.resolve({ data, error: null }).then(resolve);
+          },
+        };
+        return builder;
+      },
+    };
+
+    const [store, rows] = await _fetchTable('game_events', mockSb);
+    expect(store).toBe('game_events');
+    expect(rows).toHaveLength(1002);
+    expect(calls).toEqual([
+      { table: 'game_events', gt: null, limit: 1000, order: { col: 'id', opts: { ascending: true } } },
+      { table: 'game_events', gt: { col: 'id', val: 'id-0999' }, limit: 1000, order: { col: 'id', opts: { ascending: true } } },
+    ]);
   });
 });

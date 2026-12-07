@@ -295,7 +295,7 @@ async function _flush() {
 // --- Tarik data dari Supabase (latar belakang / pertama kali) ---
 let _pulledOnce = false;
 let _lastPullAt = 0;
-const VISIBILITY_PULL_COOLDOWN_MS = 5 * 60 * 1000; // 5 menit
+const VISIBILITY_PULL_COOLDOWN_MS = 30 * 60 * 1000; // 30 menit
 
 function _applyToMem(mem, o) {
   const k = keyOf(o.store);
@@ -326,6 +326,7 @@ function _refreshUI() {
 const PULL_CONCURRENCY = 2;
 const LOG_STORE_LIMITS = { backup_history: 20 };
 const SKIP_PULL_STORES = new Set(['audit_log']);
+const HEAVY_BG_PULL_STORES = new Set(['game_events']);
 
 async function mapWithConcurrency(items, limit, fn) {
   const results = new Array(items.length);
@@ -341,11 +342,11 @@ async function mapWithConcurrency(items, limit, fn) {
   return results;
 }
 
-async function _fetchTable(s) {
+async function _fetchTable(s, sb = _sb) {
   const k = keyOf(s);
   const logLimit = LOG_STORE_LIMITS[s];
   if (logLimit) {
-    const { data, error } = await _sb
+    const { data, error } = await sb
       .from(s)
       .select('*')
       .order('created_at', { ascending: false })
@@ -353,38 +354,67 @@ async function _fetchTable(s) {
     if (error) throw new Error(`${s}: ${error.message}`);
     return [s, data || []];
   }
-  const { data: first, error } = await _sb
-    .from(s)
-    .select('*')
-    .order(k)
-    .range(0, 999);
-  if (error) throw new Error(`${s}: ${error.message}`);
-  const rows = [...(first || [])];
-  if (first && first.length === 1000) {
-    for (let from = 1000; ; from += 1000) {
-      const { data, error: err2 } = await _sb.from(s).select('*').order(k).range(from, from + 999);
-      if (err2) throw new Error(`${s}: ${err2.message}`);
-      rows.push(...(data || []));
-      if (!data || data.length < 1000) break;
+  const rows = [];
+  let lastKey = null;
+  while (true) {
+    let query = sb
+      .from(s)
+      .select('*')
+      .order(k, { ascending: true })
+      .limit(1000);
+    if (lastKey !== null) {
+      query = query.gt(k, lastKey);
     }
+    const { data, error } = await query;
+    if (error) throw new Error(`${s}: ${error.message}`);
+    const page = data || [];
+    rows.push(...page);
+    if (page.length < 1000) break;
+    const nextKey = page[page.length - 1]?.[k];
+    if (nextKey == null || nextKey === lastKey) break;
+    lastKey = nextKey;
   }
   return [s, rows];
 }
 
-async function _pullAll({ silent = false } = {}) {
+async function _pullAll({ silent = false, includeHeavy = false } = {}) {
   if (!_useSupabase || !_sb || _pulling) return false;
   if (!navigator.onLine) { _setSync('offline'); return false; }
   _pulling = true;
   if (!silent) _setSync('syncing');
   let ok = false;
+  let partialError = '';
   try {
-    // Tarik tabel dengan batas konkurensi agar Supabase Free/Nano tidak timeout; lewati audit_log
-    const pullStores = STORE_NAMES.filter(s => !SKIP_PULL_STORES.has(s));
-    const results = await mapWithConcurrency(pullStores, PULL_CONCURRENCY, _fetchTable);
+    // Tarik tabel dengan batas konkurensi agar Supabase Free/Nano tidak timeout;
+    // lewati audit_log, dan lewati game_events saat background pull jika sudah pernah pull.
+    const pullStores = STORE_NAMES.filter(s => {
+      if (SKIP_PULL_STORES.has(s)) return false;
+      if (_pulledOnce && !includeHeavy && HEAVY_BG_PULL_STORES.has(s)) return false;
+      return true;
+    });
+    const settled = await mapWithConcurrency(pullStores, PULL_CONCURRENCY, async (s) => {
+      try {
+        const [, rows] = await _fetchTable(s);
+        return { store: s, ok: true, rows };
+      } catch (err) {
+        const msg = (err && err.message) ? err.message : String(err);
+        console.error(`[BSM pull] ${s}:`, msg);
+        return { store: s, ok: false, error: msg };
+      }
+    });
+
+    const succeeded = settled.filter(r => r.ok);
+    const failed = settled.filter(r => !r.ok);
+
+    if (succeeded.length === 0 && failed.length > 0) {
+      const msg = failed.map(f => f.error).join('; ');
+      _setSync(/fetch|network|load failed/i.test(msg) ? 'offline' : 'error', msg);
+      return false;
+    }
 
     let firstSync = true;
     try { firstSync = !localStorage.getItem(SYNC_FLAG); } catch (e) {}
-    const serverEmpty = results.every(([, r]) => r.length === 0);
+    const serverEmpty = failed.length === 0 && succeeded.every(r => r.rows.length === 0);
     const localHas = STORE_NAMES.some(s => Object.keys(_mem[s]).length > 0);
     let changed = false;
 
@@ -402,7 +432,7 @@ async function _pullAll({ silent = false } = {}) {
       }
       const fresh = {};
       for (const s of STORE_NAMES) fresh[s] = { ..._mem[s] };
-      for (const [s, rows] of results) {
+      for (const { store: s, rows } of succeeded) {
         const k = keyOf(s);
         fresh[s] = {};
         for (const r of rows) fresh[s][r[k]] = r;
@@ -416,9 +446,13 @@ async function _pullAll({ silent = false } = {}) {
     }
     try { localStorage.setItem(SYNC_FLAG, '1'); } catch (e) {}
     _persistNow();
-    _pulledOnce = true;
     _lastPullAt = Date.now();
-    ok = true;
+    if (failed.length === 0) {
+      _pulledOnce = true;
+      ok = true;
+    } else {
+      partialError = failed.map(f => f.error).join('; ');
+    }
     if (changed) {
       setTimeout(async () => {
         if (typeof autoMergeObviousDuplicates === 'function') await autoMergeObviousDuplicates();
@@ -432,7 +466,11 @@ async function _pullAll({ silent = false } = {}) {
   } finally {
     _pulling = false;
   }
-  if (ok) _setSync('idle');
+  if (ok) {
+    _setSync('idle');
+  } else if (partialError) {
+    _setSync(/fetch|network|load failed/i.test(partialError) ? 'offline' : 'error', partialError);
+  }
   if (_outbox.length) _scheduleFlush(0);
   return ok;
 }
@@ -485,7 +523,7 @@ async function forceSyncNow() {
   _lastErrToast = '';
   toast('Menyinkronkan data dengan server…', 'info');
   await _flush();
-  const ok = await _pullAll();
+  const ok = await _pullAll({ includeHeavy: true });
   const pending = _pendingCount();
   if (ok && pending === 0) {
     toast('✅ Semua data tersinkron dengan server!', 'success');
@@ -499,7 +537,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden || !state.dbReady || !_useSupabase || !navigator.onLine) return;
   if (_outbox.length && !_flushing && !_pulling) _scheduleFlush(0);
   if (!_flushing && !_pulling && (Date.now() - _lastPullAt > VISIBILITY_PULL_COOLDOWN_MS)) {
-    _pullAll({ silent: true });
+    _pullAll({ silent: true, includeHeavy: false });
   }
 });
 
@@ -574,7 +612,7 @@ export const getMem = () => _mem;
 
 export {
   STORE_NAMES, STORES, KEY_OF, keyOf, uuid, now,
-  _initSupabase, _loadFromStorage, _pullAll, _bgSync, _scheduleFlush,
+  _initSupabase, _loadFromStorage, _pullAll, _fetchTable, _bgSync, _scheduleFlush,
   _renderSyncStatus, forceSyncNow, scheduleSave,
   txGet, txPut, txDelete, txMultiDelete, txGetAll, txMultiPut, txClear,
   collectOutboxBatch, mapWithConcurrency, nextBackoffDelay,
