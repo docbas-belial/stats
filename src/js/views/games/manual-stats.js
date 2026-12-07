@@ -473,20 +473,22 @@ async function saveManualStats(matchId) {
 
   // 4. Save player_match_stats (including MIN)
   const existingPMS = await txGetAll('player_match_stats', 'match_id', matchId);
-  for (const s of existingPMS) await txDelete('player_match_stats', s.id);
-  for (const [pid, s] of Object.entries(statsPerPlayer)) {
-    await txPut('player_match_stats', { id:uuid(), match_id:matchId, player_id:pid, minutes:s.minutes,
-      pts:s.pts, pm2:s.pm2, pa2:s.pa2, pm3:s.pm3, pa3:s.pa3, ftm:s.ftm, fta:s.fta,
-      orb:s.orb, drb:s.drb, ast:s.ast, stl:s.stl, blk:s.blk, tov:s.tov, pf:s.pf,
-      created_at:createdAt });
-  }
+  await txMultiDelete('player_match_stats', existingPMS.map(s => s.id));
+  const newPMS = Object.entries(statsPerPlayer).map(([pid, s]) => ({
+    id: uuid(), match_id: matchId, player_id: pid, minutes: s.minutes,
+    pts: s.pts, pm2: s.pm2, pa2: s.pa2, pm3: s.pm3, pa3: s.pa3, ftm: s.ftm, fta: s.fta,
+    orb: s.orb, drb: s.drb, ast: s.ast, stl: s.stl, blk: s.blk, tov: s.tov, pf: s.pf,
+    created_at: createdAt,
+  }));
+  await txMultiPut('player_match_stats', newPMS);
 
   // 6. Update roster
   const existingRoster = await txGetAll('match_rosters', 'match_id', matchId);
-  for (const r of existingRoster) await txDelete('match_rosters', r.id);
-  for (const pid of playedIds) {
-    await txPut('match_rosters', { id: uuid(), match_id: matchId, player_id: pid, created_at: createdAt });
-  }
+  await txMultiDelete('match_rosters', existingRoster.map(r => r.id));
+  const newRoster = playedIds.map(pid => ({
+    id: uuid(), match_id: matchId, player_id: pid, created_at: createdAt,
+  }));
+  await txMultiPut('match_rosters', newRoster);
 
   // 7. Update match: status, scores, opp_stats
   const matchRec = await txGet('matches', matchId);

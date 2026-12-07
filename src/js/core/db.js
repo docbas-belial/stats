@@ -143,7 +143,7 @@ let _syncMsg = '';
 let _lastErrToast = '';
 
 function _pendingCount() {
-  return _outbox.reduce((a, o) => a + (o.rows ? o.rows.length : 1), 0);
+  return _outbox.reduce((a, o) => a + (o.rows ? o.rows.length : o.ids ? o.ids.length : 1), 0);
 }
 function _setSync(st, msg = '') {
   _syncState = st; _syncMsg = msg;
@@ -178,14 +178,48 @@ function _scheduleFlush(ms = 150) {
   _flushTimer = setTimeout(_flush, ms);
 }
 
-async function _sendOp(o, rows) {
-  const t = _sb.from(o.store);
-  const k = keyOf(o.store);
+function collectOutboxBatch(outbox, keyOfFn = keyOf) {
+  const first = outbox[0];
+  if (!first) return null;
+  if (first.op === 'clear') {
+    return { op: 'clear', store: first.store, batch: [first], payload: null };
+  }
+  const k = keyOfFn(first.store);
+  const batch = [];
+  if (first.op === 'upsert') {
+    const map = new Map();
+    for (const o of outbox) {
+      if (o.store !== first.store) continue;
+      if (o.op !== 'upsert') break;
+      for (const r of o.rows || []) map.set(r[k], r);
+      batch.push(o);
+      if (map.size >= 500) break;
+    }
+    return { op: 'upsert', store: first.store, batch, payload: [...map.values()] };
+  }
+  if (first.op === 'delete') {
+    const idSet = new Set();
+    for (const o of outbox) {
+      if (o.store !== first.store) continue;
+      if (o.op !== 'delete') break;
+      const ids = Array.isArray(o.ids) ? o.ids : (o.id !== undefined ? [o.id] : []);
+      for (const id of ids) idSet.add(id);
+      batch.push(o);
+      if (idSet.size >= 500) break;
+    }
+    return { op: 'delete', store: first.store, batch, payload: [...idSet] };
+  }
+  return { op: first.op, store: first.store, batch: [first], payload: null };
+}
+
+async function _sendOp(op, store, payload) {
+  const t = _sb.from(store);
+  const k = keyOf(store);
   let res;
-  if (o.op === 'upsert') {
-    let payload = rows;
-    if (o.store === 'game_events') {
-      payload = rows.map(r => {
+  if (op === 'upsert') {
+    let rows = payload;
+    if (store === 'game_events') {
+      rows = payload.map(r => {
         const clean = { ...r };
         if (clean.period == null && clean.quarter != null) clean.period = clean.quarter;
         if (!clean.source) clean.source = 'sync';
@@ -195,38 +229,43 @@ async function _sendOp(o, rows) {
         return clean;
       });
     }
-    res = await t.upsert(payload);
+    res = await t.upsert(rows);
+  } else if (op === 'delete') {
+    if (!payload || !payload.length) return;
+    res = payload.length === 1
+      ? await t.delete().eq(k, payload[0])
+      : await t.delete().in(k, payload);
+  } else if (op === 'clear') {
+    res = await t.delete().not(k, 'is', null);
   }
-  else if (o.op === 'delete') res = await t.delete().eq(k, o.id);
-  else if (o.op === 'clear')  res = await t.delete().not(k, 'is', null);
-  if (res && res.error) throw new Error(`${o.store}: ${res.error.message}`);
+  if (res && res.error) {
+    console.error('[BSM sync] Failed op:', {
+      op,
+      store,
+      count: Array.isArray(payload) ? payload.length : 1,
+      code: res.error.code,
+      details: res.error.details,
+      hint: res.error.hint,
+      message: res.error.message,
+    });
+    throw new Error(`${store} (${op}): ${res.error.message}`);
+  }
 }
 
 async function _flush() {
-  if (!_useSupabase || !_sb || _flushing || _pulling) return;
+  if (!_useSupabase || !_sb || _flushing) return;
+  if (_pulling) { _scheduleFlush(300); return; }
   if (!_outbox.length) { _setSync('idle'); return; }
   if (!navigator.onLine) { _setSync('offline'); return; }
   _flushing = true;
   _setSync('syncing');
   try {
     while (_outbox.length) {
-      const first = _outbox[0];
-      const batch = [first];
-      let rows = null;
-      if (first.op === 'upsert') {
-        // gabungkan upsert berurutan di tabel yang sama jadi 1 request
-        const k = keyOf(first.store);
-        const map = new Map();
-        for (const o of _outbox) {
-          if (o.op !== 'upsert' || o.store !== first.store) break;
-          for (const r of o.rows) map.set(r[k], r);
-          if (o !== first) batch.push(o);
-          if (map.size >= 500) break;
-        }
-        rows = [...map.values()];
-      }
-      await _sendOp(first, rows);
-      _outbox = _outbox.filter(o => !batch.includes(o));
+      const next = collectOutboxBatch(_outbox);
+      if (!next) break;
+      await _sendOp(next.op, next.store, next.payload);
+      const sent = new Set(next.batch);
+      _outbox = _outbox.filter(o => !sent.has(o));
       scheduleSave();
       _renderSyncStatus();
     }
@@ -260,9 +299,14 @@ const VISIBILITY_PULL_COOLDOWN_MS = 5 * 60 * 1000; // 5 menit
 
 function _applyToMem(mem, o) {
   const k = keyOf(o.store);
-  if (o.op === 'upsert')      for (const r of o.rows) mem[o.store][r[k]] = r;
-  else if (o.op === 'delete') delete mem[o.store][o.id];
-  else if (o.op === 'clear')  mem[o.store] = {};
+  if (o.op === 'upsert') {
+    for (const r of o.rows) mem[o.store][r[k]] = r;
+  } else if (o.op === 'delete') {
+    const ids = Array.isArray(o.ids) ? o.ids : (o.id !== undefined ? [o.id] : []);
+    for (const id of ids) delete mem[o.store][id];
+  } else if (o.op === 'clear') {
+    mem[o.store] = {};
+  }
 }
 function _sig(m) {
   return Object.entries(m || {})
@@ -281,26 +325,14 @@ function _refreshUI() {
 
 async function _fetchTable(s) {
   const k = keyOf(s);
-  const { data: first, count, error } = await _sb
+  const { data: first, error } = await _sb
     .from(s)
-    .select('*', { count: 'exact' })
+    .select('*')
     .order(k)
     .range(0, 999);
   if (error) throw new Error(`${s}: ${error.message}`);
   const rows = [...(first || [])];
-  if (first && first.length === 1000 && count && count > 1000) {
-    const pages = [];
-    for (let from = 1000; from < count; from += 1000) {
-      pages.push(
-        _sb.from(s).select('*').order(k).range(from, from + 999).then(res => {
-          if (res.error) throw new Error(`${s}: ${res.error.message}`);
-          return res.data || [];
-        })
-      );
-    }
-    const rest = await Promise.all(pages);
-    for (const chunk of rest) rows.push(...chunk);
-  } else if (first && first.length === 1000) {
+  if (first && first.length === 1000) {
     for (let from = 1000; ; from += 1000) {
       const { data, error: err2 } = await _sb.from(s).select('*').order(k).range(from, from + 999);
       if (err2) throw new Error(`${s}: ${err2.message}`);
@@ -370,7 +402,8 @@ async function _pullAll({ silent = false } = {}) {
   } finally {
     _pulling = false;
   }
-  if (ok) { _setSync('idle'); _scheduleFlush(0); }
+  if (ok) _setSync('idle');
+  if (_outbox.length) _scheduleFlush(0);
   return ok;
 }
 
@@ -437,6 +470,15 @@ async function txDelete(storeName, id) {
   scheduleSave();
 }
 
+async function txMultiDelete(storeName, ids) {
+  if (!ids || !ids.length) return;
+  for (const id of ids) delete _mem[storeName][id];
+  for (let i = 0; i < ids.length; i += 500) {
+    _enqueue({ op: 'delete', store: storeName, ids: ids.slice(i, i + 500) });
+  }
+  scheduleSave();
+}
+
 async function txGetAll(storeName, indexField, value) {
   const all = Object.values(_mem[storeName] || {});
   if (indexField !== undefined && value !== undefined) {
@@ -482,6 +524,7 @@ export {
   STORE_NAMES, STORES, KEY_OF, keyOf, uuid, now,
   _initSupabase, _loadFromStorage, _pullAll, _bgSync, _scheduleFlush,
   _renderSyncStatus, forceSyncNow, scheduleSave,
-  txGet, txPut, txDelete, txGetAll, txMultiPut, txClear,
+  txGet, txPut, txDelete, txMultiDelete, txGetAll, txMultiPut, txClear,
+  collectOutboxBatch,
   getSetting, setSetting, audit,
 };

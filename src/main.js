@@ -15,13 +15,35 @@ import * as merge from './js/services/merge.js';
 // Expose shared core APIs on window for inline handlers & lazy-loaded views
 Object.assign(window, constants, { state }, db, stats, ui, merge);
 
-// Register PWA Service Worker for offline support & instant repeat loads
-registerSW({
+// Register PWA Service Worker for offline support & instant updates
+const updateSW = registerSW({
   immediate: true,
   onNeedRefresh() {
-    ui.toast('Update available — reload the page when ready to apply.', 'info');
+    updateSW(true);
+  },
+  onRegisteredSW(_swUrl, registration) {
+    if (!registration) return;
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && navigator.onLine) {
+        registration.update().catch(() => {});
+      }
+    });
   },
 });
+
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  let refreshing = false;
+  let hasController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hasController) {
+      hasController = true;
+      return;
+    }
+    if (refreshing) return;
+    refreshing = true;
+    window.location.reload();
+  });
+}
 
 // Boot application
 import './js/core/app.js';
