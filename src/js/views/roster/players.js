@@ -497,7 +497,12 @@ async function showPlayerStats(id) {
     const avg = (v) => gp > 0 ? (v / gp).toFixed(1) : '0.0';
     const pct = (m, a) => a > 0 ? (m / a * 100).toFixed(1) + '%' : '—';
     const eff = s.pts + s.trb + s.ast + s.stl + s.blk - s.tov - (s.fga - s.fgm) - (s.fta - s.ftm);
+    const effAvg = gp > 0 ? (eff / gp).toFixed(1) : '—';
+    const efgPct = s.fga > 0 ? ((s.fgm + 0.5 * s.pm3) / s.fga * 100).toFixed(1) + '%' : '—';
+    const tsPct  = (s.fga + 0.44 * s.fta) > 0 ? (s.pts / (2 * (s.fga + 0.44 * s.fta)) * 100).toFixed(1) + '%' : '—';
+    const compCount = new Set(entries.map(x => x.m.competition).filter(Boolean)).size;
     const minPerGame = _fmtMinutesAvg(minsSum, minsGp);
+    const minTotal = minsGp > 0 ? _fmtMinutesAvg(minsSum, 1) : '—';
 
     return `
       <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--border);border-radius:8px;overflow:hidden;margin-bottom:14px">
@@ -509,22 +514,47 @@ async function showPlayerStats(id) {
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
-        <div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <div>
-            <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Minutes / Game</div>
-            <div style="font-size:10px;color:var(--text-muted)">Avg play time</div>
-          </div>
-          <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;justify-content:flex-end">
-            <div style="font-size:28px;font-weight:800;color:var(--accent-secondary);font-variant-numeric:tabular-nums">${minPerGame}</div>
-            <span style="font-size:11px;font-weight:700;color:var(--text-secondary);background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.25);border-radius:6px;padding:2px 7px;white-space:nowrap">${gp} ${gp === 1 ? 'game' : 'games'}</span>
+        <div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:8px;padding:12px">
+          <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Minutes Play</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 10px">
+            <div>
+              <div style="font-size:10px;color:var(--text-muted)">Total Games</div>
+              <div style="font-size:15px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums">${gp}</div>
+            </div>
+            <div>
+              <div style="font-size:10px;color:var(--text-muted)">Total Competitions</div>
+              <div style="font-size:15px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums">${compCount}</div>
+            </div>
+            <div>
+              <div style="font-size:10px;color:var(--text-muted)">Total Minutes</div>
+              <div style="font-size:15px;font-weight:700;color:var(--accent-secondary);font-variant-numeric:tabular-nums">${minTotal}</div>
+            </div>
+            <div>
+              <div style="font-size:10px;color:var(--text-muted)">Avg / Game</div>
+              <div style="font-size:15px;font-weight:800;color:var(--accent-secondary);font-variant-numeric:tabular-nums">${minPerGame}</div>
+            </div>
           </div>
         </div>
-        <div style="background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:8px;padding:12px;display:flex;align-items:center;justify-content:space-between">
-          <div>
-            <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px">Efficiency (EFF)</div>
-            <div style="font-size:10px;color:var(--text-muted)">Per game average</div>
+        <div style="background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:8px;padding:12px">
+          <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Efficiency (EFF)</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 10px">
+            <div>
+              <div style="font-size:10px;color:var(--text-muted)">Total EFF</div>
+              <div style="font-size:15px;font-weight:700;color:${eff>=0?'var(--accent-success)':'var(--accent-danger)'};font-variant-numeric:tabular-nums">${gp>0?eff:'—'}</div>
+            </div>
+            <div>
+              <div style="font-size:10px;color:var(--text-muted)">Avg EFF / Game</div>
+              <div style="font-size:15px;font-weight:800;color:${eff>=0?'var(--accent-success)':'var(--accent-danger)'};font-variant-numeric:tabular-nums">${effAvg}</div>
+            </div>
+            <div>
+              <div style="font-size:10px;color:var(--text-muted)">eFG%</div>
+              <div style="font-size:15px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums">${efgPct}</div>
+            </div>
+            <div>
+              <div style="font-size:10px;color:var(--text-muted)">TS%</div>
+              <div style="font-size:15px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums">${tsPct}</div>
+            </div>
           </div>
-          <div style="font-size:28px;font-weight:800;color:${eff>=0?'var(--accent-success)':'var(--accent-danger)'}">${gp>0?(eff/gp).toFixed(1):'—'}</div>
         </div>
       </div>
 
@@ -564,28 +594,19 @@ async function showPlayerStats(id) {
         </div>
         <button class="modal-close" onclick="closeModal()">✕</button>
       </div>
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
-        <div style="display:flex;align-items:center;gap:6px">
-          <span style="font-size:12px;color:var(--text-muted);font-weight:600">Year:</span>
-          <select class="form-select" id="stats-year-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:105px;font-size:13px">
-            <option value="">All Years</option>
-            ${pYears.map(y => `<option value="${y}">${y}</option>`).join('')}
-          </select>
-        </div>
-        <div style="display:flex;align-items:center;gap:6px">
-          <span style="font-size:12px;color:var(--text-muted);font-weight:600">Competition:</span>
-          <select class="form-select" id="stats-comp-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:155px;font-size:13px">
-            <option value="">All Competitions</option>
-            ${pComps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
-          </select>
-        </div>
-        <div style="display:flex;align-items:center;gap:6px">
-          <span style="font-size:12px;color:var(--text-muted);font-weight:600">Team / School / Club:</span>
-          <select class="form-select" id="stats-team-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:145px;font-size:13px">
-            <option value="">All Teams</option>
-            ${pTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
-          </select>
-        </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+        <select class="form-select" id="stats-year-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:105px;font-size:13px">
+          <option value="">All Years</option>
+          ${pYears.map(y => `<option value="${y}">${y}</option>`).join('')}
+        </select>
+        <select class="form-select" id="stats-comp-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:170px;font-size:13px">
+          <option value="">All Competitions</option>
+          ${pComps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
+        </select>
+        <select class="form-select" id="stats-team-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:160px;font-size:13px">
+          <option value="">All Teams</option>
+          ${pTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
+        </select>
       </div>
       <div id="stats-modal-body">${initContent}</div>
       <div class="modal-footer" style="justify-content:space-between">
