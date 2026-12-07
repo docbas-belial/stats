@@ -16,7 +16,12 @@ import * as merge from './js/services/merge.js';
 Object.assign(window, constants, { state }, db, stats, ui, merge);
 
 // Register PWA Service Worker for offline support & instant repeat loads
-registerSW({ immediate: true });
+registerSW({
+  immediate: true,
+  onNeedRefresh() {
+    ui.toast('Update available — reload the page when ready to apply.', 'info');
+  },
+});
 
 // Boot application
 import './js/core/app.js';

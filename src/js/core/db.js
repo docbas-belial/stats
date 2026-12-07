@@ -221,7 +221,7 @@ async function _flush() {
           if (o.op !== 'upsert' || o.store !== first.store) break;
           for (const r of o.rows) map.set(r[k], r);
           if (o !== first) batch.push(o);
-          if (map.size >= 200) break;
+          if (map.size >= 500) break;
         }
         rows = [...map.values()];
       }
@@ -256,7 +256,7 @@ async function _flush() {
 // --- Tarik data dari Supabase (latar belakang / pertama kali) ---
 let _pulledOnce = false;
 let _lastPullAt = 0;
-const VISIBILITY_PULL_COOLDOWN_MS = 60000;
+const VISIBILITY_PULL_COOLDOWN_MS = 5 * 60 * 1000; // 5 menit
 
 function _applyToMem(mem, o) {
   const k = keyOf(o.store);
@@ -272,29 +272,54 @@ function _sig(m) {
 function _refreshUI() {
   if (!state.dbReady) return;
   if (document.querySelector('#modal-root .modal-overlay')) return; // jangan ganggu modal
-  if (state.currentPage === 'live') return;                          // jangan ganggu pertandingan live
+  if (state.currentPage === 'live' || state.currentPage === 'sync') return; // jangan ganggu live / sync
+  const contentEl = document.getElementById('content');
+  if (contentEl && document.activeElement && contentEl.contains(document.activeElement)) return;
   renderPage(state.currentPage).catch(e => console.warn('[BSM] refresh failed', e));
   updateStatusBar();
 }
 
-async function _pullAll() {
+async function _fetchTable(s) {
+  const k = keyOf(s);
+  const { data: first, count, error } = await _sb
+    .from(s)
+    .select('*', { count: 'exact' })
+    .order(k)
+    .range(0, 999);
+  if (error) throw new Error(`${s}: ${error.message}`);
+  const rows = [...(first || [])];
+  if (first && first.length === 1000 && count && count > 1000) {
+    const pages = [];
+    for (let from = 1000; from < count; from += 1000) {
+      pages.push(
+        _sb.from(s).select('*').order(k).range(from, from + 999).then(res => {
+          if (res.error) throw new Error(`${s}: ${res.error.message}`);
+          return res.data || [];
+        })
+      );
+    }
+    const rest = await Promise.all(pages);
+    for (const chunk of rest) rows.push(...chunk);
+  } else if (first && first.length === 1000) {
+    for (let from = 1000; ; from += 1000) {
+      const { data, error: err2 } = await _sb.from(s).select('*').order(k).range(from, from + 999);
+      if (err2) throw new Error(`${s}: ${err2.message}`);
+      rows.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+  }
+  return [s, rows];
+}
+
+async function _pullAll({ silent = false } = {}) {
   if (!_useSupabase || !_sb || _pulling) return false;
   if (!navigator.onLine) { _setSync('offline'); return false; }
   _pulling = true;
-  _setSync('syncing');
+  if (!silent) _setSync('syncing');
   let ok = false;
   try {
-    // Ambil semua tabel paralel; per tabel dipaginasi (server membatasi 1000 baris/request)
-    const results = await Promise.all(STORE_NAMES.map(async s => {
-      const k = keyOf(s), rows = [];
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await _sb.from(s).select('*').order(k).range(from, from + 999);
-        if (error) throw new Error(`${s}: ${error.message}`);
-        rows.push(...(data || []));
-        if (!data || data.length < 1000) break;
-      }
-      return [s, rows];
-    }));
+    // Ambil semua tabel paralel; halaman tambahan (>1000 baris) juga diambil paralel
+    const results = await Promise.all(STORE_NAMES.map(_fetchTable));
 
     let firstSync = true;
     try { firstSync = !localStorage.getItem(SYNC_FLAG); } catch (e) {}
@@ -389,7 +414,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden || !state.dbReady || !_useSupabase || !navigator.onLine) return;
   if (_outbox.length && !_flushing && !_pulling) _scheduleFlush(0);
   if (!_flushing && !_pulling && (Date.now() - _lastPullAt > VISIBILITY_PULL_COOLDOWN_MS)) {
-    _pullAll();
+    _pullAll({ silent: true });
   }
 });
 
@@ -424,8 +449,8 @@ async function txMultiPut(storeName, objs) {
   if (!objs || !objs.length) return;
   const k = keyOf(storeName);
   for (const obj of objs) _mem[storeName][obj[k]] = obj;
-  for (let i = 0; i < objs.length; i += 200) {
-    _enqueue({ op: 'upsert', store: storeName, rows: objs.slice(i, i + 200).map(_clone) });
+  for (let i = 0; i < objs.length; i += 500) {
+    _enqueue({ op: 'upsert', store: storeName, rows: objs.slice(i, i + 500).map(_clone) });
   }
   scheduleSave();
 }
