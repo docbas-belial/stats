@@ -13,6 +13,7 @@ const _syncRuntime = {
   autoSyncing: false,
   autoSyncChecked: false,
   progressText: '',
+  lastSyncSummary: null,
 };
 
 function _computeScheduleCounts(matches = []) {
@@ -87,11 +88,26 @@ function _normalizeGeniusCompUrl(rawUrl) {
   return null;
 }
 
-async function _fetchGeniusDoc(url) {
-  const res = await fetch(url, { mode: 'cors' });
-  if (!res.ok) throw new Error(`HTTP ${res.status} saat mengambil ${url}`);
-  const html = await res.text();
-  return new DOMParser().parseFromString(html, 'text/html');
+async function _fetchGeniusDoc(url, { retries = 2, retryDelayMs = 500, fetchFn = fetch } = {}) {
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetchFn(url, { mode: 'cors' });
+      if (!res.ok) {
+        const err = new Error(`HTTP ${res.status} saat mengambil ${url}`);
+        const retryableStatus = res.status === 429 || res.status >= 500;
+        if (!retryableStatus) err._nonRetryable = true;
+        throw err;
+      }
+      const html = await res.text();
+      return new DOMParser().parseFromString(html, 'text/html');
+    } catch (err) {
+      lastErr = err;
+      if (err?._nonRetryable || attempt >= retries) throw err;
+      await new Promise(resolve => setTimeout(resolve, retryDelayMs));
+    }
+  }
+  throw lastErr;
 }
 
 function _parseGeniusMinutes(str) {
@@ -424,7 +440,9 @@ function _buildEventsFromBoxScore(matchId, teamSide, statsList, playerIdMap, cre
   };
 
   for (const s of statsList) {
-    const pid = playerIdMap ? (playerIdMap[s.name.toLowerCase()] || null) : null;
+    const nameKey = s?.name?.trim().toLowerCase() || '';
+    if (playerIdMap && !nameKey) continue;
+    const pid = playerIdMap ? (playerIdMap[nameKey] || null) : null;
     pushN(s.pm2 || 0, '2PM', pid);
     pushN(Math.max(0, (s.pa2 || 0) - (s.pm2 || 0)), '2PA', pid);
     pushN(s.pm3 || 0, '3PM', pid);
@@ -442,12 +460,23 @@ function _buildEventsFromBoxScore(matchId, teamSide, statsList, playerIdMap, cre
   return events;
 }
 
-async function _syncSingleMatch(comp, mMeta) {
-  const [bsDoc, pbpDoc, scDoc] = await Promise.all([
-    _fetchGeniusDoc(`${mMeta.matchBaseUrl}/boxscore?`),
-    _fetchGeniusDoc(`${mMeta.matchBaseUrl}/playbyplay?`),
-    _fetchGeniusDoc(`${mMeta.matchBaseUrl}/shotchart?`),
+async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = {}) {
+  const [bsRes, pbpRes, scRes] = await Promise.allSettled([
+    fetchDocFn(`${mMeta.matchBaseUrl}/boxscore?`),
+    fetchDocFn(`${mMeta.matchBaseUrl}/playbyplay?`),
+    fetchDocFn(`${mMeta.matchBaseUrl}/shotchart?`),
   ]);
+
+  if (bsRes.status === 'rejected') {
+    throw bsRes.reason;
+  }
+  const bsDoc = bsRes.value;
+  if (pbpRes.status === 'rejected') {
+    console.warn('[GS Sync] Play-by-Play unavailable, fallback []:', mMeta.gsMatchId, pbpRes.reason?.message || pbpRes.reason);
+  }
+  if (scRes.status === 'rejected') {
+    console.warn('[GS Sync] Shot Chart unavailable, fallback []:', mMeta.gsMatchId, scRes.reason?.message || scRes.reason);
+  }
 
   const rawBox = _parseBoxScoreDoc(bsDoc);
   // Tentukan apakah posisi Home/Away perlu ditukar (jika user memilih "Tim Saya")
@@ -478,11 +507,16 @@ async function _syncSingleMatch(comp, mMeta) {
   const awayBox      = swapped ? rawBox.homePlayers : rawBox.awayPlayers;
 
   for (const bp of [...homeBox, ...awayBox]) {
-    if (bp.name) bp.name = resolvePlayerName(bp.name);
+    if (!bp?.name?.trim()) continue;
+    bp.name = resolvePlayerName(bp.name);
   }
 
-  const playByPlay   = _parsePlayByPlayDoc(pbpDoc, swapped);
-  const shotChart    = _parseShotChartDoc(scDoc, mMeta.homeTeamId, mMeta.awayTeamId, swapped);
+  const playByPlay   = pbpRes.status === 'fulfilled' && pbpRes.value
+    ? _parsePlayByPlayDoc(pbpRes.value, swapped)
+    : [];
+  const shotChart    = scRes.status === 'fulfilled' && scRes.value
+    ? _parseShotChartDoc(scRes.value, mMeta.homeTeamId, mMeta.awayTeamId, swapped)
+    : [];
   for (const sc of shotChart) {
     if (sc.player) sc.player = resolvePlayerName(sc.player);
   }
@@ -508,6 +542,7 @@ async function _syncSingleMatch(comp, mMeta) {
   const upsertBoxPlayers = async (box) => {
     const pidMap = {};
     for (const bp of box) {
+      if (!bp?.name?.trim()) continue;
       const key = bp.name.trim().toLowerCase();
       let pRec = playerByName[key];
       if (!pRec) {
@@ -555,6 +590,7 @@ async function _syncSingleMatch(comp, mMeta) {
 
   // Simpan match_rosters & player_match_stats untuk Home team
   for (const hp of homeBox) {
+    if (!hp?.name?.trim()) continue;
     const pid = homePidMap[hp.name.trim().toLowerCase()];
     if (!pid) continue;
     await txPut('match_rosters', { id: uuid(), match_id: matchId, player_id: pid, created_at: timestamp });
@@ -629,6 +665,58 @@ async function _syncSingleMatch(comp, mMeta) {
 // ============================================================
 // UI: HALAMAN SYNC KOMPETISI
 // ============================================================
+function _escapeSyncHtml(str) {
+  if (typeof escapeHtml === 'function') return escapeHtml(str);
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function _formatMatchFailure(m, err, compName = '') {
+  const label = `${m?.homeName || 'Home'} vs ${m?.awayName || 'Away'}`;
+  const rawMsg = err?.message || String(err || 'Unknown error');
+  const shortMsg = rawMsg.length > 180 ? `${rawMsg.slice(0, 177)}...` : rawMsg;
+  return {
+    matchId: m?.gsMatchId || '',
+    compName: compName || '',
+    label,
+    error: shortMsg,
+  };
+}
+
+function _renderSyncFailureBanner(summary) {
+  if (!summary || !summary.failed || !Array.isArray(summary.failedMatches) || summary.failedMatches.length === 0) {
+    return '';
+  }
+  const sourceLabel = summary.source === 'ongoing' ? 'Sync Ongoing' : 'Sync Match';
+  return `
+  <div class="card" id="gs-sync-failure-banner" style="margin-bottom:16px;border-left:4px solid var(--accent-danger)">
+    <div class="card-header" style="margin-bottom:8px;gap:10px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="badge badge-red">⚠️ ${summary.failed} Match Gagal</span>
+        <span style="font-size:13px;font-weight:700">${sourceLabel}: ${summary.done} berhasil, ${summary.failed} gagal</span>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="dismissSyncSummary()">Tutup</button>
+    </div>
+    <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:12px">
+      ${summary.failedMatches.map(item => `
+        <li>
+          <strong>${_escapeSyncHtml(item.label)}</strong>${item.compName ? ` <span class="text-muted">(${_escapeSyncHtml(item.compName)})</span>` : ''}:
+          <span class="text-danger">${_escapeSyncHtml(item.error)}</span>
+        </li>
+      `).join('')}
+    </ul>
+  </div>`;
+}
+
+function dismissSyncSummary() {
+  _syncRuntime.lastSyncSummary = null;
+  renderSync();
+}
+
 async function renderSync() {
   const content = document.getElementById('content');
   const [savedComps, seasons, matchIndex] = await Promise.all([
@@ -645,6 +733,7 @@ async function renderSync() {
   const sched = _syncRuntime.fetchedSchedule;
 
   content.innerHTML = `
+  ${_renderSyncFailureBanner(_syncRuntime.lastSyncSummary)}
   <div class="card" style="margin-bottom:16px">
     <div class="card-header">
       <span class="card-title">🔄 Add / Load Genius Sports Competition</span>
@@ -893,6 +982,10 @@ async function loadGeniusCompetition() {
       _updateCompScheduleStats(comp, sched.matches);
     }
     await setSetting('gs_competitions', comps);
+
+    _syncRuntime.lastSyncSummary = failedMatches > 0
+      ? { source: 'ongoing', done: syncedCount, failed: failedMatches, failedMatches: failedMatchDetails }
+      : null;
     _syncRuntime.activeCompId = comp.id;
 
     toast(`Berhasil memuat ${sched.matches.length} pertandingan dari ${comp.name}`, 'success');
@@ -914,6 +1007,10 @@ async function setCompMeta(field, value) {
     comp[field] = value;
     if (field === 'level' && value !== 'Club') comp.ageGroup = '';
     await setSetting('gs_competitions', comps);
+
+    _syncRuntime.lastSyncSummary = failedMatches > 0
+      ? { source: 'ongoing', done: syncedCount, failed: failedMatches, failedMatches: failedMatchDetails }
+      : null;
     if (field === 'level' || field === 'status') await renderSync();
   }
 }
@@ -954,6 +1051,10 @@ async function saveGeniusCompName(silent = false) {
     comp.year = yearVal;
     if (statusVal === 'ongoing' || statusVal === 'completed') comp.status = statusVal;
     await setSetting('gs_competitions', comps);
+
+    _syncRuntime.lastSyncSummary = failedMatches > 0
+      ? { source: 'ongoing', done: syncedCount, failed: failedMatches, failedMatches: failedMatchDetails }
+      : null;
   }
   if (_syncRuntime.fetchedSchedule) {
     _syncRuntime.fetchedSchedule.compName = newName;
@@ -1034,6 +1135,10 @@ async function setCompMyTeam(teamId) {
   if (comp) {
     comp.myTeamId = teamId;
     await setSetting('gs_competitions', comps);
+
+    _syncRuntime.lastSyncSummary = failedMatches > 0
+      ? { source: 'ongoing', done: syncedCount, failed: failedMatches, failedMatches: failedMatchDetails }
+      : null;
   }
   await renderSync();
 }
@@ -1086,7 +1191,9 @@ async function executeGeniusSync() {
 
   const targets = sched.matches.filter(m => _syncRuntime.selectedMatchIds.has(m.gsMatchId));
   _syncRuntime.syncing = true;
+  _syncRuntime.lastSyncSummary = null;
   let done = 0, failed = 0;
+  const failedMatches = [];
 
   for (const m of targets) {
     _syncRuntime.progressText = `${done + 1}/${targets.length}...`;
@@ -1097,12 +1204,16 @@ async function executeGeniusSync() {
     } catch (err) {
       console.error('[GS Sync Match Error]', m.gsMatchId, err);
       failed++;
+      failedMatches.push(_formatMatchFailure(m, err, comp.name || sched.compName || ''));
     }
   }
 
   _syncRuntime.syncing = false;
   _syncRuntime.progressText = '';
   _syncRuntime.selectedMatchIds.clear();
+  _syncRuntime.lastSyncSummary = failed > 0
+    ? { source: 'manual', done, failed, failedMatches }
+    : null;
 
   if (failed === 0) toast(`✅ Berhasil sync ${done} pertandingan (Box Score, Shot Chart & Play-by-Play)!`, 'success');
   else toast(`Sync selesai: ${done} berhasil, ${failed} gagal.`, 'warning');
@@ -1135,6 +1246,8 @@ async function _runOngoingCompetitionsSync({ background = false, fetchDocFn = _f
   let failedComps = 0;
   let failedMatches = 0;
   let checkedComps = 0;
+  const failedMatchDetails = [];
+  _syncRuntime.lastSyncSummary = null;
 
   try {
     const comps = (await getSetting('gs_competitions', [])) || [];
@@ -1179,6 +1292,7 @@ async function _runOngoingCompetitionsSync({ background = false, fetchDocFn = _f
           } catch (matchErr) {
             console.warn('[GS Auto-Sync Match Error]', m.gsMatchId, matchErr);
             failedMatches++;
+            failedMatchDetails.push(_formatMatchFailure(m, matchErr, comp.name || comp.compId || ''));
           }
         }
       } catch (compErr) {
@@ -1188,6 +1302,10 @@ async function _runOngoingCompetitionsSync({ background = false, fetchDocFn = _f
     }
 
     await setSetting('gs_competitions', comps);
+
+    _syncRuntime.lastSyncSummary = failedMatches > 0
+      ? { source: 'ongoing', done: syncedCount, failed: failedMatches, failedMatches: failedMatchDetails }
+      : null;
 
     if (syncedCount > 0 && typeof isSupabaseEnabled === 'function' && isSupabaseEnabled() && typeof _scheduleFlush === 'function') {
       _scheduleFlush(0);
@@ -1277,12 +1395,15 @@ Object.assign(window, {
   executeGeniusSync,
   syncOngoingCompetitions,
   autoSyncOngoingCompetitions,
+  dismissSyncSummary,
 });
 export {
   renderSync,
   syncOngoingCompetitions,
   autoSyncOngoingCompetitions,
   _syncRuntime,
+  _fetchGeniusDoc,
+  _syncSingleMatch,
   _computeScheduleCounts,
   _detectCompStatus,
   _updateCompScheduleStats,
