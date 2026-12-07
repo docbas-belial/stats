@@ -197,11 +197,21 @@ const VIEW_LOADERS = {
 };
 
 export async function renderPage(pageId) {
+  const content = document.getElementById('content');
   const loader = VIEW_LOADERS[pageId];
-  if (loader) {
-    await loader();
+  if (!loader) {
+    content.innerHTML = '<div class="empty-state"><div class="empty-state-title">Page not found</div></div>';
     return;
   }
-  const content = document.getElementById('content');
-  content.innerHTML = '<div class="empty-state"><div class="empty-state-title">Page not found</div></div>';
+  try {
+    await loader();
+  } catch (err) {
+    console.error(`[BSM] Failed to load page "${pageId}":`, err);
+    content.innerHTML = `
+      <div class="card" style="max-width:460px;margin:32px auto;text-align:center;padding:28px">
+        <div style="font-size:16px;font-weight:700;color:var(--text-primary);margin-bottom:8px">Failed to load page</div>
+        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:16px">${escapeHtml(err?.message || 'Check your connection and try again.')}</div>
+        <button class="btn btn-primary" onclick="navigate('${escapeHtml(pageId)}')">Retry</button>
+      </div>`;
+  }
 }

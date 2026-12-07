@@ -12,7 +12,6 @@
 // Jika Supabase tidak tersedia, app tetap jalan penuh dari localStorage.
 // ============================================================
 
-import { createClient } from '@supabase/supabase-js';
 import { LS_KEY, SUPABASE_URL, SUPABASE_KEY } from '../config/constants.js';
 
 const STORE_NAMES = [
@@ -37,9 +36,11 @@ const _clone = o => JSON.parse(JSON.stringify(o));
 let _sb = null;
 let _useSupabase = false;
 
-function _initSupabase() {
+async function _initSupabase() {
+  if (_sb) return;
   try {
     if (!SUPABASE_URL.includes('YOUR_PROJECT') && !SUPABASE_KEY.includes('YOUR_ANON')) {
+      const { createClient } = await import('@supabase/supabase-js');
       _sb = createClient(SUPABASE_URL, SUPABASE_KEY);
       _useSupabase = true;
       console.log('[BSM] Supabase connected');

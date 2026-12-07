@@ -4,9 +4,10 @@
 export const SCHEMA_VERSION = 3;
 export const LS_KEY = 'bsm_data_v3';
 
-// Kredensial Supabase
-export const SUPABASE_URL = 'https://dlgnymimhnlopanlqwph.supabase.co';
-export const SUPABASE_KEY = 'sb_publishable_ovaOlZ7YJ7bTD9GTRRR0Zw_JfJgDSas';
+// Kredensial Supabase (bisa di-override lewat .env / Vercel Environment Variables)
+const _env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
+export const SUPABASE_URL = _env.VITE_SUPABASE_URL || 'https://dlgnymimhnlopanlqwph.supabase.co';
+export const SUPABASE_KEY = _env.VITE_SUPABASE_KEY || 'sb_publishable_ovaOlZ7YJ7bTD9GTRRR0Zw_JfJgDSas';
 
 // Kategori & Opsi Filter
 export const BSM_LEVELS    = ['Senior High School', 'Junior High School', 'Universitas', 'Club'];

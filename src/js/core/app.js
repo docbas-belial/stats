@@ -31,28 +31,27 @@ export async function initApp() {
   };
 
   try {
-    setProgress(10, 'Connecting to database…');
+    setProgress(20, 'Loading local cache…');
 
-    // Init Supabase (atau fallback ke localStorage)
-    _initSupabase();
-
-    setProgress(20, 'Loading data…');
-
-    // 1) Muat cache lokal (instan dari IndexedDB / localStorage)
+    // 1) Muat cache lokal dulu (instan dari IndexedDB / localStorage)
     let hadData = await _loadFromStorage();
     let pullOk = true;
-    const useSupabase = isSupabaseEnabled();
 
-    // 2) Jika cache kosong, tunggu sync penuh dari Supabase sebelum membuka UI
-    if (useSupabase && !hadData) {
-      setProgress(35, 'Downloading data…');
-      pullOk = await _pullAll();
-      hadData = Object.keys(getMem().players).length > 0;
+    // 2) Jika cache kosong, baru init Supabase & tarik data sebelum membuka UI
+    if (!hadData) {
+      setProgress(35, 'Connecting to cloud…');
+      await _initSupabase();
+      if (isSupabaseEnabled()) {
+        setProgress(50, 'Downloading data…');
+        pullOk = await _pullAll();
+        hadData = Object.keys(getMem().players).length > 0;
+      }
     }
+    const useSupabase = isSupabaseEnabled();
     // Jangan tulis nilai default kalau belum bisa membaca server (hindari menimpa data asli)
     const safeToInit = !useSupabase || hadData || pullOk;
 
-    setProgress(55, 'Checking settings…');
+    setProgress(75, 'Checking settings…');
     if (safeToInit) {
       const teamName = await getSetting('team_name');
       if (!teamName) await setSetting('team_name', 'My Team');
@@ -74,7 +73,14 @@ export async function initApp() {
     if (typeof autoMergeObviousDuplicates === 'function') {
       autoMergeObviousDuplicates().catch(e => console.warn('[BSM] Auto-merge skipped:', e));
     }
-    if (useSupabase) _bgSync();   // kirim antrean + tarik data terbaru di latar belakang
+
+    // 3) Init & sync Supabase di latar belakang setelah UI tampil
+    _initSupabase().then(() => {
+      if (isSupabaseEnabled()) {
+        updateStatusBar();
+        _bgSync();
+      }
+    });
 
   } catch (err) {
     console.error('[BSM] Init error:', err);

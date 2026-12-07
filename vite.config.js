@@ -5,10 +5,15 @@ export default defineConfig({
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon.svg'],
+      includeAssets: [
+        'icons/icon-192.png',
+        'icons/icon-512.png',
+        'icons/apple-touch-icon.png',
+        'images/your-stats-logo.png',
+      ],
       manifest: {
-        name: 'Basketball Stats Manager',
-        short_name: 'BSM',
+        name: 'Your Stats — Basketball Stats Manager',
+        short_name: 'Your Stats',
         description: 'Basketball Statistics Manager — Offline PWA for team stats tracking',
         theme_color: '#0f172a',
         background_color: '#0f172a',
@@ -16,9 +21,15 @@ export default defineConfig({
         start_url: '/',
         icons: [
           {
-            src: 'icons/icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
+            src: 'icons/icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: 'icons/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
             purpose: 'any maskable',
           },
         ],
