@@ -18,10 +18,29 @@ import {
 import { buildNav, initHistory, navigate, parseLocationHash, toast, updateStatusBar } from './ui.js';
 import { autoMergeObviousDuplicates } from '../services/merge.js';
 
+function getShareTokenFromLocation() {
+  const params = new URLSearchParams(window.location.search);
+  const queryToken = params.get('share');
+  if (queryToken) return queryToken.trim();
+  const hashMatch = window.location.hash.match(/^#share\/([a-zA-Z0-9_-]+)$/);
+  return hashMatch ? hashMatch[1] : null;
+}
+
 // ============================================================
 // INIT
 // ============================================================
 export async function initApp() {
+  const shareToken = getShareTokenFromLocation();
+  if (shareToken) {
+    const dbInit = document.getElementById('db-init');
+    const appEl = document.getElementById('app');
+    if (dbInit) dbInit.style.display = 'none';
+    if (appEl) appEl.style.display = 'none';
+    const { renderSharedPlayerReport } = await import('../views/public/share-player.js');
+    await renderSharedPlayerReport(shareToken);
+    return;
+  }
+
   const progressEl = document.getElementById('init-progress');
   const statusEl   = document.getElementById('init-status');
 

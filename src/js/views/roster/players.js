@@ -1,3 +1,10 @@
+import {
+  buildPlayerMatchEntries,
+  extractMatchYear,
+  renderPlayerStatsBodyHtml,
+  downloadElementAsJpg,
+} from '../../services/player-report.js';
+
 // ============================================================
 // PLAYERS (Multi-Team & Career Averages)
 // ============================================================
@@ -454,163 +461,163 @@ async function deletePlayer(id) {
 }
 
 // ---- Career Stats (averages + Efficiency + Minutes) ----
+function _generateShareToken() {
+  const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 12; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+async function _getPlayerShareConfig(playerId) {
+  const existing = await getSetting(`share_player_${playerId}`, null);
+  if (existing && existing.token) return existing;
+  return { token: _generateShareToken(), playerId, enabled: false };
+}
+
+function _buildShareUrls(token) {
+  const origin = window.location.origin;
+  const shareUrl = `${origin}/?share=${encodeURIComponent(token)}`;
+  const apiUrl = `${origin}/api/player-report?token=${encodeURIComponent(token)}`;
+  const iframeCode = `<iframe src="${shareUrl}" width="100%" height="760" style="border:none;border-radius:12px;overflow:hidden;" loading="lazy"></iframe>`;
+  return { shareUrl, apiUrl, iframeCode };
+}
+
+function _renderSharePanelHtml(cfg) {
+  const { shareUrl, apiUrl, iframeCode } = _buildShareUrls(cfg.token);
+  return `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:${cfg.enabled ? '12px' : '0'}">
+      <div>
+        <div style="font-size:13px;font-weight:700;color:var(--text-primary)">Share ke Website (Hanya Pemain Ini)</div>
+        <div style="font-size:11px;color:var(--text-muted)">Aktifkan agar hanya statistik pemain ini yang bisa diakses lewat link, iframe, atau API.</div>
+      </div>
+      <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;font-weight:600;color:${cfg.enabled ? 'var(--accent-success)' : 'var(--text-muted)'}">
+        <input type="checkbox" id="player-share-toggle" ${cfg.enabled ? 'checked' : ''} onchange="togglePlayerShareEnabled('${cfg.playerId}')" style="width:16px;height:16px;accent-color:var(--accent-primary);cursor:pointer">
+        <span>${cfg.enabled ? 'Aktif' : 'Nonaktif'}</span>
+      </label>
+    </div>
+    ${cfg.enabled ? `
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">Direct Link</div>
+          <div style="display:flex;gap:6px">
+            <input id="share-url-input" class="form-input" readonly value="${escapeHtml(shareUrl)}" style="font-size:12px;padding:6px 10px">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copyShareField('share-url-input','Direct Link')">Copy</button>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">Embed &lt;iframe&gt; untuk Website</div>
+          <div style="display:flex;gap:6px">
+            <input id="share-iframe-input" class="form-input" readonly value="${escapeHtml(iframeCode)}" style="font-size:12px;padding:6px 10px">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copyShareField('share-iframe-input','Embed Code')">Copy</button>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">JSON API URL (Auto-update)</div>
+          <div style="display:flex;gap:6px">
+            <input id="share-api-input" class="form-input" readonly value="${escapeHtml(apiUrl)}" style="font-size:12px;padding:6px 10px">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copyShareField('share-api-input','API URL')">Copy</button>
+          </div>
+        </div>
+      </div>
+    ` : ''}`;
+}
+
+async function togglePlayerSharePanel() {
+  const panel = document.getElementById('player-share-panel');
+  if (!panel) return;
+  const isHidden = panel.style.display === 'none';
+  panel.style.display = isHidden ? 'block' : 'none';
+  if (isHidden && window._statsCtx?.player) {
+    const cfg = await _getPlayerShareConfig(window._statsCtx.player.id);
+    panel.innerHTML = _renderSharePanelHtml(cfg);
+  }
+}
+
+async function togglePlayerShareEnabled(playerId) {
+  const toggle = document.getElementById('player-share-toggle');
+  const enabled = Boolean(toggle?.checked);
+  const existing = await _getPlayerShareConfig(playerId);
+  const updated = {
+    token: existing.token,
+    playerId,
+    enabled,
+    updatedAt: new Date().toISOString(),
+  };
+  await setSetting(`share_player_${playerId}`, updated);
+  await setSetting(`share_token_${updated.token}`, {
+    playerId,
+    enabled,
+    updatedAt: updated.updatedAt,
+  });
+  if (typeof forceSyncNow === 'function' && navigator.onLine) {
+    forceSyncNow().catch(() => {});
+  } else if (typeof _scheduleFlush === 'function') {
+    _scheduleFlush(0);
+  }
+  const panel = document.getElementById('player-share-panel');
+  if (panel) panel.innerHTML = _renderSharePanelHtml(updated);
+  toast(enabled ? 'Share link diaktifkan & disinkronkan ke cloud!' : 'Share link dinonaktifkan.', enabled ? 'success' : 'info');
+}
+
+async function copyShareField(inputId, label) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  try {
+    await navigator.clipboard.writeText(input.value);
+    toast(`${label} copied!`, 'success');
+  } catch {
+    input.select();
+    document.execCommand('copy');
+    toast(`${label} copied!`, 'success');
+  }
+}
+
+async function downloadPlayerStatsJpg() {
+  const card = document.getElementById('stats-export-card');
+  const btn = document.getElementById('stats-download-jpg-btn');
+  const player = window._statsCtx?.player;
+  if (!card || !player) return;
+
+  const prevText = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Generating…';
+  }
+  try {
+    const scope = [
+      document.getElementById('stats-year-sel')?.value,
+      document.getElementById('stats-comp-sel')?.value,
+      document.getElementById('stats-team-sel')?.value,
+    ].filter(Boolean).join('_');
+    await downloadElementAsJpg(card, player.name, scope);
+    toast('JPG downloaded!', 'success');
+  } catch (err) {
+    console.error('[BSM] JPG export failed:', err);
+    toast('Failed to generate JPG', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = prevText;
+    }
+  }
+}
+
 async function showPlayerStats(id) {
   const data = window._playerDirCache || await _buildPlayerDirectoryData();
   const player = data.players.find(p => p.id === id) || await txGet('players', id);
   if (!player) return;
 
   const { completed, gsMap, events, rosters, pmsMap } = data;
-  const pNameLower = String(player.name || '').trim().toLowerCase();
+  const playerMatchEntries = buildPlayerMatchEntries({
+    player, completed, gsMap, events, rosters, pmsMap,
+  });
 
-  // Kumpulkan semua pertandingan yang diikuti pemain ini + tim & kompetisinya
-  const playerMatchEntries = [];
-  for (const m of completed) {
-    const gs = gsMap[m.id];
-    if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
-      const hRow = (gs.homeBox || []).find(r => String(r.name || '').trim().toLowerCase() === pNameLower);
-      const aRow = (gs.awayBox || []).find(r => String(r.name || '').trim().toLowerCase() === pNameLower);
-      if (hRow) playerMatchEntries.push({ m, team: m.home_team || gs.homeTeamName, row: hRow });
-      if (aRow) playerMatchEntries.push({ m, team: m.opponent || gs.awayTeamName, row: aRow });
-    } else {
-      const mEvents = events.filter(e => e.match_id === m.id && !e.voided && e.player_id === id);
-      const inRoster = rosters.some(r => r.match_id === m.id && r.player_id === id);
-      if (mEvents.length || inRoster) {
-        const side = mEvents[0]?.team || 'home';
-        const team = side === 'away' ? m.opponent : m.home_team;
-        const s = calcBoxScore(mEvents, id);
-        const pms = pmsMap[`${m.id}_${id}`];
-        playerMatchEntries.push({
-          m,
-          team,
-          row: { ...s, minutes: pms?.minutes ?? null },
-        });
-      }
-    }
-  }
-
-  const _entryYear = m => {
-    const raw = m?.date || m?.created_at || '';
-    return /^\d{4}/.test(raw) ? raw.slice(0, 4) : '';
-  };
   const pComps = [...new Set(playerMatchEntries.map(x => x.m.competition).filter(Boolean))].sort();
   const pTeams = [...new Set(playerMatchEntries.map(x => x.team).filter(Boolean))].sort();
-  const pYears = [...new Set(playerMatchEntries.map(x => _entryYear(x.m)).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+  const pYears = [...new Set(playerMatchEntries.map(x => extractMatchYear(x.m)).filter(Boolean))].sort((a, b) => b.localeCompare(a));
 
   function renderStatsForScope(compFilter, teamFilter, yearFilter = '') {
-    let entries = playerMatchEntries;
-    if (compFilter) entries = entries.filter(x => x.m.competition === compFilter);
-    if (teamFilter) entries = entries.filter(x => x.team === teamFilter);
-    if (yearFilter) entries = entries.filter(x => _entryYear(x.m) === yearFilter);
-
-    const gp = entries.length;
-    const s = {
-      pts:0, fgm:0, fga:0, pm2:0, pa2:0, pm3:0, pa3:0, ftm:0, fta:0,
-      orb:0, drb:0, trb:0, ast:0, stl:0, blk:0, tov:0, pf:0,
-    };
-    let minsSum = 0, minsGp = 0;
-
-    for (const { row } of entries) {
-      s.pts += row.pts || 0;
-      s.pm2 += row.pm2 || 0; s.pa2 += row.pa2 || 0;
-      s.pm3 += row.pm3 || 0; s.pa3 += row.pa3 || 0;
-      s.fgm += row.fgm != null ? row.fgm : ((row.pm2 || 0) + (row.pm3 || 0));
-      s.fga += row.fga != null ? row.fga : ((row.pa2 || 0) + (row.pa3 || 0));
-      s.ftm += row.ftm || 0; s.fta += row.fta || 0;
-      s.orb += row.orb || 0; s.drb += row.drb || 0;
-      s.trb += row.trb != null ? row.trb : ((row.orb || 0) + (row.drb || 0));
-      s.ast += row.ast || 0; s.stl += row.stl || 0;
-      s.blk += row.blk || 0; s.tov += row.tov || 0; s.pf += row.pf || 0;
-      if (row.minutes != null && !isNaN(Number(row.minutes))) {
-        minsSum += Number(row.minutes);
-        minsGp += 1;
-      }
-    }
-
-    const avg = (v) => gp > 0 ? (v / gp).toFixed(1) : '0.0';
-    const pct = (m, a) => a > 0 ? (m / a * 100).toFixed(1) + '%' : '—';
-    const eff = s.pts + s.trb + s.ast + s.stl + s.blk - s.tov - (s.fga - s.fgm) - (s.fta - s.ftm);
-    const effAvg = gp > 0 ? (eff / gp).toFixed(1) : '—';
-    const efgPct = s.fga > 0 ? ((s.fgm + 0.5 * s.pm3) / s.fga * 100).toFixed(1) + '%' : '—';
-    const tsPct  = (s.fga + 0.44 * s.fta) > 0 ? (s.pts / (2 * (s.fga + 0.44 * s.fta)) * 100).toFixed(1) + '%' : '—';
-    const compCount = new Set(entries.map(x => x.m.competition).filter(Boolean)).size;
-    const minPerGame = _fmtMinutesAvg(minsSum, minsGp);
-    const minTotal = minsGp > 0 ? _fmtMinutesAvg(minsSum, 1) : '—';
-
-    return `
-      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--border);border-radius:8px;overflow:hidden;margin-bottom:14px">
-        ${[['PTS',avg(s.pts)],['REB',avg(s.trb)],['AST',avg(s.ast)],['STL',avg(s.stl)],['BLK',avg(s.blk)]].map(([k,v])=>`
-          <div style="background:var(--bg-elevated);padding:10px;text-align:center">
-            <div style="font-size:20px;font-weight:800;color:var(--accent-primary)">${v}</div>
-            <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em">${k}</div>
-          </div>`).join('')}
-      </div>
-
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
-        <div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:8px;padding:12px">
-          <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Minutes Play</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 10px">
-            <div>
-              <div style="font-size:10px;color:var(--text-muted)">Total Games</div>
-              <div style="font-size:15px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums">${gp}</div>
-            </div>
-            <div>
-              <div style="font-size:10px;color:var(--text-muted)">Total Competitions</div>
-              <div style="font-size:15px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums">${compCount}</div>
-            </div>
-            <div>
-              <div style="font-size:10px;color:var(--text-muted)">Total Minutes</div>
-              <div style="font-size:15px;font-weight:700;color:var(--accent-secondary);font-variant-numeric:tabular-nums">${minTotal}</div>
-            </div>
-            <div>
-              <div style="font-size:10px;color:var(--text-muted)">Avg / Game</div>
-              <div style="font-size:15px;font-weight:800;color:var(--accent-secondary);font-variant-numeric:tabular-nums">${minPerGame}</div>
-            </div>
-          </div>
-        </div>
-        <div style="background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:8px;padding:12px">
-          <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Efficiency (EFF)</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 10px">
-            <div>
-              <div style="font-size:10px;color:var(--text-muted)">Total EFF</div>
-              <div style="font-size:15px;font-weight:700;color:${eff>=0?'var(--accent-success)':'var(--accent-danger)'};font-variant-numeric:tabular-nums">${gp>0?eff:'—'}</div>
-            </div>
-            <div>
-              <div style="font-size:10px;color:var(--text-muted)">Avg EFF / Game</div>
-              <div style="font-size:15px;font-weight:800;color:${eff>=0?'var(--accent-success)':'var(--accent-danger)'};font-variant-numeric:tabular-nums">${effAvg}</div>
-            </div>
-            <div>
-              <div style="font-size:10px;color:var(--text-muted)">eFG%</div>
-              <div style="font-size:15px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums">${efgPct}</div>
-            </div>
-            <div>
-              <div style="font-size:10px;color:var(--text-muted)">TS%</div>
-              <div style="font-size:15px;font-weight:700;color:var(--text-primary);font-variant-numeric:tabular-nums">${tsPct}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="tbl-wrap"><table>
-        <thead><tr><th>Statistics</th><th style="text-align:right">Per Game</th><th style="text-align:right">Total</th><th style="text-align:right">%</th></tr></thead>
-        <tbody>
-          <tr><td style="color:var(--text-muted);font-size:11px;padding:6px 12px" colspan="4">SHOOTING</td></tr>
-          <tr><td>Field Goals</td><td class="td-num">${avg(s.fgm)}/${avg(s.fga)}</td><td class="td-num">${s.fgm}/${s.fga}</td><td class="td-num">${pct(s.fgm, s.fga)}</td></tr>
-          <tr><td>2-Point</td><td class="td-num">${avg(s.pm2)}/${avg(s.pa2)}</td><td class="td-num">${s.pm2}/${s.pa2}</td><td class="td-num">${pct(s.pm2, s.pa2)}</td></tr>
-          <tr><td>3-Point</td><td class="td-num">${avg(s.pm3)}/${avg(s.pa3)}</td><td class="td-num">${s.pm3}/${s.pa3}</td><td class="td-num">${pct(s.pm3, s.pa3)}</td></tr>
-          <tr><td>Free Throw</td><td class="td-num">${avg(s.ftm)}/${avg(s.fta)}</td><td class="td-num">${s.ftm}/${s.fta}</td><td class="td-num">${pct(s.ftm, s.fta)}</td></tr>
-          <tr><td style="color:var(--text-muted);font-size:11px;padding:6px 12px" colspan="4">REBOUNDING & DEFENSE</td></tr>
-          <tr><td>Off Rebound</td><td class="td-num">${avg(s.orb)}</td><td class="td-num">${s.orb}</td><td class="td-num">—</td></tr>
-          <tr><td>Def Rebound</td><td class="td-num">${avg(s.drb)}</td><td class="td-num">${s.drb}</td><td class="td-num">—</td></tr>
-          <tr><td>Total Rebound</td><td class="td-num">${avg(s.trb)}</td><td class="td-num">${s.trb}</td><td class="td-num">—</td></tr>
-          <tr><td>Steals</td><td class="td-num">${avg(s.stl)}</td><td class="td-num">${s.stl}</td><td class="td-num">—</td></tr>
-          <tr><td>Blocks</td><td class="td-num">${avg(s.blk)}</td><td class="td-num">${s.blk}</td><td class="td-num">—</td></tr>
-          <tr><td style="color:var(--text-muted);font-size:11px;padding:6px 12px" colspan="4">PLAYMAKING</td></tr>
-          <tr><td>Assists</td><td class="td-num">${avg(s.ast)}</td><td class="td-num">${s.ast}</td><td class="td-num">—</td></tr>
-          <tr><td>Turnovers</td><td class="td-num" style="color:var(--accent-danger)">${avg(s.tov)}</td><td class="td-num">${s.tov}</td><td class="td-num">—</td></tr>
-          <tr><td>Personal Fouls</td><td class="td-num" style="color:var(--accent-warning)">${avg(s.pf)}</td><td class="td-num">${s.pf}</td><td class="td-num">—</td></tr>
-        </tbody>
-      </table></div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:8px">GP: ${gp} ${gp === 1 ? 'game' : 'games'} · Avg = total ÷ GP</div>`;
+    return renderPlayerStatsBodyHtml(playerMatchEntries, compFilter, teamFilter, yearFilter);
   }
 
   const initContent = renderStatsForScope('', '', '');
@@ -619,39 +626,48 @@ async function showPlayerStats(id) {
   root.innerHTML = `
   <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
     <div class="modal" style="max-width:640px">
-      <div class="modal-header">
-        <div>
-          <div class="modal-title">${player.name} — Stats</div>
-          <div style="font-size:11px;color:var(--text-muted)">${player.position||''}${player.number?' · #'+player.number:''}${pTeams.length?' · '+pTeams.join(', '):''}</div>
+      <div id="stats-export-card" style="background:var(--bg-surface);border-radius:10px;padding:4px">
+        <div class="modal-header">
+          <div>
+            <div class="modal-title">${escapeHtml(player.name)} — Stats</div>
+            <div style="font-size:11px;color:var(--text-muted)">${escapeHtml(player.position || '')}${player.number ? ' · #' + escapeHtml(String(player.number)) : ''}${pTeams.length ? ' · ' + escapeHtml(pTeams.join(', ')) : ''}</div>
+          </div>
+          <button class="modal-close" data-export-ignore="true" onclick="closeModal()">✕</button>
         </div>
-        <button class="modal-close" onclick="closeModal()">✕</button>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+          <select class="form-select" id="stats-year-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:105px;font-size:13px">
+            <option value="">All Years</option>
+            ${pYears.map(y => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join('')}
+          </select>
+          <select class="form-select" id="stats-comp-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:170px;font-size:13px">
+            <option value="">All Competitions</option>
+            ${pComps.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
+          </select>
+          <select class="form-select" id="stats-team-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:160px;font-size:13px">
+            <option value="">All Teams</option>
+            ${pTeams.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}
+          </select>
+        </div>
+        <div id="stats-modal-body">${initContent}</div>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
-        <select class="form-select" id="stats-year-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:105px;font-size:13px">
-          <option value="">All Years</option>
-          ${pYears.map(y => `<option value="${y}">${y}</option>`).join('')}
-        </select>
-        <select class="form-select" id="stats-comp-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:170px;font-size:13px">
-          <option value="">All Competitions</option>
-          ${pComps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
-        </select>
-        <select class="form-select" id="stats-team-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:160px;font-size:13px">
-          <option value="">All Teams</option>
-          ${pTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
-        </select>
-      </div>
-      <div id="stats-modal-body">${initContent}</div>
-      <div class="modal-footer" style="justify-content:space-between">
-        <div style="display:flex;gap:6px">
+
+      <div id="player-share-panel" style="display:none;margin-top:12px;padding:12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border)"></div>
+
+      <div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="btn btn-secondary btn-sm" onclick="closeModal();showPlayerModal('${player.id}')">Edit</button>
           <button class="btn btn-danger btn-sm" onclick="closeModal();deletePlayer('${player.id}')">Delete</button>
         </div>
-        <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" id="stats-download-jpg-btn" class="btn btn-secondary btn-sm" onclick="downloadPlayerStatsJpg()">Download JPG</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="togglePlayerSharePanel()">Share ke Website</button>
+          <button class="btn btn-secondary btn-sm" onclick="closeModal()">Close</button>
+        </div>
       </div>
     </div>
   </div>`;
 
-  window._statsCtx = { renderStatsForScope };
+  window._statsCtx = { renderStatsForScope, player };
 }
 
 function refreshPlayerStatsView() {
@@ -677,5 +693,9 @@ Object.assign(window, {
   deletePlayer,
   showPlayerStats,
   refreshPlayerStatsView,
+  togglePlayerSharePanel,
+  togglePlayerShareEnabled,
+  copyShareField,
+  downloadPlayerStatsJpg,
 });
 export { renderPlayers, _buildPlayerDirectoryData };

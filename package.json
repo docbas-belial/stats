@@ -11,7 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.49.1"
+    "@supabase/supabase-js": "^2.49.1",
+    "html-to-image": "^1.11.13"
   },
   "devDependencies": {
     "eslint": "^10.16.0",

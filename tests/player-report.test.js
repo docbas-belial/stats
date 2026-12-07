@@ -1,0 +1,66 @@
+import { describe, it, expect } from 'vitest';
+import {
+  buildPlayerMatchEntries,
+  computePlayerScopeStats,
+} from '../src/js/services/player-report.js';
+
+describe('player-report service', () => {
+  const player = { id: 'p1', name: 'Daniel Abimanyu SATRIANING', number: 9 };
+  const completed = [
+    {
+      id: 'm1',
+      date: '2026-02-10',
+      competition: 'DBL Jogja',
+      home_team: 'SMA KOLESE DE BRITTO',
+      opponent: 'SMA B',
+      status: 'completed',
+    },
+    {
+      id: 'm2',
+      date: '2025-11-05',
+      competition: 'Preseason Cup',
+      home_team: 'SMA C',
+      opponent: 'SMA KOLESE DE BRITTO',
+      status: 'archived',
+    },
+  ];
+
+  it('builds entries from Genius Sports boxes and game events for one player only', () => {
+    const gsMap = {
+      m1: {
+        homeTeamName: 'SMA KOLESE DE BRITTO',
+        homeBox: [
+          { name: 'Daniel Abimanyu SATRIANING', pts: 6, fgm: 2, fga: 5, pm3: 1, pa3: 2, ftm: 1, fta: 2, trb: 4, ast: 1, stl: 1, blk: 0, tov: 1, minutes: 15 },
+          { name: 'Other Player', pts: 20, fgm: 8, fga: 12 },
+        ],
+      },
+    };
+    const events = [
+      { match_id: 'm2', player_id: 'p1', team: 'away', type: '3PM', voided: false },
+      { match_id: 'm2', player_id: 'p2', team: 'away', type: '2PM', voided: false },
+    ];
+    const pmsMap = { m2_p1: { minutes: 10 } };
+
+    const entries = buildPlayerMatchEntries({
+      player,
+      completed,
+      gsMap,
+      events,
+      rosters: [],
+      pmsMap,
+    });
+
+    expect(entries).toHaveLength(2);
+    expect(entries[0].team).toBe('SMA KOLESE DE BRITTO');
+    expect(entries[1].row.pts).toBe(3);
+
+    const allScope = computePlayerScopeStats(entries);
+    expect(allScope.gp).toBe(2);
+    expect(allScope.s.pts).toBe(9);
+    expect(allScope.avg(allScope.s.pts)).toBe('4.5');
+
+    const year2026 = computePlayerScopeStats(entries, '', '', '2026');
+    expect(year2026.gp).toBe(1);
+    expect(year2026.s.pts).toBe(6);
+  });
+});
