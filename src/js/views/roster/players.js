@@ -36,9 +36,11 @@ async function _buildPlayerDirectoryData() {
     pmsMap[`${s.match_id}_${s.player_id}`] = s;
   }
 
-  // Indeks player by lowercase name untuk mencocokkan data Genius Sports
+  // Indeks player by id & lowercase name untuk mencocokkan data Genius Sports
+  const playerById = {};
   const playerByName = {};
   for (const p of players) {
+    playerById[p.id] = p;
     const k = String(p.name || '').trim().toLowerCase();
     if (k && !playerByName[k]) playerByName[k] = p;
   }
@@ -51,9 +53,60 @@ async function _buildPlayerDirectoryData() {
         pts: 0, fgm: 0, fga: 0, pm3: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0, fta: 0, ftm: 0,
         teams: new Set(),
         competitions: new Set(),
+        levels: new Set(),
+        genders: new Set(),
+        entries: [],
       };
     }
     return careerByPid[pid];
+  };
+
+  const addEntry = (pid, playerObj, { team, competition, level, gender, minutes, stats }) => {
+    const c = ensureCareer(pid);
+    const effLevel = level || playerObj?.level || '';
+    const effGender = gender || playerObj?.gender || '';
+    const minsNum = (minutes != null && !isNaN(Number(minutes))) ? Number(minutes) : null;
+
+    c.gp += 1;
+    if (minsNum !== null) {
+      c.minsSum += minsNum;
+      c.minsGp += 1;
+    }
+    c.pts += stats.pts;
+    c.fgm += stats.fgm;
+    c.fga += stats.fga;
+    c.pm3 += stats.pm3;
+    c.ftm += stats.ftm;
+    c.fta += stats.fta;
+    c.trb += stats.trb;
+    c.ast += stats.ast;
+    c.stl += stats.stl;
+    c.blk += stats.blk;
+    c.tov += stats.tov;
+
+    if (team) c.teams.add(team);
+    if (competition) c.competitions.add(competition);
+    if (effLevel) c.levels.add(effLevel);
+    if (effGender) c.genders.add(effGender);
+
+    c.entries.push({
+      team: team || '',
+      competition: competition || '',
+      level: effLevel,
+      gender: effGender,
+      minutes: minsNum,
+      pts: stats.pts,
+      fgm: stats.fgm,
+      fga: stats.fga,
+      pm3: stats.pm3,
+      ftm: stats.ftm,
+      fta: stats.fta,
+      trb: stats.trb,
+      ast: stats.ast,
+      stl: stats.stl,
+      blk: stats.blk,
+      tov: stats.tov,
+    });
   };
 
   const allTeamsSet = new Set();
@@ -65,27 +118,37 @@ async function _buildPlayerDirectoryData() {
     if (m.competition) allCompsSet.add(m.competition);
 
     const gs = gsMap[m.id];
+    const mLevel = gs?.level || m.level || '';
+    const mGender = gs?.gender || m.gender || '';
+
     if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
       const processBox = (box, teamLabel) => {
         for (const row of (box || [])) {
           const p = playerByName[String(row.name || '').trim().toLowerCase()];
           if (!p) continue;
-          const c = ensureCareer(p.id);
-          c.gp += 1;
-          if (row.minutes != null && !isNaN(Number(row.minutes))) {
-            c.minsSum += Number(row.minutes);
-            c.minsGp += 1;
-          }
           const fgm = row.fgm != null ? row.fgm : ((row.pm2 || 0) + (row.pm3 || 0));
           const fga = row.fga != null ? row.fga : ((row.pa2 || 0) + (row.pa3 || 0));
           const trb = row.trb != null ? row.trb : ((row.orb || 0) + (row.drb || 0));
-          c.pts += row.pts || 0;
-          c.fgm += fgm; c.fga += fga; c.pm3 += row.pm3 || 0;
-          c.ftm += row.ftm || 0; c.fta += row.fta || 0;
-          c.trb += trb;
-          c.ast += row.ast || 0; c.stl += row.stl || 0; c.blk += row.blk || 0; c.tov += row.tov || 0;
-          if (teamLabel) c.teams.add(teamLabel);
-          if (m.competition) c.competitions.add(m.competition);
+          addEntry(p.id, p, {
+            team: teamLabel,
+            competition: m.competition,
+            level: mLevel,
+            gender: mGender,
+            minutes: row.minutes,
+            stats: {
+              pts: row.pts || 0,
+              fgm,
+              fga,
+              pm3: row.pm3 || 0,
+              ftm: row.ftm || 0,
+              fta: row.fta || 0,
+              trb,
+              ast: row.ast || 0,
+              stl: row.stl || 0,
+              blk: row.blk || 0,
+              tov: row.tov || 0,
+            },
+          });
         }
       };
       processBox(gs.homeBox, m.home_team || gs.homeTeamName);
@@ -97,20 +160,29 @@ async function _buildPlayerDirectoryData() {
       for (const pid of pids) {
         const pEvs = mEvents.filter(e => e.player_id === pid);
         const s = calcBoxScore(pEvs, pid);
-        const c = ensureCareer(pid);
-        c.gp += 1;
         const pms = pmsMap[`${m.id}_${pid}`];
-        if (pms?.minutes != null && !isNaN(Number(pms.minutes))) {
-          c.minsSum += Number(pms.minutes);
-          c.minsGp += 1;
-        }
-        c.pts += s.pts; c.fgm += s.fgm; c.fga += s.fga; c.pm3 += s.pm3 || 0;
-        c.ftm += s.ftm; c.fta += s.fta; c.trb += s.trb;
-        c.ast += s.ast; c.stl += s.stl; c.blk += s.blk; c.tov += s.tov;
         const side = pEvs[0]?.team || 'home';
         const tName = side === 'away' ? m.opponent : m.home_team;
-        if (tName) c.teams.add(tName);
-        if (m.competition) c.competitions.add(m.competition);
+        addEntry(pid, playerById[pid], {
+          team: tName,
+          competition: m.competition,
+          level: mLevel,
+          gender: mGender,
+          minutes: pms?.minutes,
+          stats: {
+            pts: s.pts,
+            fgm: s.fgm,
+            fga: s.fga,
+            pm3: s.pm3 || 0,
+            ftm: s.ftm,
+            fta: s.fta,
+            trb: s.trb,
+            ast: s.ast,
+            stl: s.stl,
+            blk: s.blk,
+            tov: s.tov,
+          },
+        });
       }
     }
   }
@@ -300,6 +372,44 @@ async function setPlayerStatus(id, newStatus) {
   await filterPlayers();
 }
 
+function _aggregateScopedEntries(entries, { comp = '', level = '', gender = '', team = '' } = {}) {
+  const matching = (entries || []).filter(e =>
+    (!comp || e.competition === comp) &&
+    (!level || e.level === level) &&
+    (!gender || e.gender === gender) &&
+    (!team || e.team === team)
+  );
+  if (!matching.length) return null;
+
+  const agg = {
+    gp: 0, minsSum: 0, minsGp: 0,
+    pts: 0, fgm: 0, fga: 0, pm3: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0, fta: 0, ftm: 0,
+    teams: new Set(),
+    competitions: new Set(),
+  };
+  for (const e of matching) {
+    agg.gp += 1;
+    if (e.minutes !== null && e.minutes !== undefined && !isNaN(Number(e.minutes))) {
+      agg.minsSum += Number(e.minutes);
+      agg.minsGp += 1;
+    }
+    agg.pts += e.pts;
+    agg.fgm += e.fgm;
+    agg.fga += e.fga;
+    agg.pm3 += e.pm3;
+    agg.ftm += e.ftm;
+    agg.fta += e.fta;
+    agg.trb += e.trb;
+    agg.ast += e.ast;
+    agg.stl += e.stl;
+    agg.blk += e.blk;
+    agg.tov += e.tov;
+    if (e.team) agg.teams.add(e.team);
+    if (e.competition) agg.competitions.add(e.competition);
+  }
+  return agg;
+}
+
 async function filterPlayers() {
   const search = (document.getElementById('player-search')?.value || '').toLowerCase();
   const teamEl = document.getElementById('player-team-filter');
@@ -311,15 +421,18 @@ async function filterPlayers() {
   const data = window._playerDirCache || await _buildPlayerDirectoryData();
   const careerByPid = data.careerByPid;
 
-  // Cascade Team options based on selected Competition, Level, and Gender
+  // Cascade Team options based on selected Competition, Level, and Gender using match-level entries
   if (teamEl) {
     const scopedTeamsSet = new Set();
     for (const p of data.players) {
-      if (comp && !careerByPid[p.id]?.competitions?.has(comp)) continue;
-      if (level && p.level !== level) continue;
-      if (gender && p.gender !== gender) continue;
-      const pTeams = careerByPid[p.id]?.teams;
-      if (pTeams) for (const t of pTeams) scopedTeamsSet.add(t);
+      const entries = careerByPid[p.id]?.entries;
+      if (!entries) continue;
+      for (const e of entries) {
+        if (comp && e.competition !== comp) continue;
+        if (level && e.level !== level) continue;
+        if (gender && e.gender !== gender) continue;
+        if (e.team) scopedTeamsSet.add(e.team);
+      }
     }
     const scopedTeams = [...scopedTeamsSet].sort((a, b) => a.localeCompare(b));
     if (team && !scopedTeamsSet.has(team)) team = '';
@@ -337,19 +450,21 @@ async function filterPlayers() {
     return;
   }
 
-  let players = [...data.players];
+  const scopedStatsByPid = {};
+  let players = [];
+  for (const p of data.players) {
+    if (search && !(p.name || '').toLowerCase().includes(search) && !(p.number + '').includes(search)) continue;
+    const scoped = _aggregateScopedEntries(careerByPid[p.id]?.entries, { comp, level, gender, team });
+    if (!scoped) continue;
+    scopedStatsByPid[p.id] = scoped;
+    players.push(p);
+  }
   players.sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || String(a.name).localeCompare(String(b.name)));
-
-  if (team)   players = players.filter(p => careerByPid[p.id]?.teams?.has(team));
-  if (comp)   players = players.filter(p => careerByPid[p.id]?.competitions?.has(comp));
-  if (search) players = players.filter(p => (p.name || '').toLowerCase().includes(search) || (p.number + '').includes(search));
-  if (gender) players = players.filter(p => p.gender === gender);
-  if (level)  players = players.filter(p => p.level === level);
 
   document.getElementById('players-grid').innerHTML = renderPlayersGrid(
     players.filter(p => p.status === 'active'),
     players.filter(p => p.status !== 'active'),
-    careerByPid
+    scopedStatsByPid
   );
 }
 
@@ -698,4 +813,4 @@ Object.assign(window, {
   copyShareField,
   downloadPlayerStatsJpg,
 });
-export { renderPlayers, _buildPlayerDirectoryData };
+export { renderPlayers, _buildPlayerDirectoryData, filterPlayers, _aggregateScopedEntries };
