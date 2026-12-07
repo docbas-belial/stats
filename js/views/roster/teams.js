@@ -80,14 +80,14 @@ async function renderTeams() {
     <div>
       <div style="font-size:24px;font-weight:800;color:var(--text-primary)">${selectedTeam || 'Team Profile'}</div>
       <div style="color:var(--text-muted);font-size:13px">
-        ${selectedTeam ? 'Kompetisi, roster, Four Factors (Dean Oliver), dan Top 5 Performers' : 'Pilih tim terlebih dahulu untuk melihat profil lengkap tim'}
+        ${selectedTeam ? 'Competitions, roster, Four Factors (Dean Oliver), and Top 5 Performers' : 'Select a team above to view full team profile'}
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:6px">
         <label for="teams-team-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Team:</label>
         <select class="form-select" id="teams-team-filter" onchange="changeTeamsFilter('team', this.value)" style="width:auto;min-width:170px;padding:6px 12px;font-size:13px">
-          <option value="" ${!selectedTeam ? 'selected' : ''}>— Pilih Tim —</option>
+          <option value="" ${!selectedTeam ? 'selected' : ''}>— Select Team —</option>
           ${allTeams.map(tm => `<option value="${esc(tm)}" ${selectedTeam === tm ? 'selected' : ''}>${tm}</option>`).join('')}
         </select>
       </div>
@@ -110,9 +110,9 @@ async function renderTeams() {
         ${allYears.map(y => `<option value="${y}" ${state.teamsYear === y ? 'selected' : ''}>${y}</option>`).join('')}
       </select>
       <select class="form-select" id="teams-gender-filter" onchange="changeTeamsFilter('gender', this.value)" style="width:auto;min-width:120px;padding:6px 12px;font-size:13px">
-        <option value="">Putra & Putri</option>
-        <option value="Putra" ${state.teamsGender === 'Putra' ? 'selected' : ''}>Putra</option>
-        <option value="Putri" ${state.teamsGender === 'Putri' ? 'selected' : ''}>Putri</option>
+        <option value="">All Genders</option>
+        <option value="Putra" ${state.teamsGender === 'Putra' ? 'selected' : ''}>Men</option>
+        <option value="Putri" ${state.teamsGender === 'Putri' ? 'selected' : ''}>Women</option>
       </select>
       ${hasFilters ? `<button class="btn btn-secondary btn-sm" onclick="clearTeamsFilters()" style="padding:6px 10px;font-size:12px">✕ Reset</button>` : ''}
     </div>
@@ -122,8 +122,8 @@ async function renderTeams() {
     content.innerHTML = filterBar + `
     <div class="card" style="text-align:center;padding:40px 20px">
       <div style="font-size:32px;margin-bottom:8px">🛡️</div>
-      <div style="font-size:16px;font-weight:700;color:var(--text-primary);margin-bottom:4px">Pilih Tim Terlebih Dahulu</div>
-      <div style="font-size:13px;color:var(--text-muted)">Pilih nama tim pada filter di atas untuk melihat kompetisi yang diikuti, total pemain, Four Factors Dean Oliver, dan Top 5 Performers.</div>
+      <div style="font-size:16px;font-weight:700;color:var(--text-primary);margin-bottom:4px">Select a Team First</div>
+      <div style="font-size:13px;color:var(--text-muted)">Select a team above to view competitions, total players, Dean Oliver's Four Factors, and Top 5 Performers.</div>
     </div>`;
     return;
   }
@@ -157,7 +157,7 @@ async function renderTeams() {
   const compStats = {};
   for (const v of views) {
     const m = v.m;
-    const cName = m.competition || '(Tanpa Kompetisi)';
+    const cName = m.competition || '(No Competition)';
     const gs = gsByMatch[m.id];
     if (!compStats[cName]) {
       compStats[cName] = {
@@ -255,7 +255,7 @@ async function renderTeams() {
   const topFg  = teamPlayersList.filter(a => a.fga >= 10).sort((a, b) => b.fgPctVal - a.fgPctVal).slice(0, 5);
   const topReb = [...teamPlayersList].sort((a, b) => b.rpg - a.rpg).slice(0, 5);
 
-  const renderTopCard = (title, list, valFn, subFn, emptyMsg = 'Belum ada data') => `
+  const renderTopCard = (title, list, valFn, subFn, emptyMsg = 'No data yet') => `
   <div class="card">
     <div class="card-header"><span class="card-title">${title}</span></div>
     ${list.length === 0 ? `<div class="text-muted" style="font-size:12px;padding:12px 0;text-align:center">${emptyMsg}</div>` : `
@@ -280,7 +280,7 @@ async function renderTeams() {
     <div class="stat-tile stat-tile-accent">
       <div class="stat-tile-label">Total Players</div>
       <div class="stat-tile-value">${teamPlayersList.length}</div>
-      <div class="stat-tile-sub">Pemain tercatat di tim</div>
+      <div class="stat-tile-sub">Players on team</div>
     </div>
     <div class="stat-tile" style="border-left:3px solid #8b5cf6">
       <div class="stat-tile-label">Competitions</div>
@@ -301,10 +301,10 @@ async function renderTeams() {
 
   <div class="grid-2" style="margin-bottom:16px">
     <div class="card">
-      <div class="card-header"><span class="card-title">Kompetisi yang Diikuti</span></div>
-      ${compList.length === 0 ? '<div class="text-muted" style="font-size:13px;text-align:center;padding:16px">Belum ada kompetisi</div>' : `
+      <div class="card-header"><span class="card-title">Competitions</span></div>
+      ${compList.length === 0 ? '<div class="text-muted" style="font-size:13px;text-align:center;padding:16px">No competitions yet</div>' : `
         <div class="tbl-wrap"><table>
-          <thead><tr><th>Kompetisi</th><th>Level</th><th style="text-align:right">GP</th><th style="text-align:right">W–L</th><th style="text-align:right">PPG</th></tr></thead>
+          <thead><tr><th>Competition</th><th>Level</th><th style="text-align:right">GP</th><th style="text-align:right">W–L</th><th style="text-align:right">PPG</th></tr></thead>
           <tbody>${compList.map(c => `
             <tr>
               <td style="font-weight:600">${c.name}</td>
@@ -345,7 +345,7 @@ async function renderTeams() {
           </tr>
         </tbody>
       </table></div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:8px">4 Faktor Dean Oliver: Shooting (eFG%), Turnovers (TOV%), Rebounding (ORB%), dan Free Throws (FTA/FGA).</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Dean Oliver's 4 Factors: Shooting (eFG%), Turnovers (TOV%), Rebounding (ORB%), and Free Throws (FTA/FGA).</div>
     </div>
   </div>
 
@@ -353,7 +353,7 @@ async function renderTeams() {
   <div class="grid-2" style="gap:16px">
     ${renderTopCard('Top 5 Points (PPG)', topPts, p => p.ppg.toFixed(1), p => `${p.gp} GP · ${p.pts} PTS total`)}
     ${renderTopCard('Top 5 Efficiency (EFF)', topEff, p => p.effAvg.toFixed(1), p => `${p.gp} GP · ${p.ppg.toFixed(1)} PPG`)}
-    ${renderTopCard('Top 5 FG% (Min. 10 FGA)', topFg, p => p.fgPctVal.toFixed(1) + '%', p => `${p.fgm}/${p.fga} FG · ${p.gp} GP`, 'Belum ada pemain dengan ≥ 10 FGA')}
+    ${renderTopCard('Top 5 FG% (Min. 10 FGA)', topFg, p => p.fgPctVal.toFixed(1) + '%', p => `${p.fgm}/${p.fga} FG · ${p.gp} GP`, 'No players with ≥ 10 FGA yet')}
     ${renderTopCard('Top 5 Rebounds (RPG)', topReb, p => p.rpg.toFixed(1), p => `${p.gp} GP · ${p.trb} REB total`)}
   </div>`;
 }

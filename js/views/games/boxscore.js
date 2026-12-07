@@ -18,7 +18,7 @@ async function renderBoxScore() {
   if (!match) { state.bsView = 'list'; await renderBoxScoreList(completedMatches); return; }
 
   actionsEl.innerHTML = `
-    <button class="btn btn-secondary btn-sm" onclick="backToBoxScoreList()">← Pertandingan</button>
+    <button class="btn btn-secondary btn-sm" onclick="backToBoxScoreList()">← Matches</button>
     <button class="btn btn-sm" style="background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.3)" onclick="showManualStatsModal('${state.selectedMatchId}')">📝 Edit Stats</button>
     <button class="btn btn-secondary btn-sm" onclick="exportBoxScoreCSV()">CSV</button>`;
   
@@ -257,12 +257,12 @@ function _renderMatchShotChart(gsData, homeName, awayName) {
 
     <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
       <select class="form-select" id="sc-filter-team" onchange="_filterMatchShotChart()" style="width:auto;min-width:150px;font-size:12px">
-        <option value="all">Semua Tim</option>
+        <option value="all">All Teams</option>
         <option value="home">${homeName}</option>
         <option value="away">${awayName}</option>
       </select>
       <select class="form-select" id="sc-filter-period" onchange="_filterMatchShotChart()" style="width:auto;min-width:120px;font-size:12px">
-        <option value="all">Semua Kuarter</option>
+        <option value="all">All Quarters</option>
         ${periods.map(p => `<option value="${p}">${p <= 4 ? 'Q' + p : 'OT' + (p - 4)}</option>`).join('')}
       </select>
       <select class="form-select" id="sc-filter-result" onchange="_filterMatchShotChart()" style="width:auto;min-width:120px;font-size:12px">
@@ -271,7 +271,7 @@ function _renderMatchShotChart(gsData, homeName, awayName) {
         <option value="missed">Missed Only</option>
       </select>
       <select class="form-select" id="sc-filter-player" onchange="_filterMatchShotChart()" style="width:auto;min-width:170px;font-size:12px">
-        <option value="all">Semua Pemain</option>
+        <option value="all">All Players</option>
         ${players.map(pl => `<option value="${pl.replace(/"/g, '&quot;')}">${pl}</option>`).join('')}
       </select>
     </div>
@@ -369,16 +369,16 @@ function _renderMatchPlayByPlay(gsData, homeName, awayName) {
       <span class="card-title">📋 Play-by-Play (${pbp.length} aksi)</span>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <select class="form-select" id="pbp-filter-period" onchange="_filterMatchPbp()" style="width:auto;min-width:120px;font-size:12px">
-          <option value="all">Semua Kuarter</option>
+          <option value="all">All Quarters</option>
           ${periods.map(p => `<option value="${p}">${p <= 4 ? 'Period ' + p : 'OT ' + (p - 4)}</option>`).join('')}
         </select>
         <select class="form-select" id="pbp-filter-team" onchange="_filterMatchPbp()" style="width:auto;min-width:140px;font-size:12px">
-          <option value="all">Semua Tim</option>
+          <option value="all">All Teams</option>
           <option value="home">${homeName}</option>
           <option value="away">${awayName}</option>
         </select>
         <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer">
-          <input type="checkbox" id="pbp-filter-scoring" onchange="_filterMatchPbp()"> Poin saja
+          <input type="checkbox" id="pbp-filter-scoring" onchange="_filterMatchPbp()"> Scoring only
         </label>
       </div>
     </div>
@@ -515,15 +515,15 @@ async function renderBoxScoreList(allMatches) {
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <select class="form-select" onchange="changeBoxScoreCompetition(this.value)" style="width:auto;min-width:240px;font-size:13px">
           ${compKeys.map(k => `<option value="${encodeURIComponent(k)}" ${k === sel ? 'selected' : ''}>${esc(compLabel(k))}</option>`).join('')}
-          <option value="${encodeURIComponent('__all__')}" ${sel === '__all__' ? 'selected' : ''}>Semua kompetisi</option>
+          <option value="${encodeURIComponent('__all__')}" ${sel === '__all__' ? 'selected' : ''}>All Competitions</option>
         </select>
         <select class="form-select" onchange="changeBoxScoreGender(this.value)" style="width:auto;min-width:125px;font-size:13px">
-          <option value="">Putra & Putri</option>
-          <option value="Putra" ${state.bsGender === 'Putra' ? 'selected' : ''}>Putra</option>
-          <option value="Putri" ${state.bsGender === 'Putri' ? 'selected' : ''}>Putri</option>
+          <option value="">All Genders</option>
+          <option value="Putra" ${state.bsGender === 'Putra' ? 'selected' : ''}>Men</option>
+          <option value="Putri" ${state.bsGender === 'Putri' ? 'selected' : ''}>Women</option>
         </select>
       </div>
-      <span style="font-size:12px;color:var(--text-muted)">${list.length} pertandingan · klik untuk lihat box score</span>
+      <span style="font-size:12px;color:var(--text-muted)">${list.length} matches · click to view box score</span>
     </div>
     ${cards}`;
 }

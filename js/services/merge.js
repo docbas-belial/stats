@@ -81,7 +81,7 @@ async function showMergeTeamsModal() {
   const data = window._playerDirCache || await _buildPlayerDirectoryData();
   const allTeams = data.allTeams || [];
   if (allTeams.length < 2) {
-    toast('Minimal 2 tim diperlukan untuk merge', 'info');
+    toast('At least 2 teams are required to merge', 'info');
     return;
   }
   const suggestions = _suggestTeamDuplicates(allTeams);
@@ -90,12 +90,12 @@ async function showMergeTeamsModal() {
 
   const suggHtml = suggestions.length ? `
     <div style="margin-bottom:14px">
-      <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">Saran Tim Sama (${suggestions.length})</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">Suggested Team Matches (${suggestions.length})</div>
       <div style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto">
         ${suggestions.map(s => `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:6px;font-size:12px">
             <div><strong>${_escAttr(s.source)}</strong> <span style="color:var(--text-muted)">→</span> <strong style="color:var(--accent-success)">${_escAttr(s.target)}</strong></div>
-            <button class="btn btn-primary btn-sm" onclick="mergeTeams('${_escAttr(s.source).replace(/'/g, "\\'")}', '${_escAttr(s.target).replace(/'/g, "\\'")}', true)">Gabungkan</button>
+            <button class="btn btn-primary btn-sm" onclick="mergeTeams('${_escAttr(s.source).replace(/'/g, "\\'")}', '${_escAttr(s.target).replace(/'/g, "\\'")}', true)">Merge</button>
           </div>
         `).join('')}
       </div>
@@ -103,27 +103,27 @@ async function showMergeTeamsModal() {
 
   const aliasHtml = aliasEntries.length ? `
     <div style="margin-top:12px;font-size:11px;color:var(--text-muted)">
-      Alias tersimpan (${aliasEntries.length}): ${aliasEntries.slice(0, 6).map(([k, v]) => `${_escAttr(k)} → ${_escAttr(v)}`).join(', ')}${aliasEntries.length > 6 ? '…' : ''}
+      Saved aliases (${aliasEntries.length}): ${aliasEntries.slice(0, 6).map(([k, v]) => `${_escAttr(k)} → ${_escAttr(v)}`).join(', ')}${aliasEntries.length > 6 ? '…' : ''}
     </div>` : '';
 
   const opts = allTeams.map(t => `<option value="${_escAttr(t)}">${_escAttr(t)}</option>`).join('');
 
-  showModal('Merge Tim / Sekolah', `
+  showModal('Merge Teams / Schools', `
     <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
-      Gabungkan dua nama tim yang sebenarnya sekolah/klub yang sama. Semua pertandingan, statistik, dan sinkronisasi berikutnya akan otomatis memakai nama tim tujuan.
+      Merge two team names that belong to the same school/club. All matches, stats, and future syncs will automatically use the target team name.
     </div>
     ${suggHtml}
     <div class="form-group">
-      <label class="form-label">Tim Sumber (akan digabung)</label>
+      <label class="form-label">Source Team (will be merged)</label>
       <select class="form-select" id="merge-team-src">
-        <option value="">— Pilih tim sumber —</option>
+        <option value="">— Select source team —</option>
         ${opts}
       </select>
     </div>
     <div class="form-group">
-      <label class="form-label">Tim Tujuan (nama utama)</label>
+      <label class="form-label">Target Team (primary name)</label>
       <select class="form-select" id="merge-team-dst">
-        <option value="">— Pilih tim tujuan —</option>
+        <option value="">— Select target team —</option>
         ${opts}
       </select>
     </div>
@@ -131,8 +131,8 @@ async function showMergeTeamsModal() {
   `, async () => {
     const src = document.getElementById('merge-team-src')?.value || '';
     const dst = document.getElementById('merge-team-dst')?.value || '';
-    if (!src || !dst) { toast('Pilih tim sumber dan tim tujuan', 'error'); return false; }
-    if (src === dst) { toast('Tim sumber dan tujuan tidak boleh sama', 'error'); return false; }
+    if (!src || !dst) { toast('Select both source and target teams', 'error'); return false; }
+    if (src === dst) { toast('Source and target teams must be different', 'error'); return false; }
     await mergeTeams(src, dst, false);
   });
 }
@@ -188,14 +188,14 @@ async function showMergePlayersModal() {
   const players = [...(data.players || [])].sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const careerByPid = data.careerByPid || {};
   if (players.length < 2) {
-    toast('Minimal 2 pemain diperlukan untuk merge', 'info');
+    toast('At least 2 players are required to merge', 'info');
     return;
   }
 
   const suggestions = _suggestPlayerDuplicates(players, careerByPid);
   const suggHtml = suggestions.length ? `
     <div style="margin-bottom:14px">
-      <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">Saran Pemain Duplikat (${suggestions.length})</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">Suggested Duplicate Players (${suggestions.length})</div>
       <div style="display:flex;flex-direction:column;gap:6px;max-height:190px;overflow-y:auto">
         ${suggestions.map(s => {
           const srcTeams = [...(careerByPid[s.source.id]?.teams || [])].join(', ') || 'No team';
@@ -207,8 +207,8 @@ async function showMergePlayersModal() {
               <div style="color:var(--text-muted)">→ <strong style="color:var(--accent-success)">${_escAttr(s.target.name)}</strong> <span class="td-muted">(${s.gpTarget} GP · ${_escAttr(dstTeams)})</span></div>
             </div>
             <div style="display:flex;gap:4px;flex-shrink:0">
-              <button class="btn btn-secondary btn-sm" title="Tukar arah merge" onclick="mergePlayers('${s.target.id}', '${s.source.id}', true)">⇄</button>
-              <button class="btn btn-primary btn-sm" onclick="mergePlayers('${s.source.id}', '${s.target.id}', true)">Gabungkan</button>
+              <button class="btn btn-secondary btn-sm" title="Swap merge direction" onclick="mergePlayers('${s.target.id}', '${s.source.id}', true)">⇄</button>
+              <button class="btn btn-primary btn-sm" onclick="mergePlayers('${s.source.id}', '${s.target.id}', true)">Merge</button>
             </div>
           </div>`;
         }).join('')}
@@ -221,30 +221,30 @@ async function showMergePlayersModal() {
     return `<option value="${p.id}">${_escAttr(p.name)} (${gp} GP${teams ? ' · ' + _escAttr(teams) : ''})</option>`;
   }).join('');
 
-  showModal('Merge Pemain Duplikat', `
+  showModal('Merge Duplicate Players', `
     <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
-      Gabungkan pemain yang memiliki nama berbeda namun orangnya sama. Semua statistik pertandingan & event akan dipindahkan ke pemain tujuan, dan sinkronisasi berikutnya otomatis memakai nama tujuan.
+      Merge two player records that represent the same person. All match stats and events will be moved to the target player, and future syncs will use the target name.
     </div>
     ${suggHtml}
     <div class="form-group">
-      <label class="form-label">Pemain Sumber (akan dihapus & datanya dipindah)</label>
+      <label class="form-label">Source Player (will be removed)</label>
       <select class="form-select" id="merge-player-src">
-        <option value="">— Pilih pemain sumber —</option>
+        <option value="">— Select source player —</option>
         ${opts}
       </select>
     </div>
     <div class="form-group">
-      <label class="form-label">Pemain Tujuan (dipertahankan)</label>
+      <label class="form-label">Target Player (will be kept)</label>
       <select class="form-select" id="merge-player-dst">
-        <option value="">— Pilih pemain tujuan —</option>
+        <option value="">— Select target player —</option>
         ${opts}
       </select>
     </div>
   `, async () => {
     const src = document.getElementById('merge-player-src')?.value || '';
     const dst = document.getElementById('merge-player-dst')?.value || '';
-    if (!src || !dst) { toast('Pilih pemain sumber dan pemain tujuan', 'error'); return false; }
-    if (src === dst) { toast('Pemain sumber dan tujuan tidak boleh sama', 'error'); return false; }
+    if (!src || !dst) { toast('Select both source and target players', 'error'); return false; }
+    if (src === dst) { toast('Source and target players must be different', 'error'); return false; }
     await mergePlayers(src, dst, false);
   });
 }

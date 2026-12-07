@@ -57,7 +57,7 @@ async function renderShotChartPage() {
         <div class="empty-state-icon">🎯</div>
         <div class="empty-state-title">No Shooting Chart Data Yet</div>
         <div style="font-size:13px;color:var(--text-muted);margin-top:6px">
-          Sync matches from <strong>Sync Kompetisi</strong> first to view shooting charts.
+          Sync matches from <strong>Sync Competitions</strong> first to view shooting charts.
         </div>
       </div>
     </div>`;
@@ -100,8 +100,8 @@ async function renderShotChartPage() {
       </select>
       <select class="form-select" id="gsc-gender" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:125px;font-size:13px">
         <option value="">All Genders</option>
-        <option value="Putra">Putra</option>
-        <option value="Putri">Putri</option>
+        <option value="Putra">Men</option>
+        <option value="Putri">Women</option>
       </select>
     </div>
 

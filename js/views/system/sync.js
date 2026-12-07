@@ -580,35 +580,35 @@ async function renderSync() {
   content.innerHTML = `
   <div class="card" style="margin-bottom:16px">
     <div class="card-header">
-      <span class="card-title">🔄 Tambah / Muat Kompetisi Genius Sports</span>
+      <span class="card-title">🔄 Add / Load Genius Sports Competition</span>
       <span class="badge badge-blue">Box Score · Shot Chart · Play-by-Play</span>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
       <div style="flex:1;min-width:260px">
-        <label class="form-label">URL Kompetisi Genius Sports</label>
+        <label class="form-label">Genius Sports Competition URL</label>
         <input class="form-input" id="gs-comp-url" placeholder="https://hosted.dcd.shared.geniussports.com/IBF/en/competition/49607/teams?"
           value="${activeComp ? activeComp.url : ''}">
       </div>
       <div style="width:170px">
-        <label class="form-label">Masukkan ke Season</label>
+        <label class="form-label">Assign to Season</label>
         <select class="form-select" id="gs-comp-season">
-          <option value="">Otomatis (Current)</option>
+          <option value="">Auto (Current)</option>
           ${seasons.map(s => `<option value="${s.id}" ${activeComp?.seasonId === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
         </select>
       </div>
       <button class="btn btn-primary" onclick="loadGeniusCompetition()" ${_syncRuntime.syncing ? 'disabled' : ''}>
-        🔍 Muat Jadwal Kompetisi
+        🔍 Load Competition Schedule
       </button>
     </div>
     <div style="font-size:11px;color:var(--text-muted);margin-top:8px">
-      Tempel link kompetisi dari <code>hosted.dcd.shared.geniussports.com</code>. Sistem hanya menarik kompetisi yang Anda pilih.
+      Paste a competition link from <code>hosted.dcd.shared.geniussports.com</code>. Only the selected competition will be fetched.
     </div>
   </div>
 
   ${comps.length ? `
   <div class="card" style="margin-bottom:16px">
     <div class="card-header">
-      <span class="card-title">Kompetisi Tersimpan (${comps.length})</span>
+      <span class="card-title">Saved Competitions (${comps.length})</span>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${comps.map(c => `
@@ -616,7 +616,7 @@ async function renderSync() {
                     border:1px solid ${activeComp?.id === c.id ? 'var(--accent-primary)' : 'var(--border)'};
                     background:${activeComp?.id === c.id ? 'rgba(59,130,246,0.12)' : 'var(--bg-elevated)'}">
           <span style="cursor:pointer;font-size:13px;font-weight:600" onclick="selectSavedCompetition('${c.id}')">${c.name}</span>
-          <button class="btn btn-secondary btn-sm" style="padding:2px 6px;font-size:11px" onclick="deleteSavedCompetition('${c.id}')" title="Hapus dari daftar">✕</button>
+          <button class="btn btn-secondary btn-sm" style="padding:2px 6px;font-size:11px" onclick="deleteSavedCompetition('${c.id}')" title="Remove from list">✕</button>
         </div>
       `).join('')}
     </div>
@@ -626,9 +626,9 @@ async function renderSync() {
   <div class="card">
     <div class="empty-state" style="padding:40px 20px">
       <div class="empty-state-icon">🏀</div>
-      <div class="empty-state-title">Pilih atau Muat Kompetisi</div>
+      <div class="empty-state-title">Select or Load a Competition</div>
       <div style="font-size:13px;color:var(--text-muted);margin-top:4px">
-        Klik <strong>Muat Jadwal Kompetisi</strong> di atas untuk melihat daftar pertandingan dan memilih data yang ingin di-sync.
+        Click <strong>Load Competition Schedule</strong> above to view matches and select data to sync.
       </div>
     </div>
   </div>`}`;
@@ -652,16 +652,16 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
     <div class="card-header" style="flex-wrap:wrap;gap:10px">
       <div style="flex:1;min-width:260px">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
-          <label for="gs-comp-name-edit" style="font-size:12px;color:var(--text-muted);font-weight:600">Nama Kompetisi:</label>
+          <label for="gs-comp-name-edit" style="font-size:12px;color:var(--text-muted);font-weight:600">Competition Name:</label>
           <input class="form-input" id="gs-comp-name-edit" value="${(activeComp?.name || sched.compName).replace(/"/g, '&quot;')}"
-            placeholder="Contoh: DBL Yogyakarta 2026"
+            placeholder="e.g. DBL Yogyakarta 2026"
             style="max-width:240px;padding:5px 10px;font-size:13px;font-weight:700">
           <select class="form-select" id="gs-comp-year" onchange="setCompMeta('year', this.value)" style="width:auto;min-width:95px;padding:5px 10px;font-size:12px">
-            <option value="">Tahun</option>
+            <option value="">Year</option>
             ${yearsList.map(y => `<option value="${y}" ${String(defaultYear) === String(y) ? 'selected' : ''}>${y}</option>`).join('')}
           </select>
           <select class="form-select" id="gs-comp-level" onchange="setCompMeta('level', this.value)" style="width:auto;min-width:160px;padding:5px 10px;font-size:12px">
-            <option value="" ${!activeComp?.level ? 'selected' : ''}>Semua Level</option>
+            <option value="" ${!activeComp?.level ? 'selected' : ''}>All Levels</option>
             <option value="Senior High School" ${activeComp?.level === 'Senior High School' ? 'selected' : ''}>Senior High School</option>
             <option value="Junior High School" ${activeComp?.level === 'Junior High School' ? 'selected' : ''}>Junior High School</option>
             <option value="Universitas" ${activeComp?.level === 'Universitas' ? 'selected' : ''}>Universitas</option>
@@ -674,18 +674,18 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
             </select>
           ` : ''}
           <select class="form-select" id="gs-comp-gender" onchange="setCompGender(this.value)" style="width:auto;min-width:125px;padding:5px 10px;font-size:12px">
-            <option value="" ${!activeComp?.gender ? 'selected' : ''}>Putra & Putri</option>
-            <option value="Putra" ${activeComp?.gender === 'Putra' ? 'selected' : ''}>Putra</option>
-            <option value="Putri" ${activeComp?.gender === 'Putri' ? 'selected' : ''}>Putri</option>
+            <option value="" ${!activeComp?.gender ? 'selected' : ''}>All Genders</option>
+            <option value="Putra" ${activeComp?.gender === 'Putra' ? 'selected' : ''}>Men</option>
+            <option value="Putri" ${activeComp?.gender === 'Putri' ? 'selected' : ''}>Women</option>
           </select>
-          <button class="btn btn-secondary btn-sm" onclick="saveGeniusCompName()">💾 Simpan</button>
+          <button class="btn btn-secondary btn-sm" onclick="saveGeniusCompName()">💾 Save</button>
         </div>
-        <div style="font-size:12px;color:var(--text-muted)">${sched.matches.length} pertandingan ditemukan · ${sched.teams.length} tim</div>
+        <div style="font-size:12px;color:var(--text-muted)">${sched.matches.length} matches found · ${sched.teams.length} teams</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <label style="font-size:12px;color:var(--text-muted);font-weight:600">Fokus Tim (Opsional):</label>
+        <label style="font-size:12px;color:var(--text-muted);font-weight:600">Focus Team (Optional):</label>
         <select class="form-select" style="width:auto;min-width:190px;font-size:12px" onchange="setCompMyTeam(this.value)">
-          <option value="">Sesuai Jadwal (Multi-Team)</option>
+          <option value="">As Scheduled (Multi-Team)</option>
           ${sched.teams.map(t => `<option value="${t.id}" ${myTeamId === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
         </select>
       </div>
@@ -695,30 +695,30 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <select class="form-select" style="width:140px;font-size:12px" onchange="_syncRuntime.statusFilter=this.value;renderSync()">
           <option value="completed" ${_syncRuntime.statusFilter === 'completed' ? 'selected' : ''}>Completed</option>
-          <option value="all" ${_syncRuntime.statusFilter === 'all' ? 'selected' : ''}>Semua Status</option>
+          <option value="all" ${_syncRuntime.statusFilter === 'all' ? 'selected' : ''}>All Statuses</option>
           <option value="scheduled" ${_syncRuntime.statusFilter === 'scheduled' ? 'selected' : ''}>Scheduled</option>
         </select>
         <select class="form-select" style="width:180px;font-size:12px" onchange="_syncRuntime.teamFilter=this.value;renderSync()">
-          <option value="">Semua Tim</option>
+          <option value="">All Teams</option>
           ${sched.teams.map(t => `<option value="${t.id}" ${_syncRuntime.teamFilter === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
         </select>
-        <button class="btn btn-secondary btn-sm" onclick="toggleSelectAllSyncMatches(true)">Pilih Semua (${list.length})</button>
-        <button class="btn btn-secondary btn-sm" onclick="toggleSelectAllSyncMatches(false)">Batal Pilih</button>
+        <button class="btn btn-secondary btn-sm" onclick="toggleSelectAllSyncMatches(true)">Select All (${list.length})</button>
+        <button class="btn btn-secondary btn-sm" onclick="toggleSelectAllSyncMatches(false)">Deselect All</button>
       </div>
       <button class="btn btn-primary" onclick="executeGeniusSync()" ${_syncRuntime.syncing || _syncRuntime.selectedMatchIds.size === 0 ? 'disabled' : ''}>
-        ${_syncRuntime.syncing ? `⏳ ${_syncRuntime.progressText}` : `⬇️ Sync Terpilih (${_syncRuntime.selectedMatchIds.size})`}
+        ${_syncRuntime.syncing ? `⏳ ${_syncRuntime.progressText}` : `⬇️ Sync Selected (${_syncRuntime.selectedMatchIds.size})`}
       </button>
     </div>
 
-    ${list.length === 0 ? `<div class="text-muted" style="text-align:center;padding:24px;font-size:13px">Tidak ada pertandingan yang cocok dengan filter.</div>` : `
+    ${list.length === 0 ? `<div class="text-muted" style="text-align:center;padding:24px;font-size:13px">No matches match the selected filter.</div>` : `
     <div class="tbl-wrap">
       <table>
         <thead>
           <tr>
             <th style="width:36px"></th>
-            <th>Tanggal</th>
+            <th>Date</th>
             <th>Home</th>
-            <th>Skor</th>
+            <th>Score</th>
             <th>Away</th>
             <th>Status</th>
             <th>Sync</th>

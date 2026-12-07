@@ -126,8 +126,8 @@ async function renderPlayers() {
   const actionsEl = document.getElementById('topbar-actions');
   actionsEl.innerHTML = `
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <button class="btn btn-secondary" onclick="showMergeTeamsModal()" title="Gabungkan nama tim/sekolah yang sama">🔗 Merge Tim</button>
-      <button class="btn btn-secondary" onclick="showMergePlayersModal()" title="Gabungkan pemain duplikat">🔗 Merge Pemain</button>
+      <button class="btn btn-secondary" onclick="showMergeTeamsModal()" title="Merge duplicate team/school names">🔗 Merge Teams</button>
+      <button class="btn btn-secondary" onclick="showMergePlayersModal()" title="Merge duplicate player records">🔗 Merge Players</button>
       <button class="btn btn-primary" onclick="showPlayerModal()">+ Add Player</button>
     </div>`;
   content.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
@@ -145,23 +145,23 @@ async function renderPlayers() {
   <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap">
     <input class="input-search" id="player-search" placeholder="Search players…" oninput="filterPlayers()">
     <select class="form-select" id="player-team-filter" onchange="filterPlayers()" style="width:auto;min-width:170px">
-      <option value="">Semua Tim / Sekolah / Club</option>
+      <option value="">All Teams</option>
       ${allTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
     </select>
     <select class="form-select" id="player-gender-filter" onchange="filterPlayers()" style="width:120px">
-      <option value="">Putra & Putri</option>
-      <option value="Putra">Putra</option>
-      <option value="Putri">Putri</option>
+      <option value="">All Genders</option>
+      <option value="Putra">Men</option>
+      <option value="Putri">Women</option>
     </select>
     <select class="form-select" id="player-level-filter" onchange="filterPlayers()" style="width:175px">
-      <option value="">Semua Level</option>
+      <option value="">All Levels</option>
       <option value="Senior High School">Senior High School</option>
       <option value="Junior High School">Junior High School</option>
       <option value="Universitas">Universitas</option>
       <option value="Club">Club</option>
     </select>
     <select class="form-select" id="player-comp-filter" onchange="filterPlayers()" style="width:auto;min-width:170px">
-      <option value="">Semua Kompetisi</option>
+      <option value="">All Competitions</option>
       ${allComps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
     </select>
   </div>

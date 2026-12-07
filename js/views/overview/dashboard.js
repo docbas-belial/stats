@@ -184,7 +184,7 @@ async function renderDashboard() {
       <div style="color:var(--text-muted);font-size:13px">
         ${selectedTeam
           ? `${filtered.length} matches recorded · ${teamActivePlayersCount} active players`
-          : 'Pilih tim pada filter di atas untuk menampilkan statistik'}
+          : 'Select a team above to view statistics'}
       </div>
     </div>
     
@@ -233,9 +233,9 @@ async function renderDashboard() {
       </div>
 
       <select class="form-select" id="dash-gender-filter" onchange="changeDashboardFilter('gender', this.value)" style="width:auto;min-width:120px;padding:6px 12px;font-size:13px">
-        <option value="">Putra & Putri</option>
-        <option value="Putra" ${state.dashGender === 'Putra' ? 'selected' : ''}>Putra</option>
-        <option value="Putri" ${state.dashGender === 'Putri' ? 'selected' : ''}>Putri</option>
+        <option value="">All Genders</option>
+        <option value="Putra" ${state.dashGender === 'Putra' ? 'selected' : ''}>Men</option>
+        <option value="Putri" ${state.dashGender === 'Putri' ? 'selected' : ''}>Women</option>
       </select>
 
       ${hasSecondaryFilters ? `
@@ -247,8 +247,8 @@ async function renderDashboard() {
   ${!selectedTeam ? `
   <div class="card" style="margin-bottom:16px;text-align:center;padding:32px 20px">
     <div style="font-size:28px;margin-bottom:8px">🏀</div>
-    <div style="font-size:15px;font-weight:700;color:var(--text-primary);margin-bottom:4px">Pilih Tim Terlebih Dahulu</div>
-    <div style="font-size:13px;color:var(--text-muted)">Pilih tim (atau filter kompetisi lalu pilih tim) pada dropdown di atas untuk menampilkan angka statistik.</div>
+    <div style="font-size:15px;font-weight:700;color:var(--text-primary);margin-bottom:4px">Select a Team First</div>
+    <div style="font-size:13px;color:var(--text-muted)">Select a team (or filter by competition then select a team) above to display statistics.</div>
   </div>
   <div style="margin-bottom:16px">
     <div class="card">

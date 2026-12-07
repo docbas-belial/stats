@@ -100,11 +100,11 @@ async function renderAnalytics() {
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
       <div>
         <div style="font-size:16px;font-weight:700">${displayTeam} — Team Analytics</div>
-        <div style="font-size:12px;color:var(--text-muted)">${filtered.length} pertandingan selesai</div>
+        <div style="font-size:12px;color:var(--text-muted)">${filtered.length} completed matches</div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <select class="form-select" onchange="changeTeamAnalyticsFilter('comp', this.value)" style="width:auto;min-width:165px;font-size:13px">
-          <option value="">Semua Kompetisi</option>
+          <option value="">All Competitions</option>
           ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${state.taCompetition === c ? 'selected' : ''}>${c}</option>`).join('')}
         </select>
         <select class="form-select" onchange="changeTeamAnalyticsFilter('level', this.value)" style="width:auto;min-width:150px;font-size:13px">
@@ -122,19 +122,19 @@ async function renderAnalytics() {
           ${years.map(y => `<option value="${y}" ${state.taYear === y ? 'selected' : ''}>${y}</option>`).join('')}
         </select>
         <select class="form-select" onchange="changeTeamAnalyticsFilter('team', this.value)" style="width:auto;min-width:165px;font-size:13px">
-          <option value="">Semua Tim</option>
+          <option value="">All Teams</option>
           ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${state.taTeam === t ? 'selected' : ''}>${t}</option>`).join('')}
         </select>
         <select class="form-select" onchange="changeTeamAnalyticsFilter('gender', this.value)" style="width:auto;min-width:120px;font-size:13px">
-          <option value="">Putra & Putri</option>
-          <option value="Putra" ${state.taGender === 'Putra' ? 'selected' : ''}>Putra</option>
-          <option value="Putri" ${state.taGender === 'Putri' ? 'selected' : ''}>Putri</option>
+          <option value="">All Genders</option>
+          <option value="Putra" ${state.taGender === 'Putra' ? 'selected' : ''}>Men</option>
+          <option value="Putri" ${state.taGender === 'Putri' ? 'selected' : ''}>Women</option>
         </select>
       </div>
     </div>
   </div>
 
-  ${!filtered.length ? `<div class="empty-state"><div class="empty-state-title">Tidak ada pertandingan untuk filter ini</div></div>` : `
+  ${!filtered.length ? `<div class="empty-state"><div class="empty-state-title">No matches match the selected filters</div></div>` : `
   <div class="grid-4" style="margin-bottom:16px">
     <div class="stat-tile stat-tile-accent">
       <div class="stat-tile-label">Off Rating</div>

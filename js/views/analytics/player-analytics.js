@@ -152,25 +152,25 @@ async function renderPlayerAnalytics() {
   content.innerHTML = `
   <div class="card">
     <div class="card-header" style="flex-wrap:wrap;gap:8px">
-      <span class="card-title">Player Analytics — ${state.paTeam || 'Total Kompetisi'}</span>
+      <span class="card-title">Player Analytics — ${state.paTeam || 'All Competitions'}</span>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <select class="form-select" onchange="changeAnalyticsCompetition(this.value)" style="width:auto;min-width:200px;font-size:13px">
           ${compKeys.map(k => `<option value="${encodeURIComponent(k)}" ${k === sel ? 'selected' : ''}>${compLabel(k)}</option>`).join('')}
-          <option value="${encodeURIComponent('__all__')}" ${sel === '__all__' ? 'selected' : ''}>Semua kompetisi</option>
+          <option value="${encodeURIComponent('__all__')}" ${sel === '__all__' ? 'selected' : ''}>All Competitions</option>
         </select>
         <select class="form-select" onchange="changeAnalyticsTeam(this.value)" style="width:auto;min-width:170px;font-size:13px">
-          <option value="">Semua Tim</option>
+          <option value="">All Teams</option>
           ${compTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${state.paTeam === t ? 'selected' : ''}>${t}</option>`).join('')}
         </select>
         <select class="form-select" onchange="changeAnalyticsGender(this.value)" style="width:auto;min-width:120px;font-size:13px">
-          <option value="">Putra & Putri</option>
-          <option value="Putra" ${state.paGender === 'Putra' ? 'selected' : ''}>Putra</option>
-          <option value="Putri" ${state.paGender === 'Putri' ? 'selected' : ''}>Putri</option>
+          <option value="">All Genders</option>
+          <option value="Putra" ${state.paGender === 'Putra' ? 'selected' : ''}>Men</option>
+          <option value="Putri" ${state.paGender === 'Putri' ? 'selected' : ''}>Women</option>
         </select>
       </div>
     </div>
     <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px">
-      ${filteredMatches.length} pertandingan · ${rows.length} pemain · urut nomor punggung
+      ${filteredMatches.length} matches · ${rows.length} players · sorted by jersey number
     </div>
     ${rows.length ? `
     <div class="tbl-wrap"><table class="bs-tbl">

@@ -81,7 +81,7 @@ const PAGES = [
   { id: 'history', label: 'Game History', icon: '📚', section: 'Reports' },
   { id: 'reports', label: 'Reports & Export', icon: '📤', section: 'Reports' },
   { id: 'backup', label: 'Backup & Restore', icon: '💾', section: 'System' },
-  { id: 'sync', label: 'Sync Kompetisi', icon: '🔄', section: 'System' },
+  { id: 'sync', label: 'Sync Competitions', icon: '🔄', section: 'System' },
   { id: 'settings', label: 'Settings', icon: '⚙️', section: 'System' },
 ];
 

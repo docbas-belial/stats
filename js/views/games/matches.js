@@ -62,9 +62,9 @@ async function renderMatches() {
       ${BSM_CLUB_AGES.map(a => `<option value="${a}">${a}</option>`).join('')}
     </select>
     <select class="form-select" id="match-gender-filter" onchange="filterMatches()" style="width:125px">
-      <option value="">Putra & Putri</option>
-      <option value="Putra">Putra</option>
-      <option value="Putri">Putri</option>
+      <option value="">All Genders</option>
+      <option value="Putra">Men</option>
+      <option value="Putri">Women</option>
     </select>
     <select class="form-select" id="match-year-filter" onchange="filterMatches()" style="width:105px">
       <option value="">All Years</option>
@@ -111,11 +111,11 @@ function onMatchLevelChange() {
 
 function updateMatchCountLabel(n) {
   const el = document.getElementById('match-count-label');
-  if (el) el.textContent = `Menampilkan ${n} pertandingan`;
+  if (el) el.textContent = `Showing ${n} matches`;
 }
 
 function renderMatchesTable(matches, metaByMatch = {}, selectedTeam = '') {
-  if (!matches.length) return `<div class="empty-state"><div class="empty-state-icon">🗒️</div><div class="empty-state-title">No matches found</div><div>Coba ubah filter atau tambah pertandingan baru.</div></div>`;
+  if (!matches.length) return `<div class="empty-state"><div class="empty-state-icon">🗒️</div><div class="empty-state-title">No matches found</div><div>Try adjusting filters or add a new match.</div></div>`;
 
   return `<table><thead><tr>
     <th>Date</th><th>Matchup</th><th>Competition</th><th>Level</th><th>Score</th><th>Status</th><th>Actions</th>
