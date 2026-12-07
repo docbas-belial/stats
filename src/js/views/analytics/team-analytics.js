@@ -101,22 +101,23 @@ async function renderAnalytics() {
   const ts = calcTeamBoxScore(teamEvents, 'home');
   const os = calcTeamBoxScore(oppEvents, 'away');
   const adv = calcAdvanced(ts, os, Math.max(1, filtered.length) * 40);
-  const displayTeam = state.taTeam || defaultTeamName;
+  const readyToShow = Boolean(state.taTeam && state.taCompetition);
+  const displayTeam = state.taTeam || 'Team Analytics';
 
   content.innerHTML = `
   <div class="card" style="margin-bottom:16px;padding:12px 16px">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
       <div>
-        <div style="font-size:16px;font-weight:700">${displayTeam} — Team Analytics</div>
-        <div style="font-size:12px;color:var(--text-muted)">${filtered.length} completed matches</div>
+        <div style="font-size:16px;font-weight:700">${readyToShow ? `${displayTeam} — Team Analytics` : 'Team Analytics'}</div>
+        ${readyToShow ? `<div style="font-size:12px;color:var(--text-muted)">${filtered.length} completed matches</div>` : ''}
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <select class="form-select" onchange="changeTeamAnalyticsFilter('year', this.value)" style="width:auto;min-width:95px;font-size:13px">
           <option value="">All Years</option>
           ${years.map(y => `<option value="${y}" ${state.taYear === y ? 'selected' : ''}>${y}</option>`).join('')}
         </select>
-        <select class="form-select" onchange="changeTeamAnalyticsFilter('comp', this.value)" style="width:auto;min-width:165px;font-size:13px">
-          <option value="">All Competitions</option>
+        <select class="form-select" onchange="changeTeamAnalyticsFilter('comp', this.value)" style="width:auto;min-width:175px;font-size:13px">
+          <option value="">— Select Competition —</option>
           ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${state.taCompetition === c ? 'selected' : ''}>${c}</option>`).join('')}
         </select>
         <select class="form-select" onchange="changeTeamAnalyticsFilter('level', this.value)" style="width:auto;min-width:150px;font-size:13px">
@@ -134,15 +135,21 @@ async function renderAnalytics() {
           <option value="Putra" ${state.taGender === 'Putra' ? 'selected' : ''}>Men</option>
           <option value="Putri" ${state.taGender === 'Putri' ? 'selected' : ''}>Women</option>
         </select>
-        <select class="form-select" onchange="changeTeamAnalyticsFilter('team', this.value)" style="width:auto;min-width:165px;font-size:13px">
-          <option value="">All Teams</option>
+        <select class="form-select" onchange="changeTeamAnalyticsFilter('team', this.value)" style="width:auto;min-width:175px;font-size:13px">
+          <option value="">— Select Team —</option>
           ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${state.taTeam === t ? 'selected' : ''}>${t}</option>`).join('')}
         </select>
       </div>
     </div>
   </div>
 
-  ${!filtered.length ? `<div class="empty-state"><div class="empty-state-title">No matches match the selected filters</div></div>` : `
+  ${!readyToShow ? `
+    <div class="card empty-state" style="padding:40px 20px;text-align:center">
+      <div class="empty-state-icon">📈</div>
+      <div class="empty-state-title">Select Competition &amp; Team First</div>
+      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a competition and team from the filter above to view team analytics.</div>
+    </div>
+  ` : !filtered.length ? `<div class="empty-state"><div class="empty-state-title">No matches match the selected filters</div></div>` : `
   <div class="grid-4" style="margin-bottom:16px">
     <div class="stat-tile stat-tile-accent">
       <div class="stat-tile-label">Off Rating</div>
@@ -170,41 +177,40 @@ async function renderAnalytics() {
     <div class="card">
       <div class="card-header"><span class="card-title">Shooting Efficiency</span></div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Metric</th><th>Formula</th><th>Value</th></tr></thead>
+        <thead><tr><th>Metric</th><th style="text-align:center">Value</th></tr></thead>
         <tbody>
-          <tr><td>FG%</td><td class="td-muted" style="font-size:11px">FGM/FGA</td><td class="td-num">${ts.fga>0?(ts.fgm/ts.fga*100).toFixed(1)+'%':'N/A'}</td></tr>
-          <tr><td>2PT%</td><td class="td-muted" style="font-size:11px">2PM/2PA</td><td class="td-num">${ts.pa2>0?(ts.pm2/ts.pa2*100).toFixed(1)+'%':'N/A'}</td></tr>
-          <tr><td>3PT%</td><td class="td-muted" style="font-size:11px">3PM/3PA</td><td class="td-num">${ts.pa3>0?(ts.pm3/ts.pa3*100).toFixed(1)+'%':'N/A'}</td></tr>
-          <tr><td>FT%</td><td class="td-muted" style="font-size:11px">FTM/FTA</td><td class="td-num">${ts.fta>0?(ts.ftm/ts.fta*100).toFixed(1)+'%':'N/A'}</td></tr>
-          <tr><td>eFG%</td><td class="td-muted" style="font-size:11px">(FGM+0.5×3PM)/FGA</td><td class="td-num">${adv.efgPct!=='N/A'?adv.efgPct+'%':'N/A'}</td></tr>
-          <tr><td>TS%</td><td class="td-muted" style="font-size:11px">PTS/(2×(FGA+0.44×FTA))</td><td class="td-num">${adv.tsPct!=='N/A'?adv.tsPct+'%':'N/A'}</td></tr>
+          <tr><td>FG%</td><td class="td-num" style="text-align:center">${ts.fga>0?(ts.fgm/ts.fga*100).toFixed(1)+'%':'N/A'}</td></tr>
+          <tr><td>2PT%</td><td class="td-num" style="text-align:center">${ts.pa2>0?(ts.pm2/ts.pa2*100).toFixed(1)+'%':'N/A'}</td></tr>
+          <tr><td>3PT%</td><td class="td-num" style="text-align:center">${ts.pa3>0?(ts.pm3/ts.pa3*100).toFixed(1)+'%':'N/A'}</td></tr>
+          <tr><td>FT%</td><td class="td-num" style="text-align:center">${ts.fta>0?(ts.ftm/ts.fta*100).toFixed(1)+'%':'N/A'}</td></tr>
+          <tr><td>eFG%</td><td class="td-num" style="text-align:center">${adv.efgPct!=='N/A'?adv.efgPct+'%':'N/A'}</td></tr>
+          <tr><td>TS%</td><td class="td-num" style="text-align:center">${adv.tsPct!=='N/A'?adv.tsPct+'%':'N/A'}</td></tr>
         </tbody>
       </table></div>
     </div>
     <div class="card">
       <div class="card-header"><span class="card-title">Four Factors</span></div>
       <div class="tbl-wrap"><table>
-        <thead><tr><th>Factor</th><th>${state.taTeam || 'Team'}</th><th>Opp</th></tr></thead>
+        <thead><tr><th>Factor</th><th style="text-align:center">${state.taTeam || 'Team'}</th><th style="text-align:center">Opp</th></tr></thead>
         <tbody>
           <tr><td>Shooting (eFG%)</td>
-            <td class="td-num">${ts.fga>0?((ts.fgm+0.5*ts.pm3)/ts.fga*100).toFixed(1)+'%':'N/A'}</td>
-            <td class="td-num">${os.fga>0?((os.fgm+0.5*os.pm3)/os.fga*100).toFixed(1)+'%':'N/A'}</td>
+            <td class="td-num" style="text-align:center">${ts.fga>0?((ts.fgm+0.5*ts.pm3)/ts.fga*100).toFixed(1)+'%':'N/A'}</td>
+            <td class="td-num" style="text-align:center">${os.fga>0?((os.fgm+0.5*os.pm3)/os.fga*100).toFixed(1)+'%':'N/A'}</td>
           </tr>
           <tr><td>Turnover Rate</td>
-            <td class="td-num">${adv.tovPct!=='N/A'?adv.tovPct+'%':'N/A'}</td>
-            <td class="td-num">—</td>
+            <td class="td-num" style="text-align:center">${adv.tovPct!=='N/A'?adv.tovPct+'%':'N/A'}</td>
+            <td class="td-num" style="text-align:center">—</td>
           </tr>
           <tr><td>Off Reb% (ORB%)</td>
-            <td class="td-num">${adv.orbPct!=='N/A'?adv.orbPct+'%':'N/A'}</td>
-            <td class="td-num">—</td>
+            <td class="td-num" style="text-align:center">${adv.orbPct!=='N/A'?adv.orbPct+'%':'N/A'}</td>
+            <td class="td-num" style="text-align:center">—</td>
           </tr>
           <tr><td>FT Rate (FTA/FGA)</td>
-            <td class="td-num">${adv.ftRate!=='N/A'?adv.ftRate:'N/A'}</td>
-            <td class="td-num">${os.fga>0?(os.fta/os.fga).toFixed(3):'N/A'}</td>
+            <td class="td-num" style="text-align:center">${adv.ftRate!=='N/A'?adv.ftRate:'N/A'}</td>
+            <td class="td-num" style="text-align:center">${os.fga>0?(os.fta/os.fga).toFixed(3):'N/A'}</td>
           </tr>
         </tbody>
       </table></div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Four Factors: Shooting, Turnovers, Rebounding, Free Throws (Kubatko/Oliver, 2004). Possession estimates used for Rtg/Pace.</div>
     </div>
   </div>
   

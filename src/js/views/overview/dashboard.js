@@ -216,56 +216,38 @@ async function renderDashboard() {
 
   <!-- Filter Bar -->
   <div class="filter-bar">
-    <div class="filter-field">
-      <label class="filter-label" for="dash-year-filter">Year</label>
-      <select class="form-select" id="dash-year-filter" onchange="changeDashboardFilter('year', this.value)" style="width:auto;min-width:105px">
-        <option value="">All Years</option>
-        ${allYears.map(y => `<option value="${y}" ${state.dashYear === y ? 'selected' : ''}>${y}</option>`).join('')}
-      </select>
-    </div>
+    <select class="form-select" id="dash-year-filter" onchange="changeDashboardFilter('year', this.value)" style="width:auto;min-width:105px">
+      <option value="">All Years</option>
+      ${allYears.map(y => `<option value="${y}" ${state.dashYear === y ? 'selected' : ''}>${y}</option>`).join('')}
+    </select>
 
-    <div class="filter-field">
-      <label class="filter-label" for="dash-comp-filter">Competition</label>
-      <select class="form-select" id="dash-comp-filter" onchange="changeDashboardFilter('competition', this.value)" style="width:auto;min-width:155px">
-        <option value="">All Competitions</option>
-        ${allCompetitions.map(c => `<option value="${encodeURIComponent(c)}" ${state.dashCompetition === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
-      </select>
-    </div>
+    <select class="form-select" id="dash-comp-filter" onchange="changeDashboardFilter('competition', this.value)" style="width:auto;min-width:155px">
+      <option value="">All Competitions</option>
+      ${allCompetitions.map(c => `<option value="${encodeURIComponent(c)}" ${state.dashCompetition === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+    </select>
 
-    <div class="filter-field">
-      <label class="filter-label" for="dash-level-filter">Level</label>
-      <select class="form-select" id="dash-level-filter" onchange="changeDashboardFilter('level', this.value)" style="width:auto;min-width:150px">
-        <option value="">All Levels</option>
-        ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.dashLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
-      </select>
-    </div>
+    <select class="form-select" id="dash-level-filter" onchange="changeDashboardFilter('level', this.value)" style="width:auto;min-width:150px">
+      <option value="">All Levels</option>
+      ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.dashLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+    </select>
 
     ${state.dashLevel === 'Club' ? `
-      <div class="filter-field">
-        <label class="filter-label" for="dash-age-filter">Age</label>
-        <select class="form-select" id="dash-age-filter" onchange="changeDashboardFilter('ageGroup', this.value)" style="width:auto;min-width:115px">
-          <option value="">All U12–U18</option>
-          ${BSM_CLUB_AGES.map(age => `<option value="${age}" ${state.dashAgeGroup === age ? 'selected' : ''}>${age}</option>`).join('')}
-        </select>
-      </div>
+      <select class="form-select" id="dash-age-filter" onchange="changeDashboardFilter('ageGroup', this.value)" style="width:auto;min-width:115px">
+        <option value="">All U12–U18</option>
+        ${BSM_CLUB_AGES.map(age => `<option value="${age}" ${state.dashAgeGroup === age ? 'selected' : ''}>${age}</option>`).join('')}
+      </select>
     ` : ''}
 
-    <div class="filter-field">
-      <label class="filter-label" for="dash-gender-filter">Gender</label>
-      <select class="form-select" id="dash-gender-filter" onchange="changeDashboardFilter('gender', this.value)" style="width:auto;min-width:120px">
-        <option value="">All Genders</option>
-        <option value="Putra" ${state.dashGender === 'Putra' ? 'selected' : ''}>Men</option>
-        <option value="Putri" ${state.dashGender === 'Putri' ? 'selected' : ''}>Women</option>
-      </select>
-    </div>
+    <select class="form-select" id="dash-gender-filter" onchange="changeDashboardFilter('gender', this.value)" style="width:auto;min-width:120px">
+      <option value="">All Genders</option>
+      <option value="Putra" ${state.dashGender === 'Putra' ? 'selected' : ''}>Men</option>
+      <option value="Putri" ${state.dashGender === 'Putri' ? 'selected' : ''}>Women</option>
+    </select>
 
-    <div class="filter-field">
-      <label class="filter-label" for="dash-team-filter">Team</label>
-      <select class="form-select" id="dash-team-filter" onchange="changeDashboardFilter('team', this.value)" style="width:auto;min-width:165px">
-        <option value="" ${!selectedTeam ? 'selected' : ''}>Select Team…</option>
-        ${availableTeams.map(tm => `<option value="${tm.replace(/"/g, '&quot;')}" ${selectedTeam === tm ? 'selected' : ''}>${escapeHtml(tm)}</option>`).join('')}
-      </select>
-    </div>
+    <select class="form-select" id="dash-team-filter" onchange="changeDashboardFilter('team', this.value)" style="width:auto;min-width:165px">
+      <option value="" ${!selectedTeam ? 'selected' : ''}>Select Team…</option>
+      ${availableTeams.map(tm => `<option value="${tm.replace(/"/g, '&quot;')}" ${selectedTeam === tm ? 'selected' : ''}>${escapeHtml(tm)}</option>`).join('')}
+    </select>
   </div>
   
   ${!selectedTeam ? `

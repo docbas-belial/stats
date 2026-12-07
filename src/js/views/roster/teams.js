@@ -107,13 +107,10 @@ async function renderTeams() {
         <option value="Putra" ${state.teamsGender === 'Putra' ? 'selected' : ''}>Men</option>
         <option value="Putri" ${state.teamsGender === 'Putri' ? 'selected' : ''}>Women</option>
       </select>
-      <div style="display:flex;align-items:center;gap:6px">
-        <label for="teams-team-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Team:</label>
-        <select class="form-select" id="teams-team-filter" onchange="changeTeamsFilter('team', this.value)" style="width:auto;min-width:170px;padding:6px 12px;font-size:13px">
-          <option value="" ${!selectedTeam ? 'selected' : ''}>— Select Team —</option>
-          ${allTeams.map(tm => `<option value="${esc(tm)}" ${selectedTeam === tm ? 'selected' : ''}>${tm}</option>`).join('')}
-        </select>
-      </div>
+      <select class="form-select" id="teams-team-filter" onchange="changeTeamsFilter('team', this.value)" style="width:auto;min-width:170px;padding:6px 12px;font-size:13px">
+        <option value="" ${!selectedTeam ? 'selected' : ''}>— Select Team —</option>
+        ${allTeams.map(tm => `<option value="${esc(tm)}" ${selectedTeam === tm ? 'selected' : ''}>${tm}</option>`).join('')}
+      </select>
       ${hasFilters ? `<button class="btn btn-secondary btn-sm" onclick="clearTeamsFilters()" style="padding:6px 10px;font-size:12px">✕ Reset</button>` : ''}
     </div>
   </div>`;
