@@ -176,15 +176,25 @@ function onGlobalShotChartScopeChange() {
   const yearF   = document.getElementById('gsc-year')?.value || '';
   const teamF   = document.getElementById('gsc-team')?.value || '';
   const genderF = document.getElementById('gsc-gender')?.value || '';
+  const teamSel   = document.getElementById('gsc-team');
   const playerSel = document.getElementById('gsc-player');
 
-  let scoped = allShots;
-  if (compF)   scoped = scoped.filter(s => s.competition === compF);
-  if (levelF)  scoped = scoped.filter(s => s.level === levelF);
-  if (levelF === 'Club' && ageF) scoped = scoped.filter(s => s.ageGroup === ageF);
-  if (yearF)   scoped = scoped.filter(s => s.year === yearF);
-  if (teamF)   scoped = scoped.filter(s => s.teamName === teamF);
-  if (genderF) scoped = scoped.filter(s => s.gender === genderF);
+  let scopedNoTeam = allShots;
+  if (compF)   scopedNoTeam = scopedNoTeam.filter(s => s.competition === compF);
+  if (levelF)  scopedNoTeam = scopedNoTeam.filter(s => s.level === levelF);
+  if (levelF === 'Club' && ageF) scopedNoTeam = scopedNoTeam.filter(s => s.ageGroup === ageF);
+  if (yearF)   scopedNoTeam = scopedNoTeam.filter(s => s.year === yearF);
+  if (genderF) scopedNoTeam = scopedNoTeam.filter(s => s.gender === genderF);
+
+  let activeTeam = teamF;
+  if (teamSel) {
+    const teams = [...new Set(scopedNoTeam.map(s => s.teamName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    if (activeTeam && !teams.includes(activeTeam)) activeTeam = '';
+    teamSel.innerHTML = `<option value="">All Teams</option>` +
+      teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${activeTeam === t ? 'selected' : ''}>${t}</option>`).join('');
+  }
+
+  const scoped = activeTeam ? scopedNoTeam.filter(s => s.teamName === activeTeam) : scopedNoTeam;
 
   if (playerSel) {
     const prev = playerSel.value;

@@ -8,7 +8,11 @@ export const state = {
   selectedMatchId: null,
   bsView: 'list',          // Box Score: 'list' (daftar pertandingan) | 'detail'
   bsTab: 'boxscore',       // Box Score detail tab: 'boxscore' | 'shotchart' | 'playbyplay'
-  bsCompetition: null,     // Box Score: filter kompetisi
+  bsCompetition: '',       // Box Score: filter kompetisi
+  bsLevel: '',             // Box Score: filter level
+  bsAgeGroup: '',          // Box Score: filter U12-U18
+  bsYear: '',              // Box Score: filter tahun
+  bsTeam: '',              // Box Score: filter team
   bsGender: '',            // Box Score: filter Putra/Putri
   dashCompetition: '',     // Dashboard: filter kompetisi (nama kompetisi atau '')
   dashLevel: '',           // Dashboard: filter level (Senior High School, Junior High School, Universitas, Club)
@@ -28,6 +32,10 @@ export const state = {
   taYear: '',              // Team Analytics: filter tahun
   taTeam: '',              // Team Analytics: filter team
   taGender: '',            // Team Analytics: filter Putra/Putri
+  paCompetition: '',       // Player Analytics: filter kompetisi
+  paLevel: '',             // Player Analytics: filter level
+  paAgeGroup: '',          // Player Analytics: filter U12-U18
+  paYear: '',              // Player Analytics: filter tahun
   paTeam: '',              // Player Analytics: filter team
   paGender: '',            // Player Analytics: filter Putra/Putri
   lastBackup: null,

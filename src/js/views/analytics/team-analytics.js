@@ -29,16 +29,12 @@ async function renderAnalytics() {
     return;
   }
 
-  // Daftar kompetisi & tim
+  // Daftar kompetisi & tahun dari semua pertandingan selesai
   const compSet = new Set();
-  const teamSet = new Set();
   for (const m of completed) {
     if (m.competition) compSet.add(m.competition);
-    if (m.home_team) teamSet.add(m.home_team);
-    if (m.opponent) teamSet.add(m.opponent);
   }
   const comps = [...compSet].sort();
-  const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
 
   const gsEntries = await Promise.all(completed.map(m => getSetting(`gs_match_${m.id}`, null)));
   const genderByMatch = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]?.gender || '']));
@@ -47,25 +43,37 @@ async function renderAnalytics() {
   const yearByMatch   = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]?.year ? String(gsEntries[i].year) : (m.date && /^\d{4}/.test(m.date) ? m.date.slice(0, 4) : '')]));
   const years = [...new Set(Object.values(yearByMatch).filter(Boolean))].sort((a, b) => b.localeCompare(a));
 
-  let filtered = completed;
+  // Scope dulu sebelum membangun daftar Team agar opsi Team sesuai filter Level / Year / Comp / Gender
+  let scoped = completed;
   if (state.taCompetition) {
-    filtered = filtered.filter(m => m.competition === state.taCompetition);
+    scoped = scoped.filter(m => m.competition === state.taCompetition);
   }
   if (state.taLevel) {
-    filtered = filtered.filter(m => levelByMatch[m.id] === state.taLevel);
+    scoped = scoped.filter(m => levelByMatch[m.id] === state.taLevel);
   }
   if (state.taLevel === 'Club' && state.taAgeGroup) {
-    filtered = filtered.filter(m => ageByMatch[m.id] === state.taAgeGroup);
+    scoped = scoped.filter(m => ageByMatch[m.id] === state.taAgeGroup);
   }
   if (state.taYear) {
-    filtered = filtered.filter(m => yearByMatch[m.id] === state.taYear);
-  }
-  if (state.taTeam) {
-    filtered = filtered.filter(m => m.home_team === state.taTeam || m.opponent === state.taTeam);
+    scoped = scoped.filter(m => yearByMatch[m.id] === state.taYear);
   }
   if (state.taGender) {
-    filtered = filtered.filter(m => genderByMatch[m.id] === state.taGender);
+    scoped = scoped.filter(m => genderByMatch[m.id] === state.taGender);
   }
+
+  const teamSet = new Set();
+  for (const m of scoped) {
+    if (m.home_team) teamSet.add(m.home_team);
+    if (m.opponent) teamSet.add(m.opponent);
+  }
+  const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
+  if (state.taTeam && !teamSet.has(state.taTeam)) {
+    state.taTeam = '';
+  }
+
+  const filtered = state.taTeam
+    ? scoped.filter(m => m.home_team === state.taTeam || m.opponent === state.taTeam)
+    : scoped;
 
   const sideByMatch = {};
   const views = filtered.map(m => {
