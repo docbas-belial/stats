@@ -983,9 +983,6 @@ async function loadGeniusCompetition() {
     }
     await setSetting('gs_competitions', comps);
 
-    _syncRuntime.lastSyncSummary = failedMatches > 0
-      ? { source: 'ongoing', done: syncedCount, failed: failedMatches, failedMatches: failedMatchDetails }
-      : null;
     _syncRuntime.activeCompId = comp.id;
 
     toast(`Berhasil memuat ${sched.matches.length} pertandingan dari ${comp.name}`, 'success');
@@ -1008,9 +1005,6 @@ async function setCompMeta(field, value) {
     if (field === 'level' && value !== 'Club') comp.ageGroup = '';
     await setSetting('gs_competitions', comps);
 
-    _syncRuntime.lastSyncSummary = failedMatches > 0
-      ? { source: 'ongoing', done: syncedCount, failed: failedMatches, failedMatches: failedMatchDetails }
-      : null;
     if (field === 'level' || field === 'status') await renderSync();
   }
 }
@@ -1051,10 +1045,6 @@ async function saveGeniusCompName(silent = false) {
     comp.year = yearVal;
     if (statusVal === 'ongoing' || statusVal === 'completed') comp.status = statusVal;
     await setSetting('gs_competitions', comps);
-
-    _syncRuntime.lastSyncSummary = failedMatches > 0
-      ? { source: 'ongoing', done: syncedCount, failed: failedMatches, failedMatches: failedMatchDetails }
-      : null;
   }
   if (_syncRuntime.fetchedSchedule) {
     _syncRuntime.fetchedSchedule.compName = newName;
@@ -1135,10 +1125,6 @@ async function setCompMyTeam(teamId) {
   if (comp) {
     comp.myTeamId = teamId;
     await setSetting('gs_competitions', comps);
-
-    _syncRuntime.lastSyncSummary = failedMatches > 0
-      ? { source: 'ongoing', done: syncedCount, failed: failedMatches, failedMatches: failedMatchDetails }
-      : null;
   }
   await renderSync();
 }
