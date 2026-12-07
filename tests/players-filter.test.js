@@ -7,15 +7,17 @@ describe('players directory multi-level & scoped stats filter', () => {
   let elements;
 
   const playersData = [
-    { id: 'p1', name: 'Budi Santoso', number: 7, level: 'Senior High School', gender: 'Putra', status: 'active' },
-    { id: 'p2', name: 'Andi Wijaya', number: 10, level: 'Club', gender: 'Putra', status: 'active' },
+    { id: 'p1', name: 'Budi Santoso', number: 7, level: 'Senior High School', gender: 'Putra', position: 'PG', status: 'active' },
+    { id: 'p2', name: 'Andi Wijaya', number: 10, level: 'Club', gender: 'Putra', position: 'SG', status: 'active' },
     { id: 'p3', name: 'Siti Aminah', number: 5, level: null, gender: null, status: 'active' },
+    { id: 'p4', name: 'Rina Baru', number: null, level: 'Club', gender: 'Putri', status: 'active' },
   ];
 
   const matchesData = [
     {
       id: 'm1',
       status: 'completed',
+      date: '2025-05-10',
       competition: 'DBL Jogja',
       home_team: 'SMA A',
       opponent: 'SMA B',
@@ -24,23 +26,28 @@ describe('players directory multi-level & scoped stats filter', () => {
     {
       id: 'm2',
       status: 'completed',
+      date: '2026-02-14',
       competition: 'Kejurda Club',
       home_team: 'Club X',
       opponent: 'Club Z',
       level: 'Club',
+      ageGroup: 'U16',
     },
     {
       id: 'm3',
       status: 'archived',
+      date: '2025-11-20',
       competition: 'Kejurda Club',
       home_team: 'Club W',
       opponent: 'Club Y',
       level: 'Club',
+      ageGroup: 'U18',
       gender: 'Putra',
     },
     {
       id: 'm4',
       status: 'completed',
+      date: '2026-01-08',
       competition: 'Liga Putri',
       home_team: 'SMA Putri',
       opponent: 'SMA Lawan',
@@ -81,11 +88,14 @@ describe('players directory multi-level & scoped stats filter', () => {
 
     elements = {
       'player-search': { value: '' },
+      'player-year-filter': { value: '' },
       'player-comp-filter': { value: '' },
       'player-level-filter': { value: '' },
+      'player-age-filter': { value: '', style: { display: 'none' } },
       'player-gender-filter': { value: '' },
       'player-team-filter': { value: '', innerHTML: '' },
       'players-grid': { innerHTML: '' },
+      'modal-root': { innerHTML: '' },
     };
 
     const mockWindow = { _playerDirCache: null };
@@ -93,6 +103,7 @@ describe('players directory multi-level & scoped stats filter', () => {
     vi.stubGlobal('document', {
       getElementById: id => elements[id] || null,
     });
+    vi.stubGlobal('escapeHtml', s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
     vi.stubGlobal('calcBoxScore', calcBoxScore);
     vi.stubGlobal('txGetAll', async store => {
       if (store === 'players') return playersData;
@@ -177,5 +188,56 @@ describe('players directory multi-level & scoped stats filter', () => {
     expect(gridHtml).not.toContain('Andi Wijaya');
     // Budi scored 3 + 2 = 5 pts in m3 for Club Y
     expect(gridHtml).toContain('>5.0<');
+  });
+
+  it('filters by Year and Club Age Group and persists selections in state', async () => {
+    const { state } = await import('../src/js/config/state.js');
+    elements['player-year-filter'].value = '2026';
+    elements['player-level-filter'].value = 'Club';
+    elements['player-age-filter'].value = 'U16';
+    elements['player-gender-filter'].value = 'Putra';
+    elements['player-team-filter'].value = 'Club X';
+
+    await filterPlayers();
+
+    expect(state.playersYear).toBe('2026');
+    expect(state.playersLevel).toBe('Club');
+    expect(state.playersAgeGroup).toBe('U16');
+    expect(state.playersGender).toBe('Putra');
+    expect(state.playersTeam).toBe('Club X');
+    expect(elements['player-age-filter'].style.display).toBe('');
+    expect(elements['players-grid'].innerHTML).toContain('Andi Wijaya');
+    expect(elements['player-team-filter'].innerHTML).not.toContain('Club Y');
+
+    // Switching away from Club clears and hides ageGroup
+    elements['player-level-filter'].value = 'Senior High School';
+    await filterPlayers();
+    expect(state.playersAgeGroup).toBe('');
+    expect(elements['player-age-filter'].style.display).toBe('none');
+  });
+
+  it('shows newly added players with no completed matches via search, unplayed filter, and default view', async () => {
+    // 1. Default view without team shows newly added unplayed player
+    await filterPlayers();
+    expect(elements['players-grid'].innerHTML).toContain('Rina Baru');
+
+    // 2. Selecting __no_match__ shows only unplayed players
+    elements['player-team-filter'].value = '__no_match__';
+    await filterPlayers();
+    expect(elements['players-grid'].innerHTML).toContain('Rina Baru');
+    expect(elements['players-grid'].innerHTML).not.toContain('Budi Santoso');
+
+    // 3. Searching by name without selecting team finds unplayed player
+    elements['player-team-filter'].value = '';
+    elements['player-search'].value = 'rina';
+    await filterPlayers();
+    expect(elements['players-grid'].innerHTML).toContain('Rina Baru');
+  });
+
+  it('omits jersey number from showPlayerStats header', async () => {
+    await window.showPlayerStats('p1');
+    const modalHtml = elements['modal-root'].innerHTML;
+    expect(modalHtml).toContain('Budi Santoso — Stats');
+    expect(modalHtml).not.toContain('#7');
   });
 });

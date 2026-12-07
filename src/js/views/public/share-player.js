@@ -48,7 +48,6 @@ export async function renderSharedPlayerReport(token) {
     const pTeams = filters?.teams || [];
     const subtitleParts = [
       player.position || '',
-      player.number != null ? `#${player.number}` : '',
       pTeams.length ? pTeams.join(', ') : '',
     ].filter(Boolean);
 

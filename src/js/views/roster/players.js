@@ -1,3 +1,5 @@
+import { state } from '../../config/state.js';
+import { BSM_CLUB_AGES, BSM_LEVELS } from '../../config/constants.js';
 import {
   buildPlayerMatchEntries,
   extractMatchYear,
@@ -61,7 +63,7 @@ async function _buildPlayerDirectoryData() {
     return careerByPid[pid];
   };
 
-  const addEntry = (pid, playerObj, { team, competition, level, gender, minutes, stats }) => {
+  const addEntry = (pid, playerObj, { team, competition, level, ageGroup, gender, year, minutes, stats }) => {
     const c = ensureCareer(pid);
     const effLevel = level || playerObj?.level || '';
     const effGender = gender || playerObj?.gender || '';
@@ -93,7 +95,9 @@ async function _buildPlayerDirectoryData() {
       team: team || '',
       competition: competition || '',
       level: effLevel,
+      ageGroup: ageGroup || '',
       gender: effGender,
+      year: year || '',
       minutes: minsNum,
       pts: stats.pts,
       fgm: stats.fgm,
@@ -111,6 +115,7 @@ async function _buildPlayerDirectoryData() {
 
   const allTeamsSet = new Set();
   const allCompsSet = new Set();
+  const allYearsSet = new Set();
 
   for (const m of completed) {
     if (m.home_team) allTeamsSet.add(m.home_team);
@@ -119,7 +124,10 @@ async function _buildPlayerDirectoryData() {
 
     const gs = gsMap[m.id];
     const mLevel = gs?.level || m.level || '';
+    const mAgeGroup = gs?.ageGroup || m.ageGroup || '';
     const mGender = gs?.gender || m.gender || '';
+    const mYear = gs?.year ? String(gs.year) : extractMatchYear(m);
+    if (mYear) allYearsSet.add(mYear);
 
     if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
       const processBox = (box, teamLabel) => {
@@ -133,7 +141,9 @@ async function _buildPlayerDirectoryData() {
             team: teamLabel,
             competition: m.competition,
             level: mLevel,
+            ageGroup: mAgeGroup,
             gender: mGender,
+            year: mYear,
             minutes: row.minutes,
             stats: {
               pts: row.pts || 0,
@@ -167,7 +177,9 @@ async function _buildPlayerDirectoryData() {
           team: tName,
           competition: m.competition,
           level: mLevel,
+          ageGroup: mAgeGroup,
           gender: mGender,
+          year: mYear,
           minutes: pms?.minutes,
           stats: {
             pts: s.pts,
@@ -192,6 +204,7 @@ async function _buildPlayerDirectoryData() {
     careerByPid,
     allTeams: [...allTeamsSet].sort((a, b) => a.localeCompare(b)),
     allComps: [...allCompsSet].sort((a, b) => a.localeCompare(b)),
+    allYears: [...allYearsSet].sort((a, b) => b.localeCompare(a)),
     completed,
     gsMap,
     events,
@@ -214,44 +227,48 @@ async function renderPlayers() {
   const data = await _buildPlayerDirectoryData();
   window._playerDirCache = data;
 
-  const { players, allTeams, allComps } = data;
+  const { players, allTeams, allComps, allYears } = data;
   players.sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || String(a.name).localeCompare(String(b.name)));
 
-  const active = players.filter(p => p.status === 'active');
-  const inactive = players.filter(p => p.status !== 'active');
-  void active; void inactive;
+  if (state.playersYear && !allYears.includes(state.playersYear)) state.playersYear = '';
+  if (state.playersComp && !allComps.includes(state.playersComp)) state.playersComp = '';
+  if (state.playersLevel !== 'Club') state.playersAgeGroup = '';
+
+  const escAttr = s => String(s ?? '').replace(/"/g, '&quot;');
 
   content.innerHTML = `
   <div class="filter-bar">
-    <input class="input-search" id="player-search" placeholder="Search players…" oninput="filterPlayers()">
+    <input class="input-search" id="player-search" placeholder="Search players…" value="${escAttr(state.playersSearch || '')}" oninput="filterPlayers()">
+    <select class="form-select" id="player-year-filter" onchange="filterPlayers()" style="width:auto;min-width:105px">
+      <option value="">All Years</option>
+      ${allYears.map(y => `<option value="${escAttr(y)}" ${state.playersYear === y ? 'selected' : ''}>${y}</option>`).join('')}
+    </select>
     <select class="form-select" id="player-comp-filter" onchange="filterPlayers()" style="width:auto;min-width:170px">
       <option value="">All Competitions</option>
-      ${allComps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
+      ${allComps.map(c => `<option value="${escAttr(c)}" ${state.playersComp === c ? 'selected' : ''}>${c}</option>`).join('')}
     </select>
     <select class="form-select" id="player-level-filter" onchange="filterPlayers()" style="width:175px">
-      <option value="">— Select Level —</option>
-      <option value="Senior High School">Senior High School</option>
-      <option value="Junior High School">Junior High School</option>
-      <option value="Universitas">Universitas</option>
-      <option value="Club">Club</option>
+      <option value="">All Levels</option>
+      ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.playersLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+    </select>
+    <select class="form-select" id="player-age-filter" onchange="filterPlayers()" style="width:auto;min-width:105px;${state.playersLevel === 'Club' ? '' : 'display:none'}">
+      <option value="">U12–U18</option>
+      ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.playersAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
     </select>
     <select class="form-select" id="player-gender-filter" onchange="filterPlayers()" style="width:140px">
-      <option value="">— Select Gender —</option>
-      <option value="Putra">Men</option>
-      <option value="Putri">Women</option>
+      <option value="">All Genders</option>
+      <option value="Putra" ${state.playersGender === 'Putra' ? 'selected' : ''}>Men</option>
+      <option value="Putri" ${state.playersGender === 'Putri' ? 'selected' : ''}>Women</option>
     </select>
     <select class="form-select" id="player-team-filter" onchange="filterPlayers()" style="width:auto;min-width:170px">
       <option value="">— Select Team —</option>
-      ${allTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
+      <option value="__no_match__" ${state.playersTeam === '__no_match__' ? 'selected' : ''}>Belum Bertanding (Roster Baru)</option>
+      ${allTeams.map(t => `<option value="${escAttr(t)}" ${state.playersTeam === t ? 'selected' : ''}>${t}</option>`).join('')}
     </select>
   </div>
-  <div id="players-grid">
-    <div class="card empty-state" style="padding:40px 20px;text-align:center">
-      <div class="empty-state-icon">🏀</div>
-      <div class="empty-state-title">Select Level, Gender &amp; Team First</div>
-      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a level, gender, and team from the filter above to view players.</div>
-    </div>
-  </div>`;
+  <div id="players-grid"></div>`;
+
+  await filterPlayers();
 }
 
 function renderPlayersGrid(active, inactive, careerByPid = {}) {
@@ -372,10 +389,12 @@ async function setPlayerStatus(id, newStatus) {
   await filterPlayers();
 }
 
-function _aggregateScopedEntries(entries, { comp = '', level = '', gender = '', team = '' } = {}) {
+function _aggregateScopedEntries(entries, { year = '', comp = '', level = '', ageGroup = '', gender = '', team = '' } = {}) {
   const matching = (entries || []).filter(e =>
+    (!year || e.year === year) &&
     (!comp || e.competition === comp) &&
     (!level || e.level === level) &&
+    (!(level === 'Club' && ageGroup) || e.ageGroup === ageGroup) &&
     (!gender || e.gender === gender) &&
     (!team || e.team === team)
   );
@@ -411,61 +430,141 @@ function _aggregateScopedEntries(entries, { comp = '', level = '', gender = '', 
 }
 
 async function filterPlayers() {
-  const search = (document.getElementById('player-search')?.value || '').toLowerCase();
+  const searchRaw = document.getElementById('player-search')?.value || '';
+  const search = searchRaw.toLowerCase();
+  const year   = document.getElementById('player-year-filter')?.value || '';
+  const comp   = document.getElementById('player-comp-filter')?.value || '';
+  const level  = document.getElementById('player-level-filter')?.value || '';
+  const ageEl  = document.getElementById('player-age-filter');
+  let ageGroup = level === 'Club' ? (ageEl?.value || '') : '';
+  if (ageEl) {
+    if (ageEl.style) ageEl.style.display = level === 'Club' ? '' : 'none';
+    if (level !== 'Club') ageEl.value = '';
+  }
+  const gender = document.getElementById('player-gender-filter')?.value || '';
   const teamEl = document.getElementById('player-team-filter');
   let team     = teamEl?.value || '';
-  const gender = document.getElementById('player-gender-filter')?.value || '';
-  const level  = document.getElementById('player-level-filter')?.value || '';
-  const comp   = document.getElementById('player-comp-filter')?.value || '';
 
   const data = window._playerDirCache || await _buildPlayerDirectoryData();
   const careerByPid = data.careerByPid;
 
-  // Cascade Team options based on selected Competition, Level, and Gender using match-level entries
+  // Cascade Team options based on selected Year, Competition, Level, Age Group, and Gender
   if (teamEl) {
     const scopedTeamsSet = new Set();
     for (const p of data.players) {
       const entries = careerByPid[p.id]?.entries;
       if (!entries) continue;
       for (const e of entries) {
+        if (year && e.year !== year) continue;
         if (comp && e.competition !== comp) continue;
         if (level && e.level !== level) continue;
+        if (level === 'Club' && ageGroup && e.ageGroup !== ageGroup) continue;
         if (gender && e.gender !== gender) continue;
         if (e.team) scopedTeamsSet.add(e.team);
       }
     }
     const scopedTeams = [...scopedTeamsSet].sort((a, b) => a.localeCompare(b));
-    if (team && !scopedTeamsSet.has(team)) team = '';
+    if (team && team !== '__no_match__' && !scopedTeamsSet.has(team)) team = '';
     teamEl.innerHTML = `<option value="">— Select Team —</option>` +
+      `<option value="__no_match__" ${team === '__no_match__' ? 'selected' : ''}>Belum Bertanding (Roster Baru)</option>` +
       scopedTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${team === t ? 'selected' : ''}>${t}</option>`).join('');
   }
 
-  if (!level || !gender || !team) {
-    document.getElementById('players-grid').innerHTML = `
-      <div class="card empty-state" style="padding:40px 20px;text-align:center">
-        <div class="empty-state-icon">🏀</div>
-        <div class="empty-state-title">Select Level, Gender &amp; Team First</div>
-        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a level, gender, and team from the filter above to view players.</div>
-      </div>`;
+  // Persist filter choices in state
+  state.playersSearch = searchRaw;
+  state.playersYear = year;
+  state.playersComp = comp;
+  state.playersLevel = level;
+  state.playersAgeGroup = ageGroup;
+  state.playersGender = gender;
+  state.playersTeam = team;
+
+  const matchesSearch = p => !search || (p.name || '').toLowerCase().includes(search) || (p.number + '').includes(search);
+  const matchesUnplayedMeta = p =>
+    (!level || !p.level || p.level === level) &&
+    (!gender || !p.gender || p.gender === gender);
+
+  if (team === '__no_match__') {
+    const unplayed = data.players.filter(p =>
+      !(careerByPid[p.id]?.entries?.length) &&
+      matchesSearch(p) &&
+      matchesUnplayedMeta(p)
+    );
+    unplayed.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    document.getElementById('players-grid').innerHTML = renderPlayersGrid(
+      unplayed.filter(p => p.status === 'active'),
+      unplayed.filter(p => p.status !== 'active'),
+      {}
+    );
     return;
   }
 
-  const scopedStatsByPid = {};
-  let players = [];
-  for (const p of data.players) {
-    if (search && !(p.name || '').toLowerCase().includes(search) && !(p.number + '').includes(search)) continue;
-    const scoped = _aggregateScopedEntries(careerByPid[p.id]?.entries, { comp, level, gender, team });
-    if (!scoped) continue;
-    scopedStatsByPid[p.id] = scoped;
-    players.push(p);
-  }
-  players.sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || String(a.name).localeCompare(String(b.name)));
+  if (level && gender && team) {
+    const scopedStatsByPid = {};
+    const players = [];
+    for (const p of data.players) {
+      if (!matchesSearch(p)) continue;
+      const scoped = _aggregateScopedEntries(careerByPid[p.id]?.entries, { year, comp, level, ageGroup, gender, team });
+      if (!scoped) continue;
+      scopedStatsByPid[p.id] = scoped;
+      players.push(p);
+    }
+    players.sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || String(a.name).localeCompare(String(b.name)));
 
-  document.getElementById('players-grid').innerHTML = renderPlayersGrid(
-    players.filter(p => p.status === 'active'),
-    players.filter(p => p.status !== 'active'),
-    scopedStatsByPid
-  );
+    document.getElementById('players-grid').innerHTML = renderPlayersGrid(
+      players.filter(p => p.status === 'active'),
+      players.filter(p => p.status !== 'active'),
+      scopedStatsByPid
+    );
+    return;
+  }
+
+  if (search) {
+    const scopedStatsByPid = {};
+    const players = [];
+    for (const p of data.players) {
+      if (!matchesSearch(p)) continue;
+      const entries = careerByPid[p.id]?.entries;
+      if (entries?.length) {
+        const scoped = _aggregateScopedEntries(entries, { year, comp, level, ageGroup, gender, team });
+        if (!scoped) continue;
+        scopedStatsByPid[p.id] = scoped;
+        players.push(p);
+      } else if (!year && !comp && !ageGroup && !team && matchesUnplayedMeta(p)) {
+        players.push(p);
+      }
+    }
+    players.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    document.getElementById('players-grid').innerHTML = renderPlayersGrid(
+      players.filter(p => p.status === 'active'),
+      players.filter(p => p.status !== 'active'),
+      scopedStatsByPid
+    );
+    return;
+  }
+
+  const unplayed = (!year && !comp && !ageGroup)
+    ? data.players
+        .filter(p => !(careerByPid[p.id]?.entries?.length) && matchesUnplayedMeta(p))
+        .sort((a, b) => String(a.name).localeCompare(String(b.name)))
+    : [];
+
+  document.getElementById('players-grid').innerHTML = `
+    <div class="card empty-state" style="padding:32px 20px;text-align:center;margin-bottom:${unplayed.length ? '18px' : '0'}">
+      <div class="empty-state-icon">🏀</div>
+      <div class="empty-state-title">Select Level, Gender &amp; Team First</div>
+      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a level, gender, and team from the filter above to view player stats, or search by name.</div>
+    </div>
+    ${unplayed.length ? `
+      <div style="margin-bottom:8px;font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em">
+        Belum Bertanding / Roster Baru (${unplayed.length})
+      </div>
+      ${renderPlayersGrid(
+        unplayed.filter(p => p.status === 'active'),
+        unplayed.filter(p => p.status !== 'active'),
+        {}
+      )}
+    ` : ''}`;
 }
 
 async function showPlayerModal(id = null) {
@@ -745,7 +844,7 @@ async function showPlayerStats(id) {
         <div class="modal-header">
           <div>
             <div class="modal-title">${escapeHtml(player.name)} — Stats</div>
-            <div style="font-size:11px;color:var(--text-muted)">${escapeHtml(player.position || '')}${player.number ? ' · #' + escapeHtml(String(player.number)) : ''}${pTeams.length ? ' · ' + escapeHtml(pTeams.join(', ')) : ''}</div>
+            <div style="font-size:11px;color:var(--text-muted)">${escapeHtml([player.position || '', pTeams.length ? pTeams.join(', ') : ''].filter(Boolean).join(' · '))}</div>
           </div>
           <button class="modal-close" data-export-ignore="true" onclick="closeModal()">✕</button>
         </div>

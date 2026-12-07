@@ -1,6 +1,30 @@
 // ============================================================
 // BOX SCORE
 // ============================================================
+// Ambil nomor punggung pemain untuk konteks match tertentu:
+// prioritas: match_rosters.number -> Genius Sports homeBox row.number -> fallback players.number
+function _buildGsHomeNumberMap(gsData) {
+  const map = {};
+  for (const row of (gsData?.homeBox || [])) {
+    const key = String(row?.name || '').trim().toLowerCase();
+    if (key && row.number != null && row.number !== '') {
+      map[key] = row.number;
+    }
+  }
+  return map;
+}
+
+function _getMatchPlayerNumber(player, rosterByPid, gsHomeNumByName) {
+  if (!player) return null;
+  const r = rosterByPid?.[player.id];
+  if (r && Object.prototype.hasOwnProperty.call(r, 'number')) {
+    return r.number;
+  }
+  const gsNum = gsHomeNumByName?.[String(player.name || '').trim().toLowerCase()];
+  if (gsNum != null && gsNum !== '') return gsNum;
+  return player.number ?? null;
+}
+
 async function renderBoxScore() {
   const content = document.getElementById('content');
   const actionsEl = document.getElementById('topbar-actions');
@@ -43,15 +67,19 @@ async function renderBoxScore() {
   const pmStats = await txGetAll('player_match_stats', 'match_id', match.id);
   const pmMap   = Object.fromEntries(pmStats.map(s => [s.player_id, s]));
 
+  const rosterByPid = Object.fromEntries(roster.map(r => [r.player_id, r]));
+  const gsHomeNumByName = _buildGsHomeNumberMap(gsData);
+
   const playerStats = rosterPlayers.map(p => ({
     p,
+    matchNumber: _getMatchPlayerNumber(p, rosterByPid, gsHomeNumByName),
     stats:   calcBoxScore(validEvents.filter(e => e.team === 'home'), p.id),
     minutes: pmMap[p.id]?.minutes ?? null,
   }));
   // Urut sesuai nomor punggung (tanpa nomor di paling bawah)
   playerStats.sort((a,b) => {
-    const na = (a.p.number == null || a.p.number === '') ? Infinity : Number(a.p.number);
-    const nb = (b.p.number == null || b.p.number === '') ? Infinity : Number(b.p.number);
+    const na = (a.matchNumber == null || a.matchNumber === '') ? Infinity : Number(a.matchNumber);
+    const nb = (b.matchNumber == null || b.matchNumber === '') ? Infinity : Number(b.matchNumber);
     return na - nb || String(a.p.name).localeCompare(String(b.p.name));
   });
 
@@ -150,9 +178,9 @@ async function renderBoxScore() {
       <table class="bs-tbl">
         <thead>${fibaHead('<th>#</th><th class="col-name">Player</th><th>MIN</th>')}</thead>
         <tbody>
-          ${playerStats.map(({p, stats: s, minutes}) => `<tr>
+          ${playerStats.map(({p, matchNumber, stats: s, minutes}) => `<tr>
             <td><input class="bs-num-input" type="number" inputmode="numeric" min="0" max="99" step="1"
-                value="${p.number ?? ''}" placeholder="#" title="Input nomor punggung"
+                value="${matchNumber ?? ''}" placeholder="#" title="Input nomor punggung"
                 onchange="setPlayerNumber('${p.id}', this.value)"></td>
             <td class="col-name" style="font-weight:600;white-space:nowrap">${p.name}</td>
             <td class="td-num" style="color:var(--text-muted)">${minFmt(minutes)}</td>
@@ -423,7 +451,7 @@ function _filterMatchPbp() {
   }).join('');
 }
 
-// Input nomor punggung langsung dari Box Score
+// Input nomor punggung langsung dari Box Score (per pertandingan/roster)
 async function setPlayerNumber(playerId, raw) {
   const player = await txGet('players', playerId);
   if (!player) return;
@@ -435,13 +463,53 @@ async function setPlayerNumber(playerId, raw) {
       toast('Nomor punggung harus angka 0–99', 'error');
       await renderBoxScore(); return;
     }
-    const all = await txGetAll('players');
-    const dup = all.find(x => x.id !== playerId && x.number != null && x.number !== '' && Number(x.number) === num);
-    if (dup) {
-      toast(`Nomor ${num} sudah dipakai ${dup.name}`, 'error');
-      await renderBoxScore(); return;
-    }
   }
+
+  const matchId = state.selectedMatchId;
+  if (matchId) {
+    const [roster, events, allPlayers, gsData] = await Promise.all([
+      txGetAll('match_rosters', 'match_id', matchId),
+      txGetAll('game_events', 'match_id', matchId),
+      txGetAll('players'),
+      getSetting(`gs_match_${matchId}`, null),
+    ]);
+    const validEvents = events.filter(e => !e.voided);
+    const rosterIds = roster.length
+      ? roster.map(r => r.player_id)
+      : [...new Set(validEvents.map(e => e.player_id).filter(Boolean))];
+    const rosterByPid = Object.fromEntries(roster.map(r => [r.player_id, r]));
+    const gsHomeNumByName = _buildGsHomeNumberMap(gsData);
+    const playerById = Object.fromEntries(allPlayers.map(p => [p.id, p]));
+
+    if (num !== null) {
+      const dupPid = rosterIds.find(pid => {
+        if (pid === playerId) return false;
+        const other = playerById[pid];
+        if (!other) return false;
+        const otherNum = _getMatchPlayerNumber(other, rosterByPid, gsHomeNumByName);
+        return otherNum != null && otherNum !== '' && Number(otherNum) === num;
+      });
+      if (dupPid) {
+        const dup = playerById[dupPid];
+        toast(`Nomor ${num} sudah dipakai ${dup?.name || 'pemain lain'} di pertandingan ini`, 'error');
+        await renderBoxScore(); return;
+      }
+    }
+
+    const existingRoster = rosterByPid[playerId];
+    if (existingRoster) {
+      await txPut('match_rosters', { ...existingRoster, number: num });
+      await audit('match_roster', existingRoster.id, 'update', { match_id: matchId, player_id: playerId, number: num });
+    } else {
+      const newRoster = { id: uuid(), match_id: matchId, player_id: playerId, number: num, created_at: now() };
+      await txPut('match_rosters', newRoster);
+      await audit('match_roster', newRoster.id, 'create', { match_id: matchId, player_id: playerId, number: num });
+    }
+    await renderBoxScore();
+    return;
+  }
+
+  // Fallback aman jika tidak ada matchId aktif (tanpa cek duplikat global antar tim)
   await txPut('players', { ...player, number: num, updated_at: now() });
   await audit('player', playerId, 'update', { number: num });
   await renderBoxScore();
@@ -581,27 +649,36 @@ async function changeBoxScoreMatch(id) {
 
 async function exportBoxScoreCSV() {
   if (!state.selectedMatchId) return;
-  const [match, events, players, pmStats] = await Promise.all([
+  const [match, events, players, roster, pmStats, gsData] = await Promise.all([
     txGet('matches', state.selectedMatchId),
     txGetAll('game_events', 'match_id', state.selectedMatchId),
     txGetAll('players'),
+    txGetAll('match_rosters', 'match_id', state.selectedMatchId),
     txGetAll('player_match_stats', 'match_id', state.selectedMatchId),
+    getSetting(`gs_match_${state.selectedMatchId}`, null),
   ]);
   const pmMap      = Object.fromEntries(pmStats.map(s => [s.player_id, s]));
+  const rosterByPid = Object.fromEntries(roster.map(r => [r.player_id, r]));
+  const gsHomeNumByName = _buildGsHomeNumberMap(gsData);
   const validHome  = events.filter(e => !e.voided && e.team === 'home');
   const rosterIds  = [...new Set(validHome.map(e => e.player_id).filter(Boolean))];
 
-  const numOf = pid => { const n = players.find(pl => pl.id === pid)?.number; return (n == null || n === '') ? Infinity : Number(n); };
+  const numOf = pid => {
+    const p = players.find(pl => pl.id === pid);
+    const n = _getMatchPlayerNumber(p, rosterByPid, gsHomeNumByName);
+    return (n == null || n === '') ? Infinity : Number(n);
+  };
   rosterIds.sort((a,b) => numOf(a) - numOf(b));
   const rows = [['Number','Name','MIN','PTS','FGA','FGM','FG%','2PT M','2PT A','2PT%','3PT M','3PT A','3PT%','FT A','FT M','FT%','ORB','DRB','REB','AST','TO','STL','BLK','PF','EFF']];
   for (const pid of rosterIds) {
     const p = players.find(pl => pl.id === pid);
     if (!p) continue;
+    const matchNum = _getMatchPlayerNumber(p, rosterByPid, gsHomeNumByName);
     const s   = calcBoxScore(validHome, pid);
     const rawMin = pmMap[pid]?.minutes;
     const min = (rawMin == null || rawMin === '' || isNaN(Number(rawMin))) ? '' :
       (() => { const t = Math.round(Number(rawMin)*60); return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'); })();
-    rows.push([p.number??'', p.name, min,
+    rows.push([matchNum ?? '', p.name, min,
       s.pts, s.fga, s.fgm, s.fgPct,
       s.pm2, s.pa2, s.p2Pct,
       s.pm3, s.pa3, s.p3Pct,

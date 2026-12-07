@@ -38,6 +38,13 @@ export const state = {
   paYear: '',              // Player Analytics: filter tahun
   paTeam: '',              // Player Analytics: filter team
   paGender: '',            // Player Analytics: filter Putra/Putri
+  playersSearch: '',       // Players page: search query
+  playersYear: '',         // Players page: filter tahun
+  playersComp: '',         // Players page: filter kompetisi
+  playersLevel: '',        // Players page: filter level
+  playersAgeGroup: '',     // Players page: filter U12-U18
+  playersGender: '',       // Players page: filter Putra/Putri
+  playersTeam: '',         // Players page: filter team
   lastBackup: null,
   dbReady: false,
   dbError: null,
