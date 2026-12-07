@@ -8,6 +8,124 @@ import {
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || 'https://dlgnymimhnlopanlqwph.supabase.co';
 const SUPABASE_KEY = process.env.VITE_SUPABASE_KEY || process.env.SUPABASE_KEY || 'sb_publishable_ovaOlZ7YJ7bTD9GTRRR0Zw_JfJgDSas';
 
+const MATCH_PAGE_SIZE = 1000;
+const IN_CHUNK_SIZE = 100;
+const MAX_CONCURRENCY = 4;
+
+async function runWithConcurrency(tasks, limit = MAX_CONCURRENCY) {
+  const results = new Array(tasks.length);
+  let nextIdx = 0;
+  async function worker() {
+    while (nextIdx < tasks.length) {
+      const idx = nextIdx++;
+      results[idx] = await tasks[idx]();
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker));
+  return results;
+}
+
+function chunkArray(arr, size = IN_CHUNK_SIZE) {
+  const chunks = [];
+  for (let i = 0; i < arr.length; i += size) {
+    chunks.push(arr.slice(i, i + size));
+  }
+  return chunks;
+}
+
+async function fetchAllCompletedMatches(sb) {
+  const all = [];
+  for (let from = 0; ; from += MATCH_PAGE_SIZE) {
+    const { data, error } = await sb
+      .from('matches')
+      .select('id, date, created_at, competition, home_team, opponent, status')
+      .in('status', ['completed', 'archived'])
+      .order('id', { ascending: true })
+      .range(from, from + MATCH_PAGE_SIZE - 1);
+    if (error) throw error;
+    const rows = data || [];
+    all.push(...rows);
+    if (rows.length < MATCH_PAGE_SIZE) break;
+  }
+  return all;
+}
+
+async function fetchGsMapForMatches(sb, matchIds) {
+  if (!matchIds.length) return {};
+  const keys = matchIds.map(id => `gs_match_${id}`);
+  const chunks = chunkArray(keys, IN_CHUNK_SIZE);
+  const responses = await runWithConcurrency(
+    chunks.map(chunk => () =>
+      sb
+        .from('settings')
+        .select('key, homeBox:value->homeBox, awayBox:value->awayBox, homeTeamName:value->homeTeamName, awayTeamName:value->awayTeamName')
+        .in('key', chunk)
+    )
+  );
+  const gsMap = {};
+  for (const res of responses) {
+    if (res.error) throw res.error;
+    for (const row of (res.data || [])) {
+      const matchId = String(row.key || '').replace(/^gs_match_/, '');
+      if (matchId) {
+        gsMap[matchId] = {
+          homeBox: row.homeBox || [],
+          awayBox: row.awayBox || [],
+          homeTeamName: row.homeTeamName || '',
+          awayTeamName: row.awayTeamName || '',
+        };
+      }
+    }
+  }
+  return gsMap;
+}
+
+async function fetchNonGsPlayerRecords(sb, playerId, nonGsMatchIds) {
+  if (!nonGsMatchIds.length) {
+    return { events: [], rosters: [], pmsList: [] };
+  }
+  const chunks = chunkArray(nonGsMatchIds, IN_CHUNK_SIZE);
+  const tasks = [];
+  for (const chunk of chunks) {
+    tasks.push(async () => ({
+      kind: 'events',
+      res: await sb
+        .from('game_events')
+        .select('match_id, player_id, team, type, voided')
+        .eq('player_id', playerId)
+        .in('match_id', chunk),
+    }));
+    tasks.push(async () => ({
+      kind: 'rosters',
+      res: await sb
+        .from('match_rosters')
+        .select('match_id, player_id')
+        .eq('player_id', playerId)
+        .in('match_id', chunk),
+    }));
+    tasks.push(async () => ({
+      kind: 'pms',
+      res: await sb
+        .from('player_match_stats')
+        .select('match_id, player_id, minutes')
+        .eq('player_id', playerId)
+        .in('match_id', chunk),
+    }));
+  }
+  const results = await runWithConcurrency(tasks);
+  const events = [];
+  const rosters = [];
+  const pmsList = [];
+  for (const { kind, res } of results) {
+    if (res.error) throw res.error;
+    const rows = res.data || [];
+    if (kind === 'events') events.push(...rows);
+    else if (kind === 'rosters') rosters.push(...rows);
+    else pmsList.push(...rows);
+  }
+  return { events, rosters, pmsList };
+}
+
 function setCorsHeaders(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -48,36 +166,32 @@ export default async function handler(req, res) {
 
     const playerId = shareCfg.playerId;
 
-    // 2. Fetch ONLY this player and their own match records
-    const [playerRes, matchesRes, eventsRes, rostersRes, pmsRes, gsRes] = await Promise.all([
+    // 2. Fetch player profile and completed/archived matches
+    const [playerRes, completed] = await Promise.all([
       sb.from('players').select('id, name, number, position, status').eq('id', playerId).maybeSingle(),
-      sb.from('matches').select('id, date, created_at, competition, home_team, opponent, status').in('status', ['completed', 'archived']),
-      sb.from('game_events').select('match_id, player_id, team, type, voided').eq('player_id', playerId),
-      sb.from('match_rosters').select('match_id, player_id').eq('player_id', playerId),
-      sb.from('player_match_stats').select('match_id, player_id, minutes').eq('player_id', playerId),
-      sb.from('settings').select('key, value').like('key', 'gs_match_%'),
+      fetchAllCompletedMatches(sb),
     ]);
 
     if (playerRes.error) throw playerRes.error;
     if (!playerRes.data) {
       return res.status(404).json({ error: 'Player not found' });
     }
-    if (matchesRes.error) throw matchesRes.error;
-    if (eventsRes.error) throw eventsRes.error;
-    if (rostersRes.error) throw rostersRes.error;
-    if (pmsRes.error) throw pmsRes.error;
-    if (gsRes.error) throw gsRes.error;
 
     const player = playerRes.data;
-    const completed = matchesRes.data || [];
-    const gsMap = {};
-    for (const row of (gsRes.data || [])) {
-      const matchId = String(row.key || '').replace(/^gs_match_/, '');
-      if (matchId) gsMap[matchId] = row.value;
-    }
+    const gsMap = await fetchGsMapForMatches(sb, completed.map(m => m.id));
+
+    // Only query game_events / match_rosters / player_match_stats for matches without Genius Sports boxscores
+    const nonGsMatchIds = completed
+      .filter(m => {
+        const gs = gsMap[m.id];
+        return !(gs && (gs.homeBox?.length || gs.awayBox?.length));
+      })
+      .map(m => m.id);
+
+    const { events, rosters, pmsList } = await fetchNonGsPlayerRecords(sb, playerId, nonGsMatchIds);
 
     const pmsMap = {};
-    for (const s of (pmsRes.data || [])) {
+    for (const s of pmsList) {
       pmsMap[`${s.match_id}_${s.player_id}`] = s;
     }
 
@@ -85,8 +199,8 @@ export default async function handler(req, res) {
       player,
       completed,
       gsMap,
-      events: eventsRes.data || [],
-      rosters: rostersRes.data || [],
+      events,
+      rosters,
       pmsMap,
     });
 
