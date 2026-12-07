@@ -140,6 +140,7 @@ async function renderPlayers() {
 
   const active = players.filter(p => p.status === 'active');
   const inactive = players.filter(p => p.status !== 'active');
+  void active; void inactive;
 
   content.innerHTML = `
   <div class="filter-bar">
@@ -149,24 +150,28 @@ async function renderPlayers() {
       ${allComps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
     </select>
     <select class="form-select" id="player-level-filter" onchange="filterPlayers()" style="width:175px">
-      <option value="">All Levels</option>
+      <option value="">— Select Level —</option>
       <option value="Senior High School">Senior High School</option>
       <option value="Junior High School">Junior High School</option>
       <option value="Universitas">Universitas</option>
       <option value="Club">Club</option>
     </select>
-    <select class="form-select" id="player-gender-filter" onchange="filterPlayers()" style="width:120px">
-      <option value="">All Genders</option>
+    <select class="form-select" id="player-gender-filter" onchange="filterPlayers()" style="width:140px">
+      <option value="">— Select Gender —</option>
       <option value="Putra">Men</option>
       <option value="Putri">Women</option>
     </select>
     <select class="form-select" id="player-team-filter" onchange="filterPlayers()" style="width:auto;min-width:170px">
-      <option value="">All Teams</option>
+      <option value="">— Select Team —</option>
       ${allTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
     </select>
   </div>
   <div id="players-grid">
-    ${renderPlayersGrid(active, inactive, data.careerByPid)}
+    <div class="card empty-state" style="padding:40px 20px;text-align:center">
+      <div class="empty-state-icon">🏀</div>
+      <div class="empty-state-title">Select Level, Gender &amp; Team First</div>
+      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a level, gender, and team from the filter above to view players.</div>
+    </div>
   </div>`;
 }
 
@@ -290,15 +295,42 @@ async function setPlayerStatus(id, newStatus) {
 
 async function filterPlayers() {
   const search = (document.getElementById('player-search')?.value || '').toLowerCase();
-  const team   = document.getElementById('player-team-filter')?.value || '';
+  const teamEl = document.getElementById('player-team-filter');
+  let team     = teamEl?.value || '';
   const gender = document.getElementById('player-gender-filter')?.value || '';
   const level  = document.getElementById('player-level-filter')?.value || '';
   const comp   = document.getElementById('player-comp-filter')?.value || '';
 
   const data = window._playerDirCache || await _buildPlayerDirectoryData();
-  let players = [...data.players];
   const careerByPid = data.careerByPid;
 
+  // Cascade Team options based on selected Competition, Level, and Gender
+  if (teamEl) {
+    const scopedTeamsSet = new Set();
+    for (const p of data.players) {
+      if (comp && !careerByPid[p.id]?.competitions?.has(comp)) continue;
+      if (level && p.level !== level) continue;
+      if (gender && p.gender !== gender) continue;
+      const pTeams = careerByPid[p.id]?.teams;
+      if (pTeams) for (const t of pTeams) scopedTeamsSet.add(t);
+    }
+    const scopedTeams = [...scopedTeamsSet].sort((a, b) => a.localeCompare(b));
+    if (team && !scopedTeamsSet.has(team)) team = '';
+    teamEl.innerHTML = `<option value="">— Select Team —</option>` +
+      scopedTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${team === t ? 'selected' : ''}>${t}</option>`).join('');
+  }
+
+  if (!level || !gender || !team) {
+    document.getElementById('players-grid').innerHTML = `
+      <div class="card empty-state" style="padding:40px 20px;text-align:center">
+        <div class="empty-state-icon">🏀</div>
+        <div class="empty-state-title">Select Level, Gender &amp; Team First</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a level, gender, and team from the filter above to view players.</div>
+      </div>`;
+    return;
+  }
+
+  let players = [...data.players];
   players.sort((a, b) => (a.number ?? 999) - (b.number ?? 999) || String(a.name).localeCompare(String(b.name)));
 
   if (team)   players = players.filter(p => careerByPid[p.id]?.teams?.has(team));

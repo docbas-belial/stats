@@ -53,8 +53,8 @@ async function renderMatches() {
       <option value="">All Years</option>
       ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
     </select>
-    <select class="form-select" id="match-comp-filter" onchange="filterMatches()" style="width:auto;min-width:165px">
-      <option value="">All Competitions</option>
+    <select class="form-select" id="match-comp-filter" onchange="filterMatches()" style="width:auto;min-width:175px">
+      <option value="">— Select Competition —</option>
       ${competitions.map(c => `<option value="__comp__${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
       <option value="regular">Regular Season</option>
       <option value="friendly">Friendly</option>
@@ -74,8 +74,8 @@ async function renderMatches() {
       <option value="Putra">Men</option>
       <option value="Putri">Women</option>
     </select>
-    <select class="form-select" id="match-team-filter" onchange="filterMatches()" style="width:auto;min-width:165px">
-      <option value="">All Teams</option>
+    <select class="form-select" id="match-team-filter" onchange="filterMatches()" style="width:auto;min-width:175px">
+      <option value="">— Select Team —</option>
       ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
     </select>
     <select class="form-select" id="match-status-filter" onchange="filterMatches()" style="width:125px">
@@ -92,11 +92,14 @@ async function renderMatches() {
   </div>
   <div id="match-count-label" style="font-size:12px;color:var(--text-muted);margin-bottom:8px"></div>
   <div class="tbl-wrap" id="matches-table-wrap">
-    ${renderMatchesTable(matches, metaByMatch, '')}
+    <div class="empty-state" style="padding:40px 20px;text-align:center">
+      <div class="empty-state-icon">🗓️</div>
+      <div class="empty-state-title">Select Competition &amp; Team First</div>
+      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a competition and team from the filter above to view matches.</div>
+    </div>
   </div>`;
   window._allMatches  = matches;
   window._matchMeta   = metaByMatch;
-  updateMatchCountLabel(matches.length);
 }
 
 function onMatchLevelChange() {
@@ -156,7 +159,8 @@ function renderMatchesTable(matches, metaByMatch = {}, selectedTeam = '') {
 
 async function filterMatches() {
   const search   = (document.getElementById('match-search')?.value || '').toLowerCase();
-  const team     = document.getElementById('match-team-filter')?.value   || '';
+  const teamEl   = document.getElementById('match-team-filter');
+  let team       = teamEl?.value || '';
   const level    = document.getElementById('match-level-filter')?.value  || '';
   const ageGroup = document.getElementById('match-age-filter')?.value    || '';
   const gender   = document.getElementById('match-gender-filter')?.value || '';
@@ -165,8 +169,49 @@ async function filterMatches() {
   const comp     = document.getElementById('match-comp-filter')?.value   || '';
   const result   = document.getElementById('match-result-filter')?.value || '';
 
-  let matches = window._allMatches || [];
+  const allMatches = window._allMatches || [];
   const metaMap = window._matchMeta || {};
+
+  // Cascade Team options based on Year, Competition, Level, Age, and Gender
+  if (teamEl) {
+    let scoped = allMatches;
+    if (year)   scoped = scoped.filter(m => (metaMap[m.id]?.year || '') === year);
+    if (comp) {
+      if (comp.startsWith('__comp__')) {
+        const compName = comp.slice(8);
+        scoped = scoped.filter(m => m.competition === compName);
+      } else {
+        scoped = scoped.filter(m => m.category === comp);
+      }
+    }
+    if (level)  scoped = scoped.filter(m => (metaMap[m.id]?.level || '') === level);
+    if (level === 'Club' && ageGroup) scoped = scoped.filter(m => (metaMap[m.id]?.ageGroup || '') === ageGroup);
+    if (gender) scoped = scoped.filter(m => (metaMap[m.id]?.gender || '') === gender);
+
+    const tSet = new Set();
+    for (const m of scoped) {
+      if (m.home_team) tSet.add(m.home_team);
+      if (m.opponent)  tSet.add(m.opponent);
+    }
+    const scopedTeams = [...tSet].sort((a, b) => a.localeCompare(b));
+    if (team && !tSet.has(team)) team = '';
+    teamEl.innerHTML = `<option value="">— Select Team —</option>` +
+      scopedTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${team === t ? 'selected' : ''}>${t}</option>`).join('');
+  }
+
+  if (!comp || !team) {
+    document.getElementById('matches-table-wrap').innerHTML = `
+      <div class="empty-state" style="padding:40px 20px;text-align:center">
+        <div class="empty-state-icon">🗓️</div>
+        <div class="empty-state-title">Select Competition &amp; Team First</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a competition and team from the filter above to view matches.</div>
+      </div>`;
+    const el = document.getElementById('match-count-label');
+    if (el) el.textContent = '';
+    return;
+  }
+
+  let matches = allMatches;
 
   if (search) matches = matches.filter(m =>
     (m.home_team || '').toLowerCase().includes(search) ||
