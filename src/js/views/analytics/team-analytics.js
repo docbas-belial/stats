@@ -103,6 +103,10 @@ async function renderAnalytics() {
         <div style="font-size:12px;color:var(--text-muted)">${filtered.length} completed matches</div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select class="form-select" onchange="changeTeamAnalyticsFilter('year', this.value)" style="width:auto;min-width:95px;font-size:13px">
+          <option value="">All Years</option>
+          ${years.map(y => `<option value="${y}" ${state.taYear === y ? 'selected' : ''}>${y}</option>`).join('')}
+        </select>
         <select class="form-select" onchange="changeTeamAnalyticsFilter('comp', this.value)" style="width:auto;min-width:165px;font-size:13px">
           <option value="">All Competitions</option>
           ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${state.taCompetition === c ? 'selected' : ''}>${c}</option>`).join('')}
@@ -117,18 +121,14 @@ async function renderAnalytics() {
             ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.taAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
           </select>
         ` : ''}
-        <select class="form-select" onchange="changeTeamAnalyticsFilter('year', this.value)" style="width:auto;min-width:95px;font-size:13px">
-          <option value="">All Years</option>
-          ${years.map(y => `<option value="${y}" ${state.taYear === y ? 'selected' : ''}>${y}</option>`).join('')}
-        </select>
-        <select class="form-select" onchange="changeTeamAnalyticsFilter('team', this.value)" style="width:auto;min-width:165px;font-size:13px">
-          <option value="">All Teams</option>
-          ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${state.taTeam === t ? 'selected' : ''}>${t}</option>`).join('')}
-        </select>
         <select class="form-select" onchange="changeTeamAnalyticsFilter('gender', this.value)" style="width:auto;min-width:120px;font-size:13px">
           <option value="">All Genders</option>
           <option value="Putra" ${state.taGender === 'Putra' ? 'selected' : ''}>Men</option>
           <option value="Putri" ${state.taGender === 'Putri' ? 'selected' : ''}>Women</option>
+        </select>
+        <select class="form-select" onchange="changeTeamAnalyticsFilter('team', this.value)" style="width:auto;min-width:165px;font-size:13px">
+          <option value="">All Teams</option>
+          ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${state.taTeam === t ? 'selected' : ''}>${t}</option>`).join('')}
         </select>
       </div>
     </div>

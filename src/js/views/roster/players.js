@@ -144,14 +144,9 @@ async function renderPlayers() {
   content.innerHTML = `
   <div class="filter-bar">
     <input class="input-search" id="player-search" placeholder="Search players…" oninput="filterPlayers()">
-    <select class="form-select" id="player-team-filter" onchange="filterPlayers()" style="width:auto;min-width:170px">
-      <option value="">All Teams</option>
-      ${allTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
-    </select>
-    <select class="form-select" id="player-gender-filter" onchange="filterPlayers()" style="width:120px">
-      <option value="">All Genders</option>
-      <option value="Putra">Men</option>
-      <option value="Putri">Women</option>
+    <select class="form-select" id="player-comp-filter" onchange="filterPlayers()" style="width:auto;min-width:170px">
+      <option value="">All Competitions</option>
+      ${allComps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
     </select>
     <select class="form-select" id="player-level-filter" onchange="filterPlayers()" style="width:175px">
       <option value="">All Levels</option>
@@ -160,9 +155,14 @@ async function renderPlayers() {
       <option value="Universitas">Universitas</option>
       <option value="Club">Club</option>
     </select>
-    <select class="form-select" id="player-comp-filter" onchange="filterPlayers()" style="width:auto;min-width:170px">
-      <option value="">All Competitions</option>
-      ${allComps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
+    <select class="form-select" id="player-gender-filter" onchange="filterPlayers()" style="width:120px">
+      <option value="">All Genders</option>
+      <option value="Putra">Men</option>
+      <option value="Putri">Women</option>
+    </select>
+    <select class="form-select" id="player-team-filter" onchange="filterPlayers()" style="width:auto;min-width:170px">
+      <option value="">All Teams</option>
+      ${allTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
     </select>
   </div>
   <div id="players-grid">
@@ -566,6 +566,13 @@ async function showPlayerStats(id) {
       </div>
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:6px">
+          <span style="font-size:12px;color:var(--text-muted);font-weight:600">Year:</span>
+          <select class="form-select" id="stats-year-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:105px;font-size:13px">
+            <option value="">All Years</option>
+            ${pYears.map(y => `<option value="${y}">${y}</option>`).join('')}
+          </select>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
           <span style="font-size:12px;color:var(--text-muted);font-weight:600">Competition:</span>
           <select class="form-select" id="stats-comp-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:155px;font-size:13px">
             <option value="">All Competitions</option>
@@ -577,13 +584,6 @@ async function showPlayerStats(id) {
           <select class="form-select" id="stats-team-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:145px;font-size:13px">
             <option value="">All Teams</option>
             ${pTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
-          </select>
-        </div>
-        <div style="display:flex;align-items:center;gap:6px">
-          <span style="font-size:12px;color:var(--text-muted);font-weight:600">Year:</span>
-          <select class="form-select" id="stats-year-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:105px;font-size:13px">
-            <option value="">All Years</option>
-            ${pYears.map(y => `<option value="${y}">${y}</option>`).join('')}
           </select>
         </div>
       </div>

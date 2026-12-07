@@ -158,14 +158,14 @@ async function renderPlayerAnalytics() {
           ${compKeys.map(k => `<option value="${encodeURIComponent(k)}" ${k === sel ? 'selected' : ''}>${compLabel(k)}</option>`).join('')}
           <option value="${encodeURIComponent('__all__')}" ${sel === '__all__' ? 'selected' : ''}>All Competitions</option>
         </select>
-        <select class="form-select" onchange="changeAnalyticsTeam(this.value)" style="width:auto;min-width:170px;font-size:13px">
-          <option value="">All Teams</option>
-          ${compTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${state.paTeam === t ? 'selected' : ''}>${t}</option>`).join('')}
-        </select>
         <select class="form-select" onchange="changeAnalyticsGender(this.value)" style="width:auto;min-width:120px;font-size:13px">
           <option value="">All Genders</option>
           <option value="Putra" ${state.paGender === 'Putra' ? 'selected' : ''}>Men</option>
           <option value="Putri" ${state.paGender === 'Putri' ? 'selected' : ''}>Women</option>
+        </select>
+        <select class="form-select" onchange="changeAnalyticsTeam(this.value)" style="width:auto;min-width:170px;font-size:13px">
+          <option value="">All Teams</option>
+          ${compTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${state.paTeam === t ? 'selected' : ''}>${t}</option>`).join('')}
         </select>
       </div>
     </div>

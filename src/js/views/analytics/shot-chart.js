@@ -76,8 +76,12 @@ async function renderShotChartPage() {
       <div id="gsc-summary-badges" style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px"></div>
     </div>
 
-    <!-- Filter 1: Competition, Level, Year, Team, Gender -->
+    <!-- Filter 1: Year, Competition, Level, Gender, Team -->
     <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center">
+      <select class="form-select" id="gsc-year" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:105px;font-size:13px">
+        <option value="">All Years</option>
+        ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
+      </select>
       <select class="form-select" id="gsc-comp" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:190px;font-size:13px">
         <option value="">All Competitions</option>
         ${comps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
@@ -90,18 +94,14 @@ async function renderShotChartPage() {
         <option value="">All U12–U18</option>
         ${BSM_CLUB_AGES.map(a => `<option value="${a}">${a}</option>`).join('')}
       </select>
-      <select class="form-select" id="gsc-year" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:105px;font-size:13px">
-        <option value="">All Years</option>
-        ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
-      </select>
-      <select class="form-select" id="gsc-team" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:190px;font-size:13px">
-        <option value="">All Teams</option>
-        ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
-      </select>
       <select class="form-select" id="gsc-gender" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:125px;font-size:13px">
         <option value="">All Genders</option>
         <option value="Putra">Men</option>
         <option value="Putri">Women</option>
+      </select>
+      <select class="form-select" id="gsc-team" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:190px;font-size:13px">
+        <option value="">All Teams</option>
+        ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
       </select>
     </div>
 

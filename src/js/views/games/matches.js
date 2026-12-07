@@ -49,9 +49,17 @@ async function renderMatches() {
   content.innerHTML = `
   <div class="filter-bar">
     <input class="input-search" id="match-search" placeholder="Search team / competition…" oninput="filterMatches()" style="width:200px">
-    <select class="form-select" id="match-team-filter" onchange="filterMatches()" style="width:auto;min-width:165px">
-      <option value="">All Teams</option>
-      ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
+    <select class="form-select" id="match-year-filter" onchange="filterMatches()" style="width:105px">
+      <option value="">All Years</option>
+      ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
+    </select>
+    <select class="form-select" id="match-comp-filter" onchange="filterMatches()" style="width:auto;min-width:165px">
+      <option value="">All Competitions</option>
+      ${competitions.map(c => `<option value="__comp__${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
+      <option value="regular">Regular Season</option>
+      <option value="friendly">Friendly</option>
+      <option value="playoff">Playoff</option>
+      <option value="tournament">Tournament</option>
     </select>
     <select class="form-select" id="match-level-filter" onchange="onMatchLevelChange()" style="width:auto;min-width:155px">
       <option value="">All Levels</option>
@@ -66,17 +74,9 @@ async function renderMatches() {
       <option value="Putra">Men</option>
       <option value="Putri">Women</option>
     </select>
-    <select class="form-select" id="match-year-filter" onchange="filterMatches()" style="width:105px">
-      <option value="">All Years</option>
-      ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
-    </select>
-    <select class="form-select" id="match-comp-filter" onchange="filterMatches()" style="width:auto;min-width:165px">
-      <option value="">All Competitions</option>
-      ${competitions.map(c => `<option value="__comp__${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
-      <option value="regular">Regular Season</option>
-      <option value="friendly">Friendly</option>
-      <option value="playoff">Playoff</option>
-      <option value="tournament">Tournament</option>
+    <select class="form-select" id="match-team-filter" onchange="filterMatches()" style="width:auto;min-width:165px">
+      <option value="">All Teams</option>
+      ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
     </select>
     <select class="form-select" id="match-status-filter" onchange="filterMatches()" style="width:125px">
       <option value="all">All Statuses</option>

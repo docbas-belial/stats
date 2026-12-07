@@ -84,13 +84,10 @@ async function renderTeams() {
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-      <div style="display:flex;align-items:center;gap:6px">
-        <label for="teams-team-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Team:</label>
-        <select class="form-select" id="teams-team-filter" onchange="changeTeamsFilter('team', this.value)" style="width:auto;min-width:170px;padding:6px 12px;font-size:13px">
-          <option value="" ${!selectedTeam ? 'selected' : ''}>— Select Team —</option>
-          ${allTeams.map(tm => `<option value="${esc(tm)}" ${selectedTeam === tm ? 'selected' : ''}>${tm}</option>`).join('')}
-        </select>
-      </div>
+      <select class="form-select" id="teams-year-filter" onchange="changeTeamsFilter('year', this.value)" style="width:auto;min-width:95px;padding:6px 12px;font-size:13px">
+        <option value="">All Years</option>
+        ${allYears.map(y => `<option value="${y}" ${state.teamsYear === y ? 'selected' : ''}>${y}</option>`).join('')}
+      </select>
       <select class="form-select" id="teams-comp-filter" onchange="changeTeamsFilter('comp', this.value)" style="width:auto;min-width:155px;padding:6px 12px;font-size:13px">
         <option value="">All Competitions</option>
         ${allComps.map(c => `<option value="${encodeURIComponent(c)}" ${state.teamsComp === c ? 'selected' : ''}>${c}</option>`).join('')}
@@ -105,15 +102,18 @@ async function renderTeams() {
           ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.teamsAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
         </select>
       ` : ''}
-      <select class="form-select" id="teams-year-filter" onchange="changeTeamsFilter('year', this.value)" style="width:auto;min-width:95px;padding:6px 12px;font-size:13px">
-        <option value="">All Years</option>
-        ${allYears.map(y => `<option value="${y}" ${state.teamsYear === y ? 'selected' : ''}>${y}</option>`).join('')}
-      </select>
       <select class="form-select" id="teams-gender-filter" onchange="changeTeamsFilter('gender', this.value)" style="width:auto;min-width:120px;padding:6px 12px;font-size:13px">
         <option value="">All Genders</option>
         <option value="Putra" ${state.teamsGender === 'Putra' ? 'selected' : ''}>Men</option>
         <option value="Putri" ${state.teamsGender === 'Putri' ? 'selected' : ''}>Women</option>
       </select>
+      <div style="display:flex;align-items:center;gap:6px">
+        <label for="teams-team-filter" style="font-size:12px;font-weight:600;color:var(--text-muted)">Team:</label>
+        <select class="form-select" id="teams-team-filter" onchange="changeTeamsFilter('team', this.value)" style="width:auto;min-width:170px;padding:6px 12px;font-size:13px">
+          <option value="" ${!selectedTeam ? 'selected' : ''}>— Select Team —</option>
+          ${allTeams.map(tm => `<option value="${esc(tm)}" ${selectedTeam === tm ? 'selected' : ''}>${tm}</option>`).join('')}
+        </select>
+      </div>
       ${hasFilters ? `<button class="btn btn-secondary btn-sm" onclick="clearTeamsFilters()" style="padding:6px 10px;font-size:12px">✕ Reset</button>` : ''}
     </div>
   </div>`;
