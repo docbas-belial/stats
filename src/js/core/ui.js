@@ -151,6 +151,7 @@ const NAV_ICONS = {
   shotchart: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg>',
   analytics: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>',
   'player-analytics': '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>',
+  'player-report': '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8M16 17H8M10 9H8"/></svg>',
   history: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   reports: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>',
   backup: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>',
@@ -168,6 +169,7 @@ export const PAGES = [
   { id: 'shotchart', label: 'Shooting Chart', section: 'Stats' },
   { id: 'analytics', label: 'Team Analytics', section: 'Stats' },
   { id: 'player-analytics', label: 'Player Analytics', section: 'Stats' },
+  { id: 'player-report', label: 'Player Report', section: 'Stats' },
   { id: 'history', label: 'Game History', section: 'Reports' },
   { id: 'reports', label: 'Reports & Export', section: 'Reports' },
   { id: 'backup', label: 'Backup & Restore', section: 'System' },
@@ -313,6 +315,27 @@ export async function viewBoxScore(matchId) {
   await openBoxScore(matchId);
 }
 
+export async function openPlayerReport({
+  year = '',
+  competition = '',
+  level = '',
+  ageGroup = '',
+  gender = '',
+  team = '',
+  playerName = '',
+  tab = 'detail',
+} = {}) {
+  state.prYear = year;
+  state.prCompetition = competition;
+  state.prLevel = level;
+  state.prAgeGroup = ageGroup;
+  state.prGender = gender;
+  state.prTeam = team;
+  state.prPlayer = playerName;
+  state.prTab = tab || 'detail';
+  await navigate('player-report');
+}
+
 export async function showManualStatsModal(matchId) {
   const m = await import('../views/games/manual-stats.js');
   return m.showManualStatsModal(matchId);
@@ -328,6 +351,7 @@ const VIEW_LOADERS = {
   shotchart: () => import('../views/analytics/shot-chart.js').then(m => m.renderShotChartPage()),
   analytics: () => import('../views/analytics/team-analytics.js').then(m => m.renderAnalytics()),
   'player-analytics': () => import('../views/analytics/player-analytics.js').then(m => m.renderPlayerAnalytics()),
+  'player-report': () => import('../views/analytics/player-report-view.js').then(m => m.renderPlayerReportPage()),
   history: () => import('../views/reports/history.js').then(m => m.renderHistory()),
   reports: () => import('../views/reports/export.js').then(m => m.renderReports()),
   backup: () => import('../views/system/backup.js').then(m => m.renderBackup()),

@@ -356,12 +356,13 @@ async function _fetchTable(s, sb = _sb) {
   }
   const rows = [];
   let lastKey = null;
+  const pageSize = s === 'settings' ? 100 : 1000;
   while (true) {
     let query = sb
       .from(s)
       .select('*')
       .order(k, { ascending: true })
-      .limit(1000);
+      .limit(pageSize);
     if (lastKey !== null) {
       query = query.gt(k, lastKey);
     }
@@ -369,7 +370,7 @@ async function _fetchTable(s, sb = _sb) {
     if (error) throw new Error(`${s}: ${error.message}`);
     const page = data || [];
     rows.push(...page);
-    if (page.length < 1000) break;
+    if (page.length < pageSize) break;
     const nextKey = page[page.length - 1]?.[k];
     if (nextKey == null || nextKey === lastKey) break;
     lastKey = nextKey;

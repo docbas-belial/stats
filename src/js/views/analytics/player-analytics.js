@@ -9,6 +9,7 @@ import {
   fmtMinutesTotal,
   fmtPctStr,
 } from '../../core/match-utils.js';
+import { openPlayerReport, closeModal } from '../../core/ui.js';
 
 // ============================================================
 // PLAYER ANALYTICS (Multi-Team)
@@ -137,8 +138,9 @@ function showPlayerAnalyticsFibaModal(idx) {
         <button class="modal-close" onclick="closeModal()">✕</button>
       </div>
       <div>${bodyHtml}</div>
-      <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+      <div class="modal-footer" style="display:flex;justify-content:space-between;gap:8px">
+        <button type="button" class="btn btn-primary" onclick="openPlayerReportFromAnalytics(${idx})">Full Player Report</button>
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
       </div>
     </div>
   </div>`;
@@ -346,10 +348,28 @@ async function renderPlayerAnalytics() {
   </div>`;
 }
 
+function openPlayerReportFromAnalytics(idx) {
+  const ctx = window._paCtx;
+  const row = ctx?.rows?.[idx];
+  if (!row) return;
+  closeModal();
+  openPlayerReport({
+    year: state.paYear,
+    competition: state.paCompetition,
+    level: state.paLevel,
+    ageGroup: state.paAgeGroup,
+    gender: state.paGender,
+    team: state.paTeam,
+    playerName: row.p.name,
+    tab: 'detail',
+  });
+}
+
 Object.assign(window, {
   changePlayerAnalyticsViewMode,
   changePlayerAnalyticsFilter,
   showPlayerAnalyticsFibaModal,
+  openPlayerReportFromAnalytics,
   renderPlayerAnalytics,
 });
 export { renderPlayerAnalytics };

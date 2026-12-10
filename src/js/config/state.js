@@ -38,6 +38,14 @@ export const state = {
   paYear: '',              // Player Analytics: filter tahun
   paTeam: '',              // Player Analytics: filter team
   paGender: '',            // Player Analytics: filter Putra/Putri
+  prYear: '',              // Player Report: filter tahun
+  prCompetition: '',       // Player Report: filter kompetisi
+  prLevel: '',             // Player Report: filter level
+  prAgeGroup: '',          // Player Report: filter U12-U18
+  prGender: '',            // Player Report: filter Putra/Putri
+  prTeam: '',              // Player Report: filter team
+  prPlayer: '',            // Player Report: nama pemain yang dipilih
+  prTab: 'detail',         // Player Report: 'detail' | 'team' | 'rating' | 'recap'
   playersSearch: '',       // Players page: search query
   playersYear: '',         // Players page: filter tahun
   playersComp: '',         // Players page: filter kompetisi

@@ -14,29 +14,55 @@ export function extractMatchAgeGroup(m, gs = null) {
   return hit ? `U${hit[1]}` : '';
 }
 
-export function extractMatchMeta(m, gs = null) {
+export function inferMatchGender(m) {
+  const hay = `${m?.competition || ''} ${m?.home_team || ''} ${m?.opponent || ''}`;
+  if (/\b(putri|women|woman|girls?|female)\b/i.test(hay)) return 'Putri';
+  if (/\b(putra|men|man|boys?|male)\b/i.test(hay)) return 'Putra';
+  return '';
+}
+
+export function inferMatchLevel(m) {
+  const hay = `${m?.competition || ''}`;
+  if (/\bU1[2-8]\b/i.test(hay) || /\b(club|development league)\b/i.test(hay)) return 'Club';
+  if (/\b(universitas|university|campus|lima|mahasiswa)\b/i.test(hay)) return 'Universitas';
+  if (/\b(smp|mts|junior high)\b/i.test(hay)) return 'Junior High School';
+  if (/\b(dbl|sma|smk|ma\b|senior high|high school)\b/i.test(hay)) return 'Senior High School';
+  return '';
+}
+
+export function extractMatchMeta(m, gs = null, compMeta = null) {
   return {
-    year: extractMatchYear(m, gs),
-    level: gs?.level || m?.level || '',
-    ageGroup: extractMatchAgeGroup(m, gs),
-    gender: gs?.gender || '',
+    year: extractMatchYear(m, gs) || (compMeta?.year ? String(compMeta.year) : ''),
+    level: gs?.level || m?.level || compMeta?.level || inferMatchLevel(m),
+    ageGroup: extractMatchAgeGroup(m, gs) || compMeta?.ageGroup || '',
+    gender: gs?.gender || m?.gender || compMeta?.gender || inferMatchGender(m),
   };
 }
 
-export function buildMatchMetaMap(matches, gsEntries = []) {
+export function buildMatchMetaMap(matches, gsEntries = [], compList = []) {
+  const compByName = {};
+  for (const c of (compList || [])) {
+    const key = String(c?.name || '').trim().toLowerCase();
+    if (key && !compByName[key]) compByName[key] = c;
+  }
   const gsMap = {};
   const metaByMatch = {};
   matches.forEach((m, i) => {
     const gs = gsEntries[i] || null;
+    const compKey = String(m?.competition || '').trim().toLowerCase();
+    const compMeta = compKey ? compByName[compKey] || null : null;
     gsMap[m.id] = gs;
-    metaByMatch[m.id] = extractMatchMeta(m, gs);
+    metaByMatch[m.id] = extractMatchMeta(m, gs, compMeta);
   });
   return { gsMap, metaByMatch };
 }
 
 export async function loadMatchMetaMap(matches, getSettingFn) {
-  const gsEntries = await Promise.all(matches.map(m => getSettingFn(`gs_match_${m.id}`, null)));
-  return buildMatchMetaMap(matches, gsEntries);
+  const [gsEntries, compList] = await Promise.all([
+    Promise.all(matches.map(m => getSettingFn(`gs_match_${m.id}`, null))),
+    getSettingFn('gs_competitions', []),
+  ]);
+  return buildMatchMetaMap(matches, gsEntries, Array.isArray(compList) ? compList : []);
 }
 
 export function filterMatchesByScope(matches, metaMap = {}, filters = {}) {

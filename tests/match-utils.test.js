@@ -32,6 +32,20 @@ describe('match-utils', () => {
     expect(filterMatchesByScope(matches, metaByMatch, { gender: 'Putra' }).map(m => m.id)).toEqual(['m1']);
   });
 
+  it('falls back to competition metadata and name inference when gs_match_ is missing', () => {
+    const matches = [
+      { id: 'm1', date: '2026-01-10', competition: 'DBL Yogyakarta Series', home_team: 'SMA A', opponent: 'SMA B', status: 'completed' },
+      { id: 'm2', date: '2026-01-12', competition: 'Bonding Development League U13', home_team: 'Club X Putri', opponent: 'Club Y', status: 'completed' },
+    ];
+    const compList = [
+      { name: 'DBL Yogyakarta Series', level: 'Senior High School', gender: 'Putra', year: '2026' },
+    ];
+    const { metaByMatch } = buildMatchMetaMap(matches, [null, null], compList);
+
+    expect(metaByMatch.m1).toEqual({ year: '2026', level: 'Senior High School', ageGroup: '', gender: 'Putra' });
+    expect(metaByMatch.m2).toEqual({ year: '2026', level: 'Club', ageGroup: 'U13', gender: 'Putri' });
+  });
+
   it('aggregates team and player stats across gs_match_ and game_events sources', () => {
     const matches = [
       { id: 'm1', home_team: 'Team A', opponent: 'Team B', home_score: 60, away_score: 50, status: 'completed' },
