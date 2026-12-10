@@ -287,6 +287,48 @@ async function renderDashboard() {
       <div class="stat-tile-sub">Off ${offRtg} · Def ${defRtg}</div>
     </div>
   </div>
+
+  ${sortedFiltered.length ? (() => {
+    const maxAbsMargin = Math.max(10, ...sortedFiltered.map(v => Math.abs((v.myScore || 0) - (v.oppScore || 0))));
+    const streakLabel = losses.length === 0 && wins.length > 0 ? 'UNDEFEATED' : `WIN RATE ${winRate}`;
+    return `
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-header" style="flex-wrap:wrap;gap:10px">
+        <div>
+          <span class="card-title">Tournament Recap</span>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${escapeHtml(selectedTeam)}${state.dashCompetition ? ` · ${escapeHtml(state.dashCompetition)}` : ''} · ${sortedFiltered.length} ${sortedFiltered.length === 1 ? 'Match' : 'Matches'}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="text-align:right">
+            <div style="font-size:10px;font-weight:700;color:var(--text-muted);letter-spacing:.05em">${streakLabel}</div>
+            <div style="font-size:22px;font-weight:900;color:var(--accent-primary-text);line-height:1.1">${wins.length}–${losses.length}</div>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        ${sortedFiltered.map((v, idx) => {
+          const m = v.m;
+          const diff = (v.myScore || 0) - (v.oppScore || 0);
+          const win = diff > 0;
+          const barPct = Math.max(4, Math.min(100, (Math.abs(diff) / maxAbsMargin) * 100));
+          const gameTag = m.round_label || `G${idx + 1}`;
+          return `
+          <button type="button" onclick="openBoxScore('${m.id}')" style="display:grid;grid-template-columns:46px minmax(110px,1.3fr) 68px minmax(70px,1fr) 62px;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 12px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;cursor:pointer;color:inherit">
+            <span style="font-size:11px;font-weight:800;color:var(--accent-primary-text);background:rgba(59,130,246,0.12);padding:3px 6px;border-radius:5px;text-align:center;white-space:nowrap">${escapeHtml(gameTag)}</span>
+            <div style="min-width:0">
+              <div style="font-size:13px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(v.oppLabel)}</div>
+              <div style="font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.date ? m.date.split('T')[0] : ''}${m.competition ? ` · ${escapeHtml(m.competition)}` : ''}</div>
+            </div>
+            <div style="font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap">${v.myScore ?? '—'}–${v.oppScore ?? '—'}</div>
+            <div style="height:8px;background:rgba(255,255,255,0.06);border-radius:4px;overflow:hidden">
+              <div style="width:${barPct.toFixed(1)}%;height:100%;background:${win ? 'var(--accent-success)' : 'var(--accent-danger)'};border-radius:4px"></div>
+            </div>
+            <span style="font-size:12px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:${win ? 'var(--accent-success-text)' : 'var(--accent-danger-text)'}">${win ? 'W' : 'L'} ${diff > 0 ? `+${diff}` : diff}</span>
+          </button>`;
+        }).join('')}
+      </div>
+    </div>`;
+  })() : ''}
   
   <div class="grid-2" style="margin-bottom:16px">
     <div class="card">

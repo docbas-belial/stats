@@ -1,4 +1,13 @@
 import { loadMatchMetaMap, filterMatchesByScope, aggregateTeamMatches } from '../../core/match-utils.js';
+import { escapeHtml } from '../../core/ui.js';
+import { buildTeamLineupData } from '../../services/team-lineup.js';
+
+let _taTab = 'metrics'; // 'metrics' | 'lineup'
+
+function changeTeamAnalyticsTab(tab) {
+  _taTab = tab;
+  renderAnalytics();
+}
 
 // ============================================================
 // ANALYTICS (Multi-Team)
@@ -18,9 +27,12 @@ async function changeTeamAnalyticsFilter(type, value) {
 
 async function renderAnalytics() {
   const content = document.getElementById('content');
-  const [matches, events, defaultTeamName] = await Promise.all([
+  const [matches, events, players, rosters, pmsList, defaultTeamName] = await Promise.all([
     txGetAll('matches'),
     txGetAll('game_events'),
+    txGetAll('players'),
+    txGetAll('match_rosters'),
+    txGetAll('player_match_stats'),
     getSetting('team_name', 'My Team'),
   ]);
   const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived');
@@ -76,6 +88,18 @@ async function renderAnalytics() {
   const pfPg = gp > 0 ? (ts.pf / gp).toFixed(1) : 'N/A';
   const readyToShow = Boolean(state.taTeam && state.taCompetition);
   const displayTeam = state.taTeam || 'Team Analytics';
+  const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
+  const lineupData = (readyToShow && filtered.length && _taTab === 'lineup')
+    ? buildTeamLineupData({
+        matches: filtered,
+        teamName: state.taTeam,
+        gsMap,
+        events: validEvents,
+        players,
+        rosters,
+        pmsMap,
+      })
+    : null;
 
   content.innerHTML = `
   <div class="card" style="margin-bottom:16px;padding:12px 16px">
@@ -123,6 +147,11 @@ async function renderAnalytics() {
       <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a competition and team from the filter above to view team analytics.</div>
     </div>
   ` : !filtered.length ? `<div class="empty-state"><div class="empty-state-title">No matches match the selected filters</div></div>` : `
+  <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+    <button type="button" class="btn btn-sm ${_taTab === 'metrics' ? 'btn-primary' : 'btn-secondary'}" onclick="changeTeamAnalyticsTab('metrics')">Team Metrics</button>
+    <button type="button" class="btn btn-sm ${_taTab === 'lineup' ? 'btn-primary' : 'btn-secondary'}" onclick="changeTeamAnalyticsTab('lineup')">Lineup &amp; Best 5</button>
+  </div>
+  ${_taTab === 'lineup' ? renderTeamLineupSection(lineupData, state.taTeam) : `
   <div class="grid-4" style="margin-bottom:16px">
     <div class="stat-tile stat-tile-accent">
       <div class="stat-tile-label">Off Rating</div>
@@ -230,12 +259,132 @@ async function renderAnalytics() {
         </tr>`;
       }).join('')}</tbody></table>
     </div>
-  </div>`}`;
+  </div>`}`}`;
+}
+
+function renderTop5Column(title, list, scoreKey, accentColor, subFn) {
+  const maxVal = Math.max(1, ...list.map(p => Math.abs(p[scoreKey] || 0)));
+  return `
+    <div class="card">
+      <div class="card-header"><span class="card-title">${title}</span></div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        ${list.map((p, idx) => {
+          const val = p[scoreKey] ?? 0;
+          const pct = Math.max(8, Math.min(100, (Math.max(0, val) / maxVal) * 100));
+          return `
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px">
+                <div style="min-width:0;display:flex;align-items:baseline;gap:6px">
+                  <span style="font-size:13px;font-weight:900;color:${accentColor}">${idx + 1}</span>
+                  <span style="font-size:13px;font-weight:800;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.name)}</span>
+                  ${p.number != null ? `<span style="font-size:11px;color:var(--text-muted)">#${p.number}</span>` : ''}
+                </div>
+                <span style="font-size:14px;font-weight:900;color:${accentColor};font-variant-numeric:tabular-nums">${val.toFixed(1)}</span>
+              </div>
+              <div style="height:5px;background:var(--bg-elevated);border-radius:3px;overflow:hidden;margin-bottom:3px">
+                <div style="width:${pct.toFixed(1)}%;height:100%;background:${accentColor};border-radius:3px"></div>
+              </div>
+              <div style="font-size:10.5px;color:var(--text-muted)">${subFn(p)}</div>
+            </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+}
+
+function renderCourtDiagram(starting5, balance) {
+  const coords = {
+    PG: [150, 44],
+    SG: [56, 108],
+    SF: [244, 108],
+    PF: [84, 178],
+    C: [216, 178],
+  };
+  const offTotal = Math.max(1, balance.offAvg + balance.defAvg);
+  const offPct = (balance.offAvg / offTotal) * 100;
+  return `
+    <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+      <div class="card-header" style="margin-bottom:0"><span class="card-title">Starting 5 · Balance</span></div>
+      <svg viewBox="0 0 300 225" style="width:100%;max-width:340px;margin:0 auto;display:block;background:rgba(15,23,42,0.55);border:1px solid var(--border);border-radius:10px">
+        <!-- Half-court lines -->
+        <rect x="14" y="10" width="272" height="205" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
+        <path d="M 48 215 A 106 106 0 0 1 252 215" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
+        <rect x="108" y="128" width="84" height="87" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
+        <circle cx="150" cy="128" r="32" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
+        ${starting5.map(({ slot, player }) => {
+          const [cx, cy] = coords[slot] || [150, 110];
+          const numText = player?.number != null ? String(player.number) : slot;
+          const shortName = player ? String(player.name).split(' ').slice(-1)[0].slice(0, 11) : '—';
+          return `
+            <g>
+              <circle cx="${cx}" cy="${cy}" r="16" fill="var(--accent-primary)" stroke="#fff" stroke-width="1.5"/>
+              <text x="${cx}" y="${cy + 4.5}" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="900">${escapeHtml(numText)}</text>
+              <text x="${cx}" y="${cy + 29}" text-anchor="middle" fill="var(--text-primary)" font-size="9.5" font-weight="800">${escapeHtml(shortName)}</text>
+              <text x="${cx}" y="${cy + 39}" text-anchor="middle" fill="var(--text-muted)" font-size="8">${slot}</text>
+            </g>`;
+        }).join('')}
+      </svg>
+      <div style="display:flex;flex-direction:column;gap:6px;font-size:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="color:var(--text-muted);font-weight:700">OFFENSE AVG</span>
+          <strong style="color:var(--accent-primary-text)">${balance.offAvg}</strong>
+        </div>
+        <div style="height:7px;background:var(--bg-elevated);border-radius:4px;overflow:hidden;display:flex">
+          <div style="width:${offPct.toFixed(1)}%;background:var(--accent-primary)"></div>
+          <div style="width:${(100 - offPct).toFixed(1)}%;background:var(--accent-success)"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="color:var(--text-muted);font-weight:700">DEFENSE AVG</span>
+          <strong style="color:var(--accent-success-text)">${balance.defAvg}</strong>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderTeamLineupSection(data, teamName) {
+  if (!data) {
+    return `<div class="card empty-state"><div class="empty-state-title">No player lineup data available for ${escapeHtml(teamName)}</div></div>`;
+  }
+  return `
+    <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
+      Normalized <strong>${data.basisLabel}</strong> · ${data.playerCount} qualified players
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-bottom:16px">
+      ${renderTop5Column('Top 5 Offense', data.topOffense, 'offScore', 'var(--accent-primary-text)', p => `${p.pts20} PTS · ${p.ast20} AST · ${p.fgPctVal != null ? p.fgPctVal.toFixed(0) + '% FG' : '—'}`)}
+      ${renderTop5Column('Top 5 Defense', data.topDefense, 'defScore', 'var(--accent-success-text)', p => `${p.stl20} STL · ${p.blk20} BLK · ${p.reb20} REB`)}
+      ${renderTop5Column('Top 5 Overall', data.topOverall, 'ovrScore', 'var(--accent-warning)', p => `EFF ${p.eff} total · ${p.gp} GP`)}
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Main Defense Lineup</span></div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            ${data.mainDefense.map(p => `
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:var(--bg-elevated);border-radius:7px;font-size:12.5px">
+                <span><strong>${p.number != null ? `#${p.number} ` : ''}</strong>${escapeHtml(p.name)}</span>
+                <span style="font-size:11px;color:var(--accent-success-text);font-weight:700">${escapeHtml(p.position || '—')} · ${p.defScore}</span>
+              </div>`).join('')}
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Main Offense Lineup</span></div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            ${data.mainOffense.map(p => `
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:var(--bg-elevated);border-radius:7px;font-size:12.5px">
+                <span><strong>${p.number != null ? `#${p.number} ` : ''}</strong>${escapeHtml(p.name)}</span>
+                <span style="font-size:11px;color:var(--accent-primary-text);font-weight:700">${escapeHtml(p.position || '—')} · ${p.offScore}</span>
+              </div>`).join('')}
+          </div>
+        </div>
+      </div>
+      ${renderCourtDiagram(data.starting5, data.balance)}
+    </div>`;
 }
 
 
 Object.assign(window, {
   changeTeamAnalyticsFilter,
+  changeTeamAnalyticsTab,
   renderAnalytics,
 });
 export { renderAnalytics };
