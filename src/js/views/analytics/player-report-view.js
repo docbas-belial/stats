@@ -39,14 +39,14 @@ function renderGameByGameChart(gameRows) {
   const maxEff = Math.max(10, ...gameRows.map(g => Math.abs(g.eff)));
   const colW = Math.max(104, Math.floor(720 / Math.max(1, gameRows.length)));
   const w = Math.max(460, gameRows.length * colW + 32);
-  const h = 196;
-  const barAreaTop = 38;
-  const barBase = 150;
+  const h = 220;
+  const barAreaTop = 68;
+  const barBase = 174;
   const barMaxH = barBase - barAreaTop;
 
   const effPoints = gameRows.map((g, i) => {
     const x = 16 + i * colW + colW / 2;
-    const y = 24 - Math.min(18, Math.max(-12, (g.eff / maxEff) * 16));
+    const y = 30 - Math.min(14, Math.max(-10, (g.eff / maxEff) * 14));
     return { x, y, eff: g.eff };
   });
   const effLine = effPoints.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
