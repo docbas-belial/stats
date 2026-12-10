@@ -37,39 +37,43 @@ function renderGameByGameChart(gameRows) {
   if (!gameRows.length) return '<div style="color:var(--text-muted);font-size:12px">No game data</div>';
   const maxStat = Math.max(10, ...gameRows.map(g => Math.max(g.pts, g.trb)));
   const maxEff = Math.max(10, ...gameRows.map(g => Math.abs(g.eff)));
-  const colW = Math.max(82, Math.floor(540 / Math.max(1, gameRows.length)));
-  const w = Math.max(460, gameRows.length * colW + 40);
-  const h = 190;
-  const barAreaTop = 36;
-  const barBase = 148;
+  const colW = Math.max(104, Math.floor(720 / Math.max(1, gameRows.length)));
+  const w = Math.max(460, gameRows.length * colW + 32);
+  const h = 196;
+  const barAreaTop = 38;
+  const barBase = 150;
   const barMaxH = barBase - barAreaTop;
 
   const effPoints = gameRows.map((g, i) => {
-    const x = 20 + i * colW + colW / 2;
+    const x = 16 + i * colW + colW / 2;
     const y = 24 - Math.min(18, Math.max(-12, (g.eff / maxEff) * 16));
     return { x, y, eff: g.eff };
   });
   const effLine = effPoints.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
 
   return `
-    <div style="overflow-x:auto">
-      <svg viewBox="0 0 ${w} ${h}" style="width:100%;min-width:420px;height:auto;display:block">
+    <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
+      <svg viewBox="0 0 ${w} ${h}" style="width:100%;min-width:${Math.max(340, gameRows.length * 92)}px;height:auto;display:block">
         <path d="${effLine}" fill="none" stroke="var(--accent-warning)" stroke-width="2" stroke-dasharray="3 3"/>
         ${effPoints.map(p => `
           <circle cx="${p.x}" cy="${p.y}" r="11" fill="var(--bg-surface)" stroke="var(--accent-warning)" stroke-width="1.8"/>
           <text x="${p.x}" y="${p.y + 3.5}" text-anchor="middle" fill="var(--accent-warning)" font-size="9.5" font-weight="800">${p.eff}</text>
         `).join('')}
         ${gameRows.map((g, i) => {
-          const cx = 20 + i * colW + colW / 2;
+          const cx = 16 + i * colW + colW / 2;
           const ptsH = Math.max(4, (g.pts / maxStat) * barMaxH);
           const rebH = Math.max(4, (g.trb / maxStat) * barMaxH);
+          const shortOpp = g.opponent.length > 11 ? `${g.opponent.slice(0, 10)}…` : g.opponent;
           return `
-            <rect x="${cx - 18}" y="${barBase - ptsH}" width="15" height="${ptsH}" rx="3" fill="var(--accent-primary)"/>
-            <text x="${cx - 10.5}" y="${barBase - ptsH - 4}" text-anchor="middle" fill="var(--accent-primary-text)" font-size="10" font-weight="700">${g.pts}</text>
-            <rect x="${cx + 3}" y="${barBase - rebH}" width="15" height="${rebH}" rx="3" fill="rgba(226,232,240,0.82)"/>
-            <text x="${cx + 10.5}" y="${barBase - rebH - 4}" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-weight="700">${g.trb}</text>
-            <text x="${cx}" y="${barBase + 14}" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-weight="700">${escapeHtml(g.gameLabel)}</text>
-            <text x="${cx}" y="${barBase + 27}" text-anchor="middle" fill="var(--text-muted)" font-size="9">vs ${escapeHtml(g.opponent.slice(0, 14))}</text>
+            <g>
+              <title>${escapeHtml(g.gameLabel)} vs ${escapeHtml(g.opponent)} — ${g.pts} PTS, ${g.trb} REB, EFF ${g.eff}</title>
+              <rect x="${cx - 18}" y="${barBase - ptsH}" width="15" height="${ptsH}" rx="3" fill="var(--accent-primary)"/>
+              <text x="${cx - 10.5}" y="${barBase - ptsH - 4}" text-anchor="middle" fill="var(--accent-primary-text)" font-size="10" font-weight="700">${g.pts}</text>
+              <rect x="${cx + 3}" y="${barBase - rebH}" width="15" height="${rebH}" rx="3" fill="rgba(226,232,240,0.82)"/>
+              <text x="${cx + 10.5}" y="${barBase - rebH - 4}" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-weight="700">${g.trb}</text>
+              <text x="${cx}" y="${barBase + 15}" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-weight="700">${escapeHtml(g.gameLabel)}</text>
+              <text x="${cx}" y="${barBase + 29}" text-anchor="middle" fill="var(--text-muted)" font-size="8.8">vs ${escapeHtml(shortOpp)}</text>
+            </g>
           `;
         }).join('')}
       </svg>
@@ -210,7 +214,9 @@ function renderDetailTab(d) {
         <table class="bs-tbl">
           <thead>
             <tr>
-              <th style="text-align:left;white-space:nowrap">Game</th><th class="col-name" style="white-space:nowrap">Opponent</th>
+              <th style="text-align:left;white-space:nowrap">Game</th>
+              <th class="col-name" style="white-space:nowrap">Opponent</th>
+              <th class="col-name" style="white-space:nowrap">Competition</th>
               ${hasRole ? '<th style="white-space:nowrap">Role</th>' : ''}
               <th class="sep" style="white-space:nowrap">MIN</th><th style="white-space:nowrap">PTS</th>
               <th class="sep" style="white-space:nowrap">FG</th><th style="white-space:nowrap">2P</th><th style="white-space:nowrap">3P</th><th style="white-space:nowrap">FT</th>
@@ -220,29 +226,47 @@ function renderDetailTab(d) {
             </tr>
           </thead>
           <tbody>
-            ${gameRows.map(g => `
-              <tr>
-                <td style="text-align:left;font-weight:700;white-space:nowrap">${escapeHtml(g.gameLabel)}</td>
-                <td class="col-name" style="white-space:nowrap">${escapeHtml(g.opponent)}</td>
-                ${hasRole ? `<td style="white-space:nowrap">${g.role ? escapeHtml(g.role) : '—'}</td>` : ''}
-                <td class="td-num sep" style="white-space:nowrap">${g.minutes != null ? fmtMinutesAvg(g.minutes, 1) : '—'}</td>
-                <td class="td-num" style="font-weight:700;white-space:nowrap">${g.pts}</td>
-                <td class="td-num sep" style="white-space:nowrap">${g.fgm}-${g.fga}</td>
-                <td class="td-num" style="white-space:nowrap">${g.pm2}-${g.pa2}</td>
-                <td class="td-num" style="white-space:nowrap">${g.pm3}-${g.pa3}</td>
-                <td class="td-num" style="white-space:nowrap">${g.ftm}-${g.fta}</td>
-                <td class="td-num sep" style="white-space:nowrap">${g.trb}</td>
-                <td class="td-num" style="white-space:nowrap">${g.ast}</td>
-                <td class="td-num" style="white-space:nowrap">${g.tov}</td>
-                <td class="td-num" style="white-space:nowrap">${g.stl}</td>
-                <td class="td-num" style="white-space:nowrap">${g.blk}</td>
-                ${hasPlusMinus ? `<td class="td-num sep" style="white-space:nowrap">${g.plusMinus != null ? (g.plusMinus > 0 ? `+${g.plusMinus}` : g.plusMinus) : '—'}</td>` : ''}
-                <td class="td-num sep" style="font-weight:700;white-space:nowrap;color:${g.eff >= 0 ? 'var(--accent-success-text)' : 'var(--accent-danger-text)'}">${g.eff}</td>
-              </tr>`).join('')}
+            ${(() => {
+              // Group consecutive games with the same competition name so competition renders once per group
+              const compSpans = new Array(gameRows.length).fill(0);
+              let i = 0;
+              while (i < gameRows.length) {
+                const cName = gameRows[i].competition || '—';
+                let j = i + 1;
+                while (j < gameRows.length && (gameRows[j].competition || '—') === cName) j++;
+                compSpans[i] = j - i;
+                i = j;
+              }
+              return gameRows.map((g, idx) => {
+                const span = compSpans[idx];
+                const isGroupStart = idx > 0 && span > 0;
+                const rowStyle = isGroupStart ? 'border-top:1px solid var(--border)' : '';
+                return `
+                  <tr style="${rowStyle}">
+                    <td style="text-align:left;font-weight:700;white-space:nowrap">${escapeHtml(g.gameLabel)}</td>
+                    <td class="col-name" style="white-space:nowrap">${escapeHtml(g.opponent)}</td>
+                    ${span > 0 ? `<td class="col-name" rowspan="${span}" style="vertical-align:middle;white-space:nowrap;color:var(--text-secondary);font-weight:600;border-left:1px solid var(--border);border-right:1px solid var(--border)">${escapeHtml(g.competition || '—')}</td>` : ''}
+                    ${hasRole ? `<td style="white-space:nowrap">${g.role ? escapeHtml(g.role) : '—'}</td>` : ''}
+                    <td class="td-num sep" style="white-space:nowrap">${g.minutes != null ? fmtMinutesAvg(g.minutes, 1) : '—'}</td>
+                    <td class="td-num" style="font-weight:700;white-space:nowrap">${g.pts}</td>
+                    <td class="td-num sep" style="white-space:nowrap">${g.fgm}-${g.fga}</td>
+                    <td class="td-num" style="white-space:nowrap">${g.pm2}-${g.pa2}</td>
+                    <td class="td-num" style="white-space:nowrap">${g.pm3}-${g.pa3}</td>
+                    <td class="td-num" style="white-space:nowrap">${g.ftm}-${g.fta}</td>
+                    <td class="td-num sep" style="white-space:nowrap">${g.trb}</td>
+                    <td class="td-num" style="white-space:nowrap">${g.ast}</td>
+                    <td class="td-num" style="white-space:nowrap">${g.tov}</td>
+                    <td class="td-num" style="white-space:nowrap">${g.stl}</td>
+                    <td class="td-num" style="white-space:nowrap">${g.blk}</td>
+                    ${hasPlusMinus ? `<td class="td-num sep" style="white-space:nowrap">${g.plusMinus != null ? (g.plusMinus > 0 ? `+${g.plusMinus}` : g.plusMinus) : '—'}</td>` : ''}
+                    <td class="td-num sep" style="font-weight:700;white-space:nowrap;color:${g.eff >= 0 ? 'var(--accent-success-text)' : 'var(--accent-danger-text)'}">${g.eff}</td>
+                  </tr>`;
+              }).join('');
+            })()}
           </tbody>
           <tfoot style="background:var(--bg-elevated);font-weight:700">
             <tr>
-              <td colspan="${hasRole ? 3 : 2}" style="text-align:left;white-space:nowrap">TOTAL</td>
+              <td colspan="${hasRole ? 4 : 3}" style="text-align:left;white-space:nowrap">TOTAL</td>
               <td class="td-num sep" style="white-space:nowrap">${player.minTotal}</td>
               <td class="td-num" style="white-space:nowrap">${stats.pts}</td>
               <td class="td-num sep" style="white-space:nowrap">${stats.fgm}-${stats.fga}</td>

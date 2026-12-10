@@ -375,6 +375,7 @@ export function buildPlayerReportData({
       gameRows.push({
         gameLabel: m.round_label || `Game ${i + 1}`,
         date: m.date || '',
+        competition: m.competition || '',
         opponent,
         stage: m.stage || null,
         myScore,
