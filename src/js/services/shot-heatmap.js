@@ -57,8 +57,8 @@ export function extractShotHalfCourtPoint(s) {
 
     // nx in [0..50] maps to baseline (1400) -> half-court (0)
     // ny in [0..100] maps to right sideline (1500) -> left sideline (0)
-    const x = _clamp(((100 - ny) / 100) * 1500, 15, 1485);
-    const y = _clamp(1400 - (nx / 50) * 1400, 15, 1390);
+    const x = _clamp(((100 - ny) / 100) * 1500, 30, 1470);
+    const y = _clamp(1400 - (nx / 50) * 1400, 30, 1370);
 
     const desc = String(s.shotDesc || s.shot_type || '').toUpperCase();
     const dx = x - 750;
@@ -141,7 +141,7 @@ export function buildHexHeatmapMarkup({
     shots = [],
     baselineShots = null,
     infoElementId = 'sc-heatmap-info',
-    maxWidth = '640px',
+    maxWidth = '480px',
 } = {}) {
     const pts = shots.map(extractShotHalfCourtPoint).filter(Boolean);
     if (!pts.length) {
@@ -155,7 +155,7 @@ export function buildHexHeatmapMarkup({
 
     // Adaptive grid radius based on shot sample size so sparse and dense competitions both read clearly
     const n = pts.length;
-    const gridRadius = n < 60 ? 68 : (n < 180 ? 54 : (n < 500 ? 44 : 36));
+    const gridRadius = n < 60 ? 64 : (n < 180 ? 52 : (n < 500 ? 44 : 36));
 
     const bins = new Map();
     for (const p of pts) {
@@ -181,17 +181,20 @@ export function buildHexHeatmapMarkup({
         const fgPct = (b.made / b.att) * 100;
         const is3Zone = b.att3 > b.att / 2;
         const refAvg = is3Zone ? baselines.fg3 : baselines.fg2;
-        const diff = fgPct - refAvg;
-        const fill = _fibaHeatColor(diff);
+        const rawDiff = fgPct - refAvg;
 
-        // Area-proportional scaling capped at 90th percentile so perimeter zones remain legible
+        // Empirical-Bayes sample shrinkage so single-shot (0/1 or 1/1) bins show smooth intermediate tones
+        const shrinkage = b.att / (b.att + 2.5);
+        const fill = _fibaHeatColor(rawDiff * shrinkage);
+
+        // Fuller honeycomb sizing (0.64..0.94 of grid radius) capped at 90th percentile
         const ratio = _clamp(b.att / volumeCap, 0, 1);
-        const drawR = gridRadius * (0.48 + 0.45 * Math.sqrt(ratio));
+        const drawR = gridRadius * (0.64 + 0.30 * Math.sqrt(ratio));
         const poly = _hexPolygonPoints(b.cx, b.cy, drawR);
-        const diffStr = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%`;
+        const diffStr = `${rawDiff >= 0 ? '+' : ''}${rawDiff.toFixed(1)}%`;
         const tip = `${b.made}/${b.att} FG (${fgPct.toFixed(1)}%) · ${diffStr} vs Avg (${is3Zone ? '3PT' : '2PT'})`;
 
-        return `<polygon points="${poly}" fill="${fill}" fill-opacity="0.9" stroke="#0f172a" stroke-width="2.5"
+        return `<polygon points="${poly}" fill="${fill}" fill-opacity="0.82" stroke="#0f172a" stroke-width="2"
       style="cursor:pointer;transition:opacity .15s"
       onmouseenter="var el=document.getElementById('${infoElementId}');if(el)el.textContent=this.getAttribute('data-tip')"
       onclick="var el=document.getElementById('${infoElementId}');if(el)el.textContent=this.getAttribute('data-tip')"
@@ -200,29 +203,37 @@ export function buildHexHeatmapMarkup({
     </polygon>`;
     }).join('');
 
+    // Extra 60-unit outer padding in viewBox (-60 -40 1620 1500) prevents corner/baseline hex clipping
     return `
     <div style="width:100%;max-width:${maxWidth};margin:0 auto">
-      <div style="position:relative;width:100%;aspect-ratio:15/14;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#131c2e">
-        <svg viewBox="0 0 1500 1400" style="width:100%;height:100%;display:block">
-          <!-- FIBA Half-Court Base (15m x 14m, basket at bottom) -->
-          <rect x="0" y="0" width="1500" height="1400" fill="#131c2e" />
-          <rect x="2" y="2" width="1496" height="1396" fill="none" stroke="#334155" stroke-width="5" />
-          <!-- Half-Court Center Arc -->
-          <path d="M 570 0 A 180 180 0 0 0 930 0" fill="none" stroke="#334155" stroke-width="5" />
-          <!-- Restricted Paint (4.9m x 5.8m) -->
-          <rect x="505" y="820" width="490" height="580" fill="rgba(59,130,246,0.05)" stroke="#334155" stroke-width="5" />
-          <!-- Free-Throw Circle -->
-          <path d="M 570 820 A 180 180 0 0 1 930 820" fill="none" stroke="#334155" stroke-width="5" />
-          <path d="M 570 820 A 180 180 0 0 0 930 820" fill="none" stroke="#334155" stroke-width="5" stroke-dasharray="24 24" />
-          <!-- 3-Point Arc (6.75m radius, 0.90m corner sidelines) -->
-          <path d="M 90 1400 L 90 1101 A 675 675 0 0 1 1410 1101 L 1410 1400" fill="none" stroke="#475569" stroke-width="5" />
-          <!-- No-Charge Semi-Circle (1.25m) -->
-          <path d="M 625 1280 L 625 1242.5 A 125 125 0 0 1 875 1242.5 L 875 1280" fill="none" stroke="#334155" stroke-width="4" />
-          <!-- Backboard & Rim -->
-          <line x1="660" y1="1280" x2="840" y2="1280" stroke="#94a3b8" stroke-width="8" />
-          <circle cx="750" cy="1242.5" r="22.5" fill="none" stroke="#f59e0b" stroke-width="7" />
-          <!-- Hexbin Layer -->
+      <div style="position:relative;width:100%;aspect-ratio:162/150;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#131c2e">
+        <svg viewBox="-60 -40 1620 1500" style="width:100%;height:100%;display:block">
+          <!-- Court Background -->
+          <rect x="-60" y="-40" width="1620" height="1500" fill="#131c2e" />
+          <rect x="0" y="0" width="1500" height="1400" fill="#162035" />
+          <rect x="505" y="820" width="490" height="580" fill="rgba(59,130,246,0.06)" />
+
+          <!-- Hexbin Layer (underneath court lines so rim & paint remain crisp) -->
           <g>${hexSvg}</g>
+
+          <!-- FIBA Half-Court Line Overlay (15m x 14m, basket at bottom) -->
+          <g style="pointer-events:none">
+            <rect x="0" y="0" width="1500" height="1400" fill="none" stroke="#475569" stroke-width="4.5" />
+            <!-- Half-Court Center Arc -->
+            <path d="M 570 0 A 180 180 0 0 0 930 0" fill="none" stroke="#475569" stroke-width="4.5" />
+            <!-- Restricted Paint (4.9m x 5.8m) -->
+            <rect x="505" y="820" width="490" height="580" fill="none" stroke="#475569" stroke-width="4.5" />
+            <!-- Free-Throw Circle -->
+            <path d="M 570 820 A 180 180 0 0 1 930 820" fill="none" stroke="#475569" stroke-width="4.5" />
+            <path d="M 570 820 A 180 180 0 0 0 930 820" fill="none" stroke="#475569" stroke-width="4.5" stroke-dasharray="24 24" />
+            <!-- 3-Point Arc (6.75m radius, 0.90m corner sidelines) -->
+            <path d="M 90 1400 L 90 1101 A 675 675 0 0 1 1410 1101 L 1410 1400" fill="none" stroke="#64748b" stroke-width="4.5" />
+            <!-- No-Charge Semi-Circle (1.25m) -->
+            <path d="M 625 1280 L 625 1242.5 A 125 125 0 0 1 875 1242.5 L 875 1280" fill="none" stroke="#475569" stroke-width="4" />
+            <!-- Backboard & Rim -->
+            <line x1="660" y1="1280" x2="840" y2="1280" stroke="#cbd5e1" stroke-width="8" />
+            <circle cx="750" cy="1242.5" r="22.5" fill="none" stroke="#f59e0b" stroke-width="7.5" />
+          </g>
         </svg>
       </div>
 

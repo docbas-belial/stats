@@ -649,7 +649,7 @@ function filterGlobalShotChart() {
       shots: filtered,
       baselineShots: competitionScope.length ? competitionScope : allShots,
       infoElementId: 'gsc-heatmap-info',
-      maxWidth: '640px',
+      maxWidth: '480px',
     });
   }
 }
