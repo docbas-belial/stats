@@ -10,7 +10,17 @@ export const SUPABASE_URL = _env.VITE_SUPABASE_URL || 'https://dlgnymimhnlopanlq
 export const SUPABASE_KEY = _env.VITE_SUPABASE_KEY || 'sb_publishable_ovaOlZ7YJ7bTD9GTRRR0Zw_JfJgDSas';
 
 // Kategori & Opsi Filter
-export const BSM_LEVELS    = ['Senior High School', 'Junior High School', 'Universitas', 'Club'];
-export const BSM_CLUB_AGES = ['U12', 'U13', 'U14', 'U15', 'U16', 'U17', 'U18'];
-export const BSM_GENDERS   = ['Putra', 'Putri'];
+export const BSM_LEVELS    = ['Elementary', 'Junior High School', 'Senior High School', 'Universitas', 'Club'];
+export const BSM_CLUB_AGES = ['U8', 'U9', 'U10', 'U11', 'U12', 'U13', 'U14', 'U15', 'U16', 'U17', 'U18'];
+export const BSM_GENDERS   = ['Putra', 'Putri', 'MIX'];
+export const BSM_MIX_LEVELS = ['Club', 'Elementary'];
 export const BSM_POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'];
+
+export function isMixGenderAllowed(level) {
+  return BSM_MIX_LEVELS.includes(level);
+}
+
+export function normalizeGenderForLevel(level, gender, fallback = '') {
+  if (gender !== 'MIX') return gender;
+  return isMixGenderAllowed(level) ? 'MIX' : fallback;
+}

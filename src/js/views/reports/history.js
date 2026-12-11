@@ -51,7 +51,7 @@ async function renderHistory() {
       ${BSM_LEVELS.map(lv => `<option value="${lv}">${lv}</option>`).join('')}
     </select>
     <select class="form-select" id="hist-age" onchange="filterHistory()" style="width:auto;min-width:110px;display:none">
-      <option value="">All U12–U18</option>
+      <option value="">All U8–U18</option>
       ${BSM_CLUB_AGES.map(a => `<option value="${a}">${a}</option>`).join('')}
     </select>
     <select class="form-select" id="hist-team" onchange="filterHistory()" style="width:auto;min-width:175px">

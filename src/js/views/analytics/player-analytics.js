@@ -9,6 +9,7 @@ import {
   fmtMinutesTotal,
   fmtPctStr,
 } from '../../core/match-utils.js';
+import { isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
 import { openPlayerReport, closeModal } from '../../core/ui.js';
 
 // ============================================================
@@ -27,6 +28,7 @@ async function changePlayerAnalyticsFilter(type, value) {
   if (type === 'level') {
     state.paLevel = value;
     if (value !== 'Club') state.paAgeGroup = '';
+    state.paGender = normalizeGenderForLevel(value, state.paGender);
   }
   if (type === 'ageGroup') state.paAgeGroup = value;
   if (type === 'gender') state.paGender = value;
@@ -217,7 +219,7 @@ async function renderPlayerAnalytics() {
           </select>
           ${state.paLevel === 'Club' ? `
             <select class="form-select" onchange="changePlayerAnalyticsFilter('ageGroup', this.value)" style="width:auto;min-width:105px;font-size:13px">
-              <option value="">U12–U18</option>
+              <option value="">U8–U18</option>
               ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.paAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
             </select>
           ` : ''}
@@ -225,6 +227,7 @@ async function renderPlayerAnalytics() {
             <option value="">All Genders</option>
             <option value="Putra" ${state.paGender === 'Putra' ? 'selected' : ''}>Men</option>
             <option value="Putri" ${state.paGender === 'Putri' ? 'selected' : ''}>Women</option>
+            ${isMixGenderAllowed(state.paLevel) ? `<option value="MIX" ${state.paGender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
           </select>
           <select class="form-select" onchange="changePlayerAnalyticsFilter('team', this.value)" style="width:auto;min-width:175px;font-size:13px">
             <option value="" ${!state.paTeam ? 'selected' : ''}>— Select Team —</option>
@@ -305,7 +308,7 @@ async function renderPlayerAnalytics() {
     ${showAllAround ? `
       <td class="td-num" style="font-weight:700;color:${s.eff >= 0 ? 'var(--accent-success)' : 'var(--accent-danger)'}">${fmtEffPg(s)}</td>` : ''}`;
 
-  const scopeParts = [state.paYear, state.paCompetition, state.paLevel, state.paAgeGroup, state.paGender === 'Putra' ? 'Men' : state.paGender === 'Putri' ? 'Women' : ''].filter(Boolean);
+  const scopeParts = [state.paYear, state.paCompetition, state.paLevel, state.paAgeGroup, state.paGender === 'Putra' ? 'Men' : state.paGender === 'Putri' ? 'Women' : state.paGender === 'MIX' ? 'MIX' : ''].filter(Boolean);
   window._paCtx = { rows, team: state.paTeam, scopeLabel: scopeParts.join(' · ') };
 
   content.innerHTML = filterBar + `

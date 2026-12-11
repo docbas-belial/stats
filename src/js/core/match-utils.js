@@ -10,7 +10,7 @@ export function extractMatchAgeGroup(m, gs = null) {
   if (gs?.ageGroup) return gs.ageGroup;
   if (m?.ageGroup) return m.ageGroup;
   const hay = `${m?.competition || ''} ${m?.home_team || ''} ${m?.opponent || ''}`;
-  const hit = hay.match(/\bU(1[2-8])\b/i);
+  const hit = hay.match(/\bU(8|9|1[0-8])\b/i);
   return hit ? `U${hit[1]}` : '';
 }
 
@@ -23,7 +23,8 @@ export function inferMatchGender(m) {
 
 export function inferMatchLevel(m) {
   const hay = `${m?.competition || ''}`;
-  if (/\bU1[2-8]\b/i.test(hay) || /\b(club|development league)\b/i.test(hay)) return 'Club';
+  if (/\b(SD|ELEMENTARY|SEKOLAH DASAR)\b/i.test(hay)) return 'Elementary';
+  if (/\bU(8|9|1[0-8])\b/i.test(hay) || /\b(club|development league)\b/i.test(hay)) return 'Club';
   if (/\b(universitas|university|campus|lima|mahasiswa)\b/i.test(hay)) return 'Universitas';
   if (/\b(smp|mts|junior high)\b/i.test(hay)) return 'Junior High School';
   if (/\b(dbl|sma|smk|ma\b|senior high|high school)\b/i.test(hay)) return 'Senior High School';

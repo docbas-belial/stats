@@ -135,8 +135,12 @@ describe('SPA browser history navigation', () => {
     vi.stubGlobal('txGet', vi.fn(async () => null));
     vi.stubGlobal('getSetting', vi.fn(async (_k, defVal = null) => defVal));
     vi.stubGlobal('escapeHtml', (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
-    vi.stubGlobal('BSM_LEVELS', ['Senior High School', 'Junior High School', 'Universitas', 'Club']);
-    vi.stubGlobal('BSM_CLUB_AGES', ['U12', 'U13', 'U14', 'U15', 'U16', 'U17', 'U18']);
+    vi.stubGlobal('BSM_LEVELS', ['Elementary', 'Junior High School', 'Senior High School', 'Universitas', 'Club']);
+    vi.stubGlobal('BSM_CLUB_AGES', ['U8', 'U9', 'U10', 'U11', 'U12', 'U13', 'U14', 'U15', 'U16', 'U17', 'U18']);
+    vi.stubGlobal('isMixGenderAllowed', level => level === 'Club' || level === 'Elementary');
+    vi.stubGlobal('normalizeGenderForLevel', (level, gender, fallback = '') => (
+      gender === 'MIX' && level !== 'Club' && level !== 'Elementary' ? fallback : gender
+    ));
 
     try {
       initHistory();

@@ -847,21 +847,19 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
           </select>
           <select class="form-select" id="gs-comp-level" onchange="setCompMeta('level', this.value)" style="width:auto;min-width:160px;padding:5px 10px;font-size:12px">
             <option value="" ${!activeComp?.level ? 'selected' : ''}>All Levels</option>
-            <option value="Senior High School" ${activeComp?.level === 'Senior High School' ? 'selected' : ''}>Senior High School</option>
-            <option value="Junior High School" ${activeComp?.level === 'Junior High School' ? 'selected' : ''}>Junior High School</option>
-            <option value="Universitas" ${activeComp?.level === 'Universitas' ? 'selected' : ''}>Universitas</option>
-            <option value="Club" ${activeComp?.level === 'Club' ? 'selected' : ''}>Club</option>
+            ${BSM_LEVELS.map(lv => `<option value="${lv}" ${activeComp?.level === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
           ${activeComp?.level === 'Club' ? `
             <select class="form-select" id="gs-comp-age" onchange="setCompMeta('ageGroup', this.value)" style="width:auto;min-width:105px;padding:5px 10px;font-size:12px">
-              <option value="" ${!activeComp?.ageGroup ? 'selected' : ''}>U12–U18</option>
-              ${['U12','U13','U14','U15','U16','U17','U18'].map(a => `<option value="${a}" ${activeComp?.ageGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
+              <option value="" ${!activeComp?.ageGroup ? 'selected' : ''}>U8–U18</option>
+              ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${activeComp?.ageGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
             </select>
           ` : ''}
           <select class="form-select" id="gs-comp-gender" onchange="setCompGender(this.value)" style="width:auto;min-width:125px;padding:5px 10px;font-size:12px">
             <option value="" ${!activeComp?.gender ? 'selected' : ''}>All Genders</option>
             <option value="Putra" ${activeComp?.gender === 'Putra' ? 'selected' : ''}>Men</option>
             <option value="Putri" ${activeComp?.gender === 'Putri' ? 'selected' : ''}>Women</option>
+            ${isMixGenderAllowed(activeComp?.level) ? `<option value="MIX" ${activeComp?.gender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
           </select>
           <select class="form-select" id="gs-comp-status" onchange="setCompMeta('status', this.value)" style="width:auto;min-width:120px;padding:5px 10px;font-size:12px" title="Competition Status">
             <option value="ongoing" ${(activeComp?.status || 'ongoing') === 'ongoing' ? 'selected' : ''}>Ongoing</option>
@@ -1002,7 +1000,10 @@ async function setCompMeta(field, value) {
   const comp = comps.find(c => c.id === _syncRuntime.activeCompId);
   if (comp) {
     comp[field] = value;
-    if (field === 'level' && value !== 'Club') comp.ageGroup = '';
+    if (field === 'level') {
+      if (value !== 'Club') comp.ageGroup = '';
+      comp.gender = normalizeGenderForLevel(value, comp.gender);
+    }
     await setSetting('gs_competitions', comps);
 
     if (field === 'level' || field === 'status') await renderSync();

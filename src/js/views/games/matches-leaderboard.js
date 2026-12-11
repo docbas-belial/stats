@@ -3,6 +3,7 @@ import {
   aggregatePlayerStats,
   fmtPctStr,
 } from '../../core/match-utils.js';
+import { isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
 
 const _lb = {
   year: '',
@@ -129,13 +130,14 @@ export function renderLeaderboardTab(ctx) {
         </select>
         ${_lb.level === 'Club' ? `
           <select class="form-select" onchange="setLeaderboardField('ageGroup', this.value)" style="width:auto;min-width:110px">
-            <option value="">All U12–U18</option>
+            <option value="">All U8–U18</option>
             ${BSM_CLUB_AGES.map(a => `<option value="${_esc(a)}" ${_lb.ageGroup === a ? 'selected' : ''}>${_esc(a)}</option>`).join('')}
           </select>` : ''}
         <select class="form-select" onchange="setLeaderboardField('gender', this.value)" style="width:125px">
           <option value="">All Genders</option>
           <option value="Putra" ${_lb.gender === 'Putra' ? 'selected' : ''}>Men</option>
           <option value="Putri" ${_lb.gender === 'Putri' ? 'selected' : ''}>Women</option>
+          ${isMixGenderAllowed(_lb.level) ? `<option value="MIX" ${_lb.gender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
         </select>
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
@@ -228,7 +230,10 @@ export function renderLeaderboardTab(ctx) {
 
 export function setLeaderboardField(field, value) {
   _lb[field] = value;
-  if (field === 'level' && value !== 'Club') _lb.ageGroup = '';
+  if (field === 'level') {
+    if (value !== 'Club') _lb.ageGroup = '';
+    _lb.gender = normalizeGenderForLevel(value, _lb.gender);
+  }
   const container = document.getElementById('games-tab-content');
   if (container && window._gamesCtx) {
     container.innerHTML = renderLeaderboardTab(window._gamesCtx);

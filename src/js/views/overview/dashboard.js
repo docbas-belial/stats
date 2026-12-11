@@ -7,6 +7,7 @@ async function changeDashboardFilter(type, value) {
   if (type === 'level') {
     state.dashLevel = value;
     if (value !== 'Club') state.dashAgeGroup = '';
+    state.dashGender = normalizeGenderForLevel(value, state.dashGender);
   }
   if (type === 'ageGroup') state.dashAgeGroup = value;
   if (type === 'year') state.dashYear = value;
@@ -29,7 +30,7 @@ function _inferMatchAgeGroup(m, gs) {
   if (gs?.ageGroup) return gs.ageGroup;
   if (m.ageGroup) return m.ageGroup;
   const hay = `${m.competition || ''} ${m.home_team || ''} ${m.opponent || ''}`;
-  const hit = hay.match(/\bU(1[2-8])\b/i);
+  const hit = hay.match(/\bU(8|9|1[0-8])\b/i);
   return hit ? `U${hit[1]}` : '';
 }
 
@@ -233,7 +234,7 @@ async function renderDashboard() {
 
     ${state.dashLevel === 'Club' ? `
       <select class="form-select" id="dash-age-filter" onchange="changeDashboardFilter('ageGroup', this.value)" style="width:auto;min-width:115px">
-        <option value="">All U12–U18</option>
+        <option value="">All U8–U18</option>
         ${BSM_CLUB_AGES.map(age => `<option value="${age}" ${state.dashAgeGroup === age ? 'selected' : ''}>${age}</option>`).join('')}
       </select>
     ` : ''}
@@ -242,6 +243,7 @@ async function renderDashboard() {
       <option value="">All Genders</option>
       <option value="Putra" ${state.dashGender === 'Putra' ? 'selected' : ''}>Men</option>
       <option value="Putri" ${state.dashGender === 'Putri' ? 'selected' : ''}>Women</option>
+      ${isMixGenderAllowed(state.dashLevel) ? `<option value="MIX" ${state.dashGender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
     </select>
 
     <select class="form-select" id="dash-team-filter" onchange="changeDashboardFilter('team', this.value)" style="width:auto;min-width:165px">

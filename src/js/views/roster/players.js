@@ -1,5 +1,5 @@
 import { state } from '../../config/state.js';
-import { BSM_CLUB_AGES, BSM_LEVELS } from '../../config/constants.js';
+import { BSM_CLUB_AGES, BSM_LEVELS, isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
 import {
   buildPlayerMatchEntries,
   extractMatchYear,
@@ -261,13 +261,14 @@ async function renderPlayers() {
       ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.playersLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
     </select>
     <select class="form-select" id="player-age-filter" onchange="filterPlayers()" style="width:auto;min-width:105px;${state.playersLevel === 'Club' ? '' : 'display:none'}">
-      <option value="">U12–U18</option>
+      <option value="">U8–U18</option>
       ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.playersAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
     </select>
     <select class="form-select" id="player-gender-filter" onchange="filterPlayers()" style="width:140px">
       <option value="">All Genders</option>
       <option value="Putra" ${state.playersGender === 'Putra' ? 'selected' : ''}>Men</option>
       <option value="Putri" ${state.playersGender === 'Putri' ? 'selected' : ''}>Women</option>
+      ${isMixGenderAllowed(state.playersLevel) ? `<option value="MIX" ${state.playersGender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
     </select>
     <select class="form-select" id="player-team-filter" onchange="filterPlayers()" style="width:auto;min-width:170px">
       <option value="">— Select Team —</option>
@@ -464,7 +465,20 @@ async function filterPlayers() {
     if (ageEl.style) ageEl.style.display = level === 'Club' ? '' : 'none';
     if (level !== 'Club') ageEl.value = '';
   }
-  const gender = document.getElementById('player-gender-filter')?.value || '';
+  const genderEl = document.getElementById('player-gender-filter');
+  if (genderEl && typeof genderEl.querySelector === 'function') {
+    const mixOpt = genderEl.querySelector('option[value="MIX"]');
+    if (isMixGenderAllowed(level)) {
+      if (!mixOpt && typeof genderEl.insertAdjacentHTML === 'function') {
+        genderEl.insertAdjacentHTML('beforeend', '<option value="MIX">MIX</option>');
+      }
+    } else if (mixOpt) {
+      const wasMix = genderEl.value === 'MIX';
+      mixOpt.remove();
+      if (wasMix) genderEl.value = '';
+    }
+  }
+  const gender = genderEl?.value || '';
   const teamEl = document.getElementById('player-team-filter');
   let team     = teamEl?.value || '';
 
@@ -590,6 +604,22 @@ async function filterPlayers() {
     ` : ''}`;
 }
 
+function syncPlayerFormMixGenderOption(level) {
+  const sel = document.getElementById('p-gender');
+  if (!sel) return;
+  const allow = isMixGenderAllowed(level);
+  const opt = typeof sel.querySelector === 'function' ? sel.querySelector('option[value="MIX"]') : null;
+  if (allow) {
+    if (!opt && typeof sel.insertAdjacentHTML === 'function') {
+      sel.insertAdjacentHTML('beforeend', '<option value="MIX">MIX</option>');
+    }
+  } else if (opt) {
+    const wasMix = sel.value === 'MIX';
+    opt.remove();
+    if (wasMix) sel.value = 'Putra';
+  }
+}
+
 async function showPlayerModal(id = null) {
   let player = null;
   if (id) player = await txGet('players', id);
@@ -623,14 +653,12 @@ async function showPlayerModal(id = null) {
           <option value="">Select…</option>
           <option value="Putra" ${player?.gender==='Putra'?'selected':''}>Putra</option>
           <option value="Putri" ${player?.gender==='Putri'?'selected':''}>Putri</option>
+          ${isMixGenderAllowed(player?.level) ? `<option value="MIX" ${player?.gender==='MIX'?'selected':''}>MIX</option>` : ''}
         </select></div>
       <div class="form-group"><label class="form-label">Level</label>
-        <select class="form-select" id="p-level">
+        <select class="form-select" id="p-level" onchange="syncPlayerFormMixGenderOption(this.value)">
           <option value="">Select…</option>
-          <option value="Senior High School" ${player?.level==='Senior High School'?'selected':''}>Senior High School</option>
-          <option value="Junior High School" ${player?.level==='Junior High School'?'selected':''}>Junior High School</option>
-          <option value="Universitas"        ${player?.level==='Universitas'       ?'selected':''}>Universitas</option>
-          <option value="Club"               ${player?.level==='Club'              ?'selected':''}>Club</option>
+          ${BSM_LEVELS.map(lv=>`<option value="${lv}" ${player?.level===lv?'selected':''}>${lv}</option>`).join('')}
         </select></div>
     </div>
     <div class="form-group"><label class="form-label">Coach Notes</label>
@@ -927,6 +955,7 @@ Object.assign(window, {
   setPlayerStatus,
   filterPlayers,
   showPlayerModal,
+  syncPlayerFormMixGenderOption,
   deletePlayer,
   showPlayerStats,
   refreshPlayerStatsView,

@@ -527,6 +527,7 @@ async function changeBoxScoreFilter(type, value) {
   if (type === 'level') {
     state.bsLevel = value;
     if (value !== 'Club') state.bsAgeGroup = '';
+    state.bsGender = normalizeGenderForLevel(value, state.bsGender);
   }
   if (type === 'ageGroup') state.bsAgeGroup = value;
   if (type === 'gender') state.bsGender = value;
@@ -616,7 +617,7 @@ async function renderBoxScoreList(allMatches) {
         </select>
         ${state.bsLevel === 'Club' ? `
           <select class="form-select" onchange="changeBoxScoreFilter('ageGroup', this.value)" style="width:auto;min-width:105px;font-size:13px">
-            <option value="">U12–U18</option>
+            <option value="">U8–U18</option>
             ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.bsAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
           </select>
         ` : ''}
@@ -624,6 +625,7 @@ async function renderBoxScoreList(allMatches) {
           <option value="">All Genders</option>
           <option value="Putra" ${state.bsGender === 'Putra' ? 'selected' : ''}>Men</option>
           <option value="Putri" ${state.bsGender === 'Putri' ? 'selected' : ''}>Women</option>
+          ${isMixGenderAllowed(state.bsLevel) ? `<option value="MIX" ${state.bsGender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
         </select>
         <select class="form-select" onchange="changeBoxScoreFilter('team', this.value)" style="width:auto;min-width:175px;font-size:13px">
           <option value="" ${!state.bsTeam ? 'selected' : ''}>— Select Team —</option>

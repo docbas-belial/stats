@@ -1,5 +1,5 @@
 import { state } from '../../config/state.js';
-import { BSM_LEVELS, BSM_CLUB_AGES } from '../../config/constants.js';
+import { BSM_LEVELS, BSM_CLUB_AGES, isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
 import { txGetAll, getSetting } from '../../core/db.js';
 import { escapeHtml, toast } from '../../core/ui.js';
 import { loadMatchMetaMap, filterMatchesByScope, aggregatePlayerStats, fmtMinutesAvg } from '../../core/match-utils.js';
@@ -534,6 +534,7 @@ async function changePlayerReportFilter(type, value) {
   if (type === 'level') {
     state.prLevel = value;
     if (value !== 'Club') state.prAgeGroup = '';
+    state.prGender = normalizeGenderForLevel(value, state.prGender);
   }
   if (type === 'ageGroup') state.prAgeGroup = value;
   if (type === 'gender') state.prGender = value;
@@ -662,13 +663,14 @@ export async function renderPlayerReportPage() {
           </select>
           ${state.prLevel === 'Club' ? `
             <select class="form-select" onchange="changePlayerReportFilter('ageGroup', this.value)" style="width:auto;min-width:100px;font-size:13px">
-              <option value="">U12–U18</option>
+              <option value="">U8–U18</option>
               ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.prAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
             </select>` : ''}
           <select class="form-select" onchange="changePlayerReportFilter('gender', this.value)" style="width:auto;min-width:110px;font-size:13px">
             <option value="">All Genders</option>
             <option value="Putra" ${state.prGender === 'Putra' ? 'selected' : ''}>Men</option>
             <option value="Putri" ${state.prGender === 'Putri' ? 'selected' : ''}>Women</option>
+            ${isMixGenderAllowed(state.prLevel) ? `<option value="MIX" ${state.prGender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
           </select>
           <select class="form-select" onchange="changePlayerReportFilter('team', this.value)" style="width:auto;min-width:165px;font-size:13px">
             <option value="">— Select Team —</option>

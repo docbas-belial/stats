@@ -1,4 +1,5 @@
 import { loadMatchMetaMap, filterMatchesByScope, aggregateTeamMatches } from '../../core/match-utils.js';
+import { isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
 import { escapeHtml } from '../../core/ui.js';
 import { buildTeamLineupData } from '../../services/team-lineup.js';
 
@@ -17,6 +18,7 @@ async function changeTeamAnalyticsFilter(type, value) {
   if (type === 'level') {
     state.taLevel = value;
     if (value !== 'Club') state.taAgeGroup = '';
+    state.taGender = normalizeGenderForLevel(value, state.taGender);
   }
   if (type === 'ageGroup') state.taAgeGroup = value;
   if (type === 'year') state.taYear = value;
@@ -123,7 +125,7 @@ async function renderAnalytics() {
         </select>
         ${state.taLevel === 'Club' ? `
           <select class="form-select" onchange="changeTeamAnalyticsFilter('ageGroup', this.value)" style="width:auto;min-width:105px;font-size:13px">
-            <option value="">U12–U18</option>
+            <option value="">U8–U18</option>
             ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.taAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
           </select>
         ` : ''}
@@ -131,6 +133,7 @@ async function renderAnalytics() {
           <option value="">All Genders</option>
           <option value="Putra" ${state.taGender === 'Putra' ? 'selected' : ''}>Men</option>
           <option value="Putri" ${state.taGender === 'Putri' ? 'selected' : ''}>Women</option>
+          ${isMixGenderAllowed(state.taLevel) ? `<option value="MIX" ${state.taGender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
         </select>
         <select class="form-select" onchange="changeTeamAnalyticsFilter('team', this.value)" style="width:auto;min-width:175px;font-size:13px">
           <option value="">— Select Team —</option>

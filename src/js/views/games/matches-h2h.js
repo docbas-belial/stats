@@ -5,6 +5,7 @@ import {
   fmtMinutesAvg,
   fmtPctStr,
 } from '../../core/match-utils.js';
+import { isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
 
 const _h2h = {
   mode: 'teams',
@@ -369,13 +370,14 @@ export function renderHeadToHeadTab(ctx) {
         </select>
         ${_h2h.level === 'Club' ? `
           <select class="form-select" onchange="setH2hField('ageGroup', this.value)" style="width:auto;min-width:110px">
-            <option value="">All U12–U18</option>
+            <option value="">All U8–U18</option>
             ${BSM_CLUB_AGES.map(a => `<option value="${_esc(a)}" ${_h2h.ageGroup === a ? 'selected' : ''}>${_esc(a)}</option>`).join('')}
           </select>` : ''}
         <select class="form-select" onchange="setH2hField('gender', this.value)" style="width:125px">
           <option value="">All Genders</option>
           <option value="Putra" ${_h2h.gender === 'Putra' ? 'selected' : ''}>Men</option>
           <option value="Putri" ${_h2h.gender === 'Putri' ? 'selected' : ''}>Women</option>
+          ${isMixGenderAllowed(_h2h.level) ? `<option value="MIX" ${_h2h.gender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
         </select>
       </div>
     </div>`;
@@ -385,7 +387,10 @@ export function renderHeadToHeadTab(ctx) {
 
 export function setH2hField(field, value) {
   _h2h[field] = value;
-  if (field === 'level' && value !== 'Club') _h2h.ageGroup = '';
+  if (field === 'level') {
+    if (value !== 'Club') _h2h.ageGroup = '';
+    _h2h.gender = normalizeGenderForLevel(value, _h2h.gender);
+  }
   if (field === 'mode' && value === 'players') {
     if (_h2h.teamA) _h2h.playerTeamA = _h2h.teamA;
     if (_h2h.teamB) _h2h.playerTeamB = _h2h.teamB;

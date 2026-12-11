@@ -5,6 +5,7 @@ import {
   loadMatchMetaMap,
   filterMatchesByScope,
 } from '../../core/match-utils.js';
+import { isMixGenderAllowed } from '../../config/constants.js';
 import { renderHeadToHeadTab } from './matches-h2h.js';
 import { renderLeaderboardTab } from './matches-leaderboard.js';
 
@@ -115,7 +116,7 @@ async function renderMatches() {
       ${BSM_LEVELS.map(lv => `<option value="${lv}">${lv}</option>`).join('')}
     </select>
     <select class="form-select" id="match-age-filter" onchange="filterMatches()" style="width:auto;min-width:110px;display:none">
-      <option value="">All U12–U18</option>
+      <option value="">All U8–U18</option>
       ${BSM_CLUB_AGES.map(a => `<option value="${a}">${a}</option>`).join('')}
     </select>
     <select class="form-select" id="match-gender-filter" onchange="filterMatches()" style="width:125px">
@@ -150,6 +151,21 @@ async function renderMatches() {
   </div>`;
 }
 
+function _syncMatchMixGenderOption(level) {
+  const sel = document.getElementById('match-gender-filter');
+  if (!sel || typeof sel.querySelector !== 'function') return;
+  const opt = sel.querySelector('option[value="MIX"]');
+  if (isMixGenderAllowed(level)) {
+    if (!opt && typeof sel.insertAdjacentHTML === 'function') {
+      sel.insertAdjacentHTML('beforeend', '<option value="MIX">MIX</option>');
+    }
+  } else if (opt) {
+    const wasMix = sel.value === 'MIX';
+    opt.remove();
+    if (wasMix) sel.value = '';
+  }
+}
+
 function onMatchLevelChange() {
   const lv = document.getElementById('match-level-filter')?.value || '';
   const ageEl = document.getElementById('match-age-filter');
@@ -157,6 +173,7 @@ function onMatchLevelChange() {
     ageEl.style.display = lv === 'Club' ? '' : 'none';
     if (lv !== 'Club') ageEl.value = '';
   }
+  _syncMatchMixGenderOption(lv);
   filterMatches();
 }
 
