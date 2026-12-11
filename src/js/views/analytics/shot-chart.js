@@ -83,11 +83,14 @@ async function renderShotChartPage() {
     const teamName = rawTeam || (isAway ? awayName : homeName);
     const oppName = isAway ? homeName : awayName;
 
-    // Reconstruct full-court percentage coordinates (left basket = home/team 1, right basket = away/team 2)
+    // Reconstruct full-court percentage coordinates with halftime basket switch (Q1-Q2 vs Q3-Q4/OT)
+    const period = Number(s.quarter) || 1;
+    const isSecondHalf = period >= 3;
+    const flipCourt = isAway ? !isSecondHalf : isSecondHalf;
     const nx = Number(s.norm_x) || 0;
     const ny = Number(s.norm_y) || 0;
-    const left = isAway ? (100 - nx) : nx;
-    const top = isAway ? (100 - ny) : ny;
+    const left = flipCourt ? (100 - nx) : nx;
+    const top = flipCourt ? (100 - ny) : ny;
 
     compSet.add(compName);
     if (teamName) teamSet.add(teamName);
@@ -105,7 +108,7 @@ async function renderShotChartPage() {
       awayName,
       teamName,
       oppName,
-      period: Number(s.quarter) || 1,
+      period,
       playerNo: s.player_number ?? '',
       playerName: s.player_name || (s.player_number != null ? `#${s.player_number}` : ''),
       shotDesc: s.shot_type || 'FG',
@@ -114,7 +117,6 @@ async function renderShotChartPage() {
       top,
     });
   }
-
   // 2. Fallback: legacy gs_match_<id>.shotChart for matches without match_shots rows
   completed.forEach((m, idx) => {
     const gs = gsEntries[idx];
