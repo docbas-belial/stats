@@ -173,7 +173,7 @@ async function mergeTeams(sourceTeam, targetTeam, reopenModal = false, silent = 
 
   window._playerDirCache = null;
   if (silent) return;
-  toast(`Tim "${sourceTeam}" digabung ke "${targetTeam}" (${updatedMatches} match diperbarui)`, 'success');
+  toast(`Team "${sourceTeam}" merged into "${targetTeam}" (${updatedMatches} matches updated)`, 'success');
   if (reopenModal) {
     closeModal();
     await renderPlayers();
@@ -256,7 +256,7 @@ async function mergePlayers(sourceId, targetId, reopenModal = false, silent = fa
     txGet('players', targetId),
   ]);
   if (!srcPlayer || !dstPlayer) {
-    if (!silent) toast('Pemain tidak ditemukan', 'error');
+    if (!silent) toast('Player not found', 'error');
     return;
   }
 

@@ -2,9 +2,9 @@
 // MANUAL STATS INPUT  (Home + Opponent tabs, with MIN column)
 // ============================================================
 
-// Kolom input mengikuti susunan FIBA:
+// Input columns follow FIBA order:
 // # | Player | MIN | PTS | 2PT M | 2PT A | 3PT M | 3PT A | FT A | FT M | ORB | DRB | REB | AST | TO | STL | BLK | PF
-// PTS dan REB dihitung otomatis (tidak diinput).
+// PTS and REB are computed automatically (not entered).
 const MS_COLS = [
   { key:'min', label:'MIN',   type:'min',  color:'var(--text-muted)' },
   { key:'pts', label:'PTS',   type:'calc', color:'var(--text-secondary)' },
@@ -24,7 +24,7 @@ const MS_COLS = [
   { key:'pf',  label:'PF',    type:'in', color:'var(--accent-warning)', max:10 },
 ];
 
-// MIN: terima "23", "23.5" atau "23:30" -> menit (desimal). Kosong -> null
+// MIN: accept "23", "23.5" or "23:30" -> minutes (decimal). Empty -> null
 function parseMinutes(v) {
   v = String(v ?? '').trim();
   if (!v) return null;

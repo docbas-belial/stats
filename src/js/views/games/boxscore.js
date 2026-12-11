@@ -1,8 +1,8 @@
 // ============================================================
 // BOX SCORE
 // ============================================================
-// Ambil nomor punggung pemain untuk konteks match tertentu:
-// prioritas: match_rosters.number -> Genius Sports homeBox row.number -> fallback players.number
+// Get player jersey number for context of a specific match:
+// priority: match_rosters.number -> Genius Sports homeBox row.number -> fallback players.number
 function _buildGsHomeNumberMap(gsData) {
   const map = {};
   for (const row of (gsData?.homeBox || [])) {
@@ -92,7 +92,8 @@ async function renderBoxScore() {
   const os2 = oppStored || os; // prefer stored, fallback to computed
 
   function pct(m,a){ return a>0 ? (m/a*100).toFixed(1)+'%' : '—'; }
-  // Format menit FIBA: MM:SS (menit disimpan sebagai angka, desimal = pecahan menit)
+  // FIBA minutes format: MM:SS (minutes stored as decimal)
+/* FIBA EFF = (PTS+REB+AST+STL+BLK) - (missed FG + missed FT + TO) */
   function minFmt(m){
     if (m == null || m === '' || isNaN(Number(m))) return '—';
     const total = Math.round(Number(m) * 60);
@@ -101,7 +102,7 @@ async function renderBoxScore() {
   }
   // FIBA EFF = (PTS+REB+AST+STL+BLK) - (missed FG + missed FT + TO)
   const effOf = s => (s.pts + s.trb + s.ast + s.stl + s.blk) - (s.fga - s.fgm) - (s.fta - s.ftm) - s.tov;
-  // Susunan kolom: PTS | FGA FGM FG% | 2PT M A % | 3PT M A % | FT A M FT% | ORB DRB REB | AST TO STL BLK PF | EFF
+  // Column order: PTS | FGA FGM FG% | 2PT M A % | 3PT M A % | FT A M FT% | ORB DRB REB | AST TO STL BLK PF | EFF
   const fibaCells = s => `
     <td class="td-num">${s.fga}</td><td class="td-num">${s.fgm}</td><td class="td-num">${pct(s.fgm,s.fga)}</td>
     <td class="td-num">${s.pm2}</td><td class="td-num">${s.pa2}</td><td class="td-num">${pct(s.pm2,s.pa2)}</td>
@@ -124,7 +125,7 @@ async function renderBoxScore() {
       <th>ORB</th><th>DRB</th><th>REB</th>
       <th>AST</th><th>TO</th><th>STL</th><th>BLK</th><th>PF</th><th>EFF</th>
     </tr>`;
-  // Opponent -> bentuk yang sama dengan calcBoxScore
+  // Opponent -> same structure as calcBoxScore
   const g = v => v ?? 0;
   const oppS = {
     pts: g(os2.pts ?? calcAwayScore),
@@ -268,8 +269,8 @@ function _renderMatchShotChart(gsData, homeName, awayName) {
   if (!shots.length) {
     return `<div class="card"><div class="empty-state" style="padding:40px 20px">
       <div class="empty-state-icon">🎯</div>
-      <div class="empty-state-title">Belum ada data Shooting Chart</div>
-      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Sync pertandingan ini dari menu <strong>Sync Kompetisi</strong> untuk melihat shooting chart.</div>
+      <div class="empty-state-title">No Shooting Chart data</div>
+      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Sync this match from the <strong>Sync Competition</strong> menu to see shooting chart.</div>
     </div></div>`;
   }
 
@@ -384,8 +385,8 @@ function _renderMatchPlayByPlay(gsData, homeName, awayName) {
   if (!pbp.length) {
     return `<div class="card"><div class="empty-state" style="padding:40px 20px">
       <div class="empty-state-icon">📋</div>
-      <div class="empty-state-title">Belum ada data Play-by-Play</div>
-      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Sync pertandingan ini dari menu <strong>Sync Kompetisi</strong> untuk melihat play-by-play.</div>
+      <div class="empty-state-title">No Play-by-Play data</div>
+      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Sync this match from the <strong>Sync Competition</strong> menu to see play-by-play.</div>
     </div></div>`;
   }
 
@@ -432,7 +433,7 @@ function _filterMatchPbp() {
   });
 
   if (!filtered.length) {
-    body.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:13px">Tidak ada aksi untuk filter ini.</div>`;
+    body.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:13px">No actions match the current filter.</div>`;
     return;
   }
 

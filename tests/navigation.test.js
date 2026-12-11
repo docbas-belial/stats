@@ -108,6 +108,12 @@ describe('SPA browser history navigation', () => {
       bsView: 'list',
       selectedMatchId: null,
     });
+    expect(parseLocationHash('#competitions')).toEqual({
+      pageId: 'competitions',
+      bsView: 'list',
+      selectedMatchId: null,
+    });
+    expect(buildRouteHash(buildRouteState('competitions'))).toBe('#competitions');
     expect(parseLocationHash('#boxscore?match=m-42')).toEqual({
       pageId: 'boxscore',
       bsView: 'detail',

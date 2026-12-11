@@ -1,6 +1,18 @@
 // ============================================================
-// GENIUS SPORTS SYNC (Kompetisi -> Box Score, Shot Chart, PBP)
+// GENIUS SPORTS SYNC (Competition -> Box Score, Shot Chart, PBP)
 // ============================================================
+
+import {
+  AUTO_SYNC_COOLDOWN_MS,
+  applyScheduleSnapshot,
+  computeScheduleCounts,
+  detectCompStatus,
+  isAutoSyncCoolingDown,
+  runCompetitionSync,
+  selectMatchesToSync,
+} from '../../services/competition-sync.js';
+
+const AUTO_SYNC_SETTING_KEY = 'gs_last_auto_sync_at';
 
 const _syncRuntime = {
   activeCompId: null,
@@ -17,25 +29,11 @@ const _syncRuntime = {
 };
 
 function _computeScheduleCounts(matches = []) {
-  const total = matches.length;
-  let completed = 0;
-  let scheduled = 0;
-  let live = 0;
-  for (const m of matches) {
-    if (m.status === 'completed') completed++;
-    else if (m.status === 'live') live++;
-    else scheduled++;
-  }
-  const allCompleted = total > 0 && scheduled === 0 && live === 0 && completed === total;
-  return { total, completed, scheduled, live, allCompleted };
+  return computeScheduleCounts(matches);
 }
 
 function _detectCompStatus(matches = []) {
-  const { total, scheduled, live, completed } = _computeScheduleCounts(matches);
-  if (total === 0) return 'ongoing';
-  if (scheduled > 0 || live > 0) return 'ongoing';
-  if (completed > 0) return 'completed';
-  return 'ongoing';
+  return detectCompStatus(matches);
 }
 
 function _updateCompScheduleStats(comp, matches = []) {
@@ -46,9 +44,9 @@ function _updateCompScheduleStats(comp, matches = []) {
   comp.scheduledMatches = counts.scheduled;
   comp.liveMatches = counts.live;
   comp.lastCheckedAt = now();
-  if (!comp.status) {
-    comp.status = _detectCompStatus(matches);
-  }
+  // Keep Ongoing even when every fetched match is completed. A freshly
+  // published playoff/final schedule must still be picked up later.
+  if (!comp.status) comp.status = 'ongoing';
   return comp;
 }
 
@@ -64,20 +62,7 @@ function _isCompAllMatchesDone(comp, sched = null) {
 }
 
 async function _findMatchesToAutoSync(schedMatches = [], matchIndex = {}, getLocalMatchFn = id => txGet('matches', id)) {
-  const targets = [];
-  for (const m of schedMatches) {
-    if (m.status !== 'completed') continue;
-    const localId = matchIndex?.[m.gsMatchId];
-    if (!localId) {
-      targets.push(m);
-      continue;
-    }
-    const localMatch = await getLocalMatchFn(localId);
-    if (!localMatch || localMatch.status !== 'completed') {
-      targets.push(m);
-    }
-  }
-  return targets;
+  return selectMatchesToSync(schedMatches, matchIndex, getLocalMatchFn);
 }
 
 function _normalizeGeniusCompUrl(rawUrl) {
@@ -165,7 +150,7 @@ function _parseScheduleDoc(doc, baseUrl, compId) {
     const cls = wrap.className || '';
     let status = 'scheduled';
     if (cls.includes('STATUS_COMPLETE')) status = 'completed';
-    else if (cls.includes('STATUS_LIVE')) status = 'live';
+    else if (cls.includes('STATUS_LIVE') || cls.includes('STATUS_IN_PROGRESS')) status = 'live';
 
     const timeEl = wrap.querySelector('.match-time span');
     const rawDate = timeEl ? timeEl.textContent.trim() : '';
@@ -521,7 +506,7 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
     if (sc.player) sc.player = resolvePlayerName(sc.player);
   }
 
-  // Cek apakah match sudah pernah disync sebelumnya
+  // Check if match was synced previously
   const matchIndex = (await getSetting('gs_match_index', {})) || {};
   const existingLocalId = matchIndex[mMeta.gsMatchId] || null;
   const existingMatch = existingLocalId ? await txGet('matches', existingLocalId) : null;
@@ -663,7 +648,7 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
 }
 
 // ============================================================
-// UI: HALAMAN SYNC KOMPETISI
+// UI: SYNC COMPETITION PAGE
 // ============================================================
 function _escapeSyncHtml(str) {
   if (typeof escapeHtml === 'function') return escapeHtml(str);
@@ -696,8 +681,8 @@ function _renderSyncFailureBanner(summary) {
   <div class="card" id="gs-sync-failure-banner" style="margin-bottom:16px;border-left:4px solid var(--accent-danger)">
     <div class="card-header" style="margin-bottom:8px;gap:10px;flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <span class="badge badge-red">⚠️ ${summary.failed} Match Gagal</span>
-        <span style="font-size:13px;font-weight:700">${sourceLabel}: ${summary.done} berhasil, ${summary.failed} gagal</span>
+        <span class="badge badge-red">⚠️ ${summary.failed} Match Failed</span>
+        <span style="font-size:13px;font-weight:700">${sourceLabel}: ${summary.done} done, ${summary.failed} failed</span>
       </div>
       <button type="button" class="btn btn-secondary btn-sm" onclick="dismissSyncSummary()">Tutup</button>
     </div>
@@ -783,7 +768,7 @@ async function renderSync() {
       <button type="button" class="tab ${_syncRuntime.compFilter === 'ongoing' ? 'active' : ''}" onclick="setCompFilter('ongoing')">Ongoing (${ongoingComps.length})</button>
       <button type="button" class="tab ${_syncRuntime.compFilter === 'completed' ? 'active' : ''}" onclick="setCompFilter('completed')">Completed (${completedComps.length})</button>
     </div>
-    ${filteredComps.length === 0 ? `<div class="text-muted" style="font-size:13px;padding:8px 0">Tidak ada kompetisi pada filter ini.</div>` : `
+    ${filteredComps.length === 0 ? `<div class="text-muted" style="font-size:13px;padding:8px 0">No competitions matching this filter.</div>` : `
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${filteredComps.map(c => {
         const compStatus = c.status || 'ongoing';
@@ -799,7 +784,7 @@ async function renderSync() {
                     background:${activeComp?.id === c.id ? 'rgba(59,130,246,0.12)' : 'var(--bg-elevated)'}">
           <span style="cursor:pointer;font-size:13px;font-weight:600" onclick="selectSavedCompetition('${c.id}')">${c.name}</span>
           <span class="badge ${isCompleted ? 'badge-green' : 'badge-blue'}" style="font-size:11px">${badgeText}</span>
-          ${allDone ? `<button type="button" class="btn btn-success btn-sm" style="padding:2px 8px;font-size:11px" onclick="markCompCompleted('${c.id}')" title="Semua match sudah selesai">Semua match selesai — Tandai Completed?</button>` : ''}
+          ${allDone ? `<button type="button" class="btn btn-success btn-sm" style="padding:2px 8px;font-size:11px" onclick="markCompCompleted('${c.id}')" title="All matches finished">All finishes — Mark Completed?</button>` : ''}
           <button class="btn btn-secondary btn-sm" style="padding:2px 6px;font-size:11px" onclick="deleteSavedCompetition('${c.id}')" title="Remove from list">✕</button>
         </div>`;
       }).join('')}
@@ -871,7 +856,7 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
           <span>${sched.matches.length} matches found · ${sched.teams.length} teams</span>
           ${_isCompAllMatchesDone(activeComp, sched) ? `
             <button type="button" class="btn btn-success btn-sm" style="padding:2px 10px;font-size:11px" onclick="markCompCompleted('${activeComp.id}')">
-              ✓ Semua match selesai — Tandai Completed?
+              ✓ All finishes — Mark Completed?
             </button>` : ''}
         </div>
       </div>
@@ -929,8 +914,8 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
               <td style="font-weight:600">${m.awayName}</td>
               <td><span class="badge ${m.status === 'completed' ? 'badge-green' : m.status === 'live' ? 'badge-red' : 'badge-gray'}">${m.status}</span></td>
               <td>${alreadyId
-                ? `<button class="btn btn-secondary btn-sm" onclick="openBoxScore('${alreadyId}')">✓ Tersimpan</button>`
-                : `<span class="text-muted" style="font-size:12px">Belum</span>`}</td>
+                ? `<button class="btn btn-secondary btn-sm" onclick="openBoxScore('${alreadyId}')">✓ Saved</button>`
+                : `<span class="text-muted" style="font-size:12px">Not yet</span>`}</td>
             </tr>`;
           }).join('')}
         </tbody>
@@ -944,19 +929,19 @@ async function loadGeniusCompetition() {
   const seasonId = document.getElementById('gs-comp-season')?.value || '';
   const parsed = _normalizeGeniusCompUrl(rawUrl);
   if (!parsed) {
-    toast('URL kompetisi Genius Sports tidak valid', 'error');
+    toast('Genius Sports competition URL is invalid', 'error');
     return;
   }
 
   try {
-    toast('Mengambil jadwal kompetisi…', 'info');
+    toast('Fetching competition schedule…', 'info');
     const doc = await _fetchGeniusDoc(`${parsed.baseUrl}/schedule?`);
     const sched = _parseScheduleDoc(doc, parsed.baseUrl, parsed.compId);
     _syncRuntime.fetchedSchedule = sched;
     _syncRuntime.selectedMatchIds.clear();
     _syncRuntime.teamFilter = '';
 
-    // Simpan ke daftar kompetisi tersimpan
+    // Save to the saved competitions list
     const comps = (await getSetting('gs_competitions', [])) || [];
     let comp = comps.find(c => c.compId === parsed.compId);
     if (!comp) {
@@ -967,10 +952,12 @@ async function loadGeniusCompetition() {
         url: parsed.baseUrl,
         seasonId,
         myTeamId: '',
-        status: _detectCompStatus(sched.matches),
+        // Always start Ongoing: the 7-day grace rule owns auto-completion.
+        status: 'ongoing',
         createdAt: now(),
       };
       _updateCompScheduleStats(comp, sched.matches);
+      comp.matches = sched.matches;
       comps.push(comp);
     } else {
       if (!comp.name) comp.name = sched.compName;
@@ -978,16 +965,17 @@ async function loadGeniusCompetition() {
       comp.url = parsed.baseUrl;
       if (seasonId) comp.seasonId = seasonId;
       _updateCompScheduleStats(comp, sched.matches);
+      applyScheduleSnapshot(comp, sched.matches);
     }
     await setSetting('gs_competitions', comps);
 
     _syncRuntime.activeCompId = comp.id;
 
-    toast(`Berhasil memuat ${sched.matches.length} pertandingan dari ${comp.name}`, 'success');
+    toast(`Successfully loaded ${sched.matches.length} matches from ${comp.name}`, 'success');
     await renderSync();
   } catch (err) {
     console.error('[GS Sync]', err);
-    toast('Gagal memuat kompetisi: ' + err.message, 'error');
+    toast('Failed to load competition: ' + err.message, 'error');
   }
 }
 
@@ -1021,7 +1009,7 @@ async function markCompCompleted(compId) {
   if (!comp) return;
   comp.status = 'completed';
   await setSetting('gs_competitions', comps);
-  toast(`Kompetisi "${comp.name}" ditandai Completed`, 'success');
+  toast(`Competition "${comp.name}" marked Completed`, 'success');
   await renderSync();
 }
 
@@ -1033,7 +1021,7 @@ async function saveGeniusCompName(silent = false) {
   const yearVal   = document.getElementById('gs-comp-year')?.value || '';
   const statusVal = document.getElementById('gs-comp-status')?.value || '';
   if (!newName) {
-    if (!silent) toast('Nama kompetisi tidak boleh kosong', 'error');
+    if (!silent) toast('Competition name cannot be empty', 'error');
     return null;
   }
   const comps = (await getSetting('gs_competitions', [])) || [];
@@ -1050,7 +1038,7 @@ async function saveGeniusCompName(silent = false) {
   if (_syncRuntime.fetchedSchedule) {
     _syncRuntime.fetchedSchedule.compName = newName;
   }
-  // Perbarui juga pertandingan & pemain yang sudah pernah disync dari kompetisi ini
+  // Also update matches and players synced from this competition
   if (comp?.compId) {
     const matchIndex = (await getSetting('gs_match_index', {})) || {};
     const localIds = Object.values(matchIndex);
@@ -1091,11 +1079,11 @@ async function saveGeniusCompName(silent = false) {
       }
     }
     if (!silent) {
-      toast(updatedCount > 0 ? `Kompetisi disimpan & ${updatedCount} pertandingan diperbarui` : 'Pengaturan kompetisi disimpan', 'success');
+      toast(updatedCount > 0 ? `Competition saved & ${updatedCount} matches updated` : 'Competition settings saved', 'success');
       await renderSync();
     }
   } else if (!silent) {
-    toast('Pengaturan kompetisi disimpan', 'success');
+    toast('Competition settings saved', 'success');
     await renderSync();
   }
   return newName;
@@ -1152,7 +1140,7 @@ async function executeGeniusSync() {
   const sched = _syncRuntime.fetchedSchedule;
   if (!sched || _syncRuntime.selectedMatchIds.size === 0 || _syncRuntime.syncing) return;
 
-  // Simpan nama kompetisi yang sedang diedit sebelum sync dimulai
+  // Save the competition name being edited before sync starts
   const editedName = await saveGeniusCompName(true);
 
   const genderVal = document.getElementById('gs-comp-gender')?.value || '';
@@ -1202,46 +1190,120 @@ async function executeGeniusSync() {
     ? { source: 'manual', done, failed, failedMatches }
     : null;
 
-  if (failed === 0) toast(`✅ Berhasil sync ${done} pertandingan (Box Score, Shot Chart & Play-by-Play)!`, 'success');
-  else toast(`Sync selesai: ${done} berhasil, ${failed} gagal.`, 'warning');
+  if (failed === 0) toast(`✅ Successfully synced ${done} matches (Box Score, Shot Chart & Play-by-Play)!`, 'success');
+  else toast(`Sync finished: ${done} done, ${failed} failed.`, 'warning');
 
   await renderSync();
 }
 
-async function _runOngoingCompetitionsSync({ background = false, fetchDocFn = _fetchGeniusDoc, syncMatchFn = _syncSingleMatch } = {}) {
+async function _renderSyncIfActive() {
+  if (typeof state !== 'undefined' && state?.currentPage === 'sync') {
+    await renderSync();
+  }
+}
+
+async function _syncOneCompetition(comp, {
+  fetchDocFn = _fetchGeniusDoc,
+  syncMatchFn = _syncSingleMatch,
+  nowMs = Date.now(),
+} = {}) {
+  const doc = await fetchDocFn(`${comp.url}/schedule?`);
+  const sched = _parseScheduleDoc(doc, comp.url, comp.compId);
+  if (comp.name) sched.compName = comp.name;
+  const matchIndex = (await getSetting('gs_match_index', {})) || {};
+
+  const result = await runCompetitionSync(comp, {
+    schedule: sched,
+    matchIndex,
+    getLocalMatch: id => txGet('matches', id),
+    syncMatch: syncMatchFn,
+    nowMs,
+  });
+
+  if (_syncRuntime.fetchedSchedule && String(_syncRuntime.fetchedSchedule.compId) === String(comp.compId)) {
+    _syncRuntime.fetchedSchedule = {
+      ..._syncRuntime.fetchedSchedule,
+      teams: sched.teams,
+      matches: result.snapshot.matches,
+    };
+  }
+
+  return result;
+}
+
+function _scheduleCloudFlush(changed) {
+  if (changed && typeof isSupabaseEnabled === 'function' && isSupabaseEnabled() && typeof _scheduleFlush === 'function') {
+    _scheduleFlush(0);
+  }
+}
+
+function _refreshCompetitionViews(changed) {
+  if (!changed || typeof state === 'undefined' || !state?.dbReady) return;
+  if (state.currentPage === 'sync') {
+    renderSync().catch(() => {});
+    return;
+  }
+  if (
+    state.currentPage &&
+    state.currentPage !== 'live' &&
+    typeof renderPage === 'function' &&
+    (typeof document === 'undefined' || !document.querySelector('#modal-root .modal-overlay'))
+  ) {
+    renderPage(state.currentPage).catch(() => {});
+  }
+}
+
+async function _runOngoingCompetitionsSync({
+  background = false,
+  force = false,
+  compId = null,
+  fetchDocFn = _fetchGeniusDoc,
+  syncMatchFn = _syncSingleMatch,
+  nowMs = Date.now(),
+} = {}) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    if (!background) toast('Perangkat sedang offline', 'error');
+    if (!background) toast('Device is offline', 'error');
     return { synced: 0, failedComps: 0, failedMatches: 0, checkedComps: 0, skipped: 'offline' };
   }
   if (_syncRuntime.syncing || _syncRuntime.autoSyncing) {
     return { synced: 0, failedComps: 0, failedMatches: 0, checkedComps: 0, skipped: 'busy' };
   }
-  if (background && _syncRuntime.autoSyncChecked) {
-    return { synced: 0, failedComps: 0, failedMatches: 0, checkedComps: 0, skipped: 'already_checked' };
+
+  if (background && !force) {
+    const lastAutoSyncAt = Number(await getSetting(AUTO_SYNC_SETTING_KEY, 0)) || 0;
+    if (isAutoSyncCoolingDown(lastAutoSyncAt, nowMs)) {
+      _syncRuntime.autoSyncChecked = true;
+      return { synced: 0, failedComps: 0, failedMatches: 0, checkedComps: 0, skipped: 'cooldown' };
+    }
   }
 
   if (background) {
     _syncRuntime.autoSyncChecked = true;
     _syncRuntime.autoSyncing = true;
+    await setSetting(AUTO_SYNC_SETTING_KEY, nowMs);
   } else {
     _syncRuntime.syncing = true;
     _syncRuntime.progressText = 'Checking ongoing...';
-    await renderSync();
+    await _renderSyncIfActive();
   }
 
   let syncedCount = 0;
   let failedComps = 0;
   let failedMatches = 0;
   let checkedComps = 0;
+  let newScheduleMatches = 0;
+  let updatedScheduleMatches = 0;
+  const autoCompletedNames = [];
   const failedMatchDetails = [];
   _syncRuntime.lastSyncSummary = null;
 
   try {
     const comps = (await getSetting('gs_competitions', [])) || [];
-    const ongoingComps = comps.filter(c => (c.status || 'ongoing') === 'ongoing');
+    let ongoingComps = comps.filter(c => (c.status || 'ongoing') === 'ongoing');
+    if (compId) ongoingComps = ongoingComps.filter(c => c.id === compId);
     if (ongoingComps.length === 0) {
-      if (!background) toast('Tidak ada kompetisi berstatus Ongoing', 'info');
-      return { synced: 0, failedComps: 0, failedMatches: 0, checkedComps: 0 };
+      if (!background) toast('No ongoing competitions found', 'info');
+      return { synced: 0, failedComps: 0, failedMatches: 0, checkedComps: 0, autoCompleted: 0 };
     }
 
     for (let i = 0; i < ongoingComps.length; i++) {
@@ -1250,37 +1312,24 @@ async function _runOngoingCompetitionsSync({ background = false, fetchDocFn = _f
       checkedComps++;
       try {
         if (!background) {
-          _syncRuntime.progressText = `Cek ${i + 1}/${ongoingComps.length}: ${comp.name || comp.compId}...`;
-          await renderSync();
+          _syncRuntime.progressText = `Check ${i + 1}/${ongoingComps.length}: ${comp.name || comp.compId}...`;
+          await _renderSyncIfActive();
         }
-        const doc = await fetchDocFn(`${comp.url}/schedule?`);
-        const sched = _parseScheduleDoc(doc, comp.url, comp.compId);
-        _updateCompScheduleStats(comp, sched.matches);
-
-        if (_syncRuntime.fetchedSchedule && String(_syncRuntime.fetchedSchedule.compId) === String(comp.compId)) {
-          _syncRuntime.fetchedSchedule = {
-            ..._syncRuntime.fetchedSchedule,
-            teams: sched.teams,
-            matches: sched.matches,
-          };
+        const result = await _syncOneCompetition(comp, { fetchDocFn, syncMatchFn, nowMs });
+        syncedCount += result.syncedCount;
+        newScheduleMatches += result.newScheduleMatches.length;
+        updatedScheduleMatches += result.updatedScheduleMatches.length;
+        if (result.autoCompleted) {
+          autoCompletedNames.push(comp.name || comp.compId);
         }
-
-        const matchIndex = (await getSetting('gs_match_index', {})) || {};
-        const targets = await _findMatchesToAutoSync(sched.matches, matchIndex, id => txGet('matches', id));
-        for (let j = 0; j < targets.length; j++) {
-          const m = targets[j];
-          if (!background) {
-            _syncRuntime.progressText = `${comp.name || comp.compId}: ${j + 1}/${targets.length}...`;
-            await renderSync();
-          }
-          try {
-            await syncMatchFn(comp, m);
-            syncedCount++;
-          } catch (matchErr) {
-            console.warn('[GS Auto-Sync Match Error]', m.gsMatchId, matchErr);
-            failedMatches++;
-            failedMatchDetails.push(_formatMatchFailure(m, matchErr, comp.name || comp.compId || ''));
-          }
+        for (const failure of result.failedMatches) {
+          console.warn('[GS Auto-Sync Match Error]', failure.match?.gsMatchId, failure.error);
+          failedMatches++;
+          failedMatchDetails.push(_formatMatchFailure(
+            failure.match,
+            failure.error,
+            comp.name || comp.compId || '',
+          ));
         }
       } catch (compErr) {
         console.warn('[GS Auto-Sync Comp Error]', comp.name || comp.compId, compErr);
@@ -1294,55 +1343,124 @@ async function _runOngoingCompetitionsSync({ background = false, fetchDocFn = _f
       ? { source: 'ongoing', done: syncedCount, failed: failedMatches, failedMatches: failedMatchDetails }
       : null;
 
-    if (syncedCount > 0 && typeof isSupabaseEnabled === 'function' && isSupabaseEnabled() && typeof _scheduleFlush === 'function') {
-      _scheduleFlush(0);
-    }
+    const changed = syncedCount > 0
+      || newScheduleMatches > 0
+      || updatedScheduleMatches > 0
+      || autoCompletedNames.length > 0;
+    _scheduleCloudFlush(changed);
 
     if (background) {
-      if (syncedCount > 0) {
-        toast(`Auto-sync: ${syncedCount} match baru ditambahkan`, 'success');
-        if (typeof state !== 'undefined' && state?.dbReady) {
-          if (state.currentPage === 'sync') {
-            await renderSync();
-          } else if (
-            state.currentPage &&
-            state.currentPage !== 'live' &&
-            typeof renderPage === 'function' &&
-            (typeof document === 'undefined' || !document.querySelector('#modal-root .modal-overlay'))
-          ) {
-            renderPage(state.currentPage).catch(() => {});
-          }
+      if (changed) {
+        const parts = [];
+        if (syncedCount > 0) parts.push(`Auto-sync: ${syncedCount} new match added`);
+        else if (newScheduleMatches > 0 || updatedScheduleMatches > 0) {
+          parts.push(`Auto-sync: ${newScheduleMatches + updatedScheduleMatches} schedule updated`);
         }
+        if (autoCompletedNames.length > 0) {
+          parts.push(`${autoCompletedNames.length} competition(s) auto-completed`);
+        }
+        toast(parts.join(' · '), 'success');
+        _refreshCompetitionViews(changed);
       }
     } else {
       if (syncedCount > 0 && failedComps === 0 && failedMatches === 0) {
-        toast(`✅ Sync Ongoing selesai: ${syncedCount} match baru/diperbarui disync!`, 'success');
+        toast(`✅ Sync Ongoing complete: ${syncedCount} new/updated matches synced!`, 'success');
       } else if (syncedCount > 0) {
-        toast(`Sync Ongoing: ${syncedCount} match berhasil, ${failedComps + failedMatches} gagal.`, 'warning');
+        toast(`Sync Ongoing: ${syncedCount} matches done, ${failedComps + failedMatches} failed.`, 'warning');
+      } else if (autoCompletedNames.length > 0) {
+        toast(`${autoCompletedNames.length} competition(s) auto-completed`, 'success');
+      } else if (newScheduleMatches > 0 || updatedScheduleMatches > 0) {
+        toast(`Sync Ongoing: ${newScheduleMatches + updatedScheduleMatches} competition schedule updated`, 'success');
       } else if (failedComps > 0) {
-        toast(`Sync Ongoing selesai: tidak ada match baru (${failedComps} kompetisi gagal diambil).`, 'warning');
+        toast(`Sync Ongoing complete: no new matches (${failedComps} competitions failed to fetch).`, 'warning');
       } else {
-        toast('Semua kompetisi Ongoing sudah up-to-date (0 match baru).', 'info');
+        toast('All Ongoing competitions up-to-date (0 new matches).', 'info');
       }
     }
 
-    return { synced: syncedCount, failedComps, failedMatches, checkedComps };
+    return {
+      synced: syncedCount,
+      failedComps,
+      failedMatches,
+      checkedComps,
+      newScheduleMatches,
+      updatedScheduleMatches,
+      autoCompleted: autoCompletedNames.length,
+      autoCompletedNames,
+    };
   } finally {
     _syncRuntime.syncing = false;
     _syncRuntime.autoSyncing = false;
     _syncRuntime.progressText = '';
     if (!background) {
-      await renderSync();
+      await _renderSyncIfActive();
     }
   }
 }
 
-async function syncOngoingCompetitions() {
-  return _runOngoingCompetitionsSync({ background: false });
+async function syncOngoingCompetitions(options = {}) {
+  return _runOngoingCompetitionsSync({ ...options, background: false, force: true });
 }
 
-async function autoSyncOngoingCompetitions() {
-  return _runOngoingCompetitionsSync({ background: true });
+async function autoSyncOngoingCompetitions(options = {}) {
+  return _runOngoingCompetitionsSync({ ...options, background: true, force: false });
+}
+
+async function syncCompetitionNow(compId, {
+  fetchDocFn = _fetchGeniusDoc,
+  syncMatchFn = _syncSingleMatch,
+  nowMs = Date.now(),
+} = {}) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return { synced: 0, failedComps: 0, failedMatches: 0, checkedComps: 0, skipped: 'offline' };
+  }
+  if (_syncRuntime.syncing || _syncRuntime.autoSyncing) {
+    return { synced: 0, failedComps: 0, failedMatches: 0, checkedComps: 0, skipped: 'busy' };
+  }
+
+  _syncRuntime.syncing = true;
+  _syncRuntime.progressText = 'Checking competition...';
+  _syncRuntime.lastSyncSummary = null;
+
+  try {
+    const comps = (await getSetting('gs_competitions', [])) || [];
+    const comp = comps.find(c => c.id === compId);
+    if (!comp) {
+      return { synced: 0, failedComps: 0, failedMatches: 0, checkedComps: 0, skipped: 'not_found' };
+    }
+    const result = await _syncOneCompetition(comp, { fetchDocFn, syncMatchFn, nowMs });
+    await setSetting('gs_competitions', comps);
+
+    const failedMatchDetails = result.failedMatches.map(failure => _formatMatchFailure(
+      failure.match,
+      failure.error,
+      comp.name || comp.compId || '',
+    ));
+    _syncRuntime.lastSyncSummary = failedMatchDetails.length > 0
+      ? { source: 'ongoing', done: result.syncedCount, failed: failedMatchDetails.length, failedMatches: failedMatchDetails }
+      : null;
+
+    const changed = result.syncedCount > 0
+      || result.newScheduleMatches.length > 0
+      || result.updatedScheduleMatches.length > 0
+      || result.autoCompleted;
+    _scheduleCloudFlush(changed);
+
+    return {
+      comp,
+      synced: result.syncedCount,
+      failedComps: 0,
+      failedMatches: failedMatchDetails.length,
+      checkedComps: 1,
+      newScheduleMatches: result.newScheduleMatches.length,
+      updatedScheduleMatches: result.updatedScheduleMatches.length,
+      autoCompleted: result.autoCompleted,
+      autoCompletedNames: result.autoCompleted ? [comp.name || comp.compId] : [],
+    };
+  } finally {
+    _syncRuntime.syncing = false;
+    _syncRuntime.progressText = '';
+  }
 }
 
 
@@ -1382,14 +1500,18 @@ Object.assign(window, {
   executeGeniusSync,
   syncOngoingCompetitions,
   autoSyncOngoingCompetitions,
+  syncCompetitionNow,
   dismissSyncSummary,
 });
 export {
+  AUTO_SYNC_COOLDOWN_MS,
   renderSync,
   syncOngoingCompetitions,
   autoSyncOngoingCompetitions,
+  syncCompetitionNow,
   _syncRuntime,
   _fetchGeniusDoc,
+  _parseScheduleDoc,
   _syncSingleMatch,
   _computeScheduleCounts,
   _detectCompStatus,

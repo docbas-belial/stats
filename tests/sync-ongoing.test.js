@@ -39,26 +39,39 @@ vi.stubGlobal('DOMParser', class {
 
 const {
   _detectCompStatus,
+  _parseScheduleDoc,
   _updateCompScheduleStats,
   _isCompAllMatchesDone,
   _findMatchesToAutoSync,
   _runOngoingCompetitionsSync,
   _fetchGeniusDoc,
   _syncSingleMatch,
+  syncCompetitionNow,
   renderSync,
   _syncRuntime,
 } = await import('../src/js/views/system/sync.js');
 
 function makeScheduleDoc(compName, matches) {
   const wrapHtml = matches.map(m => {
-    const cls = m.status === 'completed' ? 'STATUS_COMPLETE' : m.status === 'live' ? 'STATUS_LIVE' : 'STATUS_SCHEDULED';
+    const cls = m.status === 'completed' ? 'STATUS_COMPLETE'
+      : m.status === 'live' ? 'STATUS_LIVE'
+      : m.status === 'in_progress' ? 'STATUS_IN_PROGRESS'
+      : 'STATUS_SCHEDULED';
     return {
       getAttribute: (attr) => (attr === 'id' ? `extfix_${m.gsMatchId}` : null),
       className: `match-wrap ${cls}`,
       querySelector: (sel) => {
         if (sel === 'a[href*="/match/"]') return { getAttribute: () => `/match/${m.gsMatchId}` };
-        if (sel === '.home-team') return { querySelector: (s) => (s === '.team-name-full' ? { textContent: 'Team A' } : null) };
-        if (sel === '.away-team') return { querySelector: (s) => (s === '.team-name-full' ? { textContent: 'Team B' } : null) };
+        if (sel === '.home-team') return { querySelector: (s) => {
+          if (s === '.team-name-full') return { textContent: 'Team A' };
+          if (s.includes('.homescore')) return { textContent: m.homeScore != null ? String(m.homeScore) : '' };
+          return null;
+        } };
+        if (sel === '.away-team') return { querySelector: (s) => {
+          if (s === '.team-name-full') return { textContent: 'Team B' };
+          if (s.includes('.awayscore')) return { textContent: m.awayScore != null ? String(m.awayScore) : '' };
+          return null;
+        } };
         return null;
       },
     };
@@ -106,8 +119,24 @@ describe('Genius Sports Ongoing/Completed status & Auto-Sync', () => {
 
     const legacyComp = { id: 'c2' };
     _updateCompScheduleStats(legacyComp, [{ status: 'completed' }]);
-    expect(legacyComp.status).toBe('completed');
-    expect(_isCompAllMatchesDone(legacyComp)).toBe(false);
+    // Auto-completion is owned by the 7-day grace rule, never by a fetch.
+    expect(legacyComp.status).toBe('ongoing');
+    expect(_isCompAllMatchesDone(legacyComp)).toBe(true);
+  });
+
+  it('maps Genius STATUS_IN_PROGRESS rows to live matches', () => {
+    const doc = makeScheduleDoc('Live Cup', [
+      { gsMatchId: 'l1', status: 'in_progress', homeScore: 0, awayScore: 2 },
+      { gsMatchId: 'l2', status: 'scheduled' },
+      { gsMatchId: 'l3', status: 'completed', homeScore: 80, awayScore: 70 },
+    ]);
+    const parsed = _parseScheduleDoc(doc, 'https://example.com/1', '1');
+    expect(parsed.matches.map(m => [m.gsMatchId, m.status])).toEqual([
+      ['l1', 'live'],
+      ['l2', 'scheduled'],
+      ['l3', 'completed'],
+    ]);
+    expect(parsed.matches[0]).toMatchObject({ homeScore: 0, awayScore: 2 });
   });
 
   it('selects completed matches that are new or previously scheduled/live locally', async () => {
@@ -149,13 +178,17 @@ describe('Genius Sports Ongoing/Completed status & Auto-Sync', () => {
     expect(res1.failedComps).toBe(1);
     expect(res1.synced).toBe(1);
     expect(syncMatchFn).toHaveBeenCalledTimes(1);
-    expect(toastMock).toHaveBeenCalledWith('Auto-sync: 1 match baru ditambahkan', 'success');
+    expect(toastMock).toHaveBeenCalledWith('Auto-sync: 1 new match added', 'success');
     expect(scheduleFlushMock).toHaveBeenCalledWith(0);
 
-    // Second background call in same session is skipped by guard
+    // Second background call inside the 30-minute cooldown is skipped
     const res2 = await _runOngoingCompetitionsSync({ background: true, fetchDocFn, syncMatchFn });
-    expect(res2.skipped).toBe('already_checked');
+    expect(res2.skipped).toBe('cooldown');
     expect(syncMatchFn).toHaveBeenCalledTimes(1);
+
+    // Forced/manual sync bypasses the cooldown
+    const res3 = await _runOngoingCompetitionsSync({ background: false, force: true, fetchDocFn, syncMatchFn });
+    expect(res3.skipped).toBeUndefined();
   });
 
   it('retries _fetchGeniusDoc on network error, 429, and 5xx, but does not retry on 404', async () => {
@@ -251,6 +284,7 @@ describe('Genius Sports Ongoing/Completed status & Auto-Sync', () => {
       getElementById: (id) => (id === 'content' ? contentEl : null),
       querySelector: () => null,
     });
+    vi.stubGlobal('state', { dbReady: true, currentPage: 'sync' });
 
     const res = await _runOngoingCompetitionsSync({ background: false, fetchDocFn, syncMatchFn });
     expect(res.failedMatches).toBe(1);
@@ -264,5 +298,33 @@ describe('Genius Sports Ongoing/Completed status & Auto-Sync', () => {
     expect(contentEl.innerHTML).toContain('gs-sync-failure-banner');
     expect(contentEl.innerHTML).toContain('Team A vs Team B');
     expect(contentEl.innerHTML).toContain('HTTP 502 saat mengambil boxscore');
+  });
+
+  it('lets manual Sync Now bypass the 30-minute auto-sync cooldown and refresh competition data', async () => {
+    const nowMs = Date.parse('2026-12-07T00:10:00.000Z');
+    settingsStore.gs_competitions = [
+      { id: 'c-now', compId: '300', name: 'Manual Cup', url: 'https://example.com/300', status: 'ongoing' },
+    ];
+    settingsStore.gs_last_auto_sync_at = Date.parse('2026-12-07T00:00:00.000Z');
+    settingsStore.gs_match_index = {};
+
+    const fetchDocFn = vi.fn(async () => makeScheduleDoc('Manual Cup', [
+      { gsMatchId: 'm-manual-1', status: 'completed' },
+    ]));
+    const syncMatchFn = vi.fn(async () => 'local-manual-1');
+
+    const autoRes = await _runOngoingCompetitionsSync({ background: true, nowMs, fetchDocFn, syncMatchFn });
+    expect(autoRes.skipped).toBe('cooldown');
+    expect(fetchDocFn).not.toHaveBeenCalled();
+
+    const manualRes = await syncCompetitionNow('c-now', { nowMs, fetchDocFn, syncMatchFn });
+    expect(manualRes.skipped).toBeUndefined();
+    expect(manualRes.synced).toBe(1);
+    expect(syncMatchFn).toHaveBeenCalledTimes(1);
+
+    const savedComp = settingsStore.gs_competitions.find(c => c.id === 'c-now');
+    expect(savedComp.matches.map(m => m.gsMatchId)).toEqual(['m-manual-1']);
+    expect(savedComp.totalMatches).toBe(1);
+    expect(savedComp.lastSyncedAt).toBeTruthy();
   });
 });

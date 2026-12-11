@@ -126,7 +126,7 @@ async function redownloadBackup(id) {
 }
 
 async function applyBackup(backup) {
-  if (!backup || !backup.manifest || !backup.data) throw new Error('File backup tidak valid (manifest/data tidak ada)');
+  if (!backup || !backup.manifest || !backup.data) throw new Error('Invalid backup file (missing manifest/data)');
   if (backup.manifest.schema_version > SCHEMA_VERSION) throw new Error('Versi schema backup lebih baru dari app');
   // Safety snapshot (localStorage only, best-effort)
   try { localStorage.setItem('bsm_pre_restore', JSON.stringify(_mem)); } catch (e) {}
@@ -145,15 +145,15 @@ async function applyBackup(backup) {
 
 function confirmRestore(backup) {
   const m = backup && backup.manifest;
-  if (!m || !backup.data) { toast('File backup tidak valid', 'error'); return; }
+  if (!m || !backup.data) { toast('Invalid backup file', 'error'); return; }
   showModal('Restore Backup',
-    `<p style="font-size:13px;line-height:1.6">Backup tanggal <strong>${new Date(m.created_at).toLocaleString()}</strong><br>
+    `<p style="font-size:13px;line-height:1.6">Backup date <strong>${new Date(m.created_at).toLocaleString()}</strong><br>
      ${m.match_count ?? 0} matches, ${m.player_count ?? 0} players, ${m.event_count ?? 0} events.<br><br>
-     <span style="color:var(--accent-warning)">Semua data saat ini akan DIGANTI.</span></p>`,
+     <span style="color:var(--accent-warning)">All current data will be REPLACED.</span></p>`,
     async () => {
       closeModal();
       try { await applyBackup(backup); }
-      catch (err) { toast('Restore gagal: ' + err.message, 'error'); console.error(err); }
+      catch (err) { toast('Restore failed: ' + err.message, 'error'); console.error(err); }
     }, 'Restore');
 }
 
@@ -167,7 +167,7 @@ async function restoreFromFile() {
     try {
       confirmRestore(JSON.parse(await file.text()));
     } catch (err) {
-      toast('Restore gagal: ' + err.message, 'error');
+      toast('Restore failed: ' + err.message, 'error');
       console.error(err);
     }
   };
@@ -184,15 +184,15 @@ async function backupAsText() {
     event_count: data.game_events.length, verified: true,
   };
   const json = JSON.stringify({ manifest, data });
-  showModal('Backup sebagai Teks',
-    `<p style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Tekan Copy, lalu tempel ke Notes / chat / email ke diri sendiri. Gunakan ini kalau tombol download tidak berfungsi.</p>
+  showModal('Backup as Text',
+    `<p style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Press Copy, then paste into Notes / chat / email to yourself. Use this if the download button doesn't work.</p>
      <textarea id="bk-text" readonly style="width:100%;height:160px;font-size:11px;font-family:monospace">${json.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</textarea>`,
     () => {
       const ta = document.getElementById('bk-text');
       ta.select(); ta.setSelectionRange(0, ta.value.length);
       let ok = false;
       try { ok = document.execCommand('copy'); } catch (e) {}
-      toast(ok ? 'Backup disalin ke clipboard' : 'Salin manual: teks sudah terpilih, tekan Copy di keyboard', ok ? 'success' : 'info');
+      toast(ok ? 'Backup copied to clipboard' : 'Copy manually: text is selected, press Copy on keyboard', ok ? 'success' : 'info');
     }, 'Copy');
 }
 

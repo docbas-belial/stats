@@ -45,7 +45,7 @@ async function renderAnalytics() {
     return;
   }
 
-  // Daftar kompetisi & tahun dari semua pertandingan selesai
+  // List of competitions & year from all completed matches
   const compSet = new Set();
   for (const m of completed) {
     if (m.competition) compSet.add(m.competition);

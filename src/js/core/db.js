@@ -3,13 +3,13 @@
 // ============================================================
 
 // ============================================================
-// SUPABASE STORAGE ENGINE  (v2 — cache lokal + sinkron latar belakang)
+// SUPABASE STORAGE ENGINE  (v2 — local cache + background sync)
 //
-// Semua baca/tulis terjadi di memori → UI instan, tanpa menunggu jaringan.
-// Setiap perubahan masuk antrean (outbox) lalu dikirim ke Supabase di
-// latar belakang (dibatch). Outbox disimpan di localStorage, jadi aman
-// walau tab ditutup atau sedang offline — akan terkirim saat online lagi.
-// Jika Supabase tidak tersedia, app tetap jalan penuh dari localStorage.
+// All reads/writes are in-memory → instant UI, no waiting for network.
+// Every change goes into a queue (outbox) and is sent to Supabase in
+// the background (batched). Outbox is stored in localStorage, so it's safe
+// even if the tab is closed or online — it will send when back online.
+// If Supabase is unavailable, the app runs fully from localStorage.
 // ============================================================
 
 import { LS_KEY, SUPABASE_URL, SUPABASE_KEY } from '../config/constants.js';
@@ -513,24 +513,24 @@ async function _bgSync() {
 
 async function forceSyncNow() {
   if (!_useSupabase || !_sb) {
-    toast('Supabase belum dikonfigurasi (mode lokal)', 'warning');
+    toast('Supabase not configured (local mode)', 'warning');
     return;
   }
   if (!navigator.onLine) {
-    toast('Perangkat sedang offline', 'error');
+    toast('Device is offline', 'error');
     return;
   }
   _retryDelay = 5000;
   _lastErrToast = '';
-  toast('Menyinkronkan data dengan server…', 'info');
+  toast('Syncing data with server…', 'info');
   await _flush();
   const ok = await _pullAll({ includeHeavy: true });
   const pending = _pendingCount();
   if (ok && pending === 0) {
-    toast('✅ Semua data tersinkron dengan server!', 'success');
+    toast('✅ All data synced with server!', 'success');
     _refreshUI();
   } else if (pending > 0) {
-    toast(`Masih ada ${pending} antrean belum terkirim: ${_syncMsg || 'cek koneksi'}`, 'warning');
+    toast(`There are still ${pending} pending items to send: ${_syncMsg || 'check connection'}`, 'warning');
   }
 }
 

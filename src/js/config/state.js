@@ -6,54 +6,60 @@ export const state = {
   liveMatch: null,
   selectedPlayer: null,
   selectedMatchId: null,
-  bsView: 'list',          // Box Score: 'list' (daftar pertandingan) | 'detail'
+  bsView: 'list',          // Box Score: 'list' (match list) | 'detail'
   bsTab: 'boxscore',       // Box Score detail tab: 'boxscore' | 'shotchart' | 'playbyplay'
-  bsCompetition: '',       // Box Score: filter kompetisi
-  bsLevel: '',             // Box Score: filter level
-  bsAgeGroup: '',          // Box Score: filter U8-U18
-  bsYear: '',              // Box Score: filter tahun
-  bsTeam: '',              // Box Score: filter team
-  bsGender: '',            // Box Score: filter Putra/Putri
-  dashCompetition: '',     // Dashboard: filter kompetisi (nama kompetisi atau '')
-  dashLevel: '',           // Dashboard: filter level (Elementary, Junior High School, Senior High School, Universitas, Club)
-  dashAgeGroup: '',        // Dashboard: filter kelompok umur khusus Club (U8-U18)
-  dashYear: '',            // Dashboard: filter tahun
-  dashTeam: '',            // Dashboard: filter team (nama tim atau '')
-  dashGender: '',          // Dashboard: filter Putra/Putri
-  teamsTeam: '',           // Teams page: tim yang dipilih
-  teamsComp: '',           // Teams page: filter kompetisi
-  teamsLevel: '',          // Teams page: filter level
-  teamsAgeGroup: '',       // Teams page: filter U8-U18
-  teamsYear: '',           // Teams page: filter tahun
-  teamsGender: '',         // Teams page: filter Putra/Putri
-  taCompetition: '',       // Team Analytics: filter kompetisi
-  taLevel: '',             // Team Analytics: filter level
-  taAgeGroup: '',          // Team Analytics: filter U8-U18
-  taYear: '',              // Team Analytics: filter tahun
-  taTeam: '',              // Team Analytics: filter team
-  taGender: '',            // Team Analytics: filter Putra/Putri
-  paCompetition: '',       // Player Analytics: filter kompetisi
-  paLevel: '',             // Player Analytics: filter level
-  paAgeGroup: '',          // Player Analytics: filter U8-U18
-  paYear: '',              // Player Analytics: filter tahun
-  paTeam: '',              // Player Analytics: filter team
-  paGender: '',            // Player Analytics: filter Putra/Putri
-  prYear: '',              // Player Report: filter tahun
-  prCompetition: '',       // Player Report: filter kompetisi
-  prLevel: '',             // Player Report: filter level
-  prAgeGroup: '',          // Player Report: filter U8-U18
-  prGender: '',            // Player Report: filter Putra/Putri
-  prTeam: '',              // Player Report: filter team
-  prPlayer: '',            // Player Report: nama pemain yang dipilih
+  bsCompetition: '',       // Box Score: competition filter
+  bsLevel: '',             // Box Score: level filter
+  bsAgeGroup: '',          // Box Score: age group filter (U8-U18)
+  bsYear: '',              // Box Score: year filter
+  bsTeam: '',              // Box Score: team filter
+  bsGender: '',            // Box Score: gender filter (Men/Women)
+  dashCompetition: '',     // Dashboard: competition filter (competition name or '')
+  dashLevel: '',           // Dashboard: level filter (Elementary, Junior High School, Senior High School, Universitas, Club)
+  dashAgeGroup: '',        // Dashboard: age group filter for Club (U8-U18)
+  dashYear: '',            // Dashboard: year filter
+  dashTeam: '',            // Dashboard: team filter (team name or '')
+  dashGender: '',          // Dashboard: gender filter (Men/Women)
+  teamsTeam: '',           // Teams page: selected team
+  teamsComp: '',           // Teams page: competition filter
+  teamsLevel: '',          // Teams page: level filter
+  teamsAgeGroup: '',       // Teams page: age group filter (U8-U18)
+  teamsYear: '',           // Teams page: year filter
+  teamsGender: '',         // Teams page: gender filter (Men/Women)
+  taCompetition: '',       // Team Analytics: competition filter
+  taLevel: '',             // Team Analytics: level filter
+  taAgeGroup: '',          // Team Analytics: age group filter (U8-U18)
+  taYear: '',              // Team Analytics: year filter
+  taTeam: '',              // Team Analytics: team filter
+  taGender: '',            // Team Analytics: gender filter (Men/Women)
+  paCompetition: '',       // Player Analytics: competition filter
+  paLevel: '',             // Player Analytics: level filter
+  paAgeGroup: '',          // Player Analytics: age group filter (U8-U18)
+  paYear: '',              // Player Analytics: year filter
+  paTeam: '',              // Player Analytics: team filter
+  paGender: '',            // Player Analytics: gender filter (Men/Women)
+  prYear: '',              // Player Report: year filter
+  prCompetition: '',       // Player Report: competition filter
+  prLevel: '',             // Player Report: level filter
+  prAgeGroup: '',          // Player Report: age group filter (U8-U18)
+  prGender: '',            // Player Report: gender filter (Men/Women)
+  prTeam: '',              // Player Report: team filter
+  prPlayer: '',            // Player Report: selected player name
   prTab: 'detail',         // Player Report: 'detail' | 'team' | 'rating' | 'recap'
   playersSearch: '',       // Players page: search query
-  playersYear: '',         // Players page: filter tahun
-  playersComp: '',         // Players page: filter kompetisi
-  playersLevel: '',        // Players page: filter level
-  playersAgeGroup: '',     // Players page: filter U8-U18
-  playersGender: '',       // Players page: filter Putra/Putri
-  playersTeam: '',         // Players page: filter team
+  playersYear: '',         // Players page: year filter
+  playersComp: '',         // Players page: competition filter
+  playersLevel: '',        // Players page: level filter
+  playersAgeGroup: '',     // Players page: age group filter (U8-U18)
+  playersGender: '',       // Players page: gender filter (Men/Women)
+  playersTeam: '',         // Players page: team filter
   gamesTab: 'matches',     // Games page: 'matches' | 'h2h' | 'leaderboard'
+  competitionsYear: '',    // Competitions: year filter
+  competitionsCompetition: '', // Competitions: competition filter
+  competitionsLevel: '',   // Competitions: level filter
+  competitionsAgeGroup: '',// Competitions: age group filter (U8-U18, Club only)
+  competitionsGender: '',  // Competitions: gender filter (Men/Women/MIX)
+  competitionsMinGp: 1,    // Competitions: minimum games for Top Performers
   lastBackup: null,
   dbReady: false,
   dbError: null,

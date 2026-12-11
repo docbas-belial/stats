@@ -18,6 +18,14 @@ import {
 import { buildNav, initHistory, navigate, parseLocationHash, toast, updateStatusBar } from './ui.js';
 import { autoMergeObviousDuplicates } from '../services/merge.js';
 
+const AUTO_SYNC_INTERVAL_MS = 30 * 60 * 1000;
+
+function triggerCompetitionAutoSync() {
+  import('../views/system/sync.js')
+    .then(m => m.autoSyncOngoingCompetitions?.())
+    .catch(e => console.warn('[BSM] Auto-sync ongoing skipped:', e));
+}
+
 function getShareTokenFromLocation() {
   const params = new URLSearchParams(window.location.search);
   const queryToken = params.get('share');
@@ -107,10 +115,12 @@ export async function initApp() {
       }
     });
 
-    // 4) Auto-check ringan kompetisi Genius Sports yang masih Ongoing (1x per sesi)
-    import('../views/system/sync.js')
-      .then(m => m.autoSyncOngoingCompetitions?.())
-      .catch(e => console.warn('[BSM] Auto-sync ongoing skipped:', e));
+    // 4) Auto-check ringan kompetisi Genius Sports yang masih Ongoing
+    //    (startup + online + every 30 minutes, throttled by the same cooldown)
+    triggerCompetitionAutoSync();
+    setInterval(() => {
+      if (navigator.onLine) triggerCompetitionAutoSync();
+    }, AUTO_SYNC_INTERVAL_MS);
 
   } catch (err) {
     console.error('[BSM] Init error:', err);
@@ -155,7 +165,12 @@ export async function maybeSeedDemo() {
 }
 
 // ---- Listen for online/offline ----
-window.addEventListener('online', () => { updateStatusBar(); _bgSync(); _scheduleFlush(0); });
+window.addEventListener('online', () => {
+  updateStatusBar();
+  _bgSync();
+  _scheduleFlush(0);
+  triggerCompetitionAutoSync();
+});
 window.addEventListener('offline', () => { updateStatusBar(); });
 
 // ---- Boot ----

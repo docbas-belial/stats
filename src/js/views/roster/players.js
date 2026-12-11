@@ -272,7 +272,7 @@ async function renderPlayers() {
     </select>
     <select class="form-select" id="player-team-filter" onchange="filterPlayers()" style="width:auto;min-width:170px">
       <option value="">— Select Team —</option>
-      <option value="__no_match__" ${state.playersTeam === '__no_match__' ? 'selected' : ''}>Belum Bertanding (Roster Baru)</option>
+      <option value="__no_match__" ${state.playersTeam === '__no_match__' ? 'selected' : ''}>Not Yet Playing (New Roster)</option>
       ${allTeams.map(t => `<option value="${escAttr(t)}" ${state.playersTeam === t ? 'selected' : ''}>${t}</option>`).join('')}
     </select>
   </div>
@@ -503,7 +503,7 @@ async function filterPlayers() {
     const scopedTeams = [...scopedTeamsSet].sort((a, b) => a.localeCompare(b));
     if (team && team !== '__no_match__' && !scopedTeamsSet.has(team)) team = '';
     teamEl.innerHTML = `<option value="">— Select Team —</option>` +
-      `<option value="__no_match__" ${team === '__no_match__' ? 'selected' : ''}>Belum Bertanding (Roster Baru)</option>` +
+      `<option value="__no_match__" ${team === '__no_match__' ? 'selected' : ''}>Not Yet Playing (New Roster)</option>` +
       scopedTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${team === t ? 'selected' : ''}>${t}</option>`).join('');
   }
 
@@ -594,7 +594,7 @@ async function filterPlayers() {
     </div>
     ${unplayed.length ? `
       <div style="margin-bottom:8px;font-size:12px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em">
-        Belum Bertanding / Roster Baru (${unplayed.length})
+        Not Yet Playing / New Roster (${unplayed.length})
       </div>
       ${renderPlayersGrid(
         unplayed.filter(p => p.status === 'active'),
@@ -692,7 +692,7 @@ async function showPlayerModal(id = null) {
 // ---- Delete player ----
 async function deletePlayer(id) {
   const player = await txGet('players', id);
-  if (!player) { toast('Player tidak ditemukan', 'error'); return; }
+  if (!player) { toast('Player not found', 'error'); return; }
   const [rosters, events, pms] = await Promise.all([
     txGetAll('match_rosters', 'player_id', id),
     txGetAll('game_events', 'player_id', id),
@@ -701,13 +701,13 @@ async function deletePlayer(id) {
   const hasHistory = rosters.length || events.length || pms.length;
   const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const body = `
-    <p style="font-size:13px;line-height:1.6">Hapus <strong>${esc(player.name)}</strong>${player.number!=null ? ' (#'+esc(player.number)+')' : ''} secara permanen?</p>
+    <p style="font-size:13px;line-height:1.6">Delete <strong>${esc(player.name)}</strong>${player.number!=null ? ' (#'+esc(player.number)+')' : ''} permanently?</p>
     ${hasHistory ? `<div style="margin-top:10px;padding:10px;background:var(--bg-elevated);border-radius:var(--radius-sm);font-size:12px;line-height:1.6">
-      <span style="color:var(--accent-warning);font-weight:600">⚠ Pemain ini punya riwayat:</span><br>
-      ${rosters.length} roster pertandingan, ${events.filter(e=>!e.voided).length} event, ${pms.length} statistik manual.<br>
+      <span style="color:var(--accent-warning);font-weight:600">⚠ This player has history:</span><br>
+      ${rosters.length} match rosters, ${events.filter(e=>!e.voided).length} event, ${pms.length} manual stats.<br>
       Semua data tersebut ikut terhapus dan statistik tim di pertandingan terkait bisa berubah.
-      Kalau hanya tidak aktif lagi, lebih aman ubah status jadi <strong>inactive</strong>.</div>` : ''}
-    <p style="font-size:12px;color:var(--text-muted);margin-top:10px">Tindakan ini tidak bisa dibatalkan. Buat backup dulu kalau ragu.</p>`;
+      If just inactive, it is safer to set the status to <strong>inactive</strong>.</div>` : ''}
+    <p style="font-size:12px;color:var(--text-muted);margin-top:10px">This action cannot be undone. Make a backup first if unsure..</p>`;
   showModal('Delete Player', body, async () => {
     closeModal();
     try {
@@ -716,9 +716,9 @@ async function deletePlayer(id) {
       for (const s of pms)     await txDelete('player_match_stats', s.id);
       await txDelete('players', id);
       await audit('player', id, 'delete', { name: player.name });
-      toast(`Player dihapus: ${player.name}`, 'success');
+      toast(`Player deleted: ${player.name}`, 'success');
     } catch (err) {
-      toast('Gagal menghapus: ' + err.message, 'error');
+      toast('Failed to delete: ' + err.message, 'error');
       console.error(err);
     }
     await renderPlayers();

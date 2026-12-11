@@ -97,8 +97,8 @@ async function setCurrentSeason(id) {
 async function deleteSeason(id, name, matchCount) {
   const hasMatches = matchCount > 0;
   const confirmMsg = hasMatches
-    ? `Hapus season "${name}"?\n\n⚠ Season ini memiliki ${matchCount} match. Match-match tersebut TIDAK akan dihapus — hanya kaitannya dengan season ini yang akan dihilangkan (season_id → null).\n\nLanjut?`
-    : `Hapus season "${name}"? Tindakan ini tidak dapat dibatalkan.`;
+    ? `Delete season "${name}"?\n\n⚠ This season has ${matchCount} matches. Those matches will NOT be deleted — only the season link will be removed (season_id → null).\n\nContinue?`
+    : `Delete season "${name}"? This action cannot be undone.`;
 
   if (!confirm(confirmMsg)) return;
 
@@ -114,7 +114,7 @@ async function deleteSeason(id, name, matchCount) {
 
   await txDelete('seasons', id);
   await audit('season', id, 'delete', { name, match_count: matchCount });
-  toast(`Season "${name}" dihapus${hasMatches ? ` (${matchCount} match di-unlink)` : ''}`, 'success');
+  toast(`Season "${name}" deleted${hasMatches ? ` (${matchCount} matches unlinked)` : ''}`, 'success');
   await renderSeasons();
 }
 
