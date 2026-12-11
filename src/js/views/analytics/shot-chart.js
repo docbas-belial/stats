@@ -83,14 +83,14 @@ async function renderShotChartPage() {
     const teamName = rawTeam || (isAway ? awayName : homeName);
     const oppName = isAway ? homeName : awayName;
 
-    // Reconstruct full-court percentage coordinates with halftime basket switch (Q1-Q2 vs Q3-Q4/OT)
+    // Reconstruct full-court percentage coordinates matching FIBA orientation (Home: Right 1H -> Left 2H, Away: Left 1H -> Right 2H)
     const period = Number(s.quarter) || 1;
     const isSecondHalf = period >= 3;
-    const flipCourt = isAway ? !isSecondHalf : isSecondHalf;
+    const flipCourt = isAway ? isSecondHalf : !isSecondHalf;
     const nx = Number(s.norm_x) || 0;
     const ny = Number(s.norm_y) || 0;
     const left = flipCourt ? (100 - nx) : nx;
-    const top = flipCourt ? (100 - ny) : ny;
+    const top = flipCourt ? ny : (100 - ny);
 
     compSet.add(compName);
     if (teamName) teamSet.add(teamName);
@@ -236,22 +236,28 @@ async function renderShotChartPage() {
       <button class="btn btn-secondary btn-sm" onclick="resetGlobalShotChartFilters()" style="font-size:12px">✕ Reset</button>
     </div>
 
-    <div class="sc-court-wrap">
-      <svg class="sc-court-svg" viewBox="0 0 1000 536" preserveAspectRatio="none">
-        <rect x="0" y="0" width="1000" height="536" fill="#131c2e" />
-        <rect x="10" y="10" width="980" height="516" fill="none" stroke="#334155" stroke-width="2" />
-        <line x1="500" y1="10" x2="500" y2="526" stroke="#334155" stroke-width="2" />
-        <circle cx="500" cy="268" r="64" fill="none" stroke="#334155" stroke-width="2" />
-        <rect x="10" y="181" width="190" height="174" fill="rgba(59,130,246,0.06)" stroke="#334155" stroke-width="2" />
-        <circle cx="200" cy="268" r="64" fill="none" stroke="#334155" stroke-width="2" />
-        <path d="M 10 38 L 95 38 A 238 238 0 0 1 95 498 L 10 498" fill="none" stroke="#475569" stroke-width="2" />
-        <circle cx="62" cy="268" r="8" fill="none" stroke="#f59e0b" stroke-width="2.5" />
-        <line x1="48" y1="238" x2="48" y2="298" stroke="#94a3b8" stroke-width="3" />
-        <rect x="800" y="181" width="190" height="174" fill="rgba(239,68,68,0.06)" stroke="#334155" stroke-width="2" />
-        <circle cx="800" cy="268" r="64" fill="none" stroke="#334155" stroke-width="2" />
-        <path d="M 990 38 L 905 38 A 238 238 0 0 0 905 498 L 990 498" fill="none" stroke="#475569" stroke-width="2" />
-        <circle cx="938" cy="268" r="8" fill="none" stroke="#f59e0b" stroke-width="2.5" />
-        <line x1="952" y1="238" x2="952" y2="298" stroke="#94a3b8" stroke-width="3" />
+    <div class="sc-court-wrap" style="aspect-ratio:28/15;height:auto">
+      <svg class="sc-court-svg" viewBox="0 0 2800 1500" preserveAspectRatio="xMidYMid meet">
+        <rect x="0" y="0" width="2800" height="1500" fill="#131c2e" />
+        <rect x="1" y="1" width="2798" height="1498" fill="none" stroke="#334155" stroke-width="5" />
+        <line x1="1400" y1="0" x2="1400" y2="1500" stroke="#334155" stroke-width="5" />
+        <circle cx="1400" cy="750" r="180" fill="none" stroke="#334155" stroke-width="5" />
+        <!-- Left Half (0m - 14m) -->
+        <rect x="0" y="505" width="580" height="490" fill="rgba(59,130,246,0.06)" stroke="#334155" stroke-width="5" />
+        <path d="M 580 570 A 180 180 0 0 1 580 930" fill="none" stroke="#334155" stroke-width="5" />
+        <path d="M 580 570 A 180 180 0 0 0 580 930" fill="none" stroke="#334155" stroke-width="5" stroke-dasharray="24 24" />
+        <path d="M 0 90 L 299 90 A 675 675 0 0 1 299 1410 L 0 1410" fill="none" stroke="#475569" stroke-width="5" />
+        <path d="M 120 625 L 157.5 625 A 125 125 0 0 1 157.5 875 L 120 875" fill="none" stroke="#334155" stroke-width="4" />
+        <line x1="120" y1="660" x2="120" y2="840" stroke="#94a3b8" stroke-width="8" />
+        <circle cx="157.5" cy="750" r="22.5" fill="none" stroke="#f59e0b" stroke-width="7" />
+        <!-- Right Half (14m - 28m) -->
+        <rect x="2220" y="505" width="580" height="490" fill="rgba(239,68,68,0.06)" stroke="#334155" stroke-width="5" />
+        <path d="M 2220 570 A 180 180 0 0 0 2220 930" fill="none" stroke="#334155" stroke-width="5" />
+        <path d="M 2220 570 A 180 180 0 0 1 2220 930" fill="none" stroke="#334155" stroke-width="5" stroke-dasharray="24 24" />
+        <path d="M 2800 90 L 2501 90 A 675 675 0 0 0 2501 1410 L 2800 1410" fill="none" stroke="#475569" stroke-width="5" />
+        <path d="M 2680 625 L 2642.5 625 A 125 125 0 0 0 2642.5 875 L 2680 875" fill="none" stroke="#334155" stroke-width="4" />
+        <line x1="2680" y1="660" x2="2680" y2="840" stroke="#94a3b8" stroke-width="8" />
+        <circle cx="2642.5" cy="750" r="22.5" fill="none" stroke="#f59e0b" stroke-width="7" />
       </svg>
       <div id="gsc-dots-layer"></div>
     </div>
