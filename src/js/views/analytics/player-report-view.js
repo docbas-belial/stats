@@ -5,6 +5,7 @@ import { escapeHtml, toast } from '../../core/ui.js';
 import { loadMatchMetaMap, filterMatchesByScope, aggregatePlayerStats, fmtMinutesAvg } from '../../core/match-utils.js';
 import { downloadElementAsJpg } from '../../services/player-report.js';
 import { buildPlayerReportData } from '../../services/player-report-cards.js';
+import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
 
 const fmt1 = v => (v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(1));
 const fmtPct = v => (v == null || Number.isNaN(v) ? '—' : `${Math.round(v)}%`);
@@ -60,11 +61,11 @@ function renderGameByGameChart(gameRows) {
           <text x="${p.x}" y="${p.y + 3.5}" text-anchor="middle" fill="var(--accent-warning)" font-size="9.5" font-weight="800">${p.eff}</text>
         `).join('')}
         ${gameRows.map((g, i) => {
-          const cx = 16 + i * colW + colW / 2;
-          const ptsH = Math.max(4, (g.pts / maxStat) * barMaxH);
-          const rebH = Math.max(4, (g.trb / maxStat) * barMaxH);
-          const shortOpp = g.opponent.length > 11 ? `${g.opponent.slice(0, 10)}…` : g.opponent;
-          return `
+    const cx = 16 + i * colW + colW / 2;
+    const ptsH = Math.max(4, (g.pts / maxStat) * barMaxH);
+    const rebH = Math.max(4, (g.trb / maxStat) * barMaxH);
+    const shortOpp = g.opponent.length > 11 ? `${g.opponent.slice(0, 10)}…` : g.opponent;
+    return `
             <g>
               <title>${escapeHtml(g.gameLabel)} vs ${escapeHtml(g.opponent)} — ${g.pts} PTS, ${g.trb} REB, EFF ${g.eff}</title>
               <rect x="${cx - 18}" y="${barBase - ptsH}" width="15" height="${ptsH}" rx="3" fill="var(--accent-primary)"/>
@@ -75,7 +76,7 @@ function renderGameByGameChart(gameRows) {
               <text x="${cx}" y="${barBase + 29}" text-anchor="middle" fill="var(--text-muted)" font-size="8.8">vs ${escapeHtml(shortOpp)}</text>
             </g>
           `;
-        }).join('')}
+  }).join('')}
       </svg>
     </div>
     <div style="display:flex;gap:14px;justify-content:flex-end;font-size:11px;color:var(--text-muted);margin-top:4px">
@@ -193,13 +194,13 @@ function renderDetailTab(d) {
             <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:8px">Group Stage vs Knockout Stage</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px">
               ${['group', 'knockout'].map(k => {
-                const sp = stageSplit[k];
-                return `<div style="background:var(--bg-elevated);padding:8px 10px;border-radius:8px">
+    const sp = stageSplit[k];
+    return `<div style="background:var(--bg-elevated);padding:8px 10px;border-radius:8px">
                   <div style="font-weight:700;margin-bottom:4px">${k === 'group' ? 'Group' : 'Knockout'} (${sp ? sp.gp : 0} GP)</div>
                   ${sp ? `<div>PTS/G: <strong>${fmt1(sp.ppg)}</strong> · FG%: <strong>${fmtPct(sp.fgPct)}</strong></div>
                     <div>REB/G: <strong>${fmt1(sp.rpg)}</strong> · EFF/G: <strong>${fmt1(sp.effPg)}</strong></div>` : '<div style="color:var(--text-muted)">No data yet</div>'}
                 </div>`;
-              }).join('')}
+  }).join('')}
             </div>
           </div>` : `
           <div style="border-top:1px solid var(--border);padding-top:10px;font-size:12px;color:var(--text-muted)">
@@ -207,6 +208,20 @@ function renderDetailTab(d) {
           </div>`}
       </div>
     </div>
+
+    ${d.playerShots?.length ? `
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-header" style="flex-wrap:wrap;gap:8px">
+        <span class="card-title">Shot Heatmap vs Event Average (Half Court)</span>
+        <span style="font-size:12px;color:var(--text-muted)">${d.playerShots.filter(s => s.made).length}/${d.playerShots.length} FG (${((d.playerShots.filter(s => s.made).length / d.playerShots.length) * 100).toFixed(1)}%)</span>
+      </div>
+      ${buildHexHeatmapMarkup({
+    shots: d.playerShots,
+    baselineShots: d.eventShots,
+    infoElementId: 'pr-heatmap-info',
+    maxWidth: '520px',
+  })}
+    </div>` : ''}
 
     <div class="card">
       <div class="card-header"><span class="card-title">Box Score Per Game</span></div>
@@ -227,21 +242,21 @@ function renderDetailTab(d) {
           </thead>
           <tbody>
             ${(() => {
-              // Group consecutive games with the same competition name so competition renders once per group
-              const compSpans = new Array(gameRows.length).fill(0);
-              let i = 0;
-              while (i < gameRows.length) {
-                const cName = gameRows[i].competition || '—';
-                let j = i + 1;
-                while (j < gameRows.length && (gameRows[j].competition || '—') === cName) j++;
-                compSpans[i] = j - i;
-                i = j;
-              }
-              return gameRows.map((g, idx) => {
-                const span = compSpans[idx];
-                const isGroupStart = idx > 0 && span > 0;
-                const rowStyle = isGroupStart ? 'border-top:1px solid var(--border)' : '';
-                return `
+      // Group consecutive games with the same competition name so competition renders once per group
+      const compSpans = new Array(gameRows.length).fill(0);
+      let i = 0;
+      while (i < gameRows.length) {
+        const cName = gameRows[i].competition || '—';
+        let j = i + 1;
+        while (j < gameRows.length && (gameRows[j].competition || '—') === cName) j++;
+        compSpans[i] = j - i;
+        i = j;
+      }
+      return gameRows.map((g, idx) => {
+        const span = compSpans[idx];
+        const isGroupStart = idx > 0 && span > 0;
+        const rowStyle = isGroupStart ? 'border-top:1px solid var(--border)' : '';
+        return `
                   <tr style="${rowStyle}">
                     <td style="text-align:left;font-weight:700;white-space:nowrap">${escapeHtml(g.gameLabel)}</td>
                     <td class="col-name" style="white-space:nowrap">${escapeHtml(g.opponent)}</td>
@@ -261,8 +276,8 @@ function renderDetailTab(d) {
                     ${hasPlusMinus ? `<td class="td-num sep" style="white-space:nowrap">${g.plusMinus != null ? (g.plusMinus > 0 ? `+${g.plusMinus}` : g.plusMinus) : '—'}</td>` : ''}
                     <td class="td-num sep" style="font-weight:700;white-space:nowrap;color:${g.eff >= 0 ? 'var(--accent-success-text)' : 'var(--accent-danger-text)'}">${g.eff}</td>
                   </tr>`;
-              }).join('');
-            })()}
+      }).join('');
+    })()}
           </tbody>
           <tfoot style="background:var(--bg-elevated);font-weight:700">
             <tr>
@@ -328,12 +343,12 @@ function renderTeamContributionTab(d) {
         <div class="card-header"><span class="card-title">Team Rank</span></div>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
           ${rankTiles.map(([label, rk]) => {
-            const top = rk <= 3;
-            return `<div style="background:${top ? 'rgba(59,130,246,0.18)' : 'var(--bg-elevated)'};border:1px solid ${top ? 'var(--accent-primary)' : 'var(--border)'};border-radius:8px;padding:10px 6px;text-align:center">
+    const top = rk <= 3;
+    return `<div style="background:${top ? 'rgba(59,130,246,0.18)' : 'var(--bg-elevated)'};border:1px solid ${top ? 'var(--accent-primary)' : 'var(--border)'};border-radius:8px;padding:10px 6px;text-align:center">
               <div style="font-size:20px;font-weight:900;color:${top ? 'var(--accent-primary-text)' : 'var(--text-primary)'}">#${rk}</div>
               <div style="font-size:10px;color:var(--text-muted);margin-top:2px">${label}</div>
             </div>`;
-          }).join('')}
+  }).join('')}
         </div>
       </div>
     </div>
@@ -359,8 +374,8 @@ function renderTeamContributionTab(d) {
         <div class="card-header"><span class="card-title">Points &amp; Rebounds Per Game — ${escapeHtml(player.team)} Roster</span></div>
         <div style="display:flex;flex-direction:column;gap:7px;max-height:290px;overflow-y:auto">
           ${rosterByPpg.map(rp => {
-            const isMe = rp.name.toLowerCase() === player.name.toLowerCase();
-            return `<div style="display:grid;grid-template-columns:120px 1fr 36px 1fr 34px;align-items:center;gap:6px;font-size:11.5px;${isMe ? 'font-weight:800;color:var(--accent-primary-text)' : 'color:var(--text-secondary)'}">
+    const isMe = rp.name.toLowerCase() === player.name.toLowerCase();
+    return `<div style="display:grid;grid-template-columns:120px 1fr 36px 1fr 34px;align-items:center;gap:6px;font-size:11.5px;${isMe ? 'font-weight:800;color:var(--accent-primary-text)' : 'color:var(--text-secondary)'}">
               <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(rp.name)}</span>
               <div style="height:8px;background:var(--bg-elevated);border-radius:3px;overflow:hidden">
                 <div style="width:${((rp.ppg / maxRosterPpg) * 100).toFixed(1)}%;height:100%;background:${isMe ? 'var(--accent-primary)' : 'rgba(148,163,184,0.65)'}"></div>
@@ -371,7 +386,7 @@ function renderTeamContributionTab(d) {
               </div>
               <span style="text-align:right;font-variant-numeric:tabular-nums">${rp.rpg.toFixed(1)}</span>
             </div>`;
-          }).join('')}
+  }).join('')}
         </div>
       </div>
     </div>
@@ -473,8 +488,8 @@ function renderRatingTab(d) {
       <div class="card-header"><span class="card-title">OVR Roster — ${escapeHtml(player.team)}</span></div>
       <div style="display:flex;flex-direction:column;gap:6px">
         ${ovrRoster.map((rp, idx) => {
-          const isMe = rp.name.toLowerCase() === player.name.toLowerCase();
-          return `<div style="display:grid;grid-template-columns:28px 1fr minmax(90px,220px) 36px;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;font-size:12.5px;${isMe ? 'background:rgba(59,130,246,0.14);font-weight:800;color:var(--accent-primary-text)' : 'background:var(--bg-elevated);color:var(--text-secondary)'}">
+    const isMe = rp.name.toLowerCase() === player.name.toLowerCase();
+    return `<div style="display:grid;grid-template-columns:28px 1fr minmax(90px,220px) 36px;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;font-size:12.5px;${isMe ? 'background:rgba(59,130,246,0.14);font-weight:800;color:var(--accent-primary-text)' : 'background:var(--bg-elevated);color:var(--text-secondary)'}">
             <span style="font-weight:700">#${idx + 1}</span>
             <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(rp.name)}</span>
             <div style="height:8px;background:rgba(255,255,255,0.06);border-radius:4px;overflow:hidden">
@@ -482,7 +497,7 @@ function renderRatingTab(d) {
             </div>
             <span style="text-align:right;font-weight:700;font-variant-numeric:tabular-nums">${rp.ratings.ovr}</span>
           </div>`;
-        }).join('')}
+  }).join('')}
       </div>
     </div>`;
 }
@@ -570,12 +585,13 @@ async function exportPlayerReportJpg() {
 
 export async function renderPlayerReportPage() {
   const content = document.getElementById('content');
-  const [players, events, matches, rosters, pmsList] = await Promise.all([
+  const [players, events, matches, rosters, pmsList, matchShots] = await Promise.all([
     txGetAll('players'),
     txGetAll('game_events'),
     txGetAll('matches'),
     txGetAll('match_rosters'),
     txGetAll('player_match_stats'),
+    txGetAll('match_shots').catch(() => []),
   ]);
 
   const done = matches.filter(m => m.status === 'completed' || m.status === 'archived');
@@ -631,9 +647,9 @@ export async function renderPlayerReportPage() {
 
   const teamPlayers = state.prTeam
     ? aggregatePlayerStats(
-        scoped.filter(m => m.home_team === state.prTeam || m.opponent === state.prTeam),
-        { gsMap, events, players, rosters, pmsMap, teamFilter: state.prTeam },
-      ).sort((a, b) => a.name.localeCompare(b.name))
+      scoped.filter(m => m.home_team === state.prTeam || m.opponent === state.prTeam),
+      { gsMap, events, players, rosters, pmsMap, teamFilter: state.prTeam },
+    ).sort((a, b) => a.name.localeCompare(b.name))
     : [];
 
   if (state.prPlayer && !teamPlayers.some(p => p.name.toLowerCase() === state.prPlayer.toLowerCase())) {
@@ -710,6 +726,29 @@ export async function renderPlayerReportPage() {
     content.innerHTML = filterBar + `<div class="card empty-state"><div class="empty-state-title">No player data found for the selected filters</div></div>`;
     return;
   }
+
+  const scopedGsIds = new Set(
+    scoped.map(m => {
+      const gs = gsMap[m.id];
+      const raw = m?.gs_match_id ?? m?.external_id ?? gs?.gsMatchId ?? gs?.matchId ?? '';
+      if (raw !== '' && raw != null) return String(raw).trim();
+      const hit = String(m?.id || '').match(/(\d{5,})$/);
+      return hit ? hit[1] : '';
+    }).filter(Boolean),
+  );
+  const eventShots = matchShots.filter(s => scopedGsIds.has(String(s.gs_match_id || '')));
+  const normName = str => String(str || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const targetTeam = normName(state.prTeam);
+  const targetPlayer = normName(report.player.name);
+  const targetNo = report.player.number != null ? String(report.player.number).trim() : '';
+
+  report.eventShots = eventShots;
+  report.playerShots = eventShots.filter(s => {
+    const st = normName(s.team_name);
+    if (st && targetTeam && st !== targetTeam && !st.includes(targetTeam) && !targetTeam.includes(st)) return false;
+    if (targetNo && s.player_number != null && String(s.player_number).trim() === targetNo) return true;
+    return normName(s.player_name) === targetPlayer;
+  });
 
   const tabs = [
     ['detail', 'Performance Detail'],

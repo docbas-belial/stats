@@ -1,0 +1,253 @@
+// ============================================================
+// FIBA HALF-COURT HEXBIN SHOT HEATMAP GENERATOR
+// ============================================================
+
+const SQRT3 = Math.sqrt(3);
+
+function _clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+}
+
+function _lerpColor(c1, c2, t) {
+    const k = _clamp(t, 0, 1);
+    const r = Math.round(c1[0] + (c2[0] - c1[0]) * k);
+    const g = Math.round(c1[1] + (c2[1] - c1[1]) * k);
+    const b = Math.round(c1[2] + (c2[2] - c1[2]) * k);
+    return `rgb(${r},${g},${b})`;
+}
+
+// FIBA Cold-to-Hot scale: Blue (below avg) -> Yellow (avg) -> Red (above avg)
+function _fibaHeatColor(diffPct) {
+    const stops = [
+        { d: -12, rgb: [37, 99, 235] },   // Deep Cold Blue
+        { d: -6, rgb: [56, 189, 248] },  // Cool Sky Blue
+        { d: 0, rgb: [250, 204, 21] },  // Neutral FIBA Yellow
+        { d: 6, rgb: [249, 115, 22] },  // Warm Orange
+        { d: 12, rgb: [239, 68, 68] },   // Hot FIBA Red
+    ];
+    const d = _clamp(diffPct, -12, 12);
+    for (let i = 0; i < stops.length - 1; i++) {
+        const a = stops[i];
+        const b = stops[i + 1];
+        if (d >= a.d && d <= b.d) {
+            const t = (d - a.d) / (b.d - a.d);
+            return _lerpColor(a.rgb, b.rgb, t);
+        }
+    }
+    return 'rgb(250,204,21)';
+}
+
+// Convert a shot record into FIBA half-court coordinates (1500 x 1400, 100 units = 1m, basket at bottom)
+export function extractShotHalfCourtPoint(s) {
+    let nx = s.nx != null ? Number(s.nx) : (s.norm_x != null ? Number(s.norm_x) : null);
+    let ny = s.ny != null ? Number(s.ny) : (s.norm_y != null ? Number(s.norm_y) : null);
+
+    if (nx == null || ny == null || !Number.isFinite(nx) || !Number.isFinite(ny)) {
+        const left = Number(s.left);
+        const top = Number(s.top);
+        if (!Number.isFinite(left) || !Number.isFinite(top)) return null;
+        if (left <= 50) {
+            nx = left;
+            ny = 100 - top;
+        } else {
+            nx = 100 - left;
+            ny = top;
+        }
+    }
+
+    // nx in [0..50] maps to baseline (1400) -> half-court (0)
+    // ny in [0..100] maps to right sideline (1500) -> left sideline (0)
+    const x = _clamp(((100 - ny) / 100) * 1500, 15, 1485);
+    const y = _clamp(1400 - (nx / 50) * 1400, 15, 1390);
+
+    const desc = String(s.shotDesc || s.shot_type || '').toUpperCase();
+    const dx = x - 750;
+    const dy = y - 1242.5;
+    const distFromRim = Math.hypot(dx, dy);
+    const is3pt = desc.includes('3') || distFromRim > 675 || x < 90 || x > 1410;
+
+    return {
+        x,
+        y,
+        made: Boolean(s.made),
+        is3pt,
+    };
+}
+
+// Pointy-top axial hex binning
+function _pixelToHex(x, y, radius) {
+    const q = ((SQRT3 / 3) * x - (1 / 3) * y) / radius;
+    const r = ((2 / 3) * y) / radius;
+    const s = -q - r;
+
+    let rq = Math.round(q);
+    let rr = Math.round(r);
+    const rs = Math.round(s);
+
+    const qDiff = Math.abs(rq - q);
+    const rDiff = Math.abs(rr - r);
+    const sDiff = Math.abs(rs - s);
+
+    if (qDiff > rDiff && qDiff > sDiff) rq = -rr - rs;
+    else if (rDiff > sDiff) rr = -rq - rs;
+
+    return { q: rq, r: rr };
+}
+
+function _hexToPixel(q, r, radius) {
+    return {
+        x: radius * SQRT3 * (q + r / 2),
+        y: radius * 1.5 * r,
+    };
+}
+
+function _hexPolygonPoints(cx, cy, r) {
+    const pts = [];
+    for (let i = 0; i < 6; i++) {
+        const angle = (Math.PI / 180) * (60 * i - 30);
+        pts.push(`${(cx + r * Math.cos(angle)).toFixed(1)},${(cy + r * Math.sin(angle)).toFixed(1)}`);
+    }
+    return pts.join(' ');
+}
+
+function _computeBaselines(points) {
+    let m2 = 0, a2 = 0, m3 = 0, a3 = 0;
+    for (const p of points) {
+        if (p.is3pt) {
+            a3++;
+            if (p.made) m3++;
+        } else {
+            a2++;
+            if (p.made) m2++;
+        }
+    }
+    const totalAtt = a2 + a3;
+    const overall = totalAtt ? ((m2 + m3) / totalAtt) * 100 : 40;
+    return {
+        fg2: a2 >= 5 ? (m2 / a2) * 100 : overall,
+        fg3: a3 >= 5 ? (m3 / a3) * 100 : Math.min(overall, 32),
+    };
+}
+
+/**
+ * Build responsive FIBA Half-Court Hexbin Heatmap HTML + SVG
+ * @param {Object} opts
+ * @param {Array} opts.shots - Filtered shot objects
+ * @param {Array} [opts.baselineShots] - Broader competition/event shots for FG% benchmark
+ * @param {string} [opts.infoElementId] - DOM id for interactive hover/click readout
+ * @param {string} [opts.maxWidth] - Optional CSS max-width for compact cards
+ */
+export function buildHexHeatmapMarkup({
+    shots = [],
+    baselineShots = null,
+    infoElementId = 'sc-heatmap-info',
+    maxWidth = '640px',
+} = {}) {
+    const pts = shots.map(extractShotHalfCourtPoint).filter(Boolean);
+    if (!pts.length) {
+        return `<div style="padding:28px 16px;text-align:center;color:var(--text-muted);font-size:13px">No shot coordinates available for heatmap.</div>`;
+    }
+
+    const basePts = (baselineShots && baselineShots.length ? baselineShots : shots)
+        .map(extractShotHalfCourtPoint)
+        .filter(Boolean);
+    const baselines = _computeBaselines(basePts);
+
+    // Adaptive grid radius based on shot sample size so sparse and dense competitions both read clearly
+    const n = pts.length;
+    const gridRadius = n < 60 ? 68 : (n < 180 ? 54 : (n < 500 ? 44 : 36));
+
+    const bins = new Map();
+    for (const p of pts) {
+        const { q, r } = _pixelToHex(p.x, p.y, gridRadius);
+        const key = `${q},${r}`;
+        let bin = bins.get(key);
+        if (!bin) {
+            const center = _hexToPixel(q, r, gridRadius);
+            bin = { q, r, cx: center.x, cy: center.y, att: 0, made: 0, att3: 0 };
+            bins.set(key, bin);
+        }
+        bin.att++;
+        if (p.made) bin.made++;
+        if (p.is3pt) bin.att3++;
+    }
+
+    const binList = [...bins.values()].sort((a, b) => a.att - b.att);
+    const counts = binList.map(b => b.att);
+    const p90Idx = Math.min(counts.length - 1, Math.floor(counts.length * 0.9));
+    const volumeCap = Math.max(2, counts[p90Idx] || 2);
+
+    const hexSvg = binList.map(b => {
+        const fgPct = (b.made / b.att) * 100;
+        const is3Zone = b.att3 > b.att / 2;
+        const refAvg = is3Zone ? baselines.fg3 : baselines.fg2;
+        const diff = fgPct - refAvg;
+        const fill = _fibaHeatColor(diff);
+
+        // Area-proportional scaling capped at 90th percentile so perimeter zones remain legible
+        const ratio = _clamp(b.att / volumeCap, 0, 1);
+        const drawR = gridRadius * (0.48 + 0.45 * Math.sqrt(ratio));
+        const poly = _hexPolygonPoints(b.cx, b.cy, drawR);
+        const diffStr = `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%`;
+        const tip = `${b.made}/${b.att} FG (${fgPct.toFixed(1)}%) · ${diffStr} vs Avg (${is3Zone ? '3PT' : '2PT'})`;
+
+        return `<polygon points="${poly}" fill="${fill}" fill-opacity="0.9" stroke="#0f172a" stroke-width="2.5"
+      style="cursor:pointer;transition:opacity .15s"
+      onmouseenter="var el=document.getElementById('${infoElementId}');if(el)el.textContent=this.getAttribute('data-tip')"
+      onclick="var el=document.getElementById('${infoElementId}');if(el)el.textContent=this.getAttribute('data-tip')"
+      data-tip="${tip.replace(/"/g, '&quot;')}">
+      <title>${tip.replace(/"/g, '&quot;')}</title>
+    </polygon>`;
+    }).join('');
+
+    return `
+    <div style="width:100%;max-width:${maxWidth};margin:0 auto">
+      <div style="position:relative;width:100%;aspect-ratio:15/14;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#131c2e">
+        <svg viewBox="0 0 1500 1400" style="width:100%;height:100%;display:block">
+          <!-- FIBA Half-Court Base (15m x 14m, basket at bottom) -->
+          <rect x="0" y="0" width="1500" height="1400" fill="#131c2e" />
+          <rect x="2" y="2" width="1496" height="1396" fill="none" stroke="#334155" stroke-width="5" />
+          <!-- Half-Court Center Arc -->
+          <path d="M 570 0 A 180 180 0 0 0 930 0" fill="none" stroke="#334155" stroke-width="5" />
+          <!-- Restricted Paint (4.9m x 5.8m) -->
+          <rect x="505" y="820" width="490" height="580" fill="rgba(59,130,246,0.05)" stroke="#334155" stroke-width="5" />
+          <!-- Free-Throw Circle -->
+          <path d="M 570 820 A 180 180 0 0 1 930 820" fill="none" stroke="#334155" stroke-width="5" />
+          <path d="M 570 820 A 180 180 0 0 0 930 820" fill="none" stroke="#334155" stroke-width="5" stroke-dasharray="24 24" />
+          <!-- 3-Point Arc (6.75m radius, 0.90m corner sidelines) -->
+          <path d="M 90 1400 L 90 1101 A 675 675 0 0 1 1410 1101 L 1410 1400" fill="none" stroke="#475569" stroke-width="5" />
+          <!-- No-Charge Semi-Circle (1.25m) -->
+          <path d="M 625 1280 L 625 1242.5 A 125 125 0 0 1 875 1242.5 L 875 1280" fill="none" stroke="#334155" stroke-width="4" />
+          <!-- Backboard & Rim -->
+          <line x1="660" y1="1280" x2="840" y2="1280" stroke="#94a3b8" stroke-width="8" />
+          <circle cx="750" cy="1242.5" r="22.5" fill="none" stroke="#f59e0b" stroke-width="7" />
+          <!-- Hexbin Layer -->
+          <g>${hexSvg}</g>
+        </svg>
+      </div>
+
+      <div id="${infoElementId}" style="margin-top:8px;font-size:12px;color:var(--text-secondary);text-align:center;min-height:18px">
+        Hover or tap a hexagon zone to inspect FG% vs Event Average.
+      </div>
+
+      <!-- FIBA Cold-to-Hot & Volume Legend -->
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:8px;padding:8px 12px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;font-size:11px;color:var(--text-muted)">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-weight:700;color:var(--text-secondary)">FG% vs Avg:</span>
+          <span>Cold</span>
+          <div style="width:110px;height:10px;border-radius:999px;background:linear-gradient(90deg,#2563eb 0%,#38bdf8 25%,#facc15 50%,#f97316 75%,#ef4444 100%)"></div>
+          <span>Hot</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="font-weight:700;color:var(--text-secondary)">Volume:</span>
+          <span>Low</span>
+          <svg width="46" height="16" viewBox="0 0 46 16" style="display:block">
+            <polygon points="7,4 10.5,6 10.5,10 7,12 3.5,10 3.5,6" fill="#94a3b8" />
+            <polygon points="21,2.5 25.8,5.2 25.8,10.8 21,13.5 16.2,10.8 16.2,5.2" fill="#94a3b8" />
+            <polygon points="37,1 43,4.5 43,11.5 37,15 31,11.5 31,4.5" fill="#94a3b8" />
+          </svg>
+          <span>High</span>
+        </div>
+      </div>
+    </div>`;
+}

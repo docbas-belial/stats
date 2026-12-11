@@ -1,6 +1,10 @@
+import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
+
 // ============================================================
 // SHOOTING CHART (Multi-Match / Competition / Team / Player)
 // ============================================================
+let _shotChartViewMode = 'dots'; // 'dots' | 'heatmap'
+
 function _extractGsMatchIdFromRecord(m, gs) {
   const candidates = [
     m?.gs_match_id,
@@ -17,6 +21,21 @@ function _extractGsMatchIdFromRecord(m, gs) {
   const mTail = idStr.match(/[_-](\d{5,})$/);
   if (mTail) return mTail[1];
   return '';
+}
+
+function setGlobalShotChartViewMode(mode) {
+  _shotChartViewMode = mode === 'heatmap' ? 'heatmap' : 'dots';
+  const btnDots = document.getElementById('gsc-mode-dots');
+  const btnHeat = document.getElementById('gsc-mode-heatmap');
+  if (btnDots) btnDots.className = `btn btn-sm ${_shotChartViewMode === 'dots' ? 'btn-primary' : 'btn-secondary'}`;
+  if (btnHeat) btnHeat.className = `btn btn-sm ${_shotChartViewMode === 'heatmap' ? 'btn-primary' : 'btn-secondary'}`;
+
+  const dotsWrap = document.getElementById('gsc-dots-container');
+  const heatWrap = document.getElementById('gsc-heatmap-container');
+  if (dotsWrap) dotsWrap.style.display = _shotChartViewMode === 'dots' ? '' : 'none';
+  if (heatWrap) heatWrap.style.display = _shotChartViewMode === 'heatmap' ? '' : 'none';
+
+  filterGlobalShotChart();
 }
 
 async function renderShotChartPage() {
@@ -83,14 +102,9 @@ async function renderShotChartPage() {
     const teamName = rawTeam || (isAway ? awayName : homeName);
     const oppName = isAway ? homeName : awayName;
 
-    // Reconstruct full-court percentage coordinates matching FIBA orientation (Home: Left 1H -> Right 2H, Away: Right 1H -> Left 2H)
     const period = Number(s.quarter) || 1;
-    const isSecondHalf = period >= 3;
-    const flipCourt = isAway ? !isSecondHalf : isSecondHalf;
     const nx = Number(s.norm_x) || 0;
     const ny = Number(s.norm_y) || 0;
-    const left = flipCourt ? (100 - nx) : nx;
-    const top = flipCourt ? ny : (100 - ny);
 
     compSet.add(compName);
     if (teamName) teamSet.add(teamName);
@@ -108,15 +122,19 @@ async function renderShotChartPage() {
       awayName,
       teamName,
       oppName,
+      isAway,
       period,
+      nx,
+      ny,
       playerNo: s.player_number ?? '',
       playerName: s.player_name || (s.player_number != null ? `#${s.player_number}` : ''),
       shotDesc: s.shot_type || 'FG',
       made: Boolean(s.made),
-      left,
-      top,
+      left: nx,
+      top: 100 - ny,
     });
   }
+
   // 2. Fallback: legacy gs_match_<id>.shotChart for matches without match_shots rows
   completed.forEach((m, idx) => {
     const gs = gsEntries[idx];
@@ -179,7 +197,13 @@ async function renderShotChartPage() {
   content.innerHTML = `
   <div class="card">
     <div class="card-header" style="flex-wrap:wrap;gap:10px">
-      <span class="card-title">🎯 Shooting Chart</span>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span class="card-title">🎯 Shooting Chart</span>
+        <div style="display:inline-flex;gap:4px;background:var(--bg-elevated);padding:3px;border-radius:8px;border:1px solid var(--border)">
+          <button type="button" id="gsc-mode-dots" class="btn btn-sm ${_shotChartViewMode === 'dots' ? 'btn-primary' : 'btn-secondary'}" onclick="setGlobalShotChartViewMode('dots')" style="font-size:11.5px;padding:4px 10px">Dots (Full Court)</button>
+          <button type="button" id="gsc-mode-heatmap" class="btn btn-sm ${_shotChartViewMode === 'heatmap' ? 'btn-primary' : 'btn-secondary'}" onclick="setGlobalShotChartViewMode('heatmap')" style="font-size:11.5px;padding:4px 10px">Heatmap (Half Court)</button>
+        </div>
+      </div>
       <div id="gsc-summary-badges" style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px"></div>
     </div>
 
@@ -236,39 +260,45 @@ async function renderShotChartPage() {
       <button class="btn btn-secondary btn-sm" onclick="resetGlobalShotChartFilters()" style="font-size:12px">✕ Reset</button>
     </div>
 
-    <div class="sc-court-wrap" style="aspect-ratio:28/15;height:auto">
-      <svg class="sc-court-svg" viewBox="0 0 2800 1500" preserveAspectRatio="xMidYMid meet">
-        <rect x="0" y="0" width="2800" height="1500" fill="#131c2e" />
-        <rect x="1" y="1" width="2798" height="1498" fill="none" stroke="#334155" stroke-width="5" />
-        <line x1="1400" y1="0" x2="1400" y2="1500" stroke="#334155" stroke-width="5" />
-        <circle cx="1400" cy="750" r="180" fill="none" stroke="#334155" stroke-width="5" />
-        <!-- Left Half (0m - 14m) -->
-        <rect x="0" y="505" width="580" height="490" fill="rgba(59,130,246,0.06)" stroke="#334155" stroke-width="5" />
-        <path d="M 580 570 A 180 180 0 0 1 580 930" fill="none" stroke="#334155" stroke-width="5" />
-        <path d="M 580 570 A 180 180 0 0 0 580 930" fill="none" stroke="#334155" stroke-width="5" stroke-dasharray="24 24" />
-        <path d="M 0 90 L 299 90 A 675 675 0 0 1 299 1410 L 0 1410" fill="none" stroke="#475569" stroke-width="5" />
-        <path d="M 120 625 L 157.5 625 A 125 125 0 0 1 157.5 875 L 120 875" fill="none" stroke="#334155" stroke-width="4" />
-        <line x1="120" y1="660" x2="120" y2="840" stroke="#94a3b8" stroke-width="8" />
-        <circle cx="157.5" cy="750" r="22.5" fill="none" stroke="#f59e0b" stroke-width="7" />
-        <!-- Right Half (14m - 28m) -->
-        <rect x="2220" y="505" width="580" height="490" fill="rgba(239,68,68,0.06)" stroke="#334155" stroke-width="5" />
-        <path d="M 2220 570 A 180 180 0 0 0 2220 930" fill="none" stroke="#334155" stroke-width="5" />
-        <path d="M 2220 570 A 180 180 0 0 1 2220 930" fill="none" stroke="#334155" stroke-width="5" stroke-dasharray="24 24" />
-        <path d="M 2800 90 L 2501 90 A 675 675 0 0 0 2501 1410 L 2800 1410" fill="none" stroke="#475569" stroke-width="5" />
-        <path d="M 2680 625 L 2642.5 625 A 125 125 0 0 0 2642.5 875 L 2680 875" fill="none" stroke="#334155" stroke-width="4" />
-        <line x1="2680" y1="660" x2="2680" y2="840" stroke="#94a3b8" stroke-width="8" />
-        <circle cx="2642.5" cy="750" r="22.5" fill="none" stroke="#f59e0b" stroke-width="7" />
-      </svg>
-      <div id="gsc-dots-layer"></div>
+    <!-- Mode 1: Full-Court Scatter Dots (FIBA 28m x 15m) -->
+    <div id="gsc-dots-container" style="${_shotChartViewMode === 'dots' ? '' : 'display:none'}">
+      <div class="sc-court-wrap" style="aspect-ratio:28/15;height:auto">
+        <svg class="sc-court-svg" viewBox="0 0 2800 1500" preserveAspectRatio="xMidYMid meet">
+          <rect x="0" y="0" width="2800" height="1500" fill="#131c2e" />
+          <rect x="1" y="1" width="2798" height="1498" fill="none" stroke="#334155" stroke-width="5" />
+          <line x1="1400" y1="0" x2="1400" y2="1500" stroke="#334155" stroke-width="5" />
+          <circle cx="1400" cy="750" r="180" fill="none" stroke="#334155" stroke-width="5" />
+          <!-- Left Half (0m - 14m) -->
+          <rect x="0" y="505" width="580" height="490" fill="rgba(59,130,246,0.06)" stroke="#334155" stroke-width="5" />
+          <path d="M 580 570 A 180 180 0 0 1 580 930" fill="none" stroke="#334155" stroke-width="5" />
+          <path d="M 580 570 A 180 180 0 0 0 580 930" fill="none" stroke="#334155" stroke-width="5" stroke-dasharray="24 24" />
+          <path d="M 0 90 L 299 90 A 675 675 0 0 1 299 1410 L 0 1410" fill="none" stroke="#475569" stroke-width="5" />
+          <path d="M 120 625 L 157.5 625 A 125 125 0 0 1 157.5 875 L 120 875" fill="none" stroke="#334155" stroke-width="4" />
+          <line x1="120" y1="660" x2="120" y2="840" stroke="#94a3b8" stroke-width="8" />
+          <circle cx="157.5" cy="750" r="22.5" fill="none" stroke="#f59e0b" stroke-width="7" />
+          <!-- Right Half (14m - 28m) -->
+          <rect x="2220" y="505" width="580" height="490" fill="rgba(239,68,68,0.06)" stroke="#334155" stroke-width="5" />
+          <path d="M 2220 570 A 180 180 0 0 0 2220 930" fill="none" stroke="#334155" stroke-width="5" />
+          <path d="M 2220 570 A 180 180 0 0 1 2220 930" fill="none" stroke="#334155" stroke-width="5" stroke-dasharray="24 24" />
+          <path d="M 2800 90 L 2501 90 A 675 675 0 0 0 2501 1410 L 2800 1410" fill="none" stroke="#475569" stroke-width="5" />
+          <path d="M 2680 625 L 2642.5 625 A 125 125 0 0 0 2642.5 875 L 2680 875" fill="none" stroke="#334155" stroke-width="4" />
+          <line x1="2680" y1="660" x2="2680" y2="840" stroke="#94a3b8" stroke-width="8" />
+          <circle cx="2642.5" cy="750" r="22.5" fill="none" stroke="#f59e0b" stroke-width="7" />
+        </svg>
+        <div id="gsc-dots-layer"></div>
+      </div>
+
+      <div id="gsc-hover-info" style="margin-top:10px;font-size:12px;color:var(--text-secondary);text-align:center;min-height:18px">
+        Select a competition or team above to display shots on the court.
+      </div>
+      <div style="display:flex;gap:16px;justify-content:center;margin-top:8px;font-size:11px;color:var(--text-muted);flex-wrap:wrap">
+        <span>🟢 Made</span>
+        <span>🔴 Missed</span>
+      </div>
     </div>
 
-    <div id="gsc-hover-info" style="margin-top:10px;font-size:12px;color:var(--text-secondary);text-align:center;min-height:18px">
-      Select a competition or team above to display shots on the court.
-    </div>
-    <div style="display:flex;gap:16px;justify-content:center;margin-top:8px;font-size:11px;color:var(--text-muted);flex-wrap:wrap">
-      <span>🟢 Made</span>
-      <span>🔴 Missed</span>
-    </div>
+    <!-- Mode 2: Half-Court FIBA Hexbin Heatmap -->
+    <div id="gsc-heatmap-container" style="${_shotChartViewMode === 'heatmap' ? '' : 'display:none'}"></div>
   </div>`;
 
   onGlobalShotChartScopeChange();
@@ -382,6 +412,7 @@ function resetGlobalShotChartFilters() {
 function filterGlobalShotChart() {
   const allShots = window._globalShotChartData || [];
   const layer = document.getElementById('gsc-dots-layer');
+  const heatWrap = document.getElementById('gsc-heatmap-container');
   const badges = document.getElementById('gsc-summary-badges');
   const hoverInfo = document.getElementById('gsc-hover-info');
   if (!layer) return;
@@ -402,16 +433,24 @@ function filterGlobalShotChart() {
     layer.innerHTML = '';
     if (badges) badges.innerHTML = '';
     if (hoverInfo) hoverInfo.textContent = 'Select a competition or team above to display shots on the court.';
+    if (heatWrap) {
+      heatWrap.innerHTML = `<div style="padding:36px 20px;text-align:center;color:var(--text-muted);font-size:13px">Select a competition or team above to display the shooting heatmap.</div>`;
+    }
     return;
   }
 
-  const filtered = allShots.filter(s => {
+  // Competition/event scope for FG% benchmark comparison
+  const competitionScope = allShots.filter(s => {
     if (compF && s.competition !== compF) return false;
     if (levelF && s.level !== levelF) return false;
     if (levelF === 'Club' && ageF && s.ageGroup !== ageF) return false;
     if (yearF && s.year !== yearF) return false;
-    if (teamF && s.teamName !== teamF) return false;
     if (genderF && s.gender !== genderF) return false;
+    return true;
+  });
+
+  const filtered = competitionScope.filter(s => {
+    if (teamF && s.teamName !== teamF) return false;
     if (matchF && String(s.matchId || '') !== matchF) return false;
     if (playerF && s.playerName !== playerF) return false;
     if (perF === 'ot' && s.period <= 4) return false;
@@ -433,17 +472,35 @@ function filterGlobalShotChart() {
   if (hoverInfo) hoverInfo.textContent = 'Hover or click a shot dot to view details.';
 
   layer.innerHTML = filtered.map(s => {
+    let left = s.left;
+    let top = s.top;
+    if (s.nx != null && s.ny != null) {
+      const isSecondHalf = s.period >= 3;
+      const flipCourt = teamF ? isSecondHalf : (s.isAway ? !isSecondHalf : isSecondHalf);
+      left = flipCourt ? (100 - s.nx) : s.nx;
+      top = flipCourt ? s.ny : (100 - s.ny);
+    }
     const qLabel = s.period <= 4 ? `Q${s.period}` : `OT${s.period - 4}`;
     const label = `[${s.date} · vs ${s.oppName}] ${qLabel} · #${s.playerNo || '?'} ${s.playerName || ''} (${s.teamName}) — ${s.shotDesc} (${s.made ? 'MADE' : 'MISSED'})`;
     return `<span class="sc-dot ${s.made ? 'made' : 'missed'}"
-      style="top:${s.top}%;left:${s.left}%"
+      style="top:${top}%;left:${left}%;${s.made ? 'z-index:2;' : ''}"
       title="${label.replace(/"/g, '&quot;')}"
       onclick="document.getElementById('gsc-hover-info').textContent=this.title"></span>`;
   }).join('');
+
+  if (heatWrap && _shotChartViewMode === 'heatmap') {
+    heatWrap.innerHTML = buildHexHeatmapMarkup({
+      shots: filtered,
+      baselineShots: competitionScope.length ? competitionScope : allShots,
+      infoElementId: 'gsc-heatmap-info',
+      maxWidth: '640px',
+    });
+  }
 }
 
 Object.assign(window, {
   renderShotChartPage,
+  setGlobalShotChartViewMode,
   onGlobalShotChartLevelChange,
   onGlobalShotChartScopeChange,
   resetGlobalShotChartFilters,
