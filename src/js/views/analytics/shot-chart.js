@@ -83,10 +83,10 @@ async function renderShotChartPage() {
     const teamName = rawTeam || (isAway ? awayName : homeName);
     const oppName = isAway ? homeName : awayName;
 
-    // Reconstruct full-court percentage coordinates matching FIBA orientation (Home: Right 1H -> Left 2H, Away: Left 1H -> Right 2H)
+    // Reconstruct full-court percentage coordinates matching FIBA orientation (Home: Left 1H -> Right 2H, Away: Right 1H -> Left 2H)
     const period = Number(s.quarter) || 1;
     const isSecondHalf = period >= 3;
-    const flipCourt = isAway ? isSecondHalf : !isSecondHalf;
+    const flipCourt = isAway ? !isSecondHalf : isSecondHalf;
     const nx = Number(s.norm_x) || 0;
     const ny = Number(s.norm_y) || 0;
     const left = flipCourt ? (100 - nx) : nx;
