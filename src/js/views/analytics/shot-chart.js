@@ -94,13 +94,15 @@ async function renderShotChartPage() {
     if (yearStr) yearSet.add(yearStr);
 
     allShots.push({
-      matchId: m?.id || gid,
+      matchId: String(m?.id || gid),
       date: dateStr,
       competition: compName,
       gender: genderStr,
       level: levelStr,
       ageGroup: ageStr,
       year: yearStr,
+      homeName,
+      awayName,
       teamName,
       oppName,
       period: Number(s.quarter) || 1,
@@ -138,13 +140,15 @@ async function renderShotChartPage() {
       const oppName = s.side === 'away' ? homeName : awayName;
       allShots.push({
         ...s,
-        matchId: m.id,
+        matchId: String(m.id),
         date: dateStr,
         competition: compName,
         gender: gs.gender || '',
         level: levelStr,
         ageGroup: ageStr,
         year: yearStr,
+        homeName,
+        awayName,
         teamName,
         oppName,
       });
@@ -206,8 +210,11 @@ async function renderShotChartPage() {
       </select>
     </div>
 
-    <!-- Filter 2: Player, Quarter, Result -->
+    <!-- Filter 2: Match, Player, Quarter, Result -->
     <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
+      <select class="form-select" id="gsc-match" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:210px;font-size:12px">
+        <option value="">All Matches</option>
+      </select>
       <select class="form-select" id="gsc-player" onchange="filterGlobalShotChart()" style="width:auto;min-width:200px;font-size:12px">
         <option value="">All Players</option>
       </select>
@@ -293,7 +300,9 @@ function onGlobalShotChartScopeChange() {
   const yearF = document.getElementById('gsc-year')?.value || '';
   const teamF = document.getElementById('gsc-team')?.value || '';
   const genderF = document.getElementById('gsc-gender')?.value || '';
+  const matchF = document.getElementById('gsc-match')?.value || '';
   const teamSel = document.getElementById('gsc-team');
+  const matchSel = document.getElementById('gsc-match');
   const playerSel = document.getElementById('gsc-player');
 
   let scopedNoTeam = allShots;
@@ -311,7 +320,29 @@ function onGlobalShotChartScopeChange() {
       teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${activeTeam === t ? 'selected' : ''}>${t}</option>`).join('');
   }
 
-  const scoped = activeTeam ? scopedNoTeam.filter(s => s.teamName === activeTeam) : scopedNoTeam;
+  const scopedByTeam = activeTeam ? scopedNoTeam.filter(s => s.teamName === activeTeam) : scopedNoTeam;
+
+  let activeMatch = matchF;
+  if (matchSel) {
+    const matchMap = new Map();
+    for (const s of scopedByTeam) {
+      const mid = String(s.matchId || '');
+      if (!mid || matchMap.has(mid)) continue;
+      const matchup = activeTeam
+        ? `vs ${s.oppName || 'Opponent'}`
+        : `${s.homeName || 'Home'} vs ${s.awayName || 'Away'}`;
+      const label = [s.date, matchup].filter(Boolean).join(' · ');
+      matchMap.set(mid, { id: mid, date: s.date || '', label });
+    }
+    const matchOpts = [...matchMap.values()].sort((a, b) => b.date.localeCompare(a.date));
+    if (activeMatch && !matchMap.has(activeMatch)) activeMatch = '';
+    matchSel.innerHTML = `<option value="">All Matches (${matchOpts.length})</option>` +
+      matchOpts.map(mt => `<option value="${mt.id.replace(/"/g, '&quot;')}" ${activeMatch === mt.id ? 'selected' : ''}>${mt.label}</option>`).join('');
+  }
+
+  const scoped = activeMatch
+    ? scopedByTeam.filter(s => String(s.matchId || '') === activeMatch)
+    : scopedByTeam;
 
   if (playerSel) {
     const prev = playerSel.value;
@@ -333,6 +364,7 @@ function resetGlobalShotChartFilters() {
   setVal('gsc-year', '');
   setVal('gsc-team', '');
   setVal('gsc-gender', '');
+  setVal('gsc-match', '');
   setVal('gsc-player', '');
   setVal('gsc-period', '');
   setVal('gsc-result', '');
@@ -352,12 +384,13 @@ function filterGlobalShotChart() {
   const yearF = document.getElementById('gsc-year')?.value || '';
   const teamF = document.getElementById('gsc-team')?.value || '';
   const genderF = document.getElementById('gsc-gender')?.value || '';
+  const matchF = document.getElementById('gsc-match')?.value || '';
   const playerF = document.getElementById('gsc-player')?.value || '';
   const perF = document.getElementById('gsc-period')?.value || '';
   const resF = document.getElementById('gsc-result')?.value || '';
 
-  // Keep court empty until user selects a Competition or Team (or Player)
-  if (!compF && !teamF && !playerF) {
+  // Keep court empty until user selects a Competition, Team, Match, or Player
+  if (!compF && !teamF && !matchF && !playerF) {
     layer.innerHTML = '';
     if (badges) badges.innerHTML = '';
     if (hoverInfo) hoverInfo.textContent = 'Select a competition or team above to display shots on the court.';
@@ -371,6 +404,7 @@ function filterGlobalShotChart() {
     if (yearF && s.year !== yearF) return false;
     if (teamF && s.teamName !== teamF) return false;
     if (genderF && s.gender !== genderF) return false;
+    if (matchF && String(s.matchId || '') !== matchF) return false;
     if (playerF && s.playerName !== playerF) return false;
     if (perF === 'ot' && s.period <= 4) return false;
     if (perF && perF !== 'ot' && String(s.period) !== perF) return false;
