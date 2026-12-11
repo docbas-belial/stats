@@ -4,6 +4,7 @@ import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
 // SHOOTING CHART (Multi-Match / Competition / Team / Player)
 // ============================================================
 let _shotChartViewMode = 'dots'; // 'dots' | 'heatmap'
+const MAX_SCATTER_DOTS = 500;
 
 function _cleanPlayerLabel(str) {
   return String(str || '').trim().replace(/\s+/g, ' ');
@@ -30,12 +31,10 @@ function _arePlayerNamesCompatible(rawA, rawB, sameJersey = false) {
   const tokB = b.split(' ');
   if (tokA.length < 2 || tokB.length < 2) return false;
 
-  // First and last name tokens must match
   if (tokA[0] !== tokB[0] || tokA[tokA.length - 1] !== tokB[tokB.length - 1]) {
     return false;
   }
 
-  // Same team + same jersey number + same first & last name -> same player
   if (sameJersey) return true;
 
   const midA = tokA.slice(1, -1);
@@ -53,7 +52,6 @@ function _arePlayerNamesCompatible(rawA, rawB, sameJersey = false) {
 }
 
 function _dedupeShotPlayerNames(shots) {
-  // Group unique (team + playerNo + rawName) variants and unify compatible names to the fullest canonical label
   const byTeam = new Map();
   for (const s of shots) {
     const tKey = _normTokenStr(s.teamName || '__default__');
@@ -62,18 +60,20 @@ function _dedupeShotPlayerNames(shots) {
   }
 
   for (const teamShots of byTeam.values()) {
-    const variants = [];
+    const variantsMap = new Map();
     for (const s of teamShots) {
       const clean = _cleanPlayerLabel(s.playerName);
       if (!clean) continue;
       const no = s.playerNo != null ? String(s.playerNo).trim() : '';
-      const existing = variants.find(v => v.name === clean && v.no === no);
-      if (existing) existing.count++;
-      else variants.push({ name: clean, no, count: 1 });
+      const key = `${no}\u0000${clean}`;
+      const cur = variantsMap.get(key);
+      if (cur) cur.count++;
+      else variantsMap.set(key, { name: clean, no, count: 1 });
     }
 
-    // Prefer longest full name (e.g. "Yohanes Gian Narendra Veda" over "Yohanes Gian N Veda")
-    variants.sort((a, b) => b.name.length - a.name.length || b.count - a.count);
+    const variants = [...variantsMap.values()].sort(
+      (a, b) => b.name.length - a.name.length || b.count - a.count,
+    );
 
     const canonicalGroups = [];
     for (const v of variants) {
@@ -93,13 +93,22 @@ function _dedupeShotPlayerNames(shots) {
       }
     }
 
+    const groupByAliasNo = new Map();
+    const groupByAlias = new Map();
+    for (const g of canonicalGroups) {
+      for (const alias of g.aliases) {
+        if (!groupByAlias.has(alias)) groupByAlias.set(alias, g.canonicalName);
+        if (g.no) groupByAliasNo.set(`${g.no}\u0000${alias}`, g.canonicalName);
+      }
+    }
+
     for (const s of teamShots) {
       const clean = _cleanPlayerLabel(s.playerName);
       if (!clean) continue;
       const no = s.playerNo != null ? String(s.playerNo).trim() : '';
-      const grp = canonicalGroups.find(g => g.aliases.has(clean) && (!no || !g.no || g.no === no))
-        || canonicalGroups.find(g => g.aliases.has(clean));
-      s.playerName = grp ? grp.canonicalName : clean;
+      s.playerName = (no && groupByAliasNo.get(`${no}\u0000${clean}`))
+        || groupByAlias.get(clean)
+        || clean;
     }
   }
 }
@@ -120,6 +129,34 @@ function _extractGsMatchIdFromRecord(m, gs) {
   const mTail = idStr.match(/[_-](\d{5,})$/);
   if (mTail) return mTail[1];
   return '';
+}
+
+function _bindShotChartInteractions() {
+  const dotsLayer = document.getElementById('gsc-dots-layer');
+  const hoverInfo = document.getElementById('gsc-hover-info');
+  if (dotsLayer && !dotsLayer._boundTip) {
+    dotsLayer._boundTip = true;
+    const handleDot = e => {
+      const dot = e.target?.closest?.('.sc-dot');
+      if (dot && hoverInfo) hoverInfo.textContent = dot.getAttribute('data-tip') || '';
+    };
+    dotsLayer.addEventListener('click', handleDot);
+    dotsLayer.addEventListener('mouseover', handleDot);
+  }
+
+  const heatWrap = document.getElementById('gsc-heatmap-container');
+  if (heatWrap && !heatWrap._boundTip) {
+    heatWrap._boundTip = true;
+    const handleHex = e => {
+      const poly = e.target?.closest?.('polygon[data-tip]');
+      if (!poly) return;
+      const infoId = poly.getAttribute('data-info-id') || 'gsc-heatmap-info';
+      const el = document.getElementById(infoId);
+      if (el) el.textContent = poly.getAttribute('data-tip') || '';
+    };
+    heatWrap.addEventListener('click', handleHex);
+    heatWrap.addEventListener('mouseover', handleHex);
+  }
 }
 
 function setGlobalShotChartViewMode(mode) {
@@ -149,7 +186,6 @@ async function renderShotChartPage() {
     txGetAll('match_rosters').catch(() => []),
   ]);
 
-  // Build canonical player lookup from Players master table & Match Rosters
   const canonicalPlayers = playersList
     .filter(p => p?.name)
     .map(p => ({
@@ -172,28 +208,37 @@ async function renderShotChartPage() {
     }
   }
 
+  const resolvedNameCache = new Map();
   function resolveCanonicalPlayerName(matchId, teamName, playerNo, rawName) {
     const cleanRaw = _cleanPlayerLabel(rawName);
     if (!cleanRaw) return '';
     const noStr = playerNo != null ? String(playerNo).trim() : '';
+    const cacheKey = `${matchId}\u0000${_normTokenStr(teamName)}\u0000${noStr}\u0000${_normTokenStr(cleanRaw)}`;
+    if (resolvedNameCache.has(cacheKey)) return resolvedNameCache.get(cacheKey);
 
-    // 1. Check match roster link first
+    let resolved = cleanRaw;
     if (matchId && noStr) {
       const rosterCandidates = rosterByMatchAndNo.get(`${matchId}_${noStr}`) || [];
       const hitRoster = rosterCandidates.find(p => _arePlayerNamesCompatible(cleanRaw, p.name, true));
-      if (hitRoster) return hitRoster.name;
+      if (hitRoster) {
+        resolved = hitRoster.name;
+      }
     }
 
-    // 2. Check master Players table for same team
-    const teamCandidates = canonicalPlayers.filter(p => !p.team || !teamName || _isSameTeamName(p.team, teamName));
-    if (noStr) {
-      const byNoAndName = teamCandidates.find(p => p.no === noStr && _arePlayerNamesCompatible(cleanRaw, p.name, true));
-      if (byNoAndName) return byNoAndName.name;
+    if (resolved === cleanRaw) {
+      const teamCandidates = canonicalPlayers.filter(p => !p.team || !teamName || _isSameTeamName(p.team, teamName));
+      if (noStr) {
+        const byNoAndName = teamCandidates.find(p => p.no === noStr && _arePlayerNamesCompatible(cleanRaw, p.name, true));
+        if (byNoAndName) resolved = byNoAndName.name;
+      }
+      if (resolved === cleanRaw) {
+        const byName = teamCandidates.find(p => _arePlayerNamesCompatible(cleanRaw, p.name, false));
+        if (byName) resolved = byName.name;
+      }
     }
-    const byName = teamCandidates.find(p => _arePlayerNamesCompatible(cleanRaw, p.name, false));
-    if (byName) return byName.name;
 
-    return cleanRaw;
+    resolvedNameCache.set(cacheKey, resolved);
+    return resolved;
   }
 
   const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived' || m.status === 'live');
@@ -220,7 +265,6 @@ async function renderShotChartPage() {
   const yearSet = new Set();
   const syncedGsMatchIds = new Set();
 
-  // 1. Primary source: FIBA LiveStats coordinates stored in match_shots
   for (const s of matchShots) {
     const gid = String(s.gs_match_id || '');
     if (gid) syncedGsMatchIds.add(gid);
@@ -286,7 +330,6 @@ async function renderShotChartPage() {
     });
   }
 
-  // 2. Fallback: legacy gs_match_<id>.shotChart for matches without match_shots rows
   completed.forEach((m, idx) => {
     const gs = gsEntries[idx];
     if (!gs?.shotChart?.length) return;
@@ -328,7 +371,6 @@ async function renderShotChartPage() {
     }
   });
 
-  // 3. Unify any remaining cross-match name variants (whitespace, middle initials)
   _dedupeShotPlayerNames(allShots);
 
   if (!allShots.length) {
@@ -363,7 +405,6 @@ async function renderShotChartPage() {
       <div id="gsc-summary-badges" style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px"></div>
     </div>
 
-    <!-- Filter 1: Year, Competition, Level, Gender, Team -->
     <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center">
       <select class="form-select" id="gsc-year" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:105px;font-size:13px">
         <option value="">All Years</option>
@@ -392,7 +433,6 @@ async function renderShotChartPage() {
       </select>
     </div>
 
-    <!-- Filter 2: Match, Player, Quarter, Result -->
     <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
       <select class="form-select" id="gsc-match" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:210px;font-size:12px">
         <option value="">All Matches</option>
@@ -416,7 +456,6 @@ async function renderShotChartPage() {
       <button class="btn btn-secondary btn-sm" onclick="resetGlobalShotChartFilters()" style="font-size:12px">✕ Reset</button>
     </div>
 
-    <!-- Mode 1: Full-Court Scatter Dots (FIBA 28m x 15m) -->
     <div id="gsc-dots-container" style="${_shotChartViewMode === 'dots' ? '' : 'display:none'}">
       <div class="sc-court-wrap" style="aspect-ratio:28/15;height:auto">
         <svg class="sc-court-svg" viewBox="0 0 2800 1500" preserveAspectRatio="xMidYMid meet">
@@ -424,7 +463,6 @@ async function renderShotChartPage() {
           <rect x="1" y="1" width="2798" height="1498" fill="none" stroke="#334155" stroke-width="5" />
           <line x1="1400" y1="0" x2="1400" y2="1500" stroke="#334155" stroke-width="5" />
           <circle cx="1400" cy="750" r="180" fill="none" stroke="#334155" stroke-width="5" />
-          <!-- Left Half (0m - 14m) -->
           <rect x="0" y="505" width="580" height="490" fill="rgba(59,130,246,0.06)" stroke="#334155" stroke-width="5" />
           <path d="M 580 570 A 180 180 0 0 1 580 930" fill="none" stroke="#334155" stroke-width="5" />
           <path d="M 580 570 A 180 180 0 0 0 580 930" fill="none" stroke="#334155" stroke-width="5" stroke-dasharray="24 24" />
@@ -432,7 +470,6 @@ async function renderShotChartPage() {
           <path d="M 120 625 L 157.5 625 A 125 125 0 0 1 157.5 875 L 120 875" fill="none" stroke="#334155" stroke-width="4" />
           <line x1="120" y1="660" x2="120" y2="840" stroke="#94a3b8" stroke-width="8" />
           <circle cx="157.5" cy="750" r="22.5" fill="none" stroke="#f59e0b" stroke-width="7" />
-          <!-- Right Half (14m - 28m) -->
           <rect x="2220" y="505" width="580" height="490" fill="rgba(239,68,68,0.06)" stroke="#334155" stroke-width="5" />
           <path d="M 2220 570 A 180 180 0 0 0 2220 930" fill="none" stroke="#334155" stroke-width="5" />
           <path d="M 2220 570 A 180 180 0 0 1 2220 930" fill="none" stroke="#334155" stroke-width="5" stroke-dasharray="24 24" />
@@ -453,10 +490,10 @@ async function renderShotChartPage() {
       </div>
     </div>
 
-    <!-- Mode 2: Half-Court FIBA Hexbin Heatmap -->
     <div id="gsc-heatmap-container" style="${_shotChartViewMode === 'heatmap' ? '' : 'display:none'}"></div>
   </div>`;
 
+  _bindShotChartInteractions();
   onGlobalShotChartScopeChange();
 }
 
@@ -584,7 +621,6 @@ function filterGlobalShotChart() {
   const perF = document.getElementById('gsc-period')?.value || '';
   const resF = document.getElementById('gsc-result')?.value || '';
 
-  // Keep court empty until user selects a Competition, Team, Match, or Player
   if (!compF && !teamF && !matchF && !playerF) {
     layer.innerHTML = '';
     if (badges) badges.innerHTML = '';
@@ -595,7 +631,6 @@ function filterGlobalShotChart() {
     return;
   }
 
-  // Competition/event scope for FG% benchmark comparison
   const competitionScope = allShots.filter(s => {
     if (compF && s.competition !== compF) return false;
     if (levelF && s.level !== levelF) return false;
@@ -616,7 +651,10 @@ function filterGlobalShotChart() {
     return true;
   });
 
-  const madeCount = filtered.filter(s => s.made).length;
+  let madeCount = 0;
+  for (const s of filtered) {
+    if (s.made) madeCount++;
+  }
   const fgPct = filtered.length ? ((madeCount / filtered.length) * 100).toFixed(1) + '%' : '—';
   if (badges) {
     badges.innerHTML = `
@@ -625,26 +663,41 @@ function filterGlobalShotChart() {
       <span class="badge badge-red">Missed: ${filtered.length - madeCount}</span>
       <span class="badge badge-gray">FG%: ${fgPct}</span>`;
   }
-  if (hoverInfo) hoverInfo.textContent = 'Hover or click a shot dot to view details.';
 
-  layer.innerHTML = filtered.map(s => {
-    let left = s.left;
-    let top = s.top;
-    if (s.nx != null && s.ny != null) {
-      const isSecondHalf = s.period >= 3;
-      const flipCourt = teamF ? isSecondHalf : (s.isAway ? !isSecondHalf : isSecondHalf);
-      left = flipCourt ? (100 - s.nx) : s.nx;
-      top = flipCourt ? s.ny : (100 - s.ny);
+  if (_shotChartViewMode === 'dots') {
+    const cappedShots = filtered.length > MAX_SCATTER_DOTS
+      ? filtered.slice(filtered.length - MAX_SCATTER_DOTS)
+      : filtered;
+
+    if (hoverInfo) {
+      hoverInfo.textContent = filtered.length > MAX_SCATTER_DOTS
+        ? `Showing latest ${MAX_SCATTER_DOTS} of ${filtered.length} shots for smooth performance. Narrow filters or switch to Heatmap for all shots.`
+        : 'Hover or click a shot dot to view details.';
     }
-    const qLabel = s.period <= 4 ? `Q${s.period}` : `OT${s.period - 4}`;
-    const label = `[${s.date} · vs ${s.oppName}] ${qLabel} · #${s.playerNo || '?'} ${s.playerName || ''} (${s.teamName}) — ${s.shotDesc} (${s.made ? 'MADE' : 'MISSED'})`;
-    return `<span class="sc-dot ${s.made ? 'made' : 'missed'}"
-      style="top:${top}%;left:${left}%;${s.made ? 'z-index:2;' : ''}"
-      title="${label.replace(/"/g, '&quot;')}"
-      onclick="document.getElementById('gsc-hover-info').textContent=this.title"></span>`;
-  }).join('');
 
-  if (heatWrap && _shotChartViewMode === 'heatmap') {
+    const frag = document.createDocumentFragment();
+    for (const s of cappedShots) {
+      let left = s.left;
+      let top = s.top;
+      if (s.nx != null && s.ny != null) {
+        const isSecondHalf = s.period >= 3;
+        const flipCourt = teamF ? isSecondHalf : (s.isAway ? !isSecondHalf : isSecondHalf);
+        left = flipCourt ? (100 - s.nx) : s.nx;
+        top = flipCourt ? s.ny : (100 - s.ny);
+      }
+      const qLabel = s.period <= 4 ? `Q${s.period}` : `OT${s.period - 4}`;
+      const label = `[${s.date} · vs ${s.oppName}] ${qLabel} · #${s.playerNo || '?'} ${s.playerName || ''} (${s.teamName}) — ${s.shotDesc} (${s.made ? 'MADE' : 'MISSED'})`;
+      const span = document.createElement('span');
+      span.className = `sc-dot ${s.made ? 'made' : 'missed'}`;
+      span.style.top = `${top}%`;
+      span.style.left = `${left}%`;
+      if (s.made) span.style.zIndex = '2';
+      span.setAttribute('data-tip', label);
+      frag.appendChild(span);
+    }
+    layer.replaceChildren(frag);
+  } else if (heatWrap) {
+    if (hoverInfo) hoverInfo.textContent = 'Hover or tap a hexagon zone to inspect FG% vs Event Average.';
     heatWrap.innerHTML = buildHexHeatmapMarkup({
       shots: filtered,
       baselineShots: competitionScope.length ? competitionScope : allShots,

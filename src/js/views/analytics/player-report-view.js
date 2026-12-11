@@ -582,6 +582,20 @@ async function exportPlayerReportJpg() {
     toast('Failed to generate JPG', 'error');
   }
 }
+let _cachedMatchShots = null;
+let _cachedMatchShotsAt = 0;
+const MATCH_SHOTS_CACHE_TTL_MS = 60_000;
+
+async function _loadMatchShotsCached() {
+  const now = Date.now();
+  if (_cachedMatchShots && now - _cachedMatchShotsAt < MATCH_SHOTS_CACHE_TTL_MS) {
+    return _cachedMatchShots;
+  }
+  const rows = await txGetAll('match_shots').catch(() => []);
+  _cachedMatchShots = rows;
+  _cachedMatchShotsAt = now;
+  return rows;
+}
 
 export async function renderPlayerReportPage() {
   const content = document.getElementById('content');
@@ -591,7 +605,7 @@ export async function renderPlayerReportPage() {
     txGetAll('matches'),
     txGetAll('match_rosters'),
     txGetAll('player_match_stats'),
-    txGetAll('match_shots').catch(() => []),
+    _loadMatchShotsCached(),
   ]);
 
   const done = matches.filter(m => m.status === 'completed' || m.status === 'archived');
