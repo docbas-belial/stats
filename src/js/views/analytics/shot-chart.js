@@ -5,6 +5,105 @@ import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
 // ============================================================
 let _shotChartViewMode = 'dots'; // 'dots' | 'heatmap'
 
+function _cleanPlayerLabel(str) {
+  return String(str || '').trim().replace(/\s+/g, ' ');
+}
+
+function _normTokenStr(str) {
+  return _cleanPlayerLabel(str).toLowerCase();
+}
+
+function _isSameTeamName(a, b) {
+  const na = _normTokenStr(a);
+  const nb = _normTokenStr(b);
+  if (!na || !nb) return false;
+  return na === nb || na.includes(nb) || nb.includes(na);
+}
+
+function _arePlayerNamesCompatible(rawA, rawB, sameJersey = false) {
+  const a = _normTokenStr(rawA);
+  const b = _normTokenStr(rawB);
+  if (!a || !b) return false;
+  if (a === b) return true;
+
+  const tokA = a.split(' ');
+  const tokB = b.split(' ');
+  if (tokA.length < 2 || tokB.length < 2) return false;
+
+  // First and last name tokens must match
+  if (tokA[0] !== tokB[0] || tokA[tokA.length - 1] !== tokB[tokB.length - 1]) {
+    return false;
+  }
+
+  // Same team + same jersey number + same first & last name -> same player
+  if (sameJersey) return true;
+
+  const midA = tokA.slice(1, -1);
+  const midB = tokB.slice(1, -1);
+  if (!midA.length || !midB.length) return true;
+
+  const shortMid = midA.length <= midB.length ? midA : midB;
+  const longMid = midA.length <= midB.length ? midB : midA;
+  return shortMid.every((t, idx) => {
+    const target = longMid[idx] || longMid[longMid.length - 1];
+    return target === t
+      || (t.length === 1 && target.startsWith(t))
+      || (target.length === 1 && t.startsWith(target));
+  });
+}
+
+function _dedupeShotPlayerNames(shots) {
+  // Group unique (team + playerNo + rawName) variants and unify compatible names to the fullest canonical label
+  const byTeam = new Map();
+  for (const s of shots) {
+    const tKey = _normTokenStr(s.teamName || '__default__');
+    if (!byTeam.has(tKey)) byTeam.set(tKey, []);
+    byTeam.get(tKey).push(s);
+  }
+
+  for (const teamShots of byTeam.values()) {
+    const variants = [];
+    for (const s of teamShots) {
+      const clean = _cleanPlayerLabel(s.playerName);
+      if (!clean) continue;
+      const no = s.playerNo != null ? String(s.playerNo).trim() : '';
+      const existing = variants.find(v => v.name === clean && v.no === no);
+      if (existing) existing.count++;
+      else variants.push({ name: clean, no, count: 1 });
+    }
+
+    // Prefer longest full name (e.g. "Yohanes Gian Narendra Veda" over "Yohanes Gian N Veda")
+    variants.sort((a, b) => b.name.length - a.name.length || b.count - a.count);
+
+    const canonicalGroups = [];
+    for (const v of variants) {
+      const matchGroup = canonicalGroups.find(g => {
+        const sameNo = Boolean(v.no && g.no && v.no === g.no);
+        return _arePlayerNamesCompatible(v.name, g.canonicalName, sameNo);
+      });
+      if (matchGroup) {
+        matchGroup.aliases.add(v.name);
+        if (!matchGroup.no && v.no) matchGroup.no = v.no;
+      } else {
+        canonicalGroups.push({
+          canonicalName: v.name,
+          no: v.no,
+          aliases: new Set([v.name]),
+        });
+      }
+    }
+
+    for (const s of teamShots) {
+      const clean = _cleanPlayerLabel(s.playerName);
+      if (!clean) continue;
+      const no = s.playerNo != null ? String(s.playerNo).trim() : '';
+      const grp = canonicalGroups.find(g => g.aliases.has(clean) && (!no || !g.no || g.no === no))
+        || canonicalGroups.find(g => g.aliases.has(clean));
+      s.playerName = grp ? grp.canonicalName : clean;
+    }
+  }
+}
+
 function _extractGsMatchIdFromRecord(m, gs) {
   const candidates = [
     m?.gs_match_id,
@@ -42,11 +141,60 @@ async function renderShotChartPage() {
   const content = document.getElementById('content');
   content.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
 
-  const [matches, matchShots, competitions] = await Promise.all([
+  const [matches, matchShots, competitions, playersList, matchRosters] = await Promise.all([
     txGetAll('matches'),
     txGetAll('match_shots').catch(() => []),
     txGetAll('competitions').catch(() => []),
+    txGetAll('players').catch(() => []),
+    txGetAll('match_rosters').catch(() => []),
   ]);
+
+  // Build canonical player lookup from Players master table & Match Rosters
+  const canonicalPlayers = playersList
+    .filter(p => p?.name)
+    .map(p => ({
+      id: String(p.id || ''),
+      name: _cleanPlayerLabel(p.name),
+      team: _cleanPlayerLabel(p.team || p.team_name || ''),
+      no: p.number != null ? String(p.number).trim() : (p.jersey_number != null ? String(p.jersey_number).trim() : ''),
+    }));
+  const playerById = new Map(canonicalPlayers.map(p => [p.id, p]));
+
+  const rosterByMatchAndNo = new Map();
+  for (const r of matchRosters) {
+    const mid = String(r.match_id || '');
+    const no = r.jersey_number != null ? String(r.jersey_number).trim() : (r.number != null ? String(r.number).trim() : '');
+    const pObj = playerById.get(String(r.player_id || ''));
+    if (mid && no && pObj) {
+      const key = `${mid}_${no}`;
+      if (!rosterByMatchAndNo.has(key)) rosterByMatchAndNo.set(key, []);
+      rosterByMatchAndNo.get(key).push(pObj);
+    }
+  }
+
+  function resolveCanonicalPlayerName(matchId, teamName, playerNo, rawName) {
+    const cleanRaw = _cleanPlayerLabel(rawName);
+    if (!cleanRaw) return '';
+    const noStr = playerNo != null ? String(playerNo).trim() : '';
+
+    // 1. Check match roster link first
+    if (matchId && noStr) {
+      const rosterCandidates = rosterByMatchAndNo.get(`${matchId}_${noStr}`) || [];
+      const hitRoster = rosterCandidates.find(p => _arePlayerNamesCompatible(cleanRaw, p.name, true));
+      if (hitRoster) return hitRoster.name;
+    }
+
+    // 2. Check master Players table for same team
+    const teamCandidates = canonicalPlayers.filter(p => !p.team || !teamName || _isSameTeamName(p.team, teamName));
+    if (noStr) {
+      const byNoAndName = teamCandidates.find(p => p.no === noStr && _arePlayerNamesCompatible(cleanRaw, p.name, true));
+      if (byNoAndName) return byNoAndName.name;
+    }
+    const byName = teamCandidates.find(p => _arePlayerNamesCompatible(cleanRaw, p.name, false));
+    if (byName) return byName.name;
+
+    return cleanRaw;
+  }
 
   const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived' || m.status === 'live');
   completed.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
@@ -105,13 +253,16 @@ async function renderShotChartPage() {
     const period = Number(s.quarter) || 1;
     const nx = Number(s.norm_x) || 0;
     const ny = Number(s.norm_y) || 0;
+    const matchIdStr = String(m?.id || gid);
+    const rawPlayerName = s.player_name || (s.player_number != null ? `#${s.player_number}` : '');
+    const resolvedPlayerName = resolveCanonicalPlayerName(matchIdStr, teamName, s.player_number, rawPlayerName);
 
     compSet.add(compName);
     if (teamName) teamSet.add(teamName);
     if (yearStr) yearSet.add(yearStr);
 
     allShots.push({
-      matchId: String(m?.id || gid),
+      matchId: matchIdStr,
       date: dateStr,
       competition: compName,
       gender: genderStr,
@@ -127,7 +278,7 @@ async function renderShotChartPage() {
       nx,
       ny,
       playerNo: s.player_number ?? '',
-      playerName: s.player_name || (s.player_number != null ? `#${s.player_number}` : ''),
+      playerName: resolvedPlayerName,
       shotDesc: s.shot_type || 'FG',
       made: Boolean(s.made),
       left: nx,
@@ -158,6 +309,7 @@ async function renderShotChartPage() {
     for (const s of gs.shotChart) {
       const teamName = s.side === 'away' ? awayName : homeName;
       const oppName = s.side === 'away' ? homeName : awayName;
+      const resolvedPlayerName = resolveCanonicalPlayerName(String(m.id), teamName, s.playerNo, s.playerName);
       allShots.push({
         ...s,
         matchId: String(m.id),
@@ -171,9 +323,13 @@ async function renderShotChartPage() {
         awayName,
         teamName,
         oppName,
+        playerName: resolvedPlayerName,
       });
     }
   });
+
+  // 3. Unify any remaining cross-match name variants (whitespace, middle initials)
+  _dedupeShotPlayerNames(allShots);
 
   if (!allShots.length) {
     content.innerHTML = `
