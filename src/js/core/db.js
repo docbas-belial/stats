@@ -15,13 +15,14 @@
 import { LS_KEY, SUPABASE_URL, SUPABASE_KEY } from '../config/constants.js';
 
 const STORE_NAMES = [
-  'players','seasons','competitions','matches','match_rosters',
-  'game_events','period_scores','player_match_stats','team_match_stats',
-  'backup_history','audit_log','settings',
+  'players', 'seasons', 'competitions', 'matches', 'match_rosters',
+  'game_events', 'period_scores', 'player_match_stats', 'team_match_stats',
+  'match_shots',
+  'backup_history', 'audit_log', 'settings',
 ];
 const STORES = Object.fromEntries(STORE_NAMES.map(s => [s, true]));
 const KEY_OF = { settings: 'key' };  // semua lain pakai 'id'
-const keyOf  = s => KEY_OF[s] || 'id';
+const keyOf = s => KEY_OF[s] || 'id';
 
 function uuid() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
@@ -56,7 +57,7 @@ async function _initSupabase() {
 const IDB_NAME = 'bsm_cache_db';
 const IDB_STORE = 'kv';
 const OUTBOX_KEY = 'bsm_outbox_v1';
-const SYNC_FLAG  = 'bsm_sb_synced_v1';
+const SYNC_FLAG = 'bsm_sb_synced_v1';
 const _mem = {};
 for (const s of STORE_NAMES) _mem[s] = {};
 let _outbox = [];            // [{op:'upsert'|'delete'|'clear', store, rows?, id?}]
@@ -133,10 +134,13 @@ async function _loadFromStorage() {
   return ok;
 }
 // Pastikan data & antrean tersimpan saat tab ditutup / disembunyikan
-window.addEventListener('beforeunload', () => _persistNow());
-window.addEventListener('pagehide', () => _persistNow());
-document.addEventListener('visibilitychange', () => { if (document.hidden) _persistNow(); });
-
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('beforeunload', () => _persistNow());
+  window.addEventListener('pagehide', () => _persistNow());
+}
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', () => { if (document.hidden) _persistNow(); });
+}
 // --- Status sinkron (ditampilkan di status bar) ---
 let _syncState = 'idle';     // idle | syncing | offline | error
 let _syncMsg = '';
@@ -155,12 +159,12 @@ function _renderSyncStatus() {
   if (!dot || !txt) return;
   const n = _pendingCount();
   txt.title = _syncMsg || '';
-  if (!state.dbReady)           { dot.className = 'status-dot err';  txt.textContent = 'DB Error'; }
-  else if (!_useSupabase)       { dot.className = 'status-dot warn'; txt.textContent = 'Local only'; }
-  else if (_syncState === 'error')   { dot.className = 'status-dot err';  txt.textContent = 'Sync error' + (n ? ` (${n}) 🔄` : ' 🔄'); }
+  if (!state.dbReady) { dot.className = 'status-dot err'; txt.textContent = 'DB Error'; }
+  else if (!_useSupabase) { dot.className = 'status-dot warn'; txt.textContent = 'Local only'; }
+  else if (_syncState === 'error') { dot.className = 'status-dot err'; txt.textContent = 'Sync error' + (n ? ` (${n}) 🔄` : ' 🔄'); }
   else if (_syncState === 'offline') { dot.className = 'status-dot warn'; txt.textContent = 'Offline' + (n ? ` · ${n} pending` : ''); }
   else if (_syncState === 'syncing' || n > 0) { dot.className = 'status-dot warn'; txt.textContent = `Syncing${n ? ` (${n})` : '…'}`; }
-  else                          { dot.className = 'status-dot ok';   txt.textContent = 'Synced 🔄'; }
+  else { dot.className = 'status-dot ok'; txt.textContent = 'Synced 🔄'; }
 }
 
 // --- Antrean kirim ke Supabase ---
@@ -414,7 +418,7 @@ async function _pullAll({ silent = false, includeHeavy = false } = {}) {
     }
 
     let firstSync = true;
-    try { firstSync = !localStorage.getItem(SYNC_FLAG); } catch (e) {}
+    try { firstSync = !localStorage.getItem(SYNC_FLAG); } catch (e) { }
     const serverEmpty = failed.length === 0 && succeeded.every(r => r.rows.length === 0);
     const localHas = STORE_NAMES.some(s => Object.keys(_mem[s]).length > 0);
     let changed = false;
@@ -429,7 +433,7 @@ async function _pullAll({ silent = false, includeHeavy = false } = {}) {
       }
     } else {
       if (firstSync && localHas) {
-        try { localStorage.setItem('bsm_pre_sync', JSON.stringify(_mem)); } catch (e) {}
+        try { localStorage.setItem('bsm_pre_sync', JSON.stringify(_mem)); } catch (e) { }
       }
       const fresh = {};
       for (const s of STORE_NAMES) fresh[s] = { ..._mem[s] };
@@ -445,7 +449,7 @@ async function _pullAll({ silent = false, includeHeavy = false } = {}) {
         _mem[s] = fresh[s];
       }
     }
-    try { localStorage.setItem(SYNC_FLAG, '1'); } catch (e) {}
+    try { localStorage.setItem(SYNC_FLAG, '1'); } catch (e) { }
     _persistNow();
     _lastPullAt = Date.now();
     if (failed.length === 0) {
@@ -534,13 +538,12 @@ async function forceSyncNow() {
   }
 }
 
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !state.dbReady || !_useSupabase || !navigator.onLine) return;
-  if (_outbox.length && !_flushing && !_pulling) _scheduleFlush(0);
-  if (!_flushing && !_pulling && (Date.now() - _lastPullAt > VISIBILITY_PULL_COOLDOWN_MS)) {
-    _pullAll({ silent: true, includeHeavy: false });
-  }
-});
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !state.dbReady || !_useSupabase || !navigator.onLine) return;
+    if (_outbox.length && !_flushing && !_pulling) _scheduleFlush(0);
+  });
+}
 
 // --- CRUD helpers — semua instan dari cache, tulis diteruskan ke antrean ---
 
@@ -594,6 +597,35 @@ async function txClear(storeName) {
   scheduleSave();
 }
 
+// --- Match shots (FIBA LiveStats shot chart) ---
+// Idempotent per gs_match_id: re-syncing a match deletes existing rows then
+// inserts fresh ones, so duplicate shot records are never created.
+async function saveMatchShots(gsMatchId, competitionId, shots) {
+  const store = 'match_shots';
+  const existing = await txGetAll(store, 'gs_match_id', String(gsMatchId));
+  if (existing.length) {
+    await txMultiDelete(store, existing.map(r => r.id));
+  }
+  if (!shots || !shots.length) return;
+  const rows = shots.map((s, i) => ({
+    id: s.id || `${String(gsMatchId)}|${i}`,
+    gs_match_id: String(gsMatchId),
+    competition_id: String(competitionId || ''),
+    team_name: s.team_name ?? '',
+    team_code: s.team_code ?? null,
+    player_number: s.player_number ?? null,
+    player_name: s.player_name ?? null,
+    quarter: s.quarter ?? null,
+    made: Boolean(s.made),
+    shot_type: s.shot_type ?? '2PT',
+    norm_x: s.norm_x ?? null,
+    norm_y: s.norm_y ?? null,
+    synced_at: s.synced_at ?? now(),
+  }));
+  await txMultiPut(store, rows);
+  return rows;
+}
+
 // --- Settings shortcuts ---
 async function getSetting(key, def = null) {
   const r = await txGet('settings', key);
@@ -617,5 +649,5 @@ export {
   _renderSyncStatus, forceSyncNow, scheduleSave,
   txGet, txPut, txDelete, txMultiDelete, txGetAll, txMultiPut, txClear,
   collectOutboxBatch, mapWithConcurrency, nextBackoffDelay,
-  getSetting, setSetting, audit,
+  getSetting, setSetting, audit, saveMatchShots,
 };

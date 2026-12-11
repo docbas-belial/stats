@@ -1,40 +1,141 @@
 // ============================================================
 // SHOOTING CHART (Multi-Match / Competition / Team / Player)
 // ============================================================
+function _extractGsMatchIdFromRecord(m, gs) {
+  const candidates = [
+    m?.gs_match_id,
+    m?.external_id,
+    gs?.gsMatchId,
+    gs?.matchId,
+  ];
+  for (const c of candidates) {
+    if (c != null && String(c).trim() !== '') return String(c).trim();
+  }
+  const idStr = String(m?.id || '');
+  const mPrefix = idStr.match(/^(?:gs[_-])?(\d+)$/i);
+  if (mPrefix) return mPrefix[1];
+  const mTail = idStr.match(/[_-](\d{5,})$/);
+  if (mTail) return mTail[1];
+  return '';
+}
+
 async function renderShotChartPage() {
   const content = document.getElementById('content');
   content.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
 
-  const matches = await txGetAll('matches');
+  const [matches, matchShots, competitions] = await Promise.all([
+    txGetAll('matches'),
+    txGetAll('match_shots').catch(() => []),
+    txGetAll('competitions').catch(() => []),
+  ]);
+
   const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived' || m.status === 'live');
   completed.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
   const gsEntries = await Promise.all(completed.map(m => getSetting(`gs_match_${m.id}`, null)));
 
+  const compById = new Map();
+  for (const c of competitions) {
+    if (c?.compId != null) compById.set(String(c.compId), c);
+    if (c?.id != null) compById.set(String(c.id), c);
+  }
+
+  const matchMetaByGsId = new Map();
+  completed.forEach((m, idx) => {
+    const gs = gsEntries[idx];
+    const gid = _extractGsMatchIdFromRecord(m, gs);
+    if (gid) matchMetaByGsId.set(gid, { m, gs });
+  });
+
   const allShots = [];
   const compSet = new Set();
   const teamSet = new Set();
   const yearSet = new Set();
+  const syncedGsMatchIds = new Set();
 
+  // 1. Primary source: FIBA LiveStats coordinates stored in match_shots
+  for (const s of matchShots) {
+    const gid = String(s.gs_match_id || '');
+    if (gid) syncedGsMatchIds.add(gid);
+
+    const meta = matchMetaByGsId.get(gid);
+    const m = meta?.m;
+    const gs = meta?.gs;
+    const compObj = compById.get(String(s.competition_id || ''));
+
+    const compName = m?.competition || compObj?.name || (s.competition_id ? `Competition #${s.competition_id}` : '(No Competition)');
+    const homeName = m?.home_team || gs?.homeTeamName || 'Home';
+    const awayName = m?.opponent || gs?.awayTeamName || 'Away';
+    const dateStr = m?.date ? m.date.split('T')[0] : '';
+    const yearStr = gs?.year
+      ? String(gs.year)
+      : (compObj?.year ? String(compObj.year) : (dateStr && /^\d{4}/.test(dateStr) ? dateStr.slice(0, 4) : ''));
+    const levelStr = gs?.level || m?.level || compObj?.level || '';
+    const ageStr = gs?.ageGroup || m?.ageGroup || compObj?.ageGroup || '';
+    const genderStr = gs?.gender || m?.gender || compObj?.gender || '';
+
+    const rawTeam = (s.team_name || '').trim();
+    const tNorm = rawTeam.toLowerCase();
+    const homeNorm = homeName.trim().toLowerCase();
+    const awayNorm = awayName.trim().toLowerCase();
+    const isAway = Boolean(tNorm && awayNorm && (tNorm === awayNorm || (tNorm.includes(awayNorm) && !tNorm.includes(homeNorm))));
+
+    const teamName = rawTeam || (isAway ? awayName : homeName);
+    const oppName = isAway ? homeName : awayName;
+
+    // Reconstruct full-court percentage coordinates (left basket = home/team 1, right basket = away/team 2)
+    const nx = Number(s.norm_x) || 0;
+    const ny = Number(s.norm_y) || 0;
+    const left = isAway ? (100 - nx) : nx;
+    const top = isAway ? (100 - ny) : ny;
+
+    compSet.add(compName);
+    if (teamName) teamSet.add(teamName);
+    if (yearStr) yearSet.add(yearStr);
+
+    allShots.push({
+      matchId: m?.id || gid,
+      date: dateStr,
+      competition: compName,
+      gender: genderStr,
+      level: levelStr,
+      ageGroup: ageStr,
+      year: yearStr,
+      teamName,
+      oppName,
+      period: Number(s.quarter) || 1,
+      playerNo: s.player_number ?? '',
+      playerName: s.player_name || (s.player_number != null ? `#${s.player_number}` : ''),
+      shotDesc: s.shot_type || 'FG',
+      made: Boolean(s.made),
+      left,
+      top,
+    });
+  }
+
+  // 2. Fallback: legacy gs_match_<id>.shotChart for matches without match_shots rows
   completed.forEach((m, idx) => {
     const gs = gsEntries[idx];
     if (!gs?.shotChart?.length) return;
+    const gid = _extractGsMatchIdFromRecord(m, gs);
+    if (gid && syncedGsMatchIds.has(gid)) return;
+
     const compName = m.competition || '(No Competition)';
     const homeName = m.home_team || gs.homeTeamName || 'Home';
     const awayName = m.opponent || gs.awayTeamName || 'Away';
-    const yearStr  = gs.year ? String(gs.year) : (m.date && /^\d{4}/.test(m.date) ? m.date.slice(0, 4) : '');
+    const yearStr = gs.year ? String(gs.year) : (m.date && /^\d{4}/.test(m.date) ? m.date.slice(0, 4) : '');
     const levelStr = gs.level || m.level || '';
-    const ageStr   = gs.ageGroup || m.ageGroup || '';
+    const ageStr = gs.ageGroup || m.ageGroup || '';
 
     compSet.add(compName);
     if (homeName) teamSet.add(homeName);
     if (awayName) teamSet.add(awayName);
-    if (yearStr)  yearSet.add(yearStr);
+    if (yearStr) yearSet.add(yearStr);
 
     const dateStr = m.date ? m.date.split('T')[0] : '';
     for (const s of gs.shotChart) {
       const teamName = s.side === 'away' ? awayName : homeName;
-      const oppName  = s.side === 'away' ? homeName : awayName;
+      const oppName = s.side === 'away' ? homeName : awayName;
       allShots.push({
         ...s,
         matchId: m.id,
@@ -186,20 +287,20 @@ function onGlobalShotChartLevelChange() {
 
 function onGlobalShotChartScopeChange() {
   const allShots = window._globalShotChartData || [];
-  const compF   = document.getElementById('gsc-comp')?.value || '';
-  const levelF  = document.getElementById('gsc-level')?.value || '';
-  const ageF    = document.getElementById('gsc-age')?.value || '';
-  const yearF   = document.getElementById('gsc-year')?.value || '';
-  const teamF   = document.getElementById('gsc-team')?.value || '';
+  const compF = document.getElementById('gsc-comp')?.value || '';
+  const levelF = document.getElementById('gsc-level')?.value || '';
+  const ageF = document.getElementById('gsc-age')?.value || '';
+  const yearF = document.getElementById('gsc-year')?.value || '';
+  const teamF = document.getElementById('gsc-team')?.value || '';
   const genderF = document.getElementById('gsc-gender')?.value || '';
-  const teamSel   = document.getElementById('gsc-team');
+  const teamSel = document.getElementById('gsc-team');
   const playerSel = document.getElementById('gsc-player');
 
   let scopedNoTeam = allShots;
-  if (compF)   scopedNoTeam = scopedNoTeam.filter(s => s.competition === compF);
-  if (levelF)  scopedNoTeam = scopedNoTeam.filter(s => s.level === levelF);
+  if (compF) scopedNoTeam = scopedNoTeam.filter(s => s.competition === compF);
+  if (levelF) scopedNoTeam = scopedNoTeam.filter(s => s.level === levelF);
   if (levelF === 'Club' && ageF) scopedNoTeam = scopedNoTeam.filter(s => s.ageGroup === ageF);
-  if (yearF)   scopedNoTeam = scopedNoTeam.filter(s => s.year === yearF);
+  if (yearF) scopedNoTeam = scopedNoTeam.filter(s => s.year === yearF);
   if (genderF) scopedNoTeam = scopedNoTeam.filter(s => s.gender === genderF);
 
   let activeTeam = teamF;
@@ -245,15 +346,15 @@ function filterGlobalShotChart() {
   const hoverInfo = document.getElementById('gsc-hover-info');
   if (!layer) return;
 
-  const compF   = document.getElementById('gsc-comp')?.value || '';
-  const levelF  = document.getElementById('gsc-level')?.value || '';
-  const ageF    = document.getElementById('gsc-age')?.value || '';
-  const yearF   = document.getElementById('gsc-year')?.value || '';
-  const teamF   = document.getElementById('gsc-team')?.value || '';
+  const compF = document.getElementById('gsc-comp')?.value || '';
+  const levelF = document.getElementById('gsc-level')?.value || '';
+  const ageF = document.getElementById('gsc-age')?.value || '';
+  const yearF = document.getElementById('gsc-year')?.value || '';
+  const teamF = document.getElementById('gsc-team')?.value || '';
   const genderF = document.getElementById('gsc-gender')?.value || '';
   const playerF = document.getElementById('gsc-player')?.value || '';
-  const perF    = document.getElementById('gsc-period')?.value || '';
-  const resF    = document.getElementById('gsc-result')?.value || '';
+  const perF = document.getElementById('gsc-period')?.value || '';
+  const resF = document.getElementById('gsc-result')?.value || '';
 
   // Keep court empty until user selects a Competition or Team (or Player)
   if (!compF && !teamF && !playerF) {
@@ -298,7 +399,6 @@ function filterGlobalShotChart() {
       onclick="document.getElementById('gsc-hover-info').textContent=this.title"></span>`;
   }).join('');
 }
-
 
 Object.assign(window, {
   renderShotChartPage,

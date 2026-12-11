@@ -10,7 +10,16 @@ import {
   isAutoSyncCoolingDown,
   runCompetitionSync,
   selectMatchesToSync,
+  fibaLiveStatsDataUrl,
+  fibaLiveStatsShotUrl,
+  parseMatchShots,
+  _fetchJson,
+  normalizeShotCoord,
+  isTrackableShot,
+  mapShotType,
+  resolvePlayer,
 } from '../../services/competition-sync.js';
+import { saveMatchShots } from '../../core/db.js';
 
 const AUTO_SYNC_SETTING_KEY = 'gs_last_auto_sync_at';
 
@@ -219,27 +228,27 @@ function _parseBoxScoreDoc(doc) {
       return -1;
     };
 
-    const iNo   = idxOf('no', '#');
+    const iNo = idxOf('no', '#');
     const iName = idxOf('player', 'name');
-    const iMin  = idxOf('mins', 'min');
-    const iPts  = idxOf('pts');
-    const iFga  = idxOf('fga');
-    const iFgm  = idxOf('fgm');
-    const i2pa  = idxOf('2pa');
-    const i2pm  = idxOf('2pm');
-    const i3pa  = idxOf('3pa');
-    const i3pm  = idxOf('3pm');
-    const iFta  = idxOf('fta');
-    const iFtm  = idxOf('ftm');
-    const iOrb  = idxOf('off', 'orb');
-    const iDrb  = idxOf('def', 'drb');
-    const iReb  = idxOf('reb', 'trb');
-    const iAst  = idxOf('ast');
-    const iTo   = idxOf('to', 'tov');
-    const iStl  = idxOf('stl');
-    const iBlk  = idxOf('blk');
-    const iPf   = idxOf('pf');
-    const iEff  = idxOf('eff');
+    const iMin = idxOf('mins', 'min');
+    const iPts = idxOf('pts');
+    const iFga = idxOf('fga');
+    const iFgm = idxOf('fgm');
+    const i2pa = idxOf('2pa');
+    const i2pm = idxOf('2pm');
+    const i3pa = idxOf('3pa');
+    const i3pm = idxOf('3pm');
+    const iFta = idxOf('fta');
+    const iFtm = idxOf('ftm');
+    const iOrb = idxOf('off', 'orb');
+    const iDrb = idxOf('def', 'drb');
+    const iReb = idxOf('reb', 'trb');
+    const iAst = idxOf('ast');
+    const iTo = idxOf('to', 'tov');
+    const iStl = idxOf('stl');
+    const iBlk = idxOf('blk');
+    const iPf = idxOf('pf');
+    const iEff = idxOf('eff');
 
     const players = [];
     const rows = tbl.querySelectorAll('tbody tr');
@@ -392,7 +401,7 @@ function _parseShotChartDoc(doc, homeTeamId, awayTeamId, swapped) {
 }
 
 function _sumPlayersToOppStats(players) {
-  const sum = { pts:0, pm2:0, pa2:0, pm3:0, pa3:0, ftm:0, fta:0, orb:0, drb:0, ast:0, stl:0, blk:0, tov:0, pf:0 };
+  const sum = { pts: 0, pm2: 0, pa2: 0, pm3: 0, pa3: 0, ftm: 0, fta: 0, orb: 0, drb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0 };
   for (const p of players) {
     sum.pts += p.pts || 0;
     sum.pm2 += p.pm2 || 0; sum.pa2 += p.pa2 || 0;
@@ -401,7 +410,7 @@ function _sumPlayersToOppStats(players) {
     sum.orb += p.orb || 0; sum.drb += p.drb || 0;
     sum.ast += p.ast || 0; sum.stl += p.stl || 0;
     sum.blk += p.blk || 0; sum.tov += p.tov || 0;
-    sum.pf  += p.pf  || 0;
+    sum.pf += p.pf || 0;
   }
   return sum;
 }
@@ -440,9 +449,55 @@ function _buildEventsFromBoxScore(matchId, teamSide, statsList, playerIdMap, cre
     pushN(s.stl || 0, 'STL', pid);
     pushN(s.blk || 0, 'BLK', pid);
     pushN(s.tov || 0, 'TOV', pid);
-    pushN(s.pf  || 0, 'PF',  pid);
+    pushN(s.pf || 0, 'PF', pid);
   }
   return events;
+}
+
+// Fetch & save shot chart data for a single match from FIBA LiveStats data.json.
+// Reused by _syncSingleMatch (per-match sync) and by the manual Sync Now backfill.
+// Never throws: a missing/empty payload or failed request is skipped gracefully.
+async function syncMatchShotsOnly(comp, mMeta) {
+  try {
+    const dataUrl = fibaLiveStatsDataUrl(mMeta.gsMatchId);
+    const data = await _fetchJson(dataUrl);
+    if (data) {
+      const shots = parseMatchShots(data, {
+        gsMatchId: mMeta.gsMatchId,
+        competitionId: comp.id || comp.compId || '',
+        homeName: mMeta.homeName || 'Home',
+        awayName: mMeta.awayName || 'Away',
+      });
+      if (shots && shots.length) {
+        await saveMatchShots(mMeta.gsMatchId, comp.id || comp.compId || '', shots);
+        _scheduleCloudFlush(true);
+      }
+    }
+  } catch (err) {
+    console.warn('[Shot Chart] shot extraction skipped for', mMeta.gsMatchId, err?.message || err);
+  }
+}
+
+// Backfill shot chart data for already-Final matches in a competition that
+// currently have 0 rows in match_shots (e.g. synced before this feature existed).
+async function _backfillMissingMatchShots(comp, matches = []) {
+  let count = 0;
+  for (const m of matches) {
+    if (m.status !== 'completed' || !m.gsMatchId) continue;
+    const existing = await txGetAll('match_shots', 'gs_match_id', String(m.gsMatchId));
+    if (existing.length > 0) continue;
+    await syncMatchShotsOnly(comp, {
+      gsMatchId: m.gsMatchId,
+      matchBaseUrl: m.matchBaseUrl,
+      homeTeamId: m.homeTeamId,
+      awayTeamId: m.awayTeamId,
+      homeName: m.homeName || 'Home',
+      awayName: m.awayName || 'Away',
+      status: m.status,
+    });
+    count++;
+  }
+  return count;
 }
 
 async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = {}) {
@@ -486,20 +541,20 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
 
   const homeTeamName = resolveTeamAlias(swapped ? mMeta.awayName : mMeta.homeName);
   const awayTeamName = resolveTeamAlias(swapped ? mMeta.homeName : mMeta.awayName);
-  const homeScore    = swapped ? mMeta.awayScore : mMeta.homeScore;
-  const awayScore    = swapped ? mMeta.homeScore : mMeta.awayScore;
-  const homeBox      = swapped ? rawBox.awayPlayers : rawBox.homePlayers;
-  const awayBox      = swapped ? rawBox.homePlayers : rawBox.awayPlayers;
+  const homeScore = swapped ? mMeta.awayScore : mMeta.homeScore;
+  const awayScore = swapped ? mMeta.homeScore : mMeta.awayScore;
+  const homeBox = swapped ? rawBox.awayPlayers : rawBox.homePlayers;
+  const awayBox = swapped ? rawBox.homePlayers : rawBox.awayPlayers;
 
   for (const bp of [...homeBox, ...awayBox]) {
     if (!bp?.name?.trim()) continue;
     bp.name = resolvePlayerName(bp.name);
   }
 
-  const playByPlay   = pbpRes.status === 'fulfilled' && pbpRes.value
+  const playByPlay = pbpRes.status === 'fulfilled' && pbpRes.value
     ? _parsePlayByPlayDoc(pbpRes.value, swapped)
     : [];
-  const shotChart    = scRes.status === 'fulfilled' && scRes.value
+  const shotChart = scRes.status === 'fulfilled' && scRes.value
     ? _parseShotChartDoc(scRes.value, mMeta.homeTeamId, mMeta.awayTeamId, swapped)
     : [];
   for (const sc of shotChart) {
@@ -640,6 +695,12 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
     syncedAt: timestamp,
   });
 
+  // --- FIBA LiveStats shot chart (data.json) ---
+  // Fetched for every completed match with a valid gsMatchId. A missing/empty
+  // shot payload or a failed request (e.g. 403/404/network) is skipped
+  // gracefully so the rest of the match/competition sync never fails.
+  await syncMatchShotsOnly(comp, mMeta);
+
   // Update index anti-duplikat
   matchIndex[mMeta.gsMatchId] = matchId;
   await setSetting('gs_match_index', matchIndex);
@@ -747,15 +808,15 @@ async function renderSync() {
   </div>
 
   ${comps.length ? (() => {
-    const ongoingComps = comps.filter(c => (c.status || 'ongoing') === 'ongoing');
-    const completedComps = comps.filter(c => c.status === 'completed');
-    const filteredComps = _syncRuntime.compFilter === 'ongoing'
-      ? ongoingComps
-      : _syncRuntime.compFilter === 'completed'
-        ? completedComps
-        : comps;
-    const isBusy = _syncRuntime.syncing || _syncRuntime.autoSyncing;
-    return `
+      const ongoingComps = comps.filter(c => (c.status || 'ongoing') === 'ongoing');
+      const completedComps = comps.filter(c => c.status === 'completed');
+      const filteredComps = _syncRuntime.compFilter === 'ongoing'
+        ? ongoingComps
+        : _syncRuntime.compFilter === 'completed'
+          ? completedComps
+          : comps;
+      const isBusy = _syncRuntime.syncing || _syncRuntime.autoSyncing;
+      return `
   <div class="card" style="margin-bottom:16px">
     <div class="card-header" style="flex-wrap:wrap;gap:10px">
       <span class="card-title">Saved Competitions (${comps.length})</span>
@@ -790,7 +851,7 @@ async function renderSync() {
       }).join('')}
     </div>`}
   </div>`;
-  })() : ''}
+    })() : ''}
 
   ${sched ? _renderFetchedScheduleCard(sched, activeComp, matchIndex || {}) : `
   <div class="card">
@@ -904,9 +965,9 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
         </thead>
         <tbody>
           ${list.map(m => {
-            const checked = _syncRuntime.selectedMatchIds.has(m.gsMatchId);
-            const alreadyId = matchIndex[m.gsMatchId];
-            return `<tr>
+    const checked = _syncRuntime.selectedMatchIds.has(m.gsMatchId);
+    const alreadyId = matchIndex[m.gsMatchId];
+    return `<tr>
               <td><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSyncMatch('${m.gsMatchId}', this.checked)"></td>
               <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">${m.rawDate || m.dateIso.split('T')[0]}</td>
               <td style="font-weight:600">${m.homeName}</td>
@@ -914,10 +975,10 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
               <td style="font-weight:600">${m.awayName}</td>
               <td><span class="badge ${m.status === 'completed' ? 'badge-green' : m.status === 'live' ? 'badge-red' : 'badge-gray'}">${m.status}</span></td>
               <td>${alreadyId
-                ? `<button class="btn btn-secondary btn-sm" onclick="openBoxScore('${alreadyId}')">✓ Saved</button>`
-                : `<span class="text-muted" style="font-size:12px">Not yet</span>`}</td>
+        ? `<button class="btn btn-secondary btn-sm" onclick="openBoxScore('${alreadyId}')">✓ Saved</button>`
+        : `<span class="text-muted" style="font-size:12px">Not yet</span>`}</td>
             </tr>`;
-          }).join('')}
+  }).join('')}
         </tbody>
       </table>
     </div>`}
@@ -1016,9 +1077,9 @@ async function markCompCompleted(compId) {
 async function saveGeniusCompName(silent = false) {
   const newName = document.getElementById('gs-comp-name-edit')?.value?.trim();
   const genderVal = document.getElementById('gs-comp-gender')?.value || '';
-  const levelVal  = document.getElementById('gs-comp-level')?.value || '';
-  const ageVal    = levelVal === 'Club' ? (document.getElementById('gs-comp-age')?.value || '') : '';
-  const yearVal   = document.getElementById('gs-comp-year')?.value || '';
+  const levelVal = document.getElementById('gs-comp-level')?.value || '';
+  const ageVal = levelVal === 'Club' ? (document.getElementById('gs-comp-age')?.value || '') : '';
+  const yearVal = document.getElementById('gs-comp-year')?.value || '';
   const statusVal = document.getElementById('gs-comp-status')?.value || '';
   if (!newName) {
     if (!silent) toast('Competition name cannot be empty', 'error');
@@ -1144,9 +1205,9 @@ async function executeGeniusSync() {
   const editedName = await saveGeniusCompName(true);
 
   const genderVal = document.getElementById('gs-comp-gender')?.value || '';
-  const levelVal  = document.getElementById('gs-comp-level')?.value || '';
-  const ageVal    = levelVal === 'Club' ? (document.getElementById('gs-comp-age')?.value || '') : '';
-  const yearVal   = document.getElementById('gs-comp-year')?.value || '';
+  const levelVal = document.getElementById('gs-comp-level')?.value || '';
+  const ageVal = levelVal === 'Club' ? (document.getElementById('gs-comp-age')?.value || '') : '';
+  const yearVal = document.getElementById('gs-comp-year')?.value || '';
   const comps = (await getSetting('gs_competitions', [])) || [];
   const comp = comps.find(c => c.id === _syncRuntime.activeCompId) || {
     compId: sched.compId,
@@ -1240,7 +1301,7 @@ function _scheduleCloudFlush(changed) {
 function _refreshCompetitionViews(changed) {
   if (!changed || typeof state === 'undefined' || !state?.dbReady) return;
   if (state.currentPage === 'sync') {
-    renderSync().catch(() => {});
+    renderSync().catch(() => { });
     return;
   }
   if (
@@ -1249,7 +1310,7 @@ function _refreshCompetitionViews(changed) {
     typeof renderPage === 'function' &&
     (typeof document === 'undefined' || !document.querySelector('#modal-root .modal-overlay'))
   ) {
-    renderPage(state.currentPage).catch(() => {});
+    renderPage(state.currentPage).catch(() => { });
   }
 }
 
@@ -1430,6 +1491,15 @@ async function syncCompetitionNow(compId, {
     }
     const result = await _syncOneCompetition(comp, { fetchDocFn, syncMatchFn, nowMs });
     await setSetting('gs_competitions', comps);
+
+    // Backfill shot chart data for already-Final matches in this competition
+    // that currently have 0 rows in match_shots (historical competitions).
+    try {
+      const backfilled = await _backfillMissingMatchShots(comp, comp.matches || []);
+      if (backfilled > 0) _scheduleCloudFlush(true);
+    } catch (err) {
+      console.warn('[Shot Chart] backfill skipped for', comp.id || comp.compId, err?.message || err);
+    }
 
     const failedMatchDetails = result.failedMatches.map(failure => _formatMatchFailure(
       failure.match,

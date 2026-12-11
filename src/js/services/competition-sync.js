@@ -206,3 +206,161 @@ export async function runCompetitionSync(comp, {
     counts: snapshot.counts,
   };
 }
+
+// ============================================================
+// FIBA LIVESTATS SHOT CHART — data.json fetch + parse
+// ============================================================
+
+export const FIBA_LIVESTATS_BASE = 'https://fibalivestats.dcd.shared.geniussports.com';
+
+export function fibaLiveStatsDataUrl(gsMatchId) {
+  return `${FIBA_LIVESTATS_BASE}/data/${String(gsMatchId)}/data.json`;
+}
+
+export function fibaLiveStatsShotUrl(gsMatchId) {
+  return `${FIBA_LIVESTATS_BASE}/u/IBF/${String(gsMatchId)}/sc.html`;
+}
+
+function _resolveFetchUrl(url, fetchFn) {
+  if (
+    fetchFn === fetch
+    && typeof window !== 'undefined'
+    && typeof url === 'string'
+    && url.startsWith(`${FIBA_LIVESTATS_BASE}/`)
+  ) {
+    const path = url.slice(FIBA_LIVESTATS_BASE.length);
+    return `/api/fibalivestats?path=${encodeURIComponent(path)}`;
+  }
+  return url;
+}
+
+export async function _fetchJson(url, { retries = 2, retryDelayMs = 500, fetchFn = fetch } = {}) {
+  const targetUrl = _resolveFetchUrl(url, fetchFn);
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetchFn(targetUrl, { mode: 'cors' });
+      if (res == null || !res.ok) {
+        const err = new Error(`HTTP ${res?.status ?? 'unknown'} fetching ${url}`);
+        const retryableStatus = res?.status === 429 || Number(res?.status) >= 500;
+        if (!retryableStatus) {
+          console.warn(`[Shot Chart] skipping ${url}: ${err.message}`);
+          return null;
+        }
+        throw err;
+      }
+      return await res.json();
+    } catch (err) {
+      lastErr = err;
+      if (attempt >= retries) break;
+      await new Promise(resolve => setTimeout(resolve, retryDelayMs));
+    }
+  }
+  console.warn(`[Shot Chart] skipping ${url}: ${lastErr?.message || String(lastErr)}`);
+  return null;
+}
+
+export function mapShotType(shot) {
+  const type = String(shot?.shotType ?? shot?.actionType ?? shot?.t ?? shot?.type ?? '').toUpperCase();
+  if (type.includes('3') || type.includes('3PT') || type.includes('THREE')) return '3PT';
+  const pts = Number(shot?.ps ?? shot?.points ?? shot?.value ?? 0);
+  return pts === 3 ? '3PT' : '2PT';
+}
+export function isTrackableShot(x, y) {
+  if (x == null || y == null) return false;
+  const nx = Number(x);
+  const ny = Number(y);
+  if (!Number.isFinite(nx) || !Number.isFinite(ny)) return false;
+  return !(nx === 0 && ny === 0);
+}
+
+export function normalizeShotCoord(x, y) {
+  if (x == null || y == null) return null;
+  if (typeof x === 'boolean' || typeof y === 'boolean') return null;
+  const xs = String(x).trim();
+  const ys = String(y).trim();
+  if (xs === '' || ys === '') return null;
+  const nx = Number(x);
+  const ny = Number(y);
+  if (!Number.isFinite(nx) || !Number.isFinite(ny)) return null;
+  if (nx > 50) return { normX: 100 - nx, normY: 100 - ny };
+  return { normX: nx, normY: ny };
+}
+export function resolvePlayer(shot, players) {
+  const id =
+    shot?.plid ?? shot?.playerId ?? shot?.p ?? shot?.pno ??
+    shot?.player ?? shot?.player_id ?? null;
+  if (id != null && players && players.has(String(id))) {
+    const pl = players.get(String(id));
+    const first = pl.fn ?? pl.firstName ?? null;
+    const last = pl.ln ?? pl.familyName ?? null;
+    const combined = [first, last].filter(Boolean).join(' ').trim() || null;
+    return {
+      player_number: pl.nu ?? pl.shirtNumber ?? pl.number ?? pl.playerNumber ?? pl.jersey ?? null,
+      player_name: combined ?? pl.scoreboardName ?? pl.name ?? pl.player_name ?? pl.playerName ?? pl.fullName ?? null,
+    };
+  }
+  return { player_number: null, player_name: null };
+}
+
+function _buildPlayerMap(rawPl) {
+  const map = new Map();
+  if (!rawPl) return map;
+  if (Array.isArray(rawPl)) {
+    for (const pl of rawPl) {
+      if (!pl) continue;
+      if (pl.id != null) map.set(String(pl.id), pl);
+      if (pl.pno != null) map.set(String(pl.pno), pl);
+    }
+  } else if (typeof rawPl === 'object') {
+    for (const [key, pl] of Object.entries(rawPl)) {
+      if (!pl) continue;
+      map.set(String(key), pl);
+      if (pl.id != null) map.set(String(pl.id), pl);
+      if (pl.pno != null) map.set(String(pl.pno), pl);
+    }
+  }
+  return map;
+}
+
+export function parseMatchShots(data, { gsMatchId, competitionId = '', homeName = 'Home', awayName = 'Away' } = {}) {
+  if (!data) return [];
+  const tms = data.tm;
+  if (!tms) return [];
+  const team1 = tms['1'] ?? tms[1] ?? {};
+  const team2 = tms['2'] ?? tms[2] ?? {};
+  const shots1 = Array.isArray(team1.shot) ? team1.shot : [];
+  const shots2 = Array.isArray(team2.shot) ? team2.shot : [];
+  const players1 = _buildPlayerMap(team1.pl);
+  const players2 = _buildPlayerMap(team2.pl);
+  const out = [];
+  function push(shot, side) {
+    if (!shot) return;
+    const x = shot.x ?? shot.posX ?? shot.xPos;
+    const y = shot.y ?? shot.posY ?? shot.yPos;
+    if (!isTrackableShot(x, y)) return;
+    const norm = normalizeShotCoord(x, y);
+    if (!norm) return;
+    const team = side === 1 ? team1 : team2;
+    const players = side === 1 ? players1 : players2;
+    const pl = resolvePlayer(shot, players);
+    out.push({
+      id: `${String(gsMatchId)}|${out.length}`,
+      gs_match_id: String(gsMatchId),
+      competition_id: String(competitionId),
+      team_name: side === 1 ? (team.name ?? homeName) : (team.name ?? awayName),
+      team_code: team.code ?? team.tcode ?? null,
+      player_number: pl.player_number,
+      player_name: pl.player_name,
+      quarter: Number(shot.per ?? shot.period ?? shot.q ?? 1) || 1,
+      made: Number(shot.r ?? shot.made ?? 0) === 1,
+      shot_type: mapShotType(shot),
+      norm_x: norm.normX,
+      norm_y: norm.normY,
+      synced_at: new Date().toISOString(),
+    });
+  }
+  for (const s of shots1) push(s, 1);
+  for (const s of shots2) push(s, 2);
+  return out;
+}

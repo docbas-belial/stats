@@ -47,4 +47,17 @@ export default defineConfig({
     outDir: 'dist',
     target: 'es2020',
   },
+
+  server: {
+    proxy: {
+      '/api/fibalivestats': {
+        target: 'https://fibalivestats.dcd.shared.geniussports.com',
+        changeOrigin: true,
+        rewrite: (path) => {
+          const u = new URL(path, 'http://localhost');
+          return u.searchParams.get('path') || '/';
+        },
+      },
+    },
+  },
 });
