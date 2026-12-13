@@ -99,7 +99,7 @@ describe('SPA browser history navigation', () => {
 
   it('parses and builds route hashes including boxscore match detail', () => {
     expect(parseLocationHash('')).toEqual({
-      pageId: 'dashboard',
+      pageId: 'team',
       bsView: 'list',
       selectedMatchId: null,
     });
@@ -108,19 +108,19 @@ describe('SPA browser history navigation', () => {
       bsView: 'list',
       selectedMatchId: null,
     });
-    expect(parseLocationHash('#competitions')).toEqual({
-      pageId: 'competitions',
+    expect(parseLocationHash('#live-competition')).toEqual({
+      pageId: 'live-competition',
       bsView: 'list',
       selectedMatchId: null,
     });
-    expect(buildRouteHash(buildRouteState('competitions'))).toBe('#competitions');
+    expect(buildRouteHash(buildRouteState('live-competition'))).toBe('#live-competition');
     expect(parseLocationHash('#boxscore?match=m-42')).toEqual({
       pageId: 'boxscore',
       bsView: 'detail',
       selectedMatchId: 'm-42',
     });
     expect(parseLocationHash('#unknown-route')).toEqual({
-      pageId: 'dashboard',
+      pageId: 'team',
       bsView: 'list',
       selectedMatchId: null,
     });
@@ -156,7 +156,7 @@ describe('SPA browser history navigation', () => {
       await openBoxScore('match-123');
 
       expect(historyStack.map(entry => entry.hash)).toEqual([
-        '#dashboard',
+        '#team',
         '#players',
         '#boxscore?match=match-123',
       ]);
@@ -175,7 +175,7 @@ describe('SPA browser history navigation', () => {
       // Back to Dashboard
       await mockWindow.history.back();
       expect(getIndex()).toBe(0);
-      expect(state.currentPage).toBe('dashboard');
+      expect(state.currentPage).toBe('team');
 
       // Forward to Players
       await mockWindow.history.forward();
