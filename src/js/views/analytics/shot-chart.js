@@ -184,7 +184,7 @@ async function renderShotChartPage() {
   const content = document.getElementById('content');
   content.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
 
-  const [matches, matchShots, competitions, savedCompetitions, playersList, matchRosters, playerMatchStats, matchIndex] = await Promise.all([
+  const [matches, matchShots, competitions, savedCompetitions, playersList, matchRosters, playerMatchStats] = await Promise.all([
     txGetAll('matches'),
     txGetAll('match_shots').catch(() => []),
     txGetAll('competitions').catch(() => []),
@@ -192,7 +192,6 @@ async function renderShotChartPage() {
     txGetAll('players').catch(() => []),
     txGetAll('match_rosters').catch(() => []),
     txGetAll('player_match_stats').catch(() => []),
-    getSetting('gs_match_index', {}).catch(() => ({})),
   ]);
 
   const canonicalPlayers = playersList
@@ -262,8 +261,6 @@ async function renderShotChartPage() {
   const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived' || m.status === 'live');
   completed.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
-  const gsEntries = await Promise.all(completed.map(m => getSetting(`gs_match_${m.id}`, null)));
-
   const compById = new Map();
   const compByName = new Map();
   for (const c of [...competitions, ...(Array.isArray(savedCompetitions) ? savedCompetitions : [])]) {
@@ -288,57 +285,52 @@ async function renderShotChartPage() {
 
   const { metaByMatch } = buildMatchMetaMap(
     completed,
-    gsEntries,
+    [],
     [...competitions, ...(Array.isArray(savedCompetitions) ? savedCompetitions : [])],
     matchShots,
-    matchIndex,
+    {},
   );
 
   const matchMetaByGsId = new Map();
-  const completedById = new Map(completed.map(m => [String(m.id), m]));
-  completed.forEach((m, idx) => {
-    const gs = gsEntries[idx];
-    const gid = _extractGsMatchIdFromRecord(m, gs);
-    if (gid) matchMetaByGsId.set(gid, { m, gs });
-    matchMetaByGsId.set(String(m.id), { m, gs });
+  completed.forEach(m => {
+    const gid = _extractGsMatchIdFromRecord(m, null);
+    if (gid) matchMetaByGsId.set(gid, { m, gs: null });
+    matchMetaByGsId.set(String(m.id), { m, gs: null });
   });
-  for (const [gsId, localId] of Object.entries(matchIndex || {})) {
-    const m = completedById.get(String(localId));
-    if (!m) continue;
-    const idx = completed.indexOf(m);
-    matchMetaByGsId.set(String(gsId), { m, gs: gsEntries[idx] || null });
-  }
 
-  const allShots = [];
+  const lastSyncTimestamp = matchShots.reduce((latest, shot) => {
+    const syncedAt = String(shot?.synced_at || '');
+    return syncedAt > latest ? syncedAt : latest;
+  }, '');
+  const shotChartCacheKey = `${completed.length}:${matchShots.length}:${lastSyncTimestamp}`;
+  const shotChartCache = window._shotChartCache;
+  const cacheHit = shotChartCache?.key === shotChartCacheKey;
+  const allShots = cacheHit ? shotChartCache.normalizedShots : [];
   const compSet = new Set();
   const teamSet = new Set();
   const yearSet = new Set();
-  const syncedGsMatchIds = new Set();
 
-  for (const s of matchShots) {
+  if (!cacheHit) for (const s of matchShots) {
     const gid = String(s.gs_match_id || '');
-    if (gid) syncedGsMatchIds.add(gid);
 
     const meta = matchMetaByGsId.get(gid);
     const m = meta?.m;
-    const gs = meta?.gs;
     const matchMeta = m ? metaByMatch[m.id] || {} : {};
     const compObj = findCompetition(s.competition_id, s.competitionId);
     const matchCompObj = findCompetition(
-      m?.competition_id, m?.competitionId, gs?.compId, gs?.gs_comp_id,
-      gs?.competition_id, gs?.competitionId, m?.competition,
+      m?.competition_id, m?.competitionId, m?.competition,
     );
     const rawComp = String(m?.competition || '').trim();
     const compName = matchMeta.competition || matchCompObj?.name || compObj?.name
       || (rawComp && !/^\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$/.test(rawComp) ? rawComp : '')
       || '(No Competition)';
-    const homeName = m?.home_team || gs?.homeTeamName || 'Home';
-    const awayName = m?.opponent || gs?.awayTeamName || 'Away';
+    const homeName = m?.home_team || 'Home';
+    const awayName = m?.opponent || 'Away';
     const dateStr = m?.date ? m.date.split('T')[0] : '';
-    const yearStr = matchMeta.year || extractMatchYear(m, gs) || (matchCompObj?.year ? String(matchCompObj.year) : '') || (compObj?.year ? String(compObj.year) : '');
-    const levelStr = matchMeta.level || gs?.level || m?.level || matchCompObj?.level || compObj?.level || '';
-    const ageStr = matchMeta.ageGroup || gs?.ageGroup || m?.ageGroup || matchCompObj?.ageGroup || compObj?.ageGroup || '';
-    const genderStr = normalizeGender(matchMeta.gender || gs?.gender || m?.gender || matchCompObj?.gender || compObj?.gender || '');
+    const yearStr = matchMeta.year || extractMatchYear(m) || (matchCompObj?.year ? String(matchCompObj.year) : '') || (compObj?.year ? String(compObj.year) : '');
+    const levelStr = matchMeta.level || m?.level || matchCompObj?.level || compObj?.level || '';
+    const ageStr = matchMeta.ageGroup || m?.ageGroup || matchCompObj?.ageGroup || compObj?.ageGroup || '';
+    const genderStr = normalizeGender(matchMeta.gender || m?.gender || matchCompObj?.gender || compObj?.gender || '');
 
     const rawTeam = (s.team_name || '').trim();
     const tNorm = rawTeam.toLowerCase();
@@ -385,54 +377,25 @@ async function renderShotChartPage() {
     });
   }
 
-  completed.forEach((m, idx) => {
-    const gs = gsEntries[idx];
-    if (!gs?.shotChart?.length) return;
-    const gid = _extractGsMatchIdFromRecord(m, gs);
-    if (gid && syncedGsMatchIds.has(gid)) return;
-
-    const compObj = findCompetition(
-      m.competition_id, m.competitionId, gs.compId, gs.gs_comp_id,
-      gs.competition_id, gs.competitionId, m.competition,
-    );
-    const matchMeta = metaByMatch[m.id] || {};
-    const rawComp = String(m.competition || '').trim();
-    const compName = matchMeta.competition || compObj?.name || (rawComp && !/^\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$/.test(rawComp) ? rawComp : '') || '(No Competition)';
-    const homeName = m.home_team || gs.homeTeamName || 'Home';
-    const awayName = m.opponent || gs.awayTeamName || 'Away';
-    const yearStr = matchMeta.year || extractMatchYear(m, gs) || (compObj?.year ? String(compObj.year) : '');
-    const levelStr = matchMeta.level || gs.level || m.level || '';
-    const ageStr = matchMeta.ageGroup || gs.ageGroup || m.ageGroup || '';
-
-    compSet.add(compName);
-    if (homeName) teamSet.add(homeName);
-    if (awayName) teamSet.add(awayName);
-    if (yearStr) yearSet.add(yearStr);
-
-    const dateStr = m.date ? m.date.split('T')[0] : '';
-    for (const s of gs.shotChart) {
-      const teamName = s.side === 'away' ? awayName : homeName;
-      const oppName = s.side === 'away' ? homeName : awayName;
-      const resolvedPlayerName = resolveCanonicalPlayerName(String(m.id), teamName, s.playerNo, s.playerName);
-      allShots.push({
-        ...s,
-        matchId: String(m.id),
-        date: dateStr,
-        competition: compName,
-        gender: normalizeGender(matchMeta.gender || gs.gender || m.gender || compObj?.gender || ''),
-        level: levelStr,
-        ageGroup: ageStr,
-        year: yearStr,
-        homeName,
-        awayName,
-        teamName,
-        oppName,
-        playerName: resolvedPlayerName,
-      });
+  if (!cacheHit) {
+    _dedupeShotPlayerNames(allShots);
+    const competitionFgAverages = {};
+    for (const shot of allShots) {
+      const bucket = competitionFgAverages[shot.competition] || { made: 0, attempts: 0 };
+      bucket.made += shot.made ? 1 : 0;
+      bucket.attempts++;
+      competitionFgAverages[shot.competition] = bucket;
     }
-  });
-
-  _dedupeShotPlayerNames(allShots);
+    for (const bucket of Object.values(competitionFgAverages)) {
+      bucket.fgPct = bucket.attempts ? (bucket.made / bucket.attempts) * 100 : 0;
+    }
+    window._shotChartCache = { key: shotChartCacheKey, normalizedShots: allShots, competitionFgAverages };
+  }
+  for (const shot of allShots) {
+    compSet.add(shot.competition);
+    if (shot.teamName) teamSet.add(shot.teamName);
+    if (shot.year) yearSet.add(shot.year);
+  }
 
   if (!allShots.length) {
     content.innerHTML = `

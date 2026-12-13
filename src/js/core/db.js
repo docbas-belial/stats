@@ -36,10 +36,8 @@ const _clone = o => JSON.parse(JSON.stringify(o));
 // --- Inisialisasi Supabase client ---
 let _sb = null;
 let _useSupabase = false;
-// gs_match_* is intentionally excluded from the bulk settings pull because
-// it contains large box-score documents. Views that need historical detail
-// fetch a requested key lazily and keep the result memory-only.
-const _lazyRemoteSettings = new Map();
+// gs_match_* and share_token_* are intentionally excluded from remote settings
+// reads. They must never become per-key Supabase requests.
 
 async function _initSupabase() {
   if (_sb) return;
@@ -666,24 +664,6 @@ async function saveMatchShots(gsMatchId, competitionId, shots) {
 async function getSetting(key, def = null) {
   const r = await txGet('settings', key);
   if (r) return r.value;
-
-  if (_useSupabase && _sb && /^gs_match_/.test(String(key || '')) && navigator.onLine !== false) {
-    if (_lazyRemoteSettings.has(key)) return _lazyRemoteSettings.get(key) ?? def;
-    try {
-      const { data, error } = await _sb
-        .from('settings')
-        .select('value')
-        .eq('key', key)
-        .maybeSingle();
-      if (error) throw error;
-      const value = data?.value ?? null;
-      _lazyRemoteSettings.set(key, value);
-      return value ?? def;
-    } catch (err) {
-      console.warn(`[BSM] lazy setting fetch failed (${key}):`, err?.message || err);
-      _lazyRemoteSettings.set(key, null);
-    }
-  }
   return def;
 }
 async function setSetting(key, value) {
