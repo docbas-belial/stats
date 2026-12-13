@@ -15,6 +15,10 @@ function _matchYearFrom(value) {
   return hit ? hit[0] : '';
 }
 
+function _isUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || '').trim());
+}
+
 export function extractMatchYear(m, gs = null) {
   for (const value of [gs?.year, gs?.season, m?.year, m?.season, m?.date]) {
     const year = _matchYearFrom(value);
@@ -26,7 +30,7 @@ export function extractMatchYear(m, gs = null) {
 export function extractMatchAgeGroup(m, gs = null) {
   if (gs?.ageGroup) return gs.ageGroup;
   if (m?.ageGroup) return m.ageGroup;
-  const hay = `${m?.competition || ''} ${m?.home_team || ''} ${m?.opponent || ''}`;
+  const hay = `${m?.competition || ''} ${m?.competition_name || ''} ${m?.comp_name || ''} ${m?.home_team || ''} ${m?.opponent || ''}`;
   const hit = hay.match(/\bU(8|9|1[0-8])\b/i);
   return hit ? `U${hit[1]}` : '';
 }
@@ -66,7 +70,8 @@ export function extractMatchMeta(m, gs = null, compMeta = null) {
     || _matchYearFrom(gs?.competition_name)
     || _matchYearFrom(compMeta?.year)
     || _matchYearFrom(compMeta?.season);
-  const competition = compMeta?.name || m?.competition_name || m?.competition || '';
+  const rawCompetition = m?.competition_name || m?.competition || m?.comp_name || '';
+  const competition = compMeta?.name || (!_isUuid(rawCompetition) ? rawCompetition : '');
   return {
     ...(competition && competition !== m?.competition ? { competition } : {}),
     year,
@@ -97,11 +102,13 @@ export function buildMatchMetaMap(matches, gsEntries = [], compList = []) {
   }
   matches.forEach((m, i) => {
     const gs = gsEntries[i] || null;
-    const compKey = String(m?.competition || '').trim().toLowerCase();
-    const compIds = [m?.competition_id, m?.competitionId, gs?.compId, gs?.gs_comp_id, gs?.competition_id, gs?.competitionId]
+    const compKeys = [m?.competition, m?.competition_name, m?.comp_name]
+      .map(value => String(value || '').trim().toLowerCase()).filter(Boolean);
+    const compIds = [m?.competition_id, m?.competitionId, m?.competition, gs?.compId, gs?.gs_comp_id, gs?.competition_id, gs?.competitionId]
       .filter(v => v != null && String(v).trim()).map(v => String(v).trim());
     const compMeta = compIds.map(id => compById.get(id)).find(Boolean)
-      || (compKey ? compByName[compKey] || null : null);
+      || compKeys.map(key => compByName[key]).find(Boolean)
+      || null;
     gsMap[m.id] = gs;
     metaByMatch[m.id] = extractMatchMeta(m, gs, compMeta);
   });

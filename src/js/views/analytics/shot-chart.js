@@ -1,5 +1,5 @@
 import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
-import { extractMatchYear, normalizeGender } from '../../core/match-utils.js';
+import { buildMatchMetaMap, extractMatchYear, normalizeGender } from '../../core/match-utils.js';
 
 // ============================================================
 // SHOOTING CHART (Multi-Match / Competition / Team / Player)
@@ -8,7 +8,7 @@ let _shotChartViewMode = 'dots'; // 'dots' | 'heatmap'
 const MAX_SCATTER_DOTS = 500;
 
 function _cleanPlayerLabel(str) {
-  return String(str || '').trim().replace(/\s+/g, ' ');
+  return String(str || '').trim().replace(/^[.\u2022]+\s*/, '').replace(/\s+/g, ' ');
 }
 
 function _normTokenStr(str) {
@@ -30,6 +30,11 @@ function _arePlayerNamesCompatible(rawA, rawB, sameJersey = false) {
 
   const tokA = a.split(' ');
   const tokB = b.split(' ');
+  if (tokA.length === 1 || tokB.length === 1) {
+    const short = tokA.length === 1 ? tokA : tokB;
+    const long = tokA.length === 1 ? tokB : tokA;
+    return short.every(token => long.includes(token));
+  }
   if (tokA.length < 2 || tokB.length < 2) return false;
 
   if (tokA[0] !== tokB[0] || tokA[tokA.length - 1] !== tokB[tokB.length - 1]) {
@@ -179,13 +184,14 @@ async function renderShotChartPage() {
   const content = document.getElementById('content');
   content.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
 
-  const [matches, matchShots, competitions, savedCompetitions, playersList, matchRosters] = await Promise.all([
+  const [matches, matchShots, competitions, savedCompetitions, playersList, matchRosters, playerMatchStats] = await Promise.all([
     txGetAll('matches'),
     txGetAll('match_shots').catch(() => []),
     txGetAll('competitions').catch(() => []),
     getSetting('gs_competitions', []).catch(() => []),
     txGetAll('players').catch(() => []),
     txGetAll('match_rosters').catch(() => []),
+    txGetAll('player_match_stats').catch(() => []),
   ]);
 
   const canonicalPlayers = playersList
@@ -196,13 +202,22 @@ async function renderShotChartPage() {
       team: _cleanPlayerLabel(p.team || p.team_name || ''),
       no: p.number != null ? String(p.number).trim() : (p.jersey_number != null ? String(p.jersey_number).trim() : ''),
     }));
+  const canonicalById = new Map(canonicalPlayers.filter(p => p.id).map(p => [p.id, p]));
+  for (const row of playerMatchStats) {
+    const id = String(row?.player_id || '');
+    const name = _cleanPlayerLabel(row?.player_name || row?.name);
+    if (!name || (id && canonicalById.has(id))) continue;
+    const candidate = { id, name, team: '', no: row?.number != null ? String(row.number).trim() : '' };
+    canonicalPlayers.push(candidate);
+    if (id) canonicalById.set(id, candidate);
+  }
   const playerById = new Map(canonicalPlayers.map(p => [p.id, p]));
 
   const rosterByMatchAndNo = new Map();
   for (const r of matchRosters) {
     const mid = String(r.match_id || '');
     const no = r.jersey_number != null ? String(r.jersey_number).trim() : (r.number != null ? String(r.number).trim() : '');
-    const pObj = playerById.get(String(r.player_id || ''));
+    const pObj = playerById.get(String(r.player_id || '')) || canonicalById.get(String(r.player_id || ''));
     if (mid && no && pObj) {
       const key = `${mid}_${no}`;
       if (!rosterByMatchAndNo.has(key)) rosterByMatchAndNo.set(key, []);
@@ -270,11 +285,18 @@ async function renderShotChartPage() {
     .map(value => compById.get(String(value).trim()) || compByName.get(String(value).trim().toLowerCase()))
     .find(Boolean) || null;
 
+  const { metaByMatch } = buildMatchMetaMap(
+    completed,
+    gsEntries,
+    [...competitions, ...(Array.isArray(savedCompetitions) ? savedCompetitions : [])],
+  );
+
   const matchMetaByGsId = new Map();
   completed.forEach((m, idx) => {
     const gs = gsEntries[idx];
     const gid = _extractGsMatchIdFromRecord(m, gs);
     if (gid) matchMetaByGsId.set(gid, { m, gs });
+    matchMetaByGsId.set(String(m.id), { m, gs });
   });
 
   const allShots = [];
@@ -290,22 +312,23 @@ async function renderShotChartPage() {
     const meta = matchMetaByGsId.get(gid);
     const m = meta?.m;
     const gs = meta?.gs;
+    const matchMeta = m ? metaByMatch[m.id] || {} : {};
     const compObj = findCompetition(s.competition_id, s.competitionId);
     const matchCompObj = findCompetition(
       m?.competition_id, m?.competitionId, gs?.compId, gs?.gs_comp_id,
       gs?.competition_id, gs?.competitionId, m?.competition,
     );
     const rawComp = String(m?.competition || '').trim();
-    const compName = matchCompObj?.name || compObj?.name
+    const compName = matchMeta.competition || matchCompObj?.name || compObj?.name
       || (rawComp && !/^\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$/.test(rawComp) ? rawComp : '')
       || '(No Competition)';
     const homeName = m?.home_team || gs?.homeTeamName || 'Home';
     const awayName = m?.opponent || gs?.awayTeamName || 'Away';
     const dateStr = m?.date ? m.date.split('T')[0] : '';
-    const yearStr = extractMatchYear(m, gs) || (matchCompObj?.year ? String(matchCompObj.year) : '') || (compObj?.year ? String(compObj.year) : '');
-    const levelStr = gs?.level || m?.level || matchCompObj?.level || compObj?.level || '';
-    const ageStr = gs?.ageGroup || m?.ageGroup || matchCompObj?.ageGroup || compObj?.ageGroup || '';
-    const genderStr = normalizeGender(gs?.gender || m?.gender || matchCompObj?.gender || compObj?.gender || '');
+    const yearStr = matchMeta.year || extractMatchYear(m, gs) || (matchCompObj?.year ? String(matchCompObj.year) : '') || (compObj?.year ? String(compObj.year) : '');
+    const levelStr = matchMeta.level || gs?.level || m?.level || matchCompObj?.level || compObj?.level || '';
+    const ageStr = matchMeta.ageGroup || gs?.ageGroup || m?.ageGroup || matchCompObj?.ageGroup || compObj?.ageGroup || '';
+    const genderStr = normalizeGender(matchMeta.gender || gs?.gender || m?.gender || matchCompObj?.gender || compObj?.gender || '');
 
     const rawTeam = (s.team_name || '').trim();
     const tNorm = rawTeam.toLowerCase();
@@ -362,13 +385,14 @@ async function renderShotChartPage() {
       m.competition_id, m.competitionId, gs.compId, gs.gs_comp_id,
       gs.competition_id, gs.competitionId, m.competition,
     );
+    const matchMeta = metaByMatch[m.id] || {};
     const rawComp = String(m.competition || '').trim();
-    const compName = compObj?.name || (rawComp && !/^\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$/.test(rawComp) ? rawComp : '') || '(No Competition)';
+    const compName = matchMeta.competition || compObj?.name || (rawComp && !/^\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$/.test(rawComp) ? rawComp : '') || '(No Competition)';
     const homeName = m.home_team || gs.homeTeamName || 'Home';
     const awayName = m.opponent || gs.awayTeamName || 'Away';
-    const yearStr = extractMatchYear(m, gs) || (compObj?.year ? String(compObj.year) : '');
-    const levelStr = gs.level || m.level || '';
-    const ageStr = gs.ageGroup || m.ageGroup || '';
+    const yearStr = matchMeta.year || extractMatchYear(m, gs) || (compObj?.year ? String(compObj.year) : '');
+    const levelStr = matchMeta.level || gs.level || m.level || '';
+    const ageStr = matchMeta.ageGroup || gs.ageGroup || m.ageGroup || '';
 
     compSet.add(compName);
     if (homeName) teamSet.add(homeName);
@@ -385,7 +409,7 @@ async function renderShotChartPage() {
         matchId: String(m.id),
         date: dateStr,
         competition: compName,
-        gender: normalizeGender(gs.gender || m.gender || compObj?.gender || ''),
+        gender: normalizeGender(matchMeta.gender || gs.gender || m.gender || compObj?.gender || ''),
         level: levelStr,
         ageGroup: ageStr,
         year: yearStr,
