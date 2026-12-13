@@ -564,7 +564,15 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
   // Check if match was synced previously
   const matchIndex = (await getSetting('gs_match_index', {})) || {};
   const existingLocalId = matchIndex[mMeta.gsMatchId] || null;
-  const existingMatch = existingLocalId ? await txGet('matches', existingLocalId) : null;
+  let existingMatch = existingLocalId ? await txGet('matches', existingLocalId) : null;
+  if (!existingMatch) {
+    // The sync index is intentionally excluded from cloud settings pulls, so
+    // recover the source ID from the match note before creating another row.
+    const sourceMarker = `Match #${String(mMeta.gsMatchId)})`;
+    const localMatches = await txGetAll('matches');
+    existingMatch = localMatches.find(match => String(match.notes || '').includes(sourceMarker)) || null;
+    if (existingMatch) matchIndex[mMeta.gsMatchId] = existingMatch.id;
+  }
   const matchId = existingMatch ? existingMatch.id : uuid();
   const timestamp = now();
 

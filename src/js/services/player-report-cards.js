@@ -3,6 +3,9 @@ import {
   computePlayerDerived,
   normalizeBoxRow,
   matchRecordKeys,
+  pmsRowsByMatch,
+  rowsForMatch,
+  dedupeMatchesBySourceId,
   resolvePmsTeam,
   fmtMinutesAvg,
   fmtMinutesTotal,
@@ -298,6 +301,9 @@ export function buildPlayerReportData({
 } = {}) {
   if (!scopedMatches.length || !teamName || !playerName) return null;
 
+  scopedMatches = dedupeMatchesBySourceId(scopedMatches, gsMap);
+  const pmsByMatch = pmsRowsByMatch(pmsMap);
+
   const targetLower = normName(playerName);
 
   // 1. Event-wide player pool (for event averages, event rank, percentiles, OVR)
@@ -334,7 +340,7 @@ export function buildPlayerReportData({
   for (let i = 0; i < teamMatches.length; i++) {
     const m = teamMatches[i];
     const gs = gsMap[m.id];
-    const isAway = m.opponent === teamName && m.home_team !== teamName;
+    const isAway = normName(m.opponent) === normName(teamName) && normName(m.home_team) !== normName(teamName);
     const myScore = isAway ? m.away_score : m.home_score;
     const oppScore = isAway ? m.home_score : m.away_score;
     const opponent = isAway ? (m.home_team || 'Opponent') : (m.opponent || 'Opponent');
@@ -381,20 +387,26 @@ export function buildPlayerReportData({
       if (nr.pts > maxPtsInGame) maxPtsInGame = nr.pts;
     }
 
-    let rawPlayerRow = myBox.find(r => {
+    const matchesPlayer = r => {
       if (playerRowMatches(r, playerObj, targetLower)) return true;
       if (playerObj.id != null && [r.player_id, r.playerId, r.id].some(id => id != null && String(id) === String(playerObj.id))) return true;
       if (playerObj.number != null && [r.number, r.player_number, r.playerNumber].some(number => number != null && String(number) === String(playerObj.number))) return true;
       return false;
+    };
+    const pmsCandidates = rowsForMatch(pmsByMatch, m, gs).filter(row => {
+      const roster = rosters.find(r => matchRecordKeys(m, gs).includes(String(r.match_id))
+        && String(r.player_id || '') === String(row.player_id || ''));
+      if (normName(resolvePmsTeam(m, row, roster, 'My Team')) !== normName(teamName)) return false;
+      return matchesPlayer({ ...row, name: row.player_name || row.name });
     });
-    if (!rawPlayerRow) {
-      const matchKeys = new Set(matchRecordKeys(m, gs));
-      rawPlayerRow = Object.values(pmsMap).find(row => {
-        if (!matchKeys.has(String(row?.match_id ?? '').trim())) return false;
-        if (playerObj.id != null && String(row?.player_id ?? '') === String(playerObj.id)) return true;
-        return playerRowMatches({ name: row?.player_name || row?.name, number: row?.number }, playerObj, targetLower);
-      });
-    }
+    const candidates = [...myBox.filter(matchesPlayer), ...pmsCandidates];
+    const rowQuality = row => {
+      const nr = normalizeBoxRow(row);
+      return (Number(nr.minutes) || 0) * 1000
+        + ['pts', 'fgm', 'fga', 'pm2', 'pa2', 'pm3', 'pa3', 'ftm', 'fta', 'orb', 'drb', 'trb', 'ast', 'stl', 'blk', 'tov', 'pf']
+          .reduce((sum, key) => sum + Math.abs(Number(nr[key]) || 0), 0);
+    };
+    let rawPlayerRow = candidates.sort((a, b) => rowQuality(b) - rowQuality(a))[0];
     rawPlayerRow ||= { name: playerObj.name || playerName };
     {
       const nr = normalizeBoxRow(rawPlayerRow);
@@ -404,6 +416,7 @@ export function buildPlayerReportData({
         gameLabel: m.round_label || `Game ${i + 1}`,
         date: m.date || '',
         competition: m.competition || '',
+        hasBoxScore: Boolean(rawPlayerRow),
         opponent,
         stage: m.stage || null,
         myScore,

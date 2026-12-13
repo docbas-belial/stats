@@ -2,7 +2,7 @@ import { state } from '../../config/state.js';
 import { BSM_LEVELS, BSM_CLUB_AGES, isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
 import { txGetAll, getSetting } from '../../core/db.js';
 import { escapeHtml, toast } from '../../core/ui.js';
-import { loadMatchMetaMap, filterMatchesByScope, aggregatePlayerStats, fmtMinutesAvg } from '../../core/match-utils.js';
+import { loadMatchMetaMap, filterMatchesByScope, aggregatePlayerStats, fmtMinutesAvg, dedupeMatchesBySourceId } from '../../core/match-utils.js';
 import { downloadElementAsJpg } from '../../services/player-report.js';
 import { buildPlayerReportData } from '../../services/player-report-cards.js';
 import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
@@ -256,25 +256,26 @@ function renderDetailTab(d) {
         const span = compSpans[idx];
         const isGroupStart = idx > 0 && span > 0;
         const rowStyle = isGroupStart ? 'border-top:1px solid var(--border)' : '';
+        const missing = value => g.hasBoxScore ? value : '—';
         return `
-                  <tr style="${rowStyle}">
+                  <tr style="${rowStyle}" title="${g.hasBoxScore ? '' : 'Box score data is unavailable for this player in this game'}">
                     <td style="text-align:left;font-weight:700;white-space:nowrap">${escapeHtml(g.gameLabel)}</td>
                     <td class="col-name" style="white-space:nowrap">${escapeHtml(g.opponent)}</td>
                     ${span > 0 ? `<td class="col-name" rowspan="${span}" style="vertical-align:middle;white-space:nowrap;color:var(--text-secondary);font-weight:600;border-left:1px solid var(--border);border-right:1px solid var(--border)">${escapeHtml(g.competition || '—')}</td>` : ''}
                     ${hasRole ? `<td style="white-space:nowrap">${g.role ? escapeHtml(g.role) : '—'}</td>` : ''}
-                    <td class="td-num sep" style="white-space:nowrap">${g.minutes != null ? fmtMinutesAvg(g.minutes, 1) : '—'}</td>
-                    <td class="td-num" style="font-weight:700;white-space:nowrap">${g.pts}</td>
-                    <td class="td-num sep" style="white-space:nowrap">${g.fgm}-${g.fga}</td>
-                    <td class="td-num" style="white-space:nowrap">${g.pm2}-${g.pa2}</td>
-                    <td class="td-num" style="white-space:nowrap">${g.pm3}-${g.pa3}</td>
-                    <td class="td-num" style="white-space:nowrap">${g.ftm}-${g.fta}</td>
-                    <td class="td-num sep" style="white-space:nowrap">${g.trb}</td>
-                    <td class="td-num" style="white-space:nowrap">${g.ast}</td>
-                    <td class="td-num" style="white-space:nowrap">${g.tov}</td>
-                    <td class="td-num" style="white-space:nowrap">${g.stl}</td>
-                    <td class="td-num" style="white-space:nowrap">${g.blk}</td>
+                    <td class="td-num sep" style="white-space:nowrap">${missing(g.minutes != null ? fmtMinutesAvg(g.minutes, 1) : '—')}</td>
+                    <td class="td-num" style="font-weight:700;white-space:nowrap">${missing(g.pts)}</td>
+                    <td class="td-num sep" style="white-space:nowrap">${missing(`${g.fgm}-${g.fga}`)}</td>
+                    <td class="td-num" style="white-space:nowrap">${missing(`${g.pm2}-${g.pa2}`)}</td>
+                    <td class="td-num" style="white-space:nowrap">${missing(`${g.pm3}-${g.pa3}`)}</td>
+                    <td class="td-num" style="white-space:nowrap">${missing(`${g.ftm}-${g.fta}`)}</td>
+                    <td class="td-num sep" style="white-space:nowrap">${missing(g.trb)}</td>
+                    <td class="td-num" style="white-space:nowrap">${missing(g.ast)}</td>
+                    <td class="td-num" style="white-space:nowrap">${missing(g.tov)}</td>
+                    <td class="td-num" style="white-space:nowrap">${missing(g.stl)}</td>
+                    <td class="td-num" style="white-space:nowrap">${missing(g.blk)}</td>
                     ${hasPlusMinus ? `<td class="td-num sep" style="white-space:nowrap">${g.plusMinus != null ? (g.plusMinus > 0 ? `+${g.plusMinus}` : g.plusMinus) : '—'}</td>` : ''}
-                    <td class="td-num sep" style="font-weight:700;white-space:nowrap;color:${g.eff >= 0 ? 'var(--accent-success-text)' : 'var(--accent-danger-text)'}">${g.eff}</td>
+                    <td class="td-num sep" style="font-weight:700;white-space:nowrap;color:${g.eff >= 0 ? 'var(--accent-success-text)' : 'var(--accent-danger-text)'}">${missing(g.eff)}</td>
                   </tr>`;
       }).join('');
     })()}
@@ -614,21 +615,22 @@ export async function renderPlayerReportPage() {
   }
 
   const { gsMap, metaByMatch } = await loadMatchMetaMap(done, getSetting);
+  const reportMatches = dedupeMatchesBySourceId(done, gsMap);
   const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
 
   const yearSet = new Set();
-  for (const m of done) {
+  for (const m of reportMatches) {
     const yr = metaByMatch[m.id]?.year;
     if (yr) yearSet.add(yr);
   }
   const years = [...yearSet].sort((a, b) => b.localeCompare(a));
   if (state.prYear && !yearSet.has(state.prYear)) state.prYear = '';
 
-  const preCompScoped = filterMatchesByScope(done, metaByMatch, {
+  const preCompScoped = filterMatchesByScope(reportMatches, metaByMatch, {
     year: state.prYear,
     level: state.prLevel,
     ageGroup: state.prAgeGroup,
-    gender: state.prTeam ? '' : state.prGender,
+    gender: state.prGender,
   });
   const compSet = new Set();
   for (const m of preCompScoped) {

@@ -1,5 +1,5 @@
 import { calcAdvanced } from './stats.js';
-import { txGetAll } from './db.js';
+import { getMatchFilterMetadata } from './db.js';
 
 export function normalizeGender(value, fallback = '') {
   const raw = String(value ?? '').trim().toLowerCase();
@@ -104,11 +104,17 @@ export function extractMatchMeta(m, gs = null, compMeta = null) {
     category: [m?.category, gs?.category, compMeta?.category].filter(Boolean).join(' '),
     division: [m?.division, gs?.division, compMeta?.division].filter(Boolean).join(' '),
   });
-  const year = extractMatchYear(m, gs)
+  // Prefer explicit season metadata over the calendar date of the match.
+  const year = _matchYearFrom(gs?.year)
+    || _matchYearFrom(gs?.season)
+    || _matchYearFrom(m?.year)
+    || _matchYearFrom(m?.season)
+    || _matchYearFrom(compMeta?.year)
+    || _matchYearFrom(compMeta?.season)
+    || _matchYearFrom(m?.date)
     || _matchYearFrom(gs?.comp_name)
     || _matchYearFrom(gs?.competition_name)
-    || _matchYearFrom(compMeta?.year)
-    || _matchYearFrom(compMeta?.season);
+    || '';
   const rawCompetition = m?.competition_name || m?.competition || m?.comp_name || '';
   const competition = compMeta?.name || (!_isUuid(rawCompetition) ? rawCompetition : '');
   return {
@@ -168,17 +174,25 @@ export function buildMatchMetaMap(matches, gsEntries = [], compList = [], matchS
 }
 
 export async function loadMatchMetaMap(matches, getSettingFn) {
-  const [gsEntries, compList, matchIndex, matchShots] = await Promise.all([
+  const [gsEntries, compList, matchIndex] = await Promise.all([
     Promise.all(matches.map(m => getSettingFn(`gs_match_${m.id}`, null))),
     getSettingFn('gs_competitions', []),
     getSettingFn('gs_match_index', {}),
-    txGetAll('match_shots').catch(() => []),
   ]);
+  const remoteMeta = await getMatchFilterMetadata(matches.map(m => m.id));
+  const mergedGsEntries = gsEntries.map((entry, i) => {
+    const remote = remoteMeta[String(matches[i]?.id)] || {};
+    const merged = { ...remote, ...(entry || {}) };
+    for (const side of ['homeBox', 'awayBox']) {
+      if ((!Array.isArray(merged[side]) || !merged[side].length) && remote[side]?.length) merged[side] = remote[side];
+    }
+    return merged;
+  });
   return buildMatchMetaMap(
     matches,
-    gsEntries,
+    mergedGsEntries,
     Array.isArray(compList) ? compList : [],
-    Array.isArray(matchShots) ? matchShots : [],
+    [],
     matchIndex && typeof matchIndex === 'object' ? matchIndex : {},
   );
 }
@@ -197,24 +211,26 @@ export function filterMatchesByScope(matches, metaMap = {}, filters = {}) {
   } = filters;
 
   const q = String(search || '').trim().toLowerCase();
-  return matches.filter(m => {
+  const same = (actual, expected) => String(actual ?? '').trim() === String(expected ?? '').trim();
+  const filtered = matches.filter(m => {
     const meta = metaMap[m.id] || {};
-    if (year && (meta.year || '') !== year) return false;
-    if (competition && (meta.competition || m.competition || '') !== competition) return false;
-    if (category && m.category !== category) return false;
-    if (level && (meta.level || '') !== level) return false;
-    if (level === 'Club' && ageGroup && (meta.ageGroup || '') !== ageGroup) return false;
-    if (gender && (meta.gender || '') !== gender) return false;
-    if (team && m.home_team !== team && m.opponent !== team) return false;
+    if (year && !same(meta.year, year)) return false;
+    if (competition && !same(meta.competition || m.competition, competition)) return false;
+    if (category && !same(m.category, category)) return false;
+    if (level && !same(normalizeMatchLevel(meta.level), normalizeMatchLevel(level))) return false;
+    if (level === 'Club' && ageGroup && !same(meta.ageGroup, ageGroup)) return false;
+    if (gender && normalizeGender(meta.gender) !== normalizeGender(gender)) return false;
+    if (team && !same(m.home_team, team) && !same(m.opponent, team)) return false;
     if (status && status !== 'all' && m.status !== status) return false;
     if (q) {
       const hit = (m.home_team || '').toLowerCase().includes(q)
         || (m.opponent || '').toLowerCase().includes(q)
-        || (m.competition || '').toLowerCase().includes(q);
+        || String(meta.competition || m.competition || '').toLowerCase().includes(q);
       if (!hit) return false;
     }
     return true;
   });
+  return dedupeMatchesBySourceId(filtered, {}, metaMap);
 }
 
 export function createEmptyBox() {
@@ -295,6 +311,31 @@ export function rowsForMatch(pmsByMatch, m, gs = null) {
     }
   }
   return rows;
+}
+
+export function dedupeMatchesBySourceId(matches = [], gsMap = {}, metaMap = {}) {
+  const seen = new Set();
+  return matches.filter(m => {
+    const gs = gsMap[m.id];
+    const sourceId = [m?.gs_match_id, m?.external_id, gs?.gsMatchId, gs?.matchId]
+      .find(value => value != null && String(value).trim() !== '');
+    const matchKey = sourceId == null ? '' : `source:${String(sourceId).trim()}`;
+    const home = String(m?.home_team || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const away = String(m?.opponent || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const date = String(m?.date || '').slice(0, 10);
+    const homeScore = m?.home_score;
+    const awayScore = m?.away_score;
+    let fingerprint = '';
+    if (date && home && away && homeScore != null && awayScore != null) {
+      const sides = [[home, homeScore], [away, awayScore]].sort((a, b) => a[0].localeCompare(b[0]));
+      const competition = String(metaMap[m.id]?.competition || m?.competition || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      fingerprint = `game:${date}|${competition}|${sides[0][0]}:${sides[0][1]}|${sides[1][0]}:${sides[1][1]}`;
+    }
+    const keys = [matchKey, fingerprint].filter(Boolean);
+    if (keys.some(key => seen.has(key))) return false;
+    for (const key of keys) seen.add(key);
+    return true;
+  });
 }
 
 /**
@@ -503,77 +544,61 @@ export function aggregatePlayerStats(
     const homeTeam = m.home_team || defaultTeamName;
     const awayTeam = m.opponent || 'Opponent';
 
+    const candidates = new Map();
+    const statQuality = row => {
+      const box = normalizeBoxRow(row);
+      return (Number(box.minutes) || 0) * 1000 + BOX_KEYS.reduce((sum, key) => sum + Math.abs(Number(box[key]) || 0), 0);
+    };
+    const saveCandidate = (p, team, row, fallbackName = '') => {
+      if (!p || (teamFilter && !sameTeam(team, teamFilter))) return;
+      const key = p.id || `name:${String(p.name || fallbackName).trim().toLowerCase()}@${String(team).toLowerCase()}`;
+      const previous = candidates.get(key);
+      if (!previous || statQuality(row) > statQuality(previous.row)) {
+        candidates.set(key, {
+          key,
+          meta: { id: p.id || null, name: p.name || fallbackName, number: p.number ?? null, team },
+          row,
+        });
+      }
+    };
+
     if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
-      const sides = [];
-      const boxPlayerKeys = new Set();
-      if ((!teamFilter || sameTeam(homeTeam, teamFilter)) && gs.homeBox?.length) {
-        sides.push({ box: gs.homeBox, team: homeTeam });
-      }
-      if ((!teamFilter || sameTeam(awayTeam, teamFilter)) && gs.awayBox?.length) {
-        sides.push({ box: gs.awayBox, team: awayTeam });
-      }
-      for (const { box, team } of sides) {
-        for (const row of box) {
+      for (const [box, team] of [[gs.homeBox, homeTeam], [gs.awayBox, awayTeam]]) {
+        if (teamFilter && !sameTeam(team, teamFilter)) continue;
+        for (const row of box || []) {
           const rawName = String(row.name || '').trim();
-          if (!rawName) continue;
-          const pRec = playerByName.get(rawName.toLowerCase());
-          if (pRec) boxPlayerKeys.add(`${pRec.id}|${team}`);
-          boxPlayerKeys.add(`${rawName.toLowerCase()}|${team}`);
-          const key = pRec ? pRec.id : `name:${rawName.toLowerCase()}@${team.toLowerCase()}`;
-          addPlayerRow(
-            key,
-            {
-              id: pRec?.id || null,
-              name: pRec?.name || rawName,
-              number: row.number ?? pRec?.number ?? null,
-              team,
-            },
-            row,
-          );
+          const p = playerById.get(String(row.player_id ?? row.playerId ?? row.id ?? ''))
+            || playerByName.get(rawName.toLowerCase());
+          if (!p && !rawName) continue;
+          saveCandidate(p || { id: null, name: rawName, number: row.number }, team, row, rawName);
         }
       }
-      for (const r of rosters) {
-        if (r.match_id !== m.id || !r.player_id) continue;
-        const pRec = playerById.get(r.player_id);
-        if (!pRec) continue;
-        const team = resolvePmsTeam(m, null, r, defaultTeamName);
-        if (teamFilter && !sameTeam(team, teamFilter)) continue;
-        if (boxPlayerKeys.has(`${pRec.id}|${team}`) || boxPlayerKeys.has(`${pRec.name.toLowerCase()}|${team}`)) continue;
-        addPlayerRow(pRec.id, { id: pRec.id, name: pRec.name, number: pRec.number ?? null, team }, {});
-      }
-    } else {
-      const rows = pmsByMatch.get(m.id) || [];
-      const seenPids = new Set();
+    }
 
-      for (const rec of rows) {
-        const pid = rec.player_id;
-        const p = (pid ? playerById.get(pid) : null)
-          || playerByName.get(String(rec.player_name || rec.name || '').trim().toLowerCase());
-        if (!p) continue;
-        const roster = rosterFor(m, pid, gs);
-        const team = resolvePmsTeam(m, rec, roster, defaultTeamName);
-        if (teamFilter && !sameTeam(team, teamFilter)) continue;
-        seenPids.add(pid);
-        addPlayerRow(
-          p.id,
-          { id: p.id, name: p.name, number: p.number ?? null, team },
-          { ...rec, minutes: rec.minutes ?? null },
-        );
-      }
+    // Box score rows may be stored against either the local match id or its source id.
+    for (const rec of rowsForMatch(pmsByMatch, m, gs)) {
+      const pid = rec.player_id;
+      const p = (pid ? playerById.get(String(pid)) : null)
+        || playerByName.get(String(rec.player_name || rec.name || '').trim().toLowerCase());
+      const team = resolvePmsTeam(m, rec, rosterFor(m, pid, gs), defaultTeamName);
+      saveCandidate(p, team, { ...rec, minutes: rec.minutes ?? null }, rec.player_name || rec.name || '');
+    }
 
-      // Players on the roster who have no stats row still count as games played.
-      for (const r of rosters) {
-        if (r.match_id !== m.id || !r.player_id || seenPids.has(r.player_id)) continue;
-        const p = playerById.get(r.player_id);
-        if (!p) continue;
-        const team = resolvePmsTeam(m, null, r, defaultTeamName);
-        if (teamFilter && !sameTeam(team, teamFilter)) continue;
-        addPlayerRow(
-          p.id,
-          { id: p.id, name: p.name, number: p.number ?? null, team },
-          {},
-        );
-      }
+    for (const { key, meta, row } of candidates.values()) {
+      const box = normalizeBoxRow(row);
+      const played = (Number(box.minutes) || 0) > 0
+        || BOX_KEYS.some(stat => Number(box[stat]) !== 0);
+      addPlayerRow(key, meta, row, played);
+    }
+
+    // Roster membership makes a player selectable, but without a box-score row it is not a GP.
+    for (const r of rosters) {
+      if (!matchRecordKeys(m, gs).includes(String(r.match_id)) || !r.player_id) continue;
+      const p = playerById.get(String(r.player_id));
+      if (!p) continue;
+      const team = resolvePmsTeam(m, null, r, defaultTeamName);
+      if (teamFilter && !sameTeam(team, teamFilter)) continue;
+      if (!candidates.has(p.id)) addPlayerRow(p.id, { id: p.id, name: p.name, number: p.number ?? null, team }, {}, false);
     }
   }
 

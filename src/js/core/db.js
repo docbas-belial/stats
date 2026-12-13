@@ -21,7 +21,7 @@ const STORE_NAMES = [
   'backup_history', 'audit_log', 'settings',
 ];
 const STORES = Object.fromEntries(STORE_NAMES.map(s => [s, true]));
-const KEY_OF = { settings: 'key' };  // semua lain pakai 'id'
+const KEY_OF = { settings: 'key' };  // All other stores use 'id'.
 const keyOf = s => KEY_OF[s] || 'id';
 
 function uuid() {
@@ -36,8 +36,8 @@ const _clone = o => JSON.parse(JSON.stringify(o));
 // --- Inisialisasi Supabase client ---
 let _sb = null;
 let _useSupabase = false;
-// gs_match_* and share_token_* are intentionally excluded from remote settings
-// reads. They must never become per-key Supabase requests.
+// Full settings pulls exclude gs_match_* and share_token_*; match metadata and
+// box scores are fetched separately without play-by-play payloads.
 
 async function _initSupabase() {
   if (_sb) return;
@@ -62,6 +62,7 @@ const OUTBOX_KEY = 'bsm_outbox_v1';
 const SYNC_FLAG = 'bsm_sb_synced_v1';
 const _mem = {};
 for (const s of STORE_NAMES) _mem[s] = {};
+const _matchFilterMetaCache = new Map();
 let _outbox = [];            // [{op:'upsert'|'delete'|'clear', store, rows?, id?}]
 let _saveTimer = null;
 
@@ -316,7 +317,7 @@ async function _flush() {
       _setSync('error', msg);
       if (_lastErrToast !== msg) {
         _lastErrToast = msg;
-        toast('Gagal sinkron ke Supabase: ' + msg, 'error');
+        toast('Supabase sync failed: ' + msg, 'error');
       }
     }
     console.error('[BSM sync]', msg);
@@ -666,6 +667,49 @@ async function getSetting(key, def = null) {
   if (r) return r.value;
   return def;
 }
+async function getMatchFilterMetadata(matchIds = []) {
+  await _initSupabase();
+  const ids = [...new Set((matchIds || []).map(id => String(id || '').trim()).filter(Boolean))];
+  const missing = ids.filter(id => !_matchFilterMetaCache.has(id));
+  if (missing.length && _useSupabase) {
+    const chunks = [];
+    for (let i = 0; i < missing.length; i += 100) chunks.push(missing.slice(i, i + 100));
+    const results = await mapWithConcurrency(chunks, 2, async chunk => {
+      try {
+        const keys = chunk.map(id => `gs_match_${id}`);
+        const { data, error } = await _sb
+          .from('settings')
+          .select('key,year:value->>year,level:value->>level,ageGroup:value->>ageGroup,gender:value->>gender,compId:value->>compId,gsMatchId:value->>gsMatchId,homeBox:value->homeBox,awayBox:value->awayBox')
+          .in('key', keys);
+        if (error) throw error;
+        return { ok: true, rows: data || [] };
+      } catch (error) {
+        console.warn('[BSM] Match filter metadata chunk unavailable:', error.message);
+        return { ok: false, rows: [] };
+      }
+    });
+    for (const row of results.flatMap(result => result.rows)) {
+      const id = String(row.key || '').replace(/^gs_match_/, '');
+      if (!id) continue;
+      _matchFilterMetaCache.set(id, {
+        year: row.year || '',
+        level: row.level || '',
+        ageGroup: row.ageGroup || '',
+        gender: row.gender || '',
+        compId: row.compId || '',
+        gsMatchId: row.gsMatchId || '',
+        homeBox: Array.isArray(row.homeBox) ? row.homeBox : [],
+        awayBox: Array.isArray(row.awayBox) ? row.awayBox : [],
+      });
+    }
+    if (results.every(result => result.ok)) {
+      for (const id of missing) {
+        if (!_matchFilterMetaCache.has(id)) _matchFilterMetaCache.set(id, null);
+      }
+    }
+  }
+  return Object.fromEntries(ids.map(id => [id, _matchFilterMetaCache.get(id) || null]));
+}
 async function setSetting(key, value) {
   await txPut('settings', { key, value, updated_at: now() });
 }
@@ -684,5 +728,5 @@ export {
   _renderSyncStatus, forceSyncNow, scheduleSave,
   txGet, txPut, txDelete, txMultiDelete, txGetAll, txMultiPut, txClear,
   collectOutboxBatch, mapWithConcurrency, nextBackoffDelay,
-  getSetting, setSetting, audit, saveMatchShots,
+  getSetting, getMatchFilterMetadata, setSetting, audit, saveMatchShots,
 };

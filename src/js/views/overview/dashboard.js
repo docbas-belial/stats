@@ -1,4 +1,4 @@
-import { aggregateTeamMatches } from '../../core/match-utils.js';
+import { aggregateTeamMatches, loadMatchMetaMap, dedupeMatchesBySourceId } from '../../core/match-utils.js';
 
 // ============================================================
 // DASHBOARD
@@ -45,18 +45,19 @@ async function renderDashboard() {
   const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
 
   const allCompleted = matches.filter(m => m.status === 'completed' || m.status === 'archived');
-  const gsEntries = await Promise.all(allCompleted.map(m => getSetting(`gs_match_${m.id}`, null)));
-  const gsByMatch = Object.fromEntries(allCompleted.map((m, i) => [m.id, gsEntries[i]]));
-  const genderByMatch = Object.fromEntries(allCompleted.map((m, i) => [m.id, gsEntries[i]?.gender || '']));
-  const levelByMatch = Object.fromEntries(allCompleted.map((m, i) => [m.id, gsEntries[i]?.level || m.level || '']));
-  const ageGroupByMatch = Object.fromEntries(allCompleted.map((m, i) => [m.id, _inferMatchAgeGroup(m, gsEntries[i])]));
-  const yearByMatch = Object.fromEntries(allCompleted.map((m, i) => [m.id, gsEntries[i]?.year ? String(gsEntries[i].year) : (m.date && /^\d{4}/.test(m.date) ? m.date.slice(0, 4) : '')]));
+  const { gsMap: gsByMatch, metaByMatch } = await loadMatchMetaMap(allCompleted, getSetting);
+  const uniqueCompleted = dedupeMatchesBySourceId(allCompleted, gsByMatch, metaByMatch);
+  const genderByMatch = Object.fromEntries(uniqueCompleted.map(m => [m.id, metaByMatch[m.id]?.gender || '']));
+  const levelByMatch = Object.fromEntries(uniqueCompleted.map(m => [m.id, metaByMatch[m.id]?.level || m.level || '']));
+  const ageGroupByMatch = Object.fromEntries(uniqueCompleted.map(m => [m.id, metaByMatch[m.id]?.ageGroup || _inferMatchAgeGroup(m, gsByMatch[m.id])]));
+  const yearByMatch = Object.fromEntries(uniqueCompleted.map(m => [m.id, metaByMatch[m.id]?.year || '']));
 
   // Unique competitions & years from completed matches
   const compSet = new Set();
   const yearSet = new Set();
-  for (const m of allCompleted) {
-    if (m.competition) compSet.add(m.competition);
+  for (const m of uniqueCompleted) {
+    const competition = metaByMatch[m.id]?.competition || m.competition;
+    if (competition) compSet.add(competition);
     if (yearByMatch[m.id]) yearSet.add(yearByMatch[m.id]);
   }
   const allCompetitions = [...compSet].sort((a, b) => a.localeCompare(b));
@@ -69,9 +70,9 @@ async function renderDashboard() {
   }
 
   // Scope matches by Competition, Level, Club Age Group, Year, and Gender before picking Team
-  let scoped = allCompleted;
+  let scoped = uniqueCompleted;
   if (state.dashCompetition) {
-    scoped = scoped.filter(m => m.competition === state.dashCompetition);
+    scoped = scoped.filter(m => (metaByMatch[m.id]?.competition || m.competition) === state.dashCompetition);
   }
   if (state.dashLevel) {
     scoped = scoped.filter(m => levelByMatch[m.id] === state.dashLevel);
@@ -316,7 +317,7 @@ async function renderDashboard() {
             <span style="font-size:11px;font-weight:800;color:var(--accent-primary-text);background:rgba(59,130,246,0.12);padding:3px 6px;border-radius:5px;text-align:center;white-space:nowrap">${escapeHtml(gameTag)}</span>
             <div style="min-width:0">
               <div style="font-size:13px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(v.oppLabel)}</div>
-              <div style="font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.date ? m.date.split('T')[0] : ''}${m.competition ? ` · ${escapeHtml(m.competition)}` : ''}</div>
+              <div style="font-size:11px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.date ? m.date.split('T')[0] : ''}${(metaByMatch[m.id]?.competition || m.competition) ? ` · ${escapeHtml(metaByMatch[m.id]?.competition || m.competition)}` : ''}</div>
             </div>
             <div style="font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap">${v.myScore ?? '—'}–${v.oppScore ?? '—'}</div>
             <div style="height:8px;background:rgba(255,255,255,0.06);border-radius:4px;overflow:hidden">
@@ -339,7 +340,7 @@ async function renderDashboard() {
           return `<button type="button" class="match-list-row" onclick="openBoxScore('${m.id}')">
             <div>
               <div style="font-size:13px;font-weight:600">vs ${escapeHtml(v.oppLabel)}</div>
-              <div style="font-size:12px;color:var(--text-muted)">${m.date ? m.date.split('T')[0] : ''} · ${escapeHtml(m.competition||'—')}</div>
+              <div style="font-size:12px;color:var(--text-muted)">${m.date ? m.date.split('T')[0] : ''} · ${escapeHtml(metaByMatch[m.id]?.competition || m.competition || '—')}</div>
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
               <div style="font-size:15px;font-weight:700;font-variant-numeric:tabular-nums">${v.myScore??'—'}–${v.oppScore??'—'}</div>

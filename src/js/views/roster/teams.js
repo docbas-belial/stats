@@ -2,6 +2,8 @@ import {
   inferMatchGender,
   inferMatchLevel,
   inferTeamGender,
+  loadMatchMetaMap,
+  dedupeMatchesBySourceId,
   normalizeGender,
   normalizeMatchLevel,
   resolvePmsTeam,
@@ -90,8 +92,8 @@ async function renderTeams() {
   const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
 
   const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived');
-  const gsEntries = await Promise.all(matches.map(m => getSetting(`gs_match_${m.id}`, null)));
-  const gsByMatch = Object.fromEntries(matches.map((m, i) => [m.id, gsEntries[i]]));
+  const { gsMap: gsByMatch, metaByMatch } = await loadMatchMetaMap(completed, getSetting);
+  const uniqueCompleted = dedupeMatchesBySourceId(completed, gsByMatch, metaByMatch);
 
   const yearByMatch = {};
   const levelByMatch = {};
@@ -100,22 +102,24 @@ async function renderTeams() {
   const yearSet = new Set();
   const teamSet = new Set();
 
-  for (const m of matches) {
+  for (const m of uniqueCompleted) {
     const gs = gsByMatch[m.id];
     const compMeta = getMatchCompetition(m, gs);
-    const yr = gs?.year ? String(gs.year) : (m.date && /^\d{4}/.test(m.date) ? m.date.slice(0, 4) : '');
-    const lv = getTeamMatchLevel(m, gs, compMeta);
-    const ag = gs?.ageGroup || m.ageGroup || '';
+    const yr = metaByMatch[m.id]?.year || '';
+    const lv = metaByMatch[m.id]?.level || getTeamMatchLevel(m, gs, compMeta);
+    const ag = metaByMatch[m.id]?.ageGroup || gs?.ageGroup || m.ageGroup || '';
     yearByMatch[m.id] = yr;
     levelByMatch[m.id] = lv;
     ageByMatch[m.id] = ag;
-    if (m.competition) compSet.add(m.competition);
+    const competition = metaByMatch[m.id]?.competition || m.competition;
+    if (competition) compSet.add(competition);
     if (yr) yearSet.add(yr);
 
     if (state.teamsLevel && lv !== state.teamsLevel) continue;
     if (state.teamsLevel === 'Club' && state.teamsAgeGroup && ag !== state.teamsAgeGroup) continue;
     if (state.teamsYear && yr !== state.teamsYear) continue;
-    if (state.teamsComp && m.competition !== state.teamsComp) continue;
+    if (state.teamsComp && (metaByMatch[m.id]?.competition || m.competition) !== state.teamsComp) continue;
+    if (state.teamsGender && metaByMatch[m.id]?.gender !== state.teamsGender) continue;
     if (m.home_team) teamSet.add(m.home_team);
     if (m.opponent)  teamSet.add(m.opponent);
   }
@@ -183,14 +187,17 @@ async function renderTeams() {
   }
 
   // Filter matches for selectedTeam (+ optional comp, level, year, gender)
-  let teamMatches = completed.filter(m => m.home_team === selectedTeam || m.opponent === selectedTeam);
+  let teamMatches = uniqueCompleted.filter(m => String(m.home_team || '').trim().toLowerCase() === String(selectedTeam).trim().toLowerCase()
+    || String(m.opponent || '').trim().toLowerCase() === String(selectedTeam).trim().toLowerCase());
   if (state.teamsLevel) teamMatches = teamMatches.filter(m => levelByMatch[m.id] === state.teamsLevel);
   if (state.teamsLevel === 'Club' && state.teamsAgeGroup) teamMatches = teamMatches.filter(m => ageByMatch[m.id] === state.teamsAgeGroup);
   if (state.teamsYear)   teamMatches = teamMatches.filter(m => yearByMatch[m.id] === state.teamsYear);
-  if (state.teamsComp)   teamMatches = teamMatches.filter(m => m.competition === state.teamsComp);
+  if (state.teamsComp)   teamMatches = teamMatches.filter(m => (metaByMatch[m.id]?.competition || m.competition) === state.teamsComp);
+  if (state.teamsGender) teamMatches = teamMatches.filter(m => normalizeGender(metaByMatch[m.id]?.gender) === normalizeGender(state.teamsGender));
 
   const views = teamMatches.map(m => {
-    const isAway = m.opponent === selectedTeam && m.home_team !== selectedTeam;
+    const isAway = String(m.opponent || '').trim().toLowerCase() === String(selectedTeam).trim().toLowerCase()
+      && String(m.home_team || '').trim().toLowerCase() !== String(selectedTeam).trim().toLowerCase();
     return {
       m,
       myScore: isAway ? m.away_score : m.home_score,
@@ -212,7 +219,7 @@ async function renderTeams() {
   const compStats = {};
   for (const v of views) {
     const m = v.m;
-    const cName = m.competition || '(No Competition)';
+    const cName = metaByMatch[m.id]?.competition || m.competition || '(No Competition)';
     const gs = gsByMatch[m.id];
     if (!compStats[cName]) {
       compStats[cName] = {
