@@ -1,7 +1,7 @@
 import { resolvePmsTeam } from '../../core/match-utils.js';
 
 // ============================================================
-// TEAMS (Team Profile, Competitions, Four Factors, Top 5)
+// TEAMS (Team Profile, Competitions, Four Factors, Top 3)
 // ============================================================
 async function changeTeamsFilter(type, value) {
   if (type === 'team') state.teamsTeam = value;
@@ -24,6 +24,11 @@ async function clearTeamsFilters() {
   state.teamsAgeGroup = '';
   state.teamsYear = '';
   state.teamsGender = '';
+  await renderTeams();
+}
+
+async function changeTeamsMetric(metric) {
+  state.teamsMetric = metric === 'average' ? 'average' : 'total';
   await renderTeams();
 }
 
@@ -84,7 +89,7 @@ async function renderTeams() {
     <div>
       <div style="font-size:24px;font-weight:800;color:var(--text-primary)">${selectedTeam || 'Team Profile'}</div>
       <div style="color:var(--text-muted);font-size:13px">
-        ${selectedTeam ? 'Competitions, roster, Four Factors (Dean Oliver), and Top 5 Performers' : 'Select a team above to view full team profile'}
+        ${selectedTeam ? 'Competitions, roster, Four Factors (Dean Oliver), and Top 3 Team Performance' : 'Select a team above to view full team profile'}
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -125,7 +130,7 @@ async function renderTeams() {
     <div class="card" style="text-align:center;padding:40px 20px">
       <div style="font-size:32px;margin-bottom:8px">🛡️</div>
       <div style="font-size:16px;font-weight:700;color:var(--text-primary);margin-bottom:4px">Select a Team First</div>
-      <div style="font-size:13px;color:var(--text-muted)">Select a team above to view competitions, total players, Dean Oliver's Four Factors, and Top 5 Performers.</div>
+      <div style="font-size:13px;color:var(--text-muted)">Select a team above to view competitions, total players, Dean Oliver's Four Factors, and Top 3 Team Performance.</div>
     </div>`;
     return;
   }
@@ -154,6 +159,8 @@ async function renderTeams() {
   const winRate = views.length ? Math.round(wins / views.length * 100) + '%' : 'N/A';
   const avgPts = views.length ? (views.reduce((a, v) => a + (v.myScore || 0), 0) / views.length).toFixed(1) : 'N/A';
   const avgOpp = views.length ? (views.reduce((a, v) => a + (v.oppScore || 0), 0) / views.length).toFixed(1) : 'N/A';
+  const last5 = [...views].sort((a, b) => new Date(b.m.date || 0) - new Date(a.m.date || 0)).slice(0, 5);
+  const winPercentage = wins + losses ? (wins / (wins + losses) * 100).toFixed(1) + '%' : 'N/A';
 
   // Competitions participated in
   const compStats = {};
@@ -247,6 +254,7 @@ async function renderTeams() {
     const effTotal = a.pts + a.trb + a.ast + a.stl + a.blk - a.tov - (a.fga - a.fgm) - (a.fta - a.ftm);
     return {
       ...a,
+      effTotal,
       ppg: a.gp > 0 ? a.pts / a.gp : 0,
       rpg: a.gp > 0 ? a.trb / a.gp : 0,
       drbAvg: a.gp > 0 ? a.drb / a.gp : 0,
@@ -256,31 +264,30 @@ async function renderTeams() {
     };
   });
 
-  const topPts = [...teamPlayersList].sort((a, b) => b.ppg - a.ppg).slice(0, 5);
-  const topEff = [...teamPlayersList].sort((a, b) => b.effAvg - a.effAvg).slice(0, 5);
-  const topFg  = teamPlayersList.filter(a => a.fga >= 10).sort((a, b) => b.fgPctVal - a.fgPctVal).slice(0, 5);
-  const topReb = [...teamPlayersList].sort((a, b) => b.rpg - a.rpg).slice(0, 5);
-  const topDef = [...teamPlayersList].sort((a, b) => b.stocksAvg - a.stocksAvg || b.drbAvg - a.drbAvg).slice(0, 5);
-
-  const renderTopCard = (title, list, valFn, subFn, emptyMsg = 'No data yet') => `
-  <div class="card">
-    <div class="card-header"><span class="card-title">${title}</span></div>
-    ${list.length === 0 ? `<div class="text-muted" style="font-size:12px;padding:12px 0;text-align:center">${emptyMsg}</div>` : `
-      <div>${list.map((p, idx) => `
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border-subtle);${p.id ? 'cursor:pointer' : ''}"
-          ${p.id ? `onclick="showPlayerStats('${p.id}')"` : ''}>
-          <div style="display:flex;align-items:center;gap:8px;min-width:0">
-            <span style="width:18px;font-size:11px;font-weight:700;color:var(--text-muted)">#${idx + 1}</span>
-            <div style="min-width:0">
-              <div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name}</div>
-              <div style="font-size:11px;color:var(--text-muted)">${subFn(p)}</div>
-            </div>
-          </div>
-          <div style="font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent-primary);flex-shrink:0">${valFn(p)}</div>
-        </div>
-      `).join('')}</div>
-    `}
-  </div>`;
+  const topMetric = state.teamsMetric === 'average' ? 'average' : 'total';
+  const performanceCategories = [
+    { label: 'PTS', total: p => p.pts, average: p => p.ppg },
+    { label: 'FG%', total: p => p.fgPctVal, average: p => p.fgPctVal, fg: true },
+    { label: 'REB', total: p => p.trb, average: p => p.rpg },
+    { label: 'AST', total: p => p.ast, average: p => p.ast / p.gp },
+    { label: 'TO', total: p => p.tov, average: p => p.tov / p.gp },
+    { label: 'EFF', total: p => p.effTotal, average: p => p.effAvg },
+  ];
+  const renderPerformanceCategory = category => {
+    const value = p => category[topMetric](p);
+    const topPlayers = [...teamPlayersList]
+      .filter(p => p.gp > 0 && (!category.fg || p.fga > 0))
+      .sort((a, b) => category.ascending ? value(a) - value(b) : value(b) - value(a))
+      .slice(0, 3);
+    return `<div style="min-width:0;border:1px solid var(--border-subtle);border-radius:8px;padding:10px">
+      <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:6px">${category.label}</div>
+      ${topPlayers.length ? topPlayers.map((p, idx) => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:5px 0;border-bottom:1px solid var(--border-subtle);${p.id ? 'cursor:pointer' : ''}" ${p.id ? `onclick="showPlayerStats('${p.id}')"` : ''}>
+          <span style="min-width:0;flex:1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:var(--text-muted);margin-right:4px">${idx + 1}.</span>${escapeHtml(p.name)}</span>
+          <span style="font-size:12px;font-weight:700;white-space:nowrap">${category.fg ? `${value(p).toFixed(1)}% <span style="font-weight:400;color:var(--text-muted)">(${p.fgm}/${p.fga})</span>` : value(p).toFixed(1)}</span>
+        </div>`).join('') : '<div class="text-muted" style="font-size:12px">No data</div>'}
+    </div>`;
+  };
 
   content.innerHTML = filterBar + `
   <div class="grid-4" style="margin-bottom:16px">
@@ -306,6 +313,41 @@ async function renderTeams() {
     </div>
   </div>
 
+  <div class="grid-2" style="gap:16px;margin-bottom:16px">
+    <div class="card">
+      <div class="card-header"><span class="card-title">W-L %</span></div>
+      <div class="grid-2" style="gap:12px">
+        <div><div class="stat-tile-label">Wins</div><div class="stat-tile-value">${wins}</div></div>
+        <div><div class="stat-tile-label">Losses</div><div class="stat-tile-value">${losses}</div></div>
+        <div><div class="stat-tile-label">Total Games</div><div class="stat-tile-value">${wins + losses}</div></div>
+        <div><div class="stat-tile-label">Win Percentage</div><div class="stat-tile-value">${winPercentage}</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Last 5 Matches</span></div>
+      ${last5.length ? last5.map(v => {
+        const win = v.myScore > v.oppScore;
+        return `<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border-subtle)">
+          <span style="font-size:12px;color:var(--text-muted);min-width:76px">${v.m.date ? new Date(v.m.date).toLocaleDateString('en-US') : '—'}</span>
+          <span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(v.m.home_team === selectedTeam ? v.m.opponent : v.m.home_team)}</span>
+          <span class="badge ${win ? 'badge-green' : 'badge-red'}">${win ? 'W' : 'L'}</span>
+          <span style="font-weight:700;font-variant-numeric:tabular-nums">${v.myScore ?? '—'}–${v.oppScore ?? '—'}</span>
+        </div>`;
+      }).join('') : '<div class="text-muted" style="font-size:13px">No completed matches in this scope.</div>'}
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-header">
+      <span class="card-title">Top 3 Team Performance</span>
+      <div style="display:flex;gap:4px">
+        <button type="button" class="btn btn-sm ${topMetric === 'total' ? 'btn-primary' : 'btn-secondary'}" onclick="changeTeamsMetric('total')">Total</button>
+        <button type="button" class="btn btn-sm ${topMetric === 'average' ? 'btn-primary' : 'btn-secondary'}" onclick="changeTeamsMetric('average')">Average</button>
+      </div>
+    </div>
+    <div class="grid-3" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${performanceCategories.map(renderPerformanceCategory).join('')}</div>
+  </div>
+
   <div class="card" style="margin-bottom:16px">
     <div class="card-header"><span class="card-title">Competitions</span></div>
     ${compList.length === 0 ? '<div class="text-muted" style="font-size:13px;text-align:center;padding:16px">No competitions yet</div>' : `
@@ -325,20 +367,14 @@ async function renderTeams() {
     `}
   </div>
 
-  <div style="font-size:14px;font-weight:700;color:var(--text-primary);margin-bottom:10px">Top 5 Performers</div>
-  <div class="grid-2" style="gap:16px">
-    ${renderTopCard('Top 5 Points (PPG)', topPts, p => p.ppg.toFixed(1), p => `${p.gp} GP · ${p.pts} PTS total`)}
-    ${renderTopCard('Top 5 Efficiency (EFF)', topEff, p => p.effAvg.toFixed(1), p => `${p.gp} GP · ${p.ppg.toFixed(1)} PPG`)}
-    ${renderTopCard('Top 5 FG% (Min. 10 FGA)', topFg, p => p.fgPctVal.toFixed(1) + '%', p => `${p.fgm}/${p.fga} FG · ${p.gp} GP`, 'No players with ≥ 10 FGA yet')}
-    ${renderTopCard('Top 5 Rebounds (RPG)', topReb, p => p.rpg.toFixed(1), p => `${p.gp} GP · ${p.trb} REB total`)}
-    ${renderTopCard('Top 5 Defense (Stocks/G)', topDef, p => p.stocksAvg.toFixed(1), p => `${(p.stl / p.gp).toFixed(1)} STL · ${(p.blk / p.gp).toFixed(1)} BLK · ${p.drbAvg.toFixed(1)} DRB`)}
-  </div>`;
+  `;
 }
 
 
 Object.assign(window, {
   changeTeamsFilter,
   clearTeamsFilters,
+  changeTeamsMetric,
   renderTeams,
 });
 export { renderTeams };
