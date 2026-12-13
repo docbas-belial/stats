@@ -616,14 +616,13 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
   const homePidMap = await upsertBoxPlayers(homeBox);
   await upsertBoxPlayers(awayBox);
 
-  // Bersihkan data lama jika re-sync
+  // Bersihkan data lama jika re-sync (hanya player_match_stats & match_rosters,
+  // game_events sudah tidak disimpan lagi)
   if (existingMatch) {
-    const [oldEvs, oldPms, oldRos] = await Promise.all([
-      txGetAll('game_events', 'match_id', matchId),
+    const [oldPms, oldRos] = await Promise.all([
       txGetAll('player_match_stats', 'match_id', matchId),
       txGetAll('match_rosters', 'match_id', matchId),
     ]);
-    for (const e of oldEvs) await txDelete('game_events', e.id);
     for (const s of oldPms) await txDelete('player_match_stats', s.id);
     for (const r of oldRos) await txDelete('match_rosters', r.id);
   }
@@ -649,12 +648,12 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
     });
   }
 
-  // Generate game_events standar agar Box Score, Dashboard & Analytics berfungsi normal
-  const homeEvents = _buildEventsFromBoxScore(matchId, 'home', homeBox, homePidMap, timestamp);
-  const oppStats = _sumPlayersToOppStats(awayBox);
-  const awayEvents = _buildEventsFromBoxScore(matchId, 'away', [oppStats], null, timestamp);
-
-  await txMultiPut('game_events', [...homeEvents, ...awayEvents]);
+  // NOTE: game_events insert removed to reduce storage/egress usage.
+  // Box Score, Dashboard & Analytics now derive data from match_rosters + gs_match settings.
+  // Old code: const homeEvents = _buildEventsFromBoxScore(matchId, 'home', homeBox, homePidMap, timestamp);
+  // Old code: const oppStats = _sumPlayersToOppStats(awayBox);
+  // Old code: const awayEvents = _buildEventsFromBoxScore(matchId, 'away', [oppStats], null, timestamp);
+  // Old code: await txMultiPut('game_events', [...homeEvents, ...awayEvents]);
 
   // Simpan record Match
   const matchObj = {

@@ -99,7 +99,8 @@ async function createBackup(type = 'manual') {
     schema_version: SCHEMA_VERSION,
     match_count: data.matches?.length||0,
     player_count: data.players?.length||0,
-    event_count: data.game_events?.length||0,
+    // event_count removed - game_events feature no longer tracked
+    event_count: 0,
     verified: true,
   };
   const backup = { manifest, data };
@@ -181,7 +182,8 @@ async function backupAsText() {
     backup_id: uuid(), type: 'text', created_at: now(), app_version: '1.0.0',
     schema_version: SCHEMA_VERSION,
     match_count: data.matches.length, player_count: data.players.length,
-    event_count: data.game_events.length, verified: true,
+    // event_count removed - game_events feature no longer tracked
+    event_count: 0, verified: true,
   };
   const json = JSON.stringify({ manifest, data });
   showModal('Backup as Text',

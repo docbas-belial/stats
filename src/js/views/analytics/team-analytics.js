@@ -29,9 +29,8 @@ async function changeTeamAnalyticsFilter(type, value) {
 
 async function renderAnalytics() {
   const content = document.getElementById('content');
-  const [matches, events, players, rosters, pmsList, defaultTeamName] = await Promise.all([
+  const [matches, players, rosters, pmsList, defaultTeamName] = await Promise.all([
     txGetAll('matches'),
-    txGetAll('game_events'),
     txGetAll('players'),
     txGetAll('match_rosters'),
     txGetAll('player_match_stats'),
@@ -80,7 +79,6 @@ async function renderAnalytics() {
 
   const agg = aggregateTeamMatches(filtered, state.taTeam, {
     gsMap,
-    events: validEvents,
     defaultTeamName,
   });
   const { ts, os, gp, adv, advOpp, oppPpg, views } = agg;

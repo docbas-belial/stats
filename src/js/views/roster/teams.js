@@ -27,10 +27,9 @@ async function clearTeamsFilters() {
 
 async function renderTeams() {
   const content = document.getElementById('content');
-  const [matches, players, allEvents, rosters] = await Promise.all([
+  const [matches, players, rosters] = await Promise.all([
     txGetAll('matches'),
     txGetAll('players'),
-    txGetAll('game_events'),
     txGetAll('match_rosters'),
   ]);
 

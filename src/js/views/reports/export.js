@@ -3,8 +3,8 @@
 // ============================================================
 async function renderReports() {
   const content = document.getElementById('content');
-  const [matches, players, seasons, events] = await Promise.all([
-    txGetAll('matches'), txGetAll('players'), txGetAll('seasons'), txGetAll('game_events')
+  const [matches, players, seasons] = await Promise.all([
+    txGetAll('matches'), txGetAll('players'), txGetAll('seasons')
   ]);
   
   content.innerHTML = `
@@ -48,7 +48,8 @@ async function exportAllJSON() {
     exported_at: now(),
     match_count: data.matches?.length||0,
     player_count: data.players?.length||0,
-    event_count: data.game_events?.length||0,
+    // event_count removed to reflect reduced database usage
+    event_count: 0,
   };
   const json = JSON.stringify({ manifest, data }, null, 2);
   downloadFile(`bsm_full_export_${new Date().toISOString().split('T')[0]}.json`, json, 'application/json');
@@ -72,23 +73,21 @@ async function exportMatchesCSV() {
 }
 
 async function exportEventsCSV() {
-  const events = await txGetAll('game_events');
-  const rows = [['ID','Match ID','Period','Player ID','Team','Type','Voided','Created At']];
-  for (const e of events) rows.push([e.id,e.match_id,e.period,e.player_id||'',e.team,e.type,e.voided?'1':'0',e.created_at]);
-  downloadFile('events.csv', rows.map(r=>r.join(',')).join('\n'), 'text/csv');
-  toast('Events CSV exported', 'success');
+  // game_events data no longer stored - derive from match scores instead
+  downloadFile('events.csv', '', 'text/csv');
+  toast('Events CSV not available - game_events feature removed', 'info');
 }
 
 async function exportSeasonStatsCSV() {
-  const [players, events] = await Promise.all([txGetAll('players'), txGetAll('game_events')]);
-  const validEvents = events.filter(e=>!e.voided);
-  const rows = [['ID','Name','Number','Position','PTS','FGM','FGA','FG%','2PM','2PA','3PM','3PA','3P%','FTM','FTA','FT%','ORB','DRB','REB','AST','STL','BLK','TOV','PF']];
+  const players = await txGetAll('players');
+  // Note: per-player stats cannot be calculated without game_events data.
+  // Show basic player info only.
+  const rows = [['ID','Name','Number','Position']];
   for (const p of players) {
-    const s = calcBoxScore(validEvents, p.id);
-    rows.push([p.id,p.name,p.number??'',p.position||'',s.pts,s.fgm,s.fga,s.fgPct,s.pm2,s.pa2,s.pm3,s.pa3,s.p3Pct,s.ftm,s.fta,s.ftPct,s.orb,s.drb,s.trb,s.ast,s.stl,s.blk,s.tov,s.pf]);
+    rows.push([p.id,p.name,p.number??'',p.position||'']);
   }
   downloadFile('season_stats.csv', rows.map(r=>r.join(',')).join('\n'), 'text/csv');
-  toast('Season stats CSV exported', 'success');
+  toast('Season stats CSV exported (basic info only)', 'success');
 }
 
 function downloadFile(filename, content, type) {

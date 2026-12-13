@@ -106,22 +106,22 @@ async function showManualStatsModal(matchId) {
   const roster = await txGetAll('match_rosters', 'match_id', matchId);
   const rosterIds = roster.length ? roster.map(r => r.player_id) : activePlayers.map(p => p.id);
 
-  // Load existing events for pre-fill
-  const existingEvents = await txGetAll('game_events', 'match_id', matchId);
-  const valid = existingEvents.filter(e => !e.voided);
+  // Load existing events for pre-fill — game_events no longer stored;
+  // pre-fill only uses match_rosters + player_match_stats data
+  const existingEvents = []; const valid = [];
 
   // Pre-fill helpers — pull MIN from stored player_match_stats if present
   const pmStats = await txGetAll('player_match_stats', 'match_id', matchId);
   const pmMap = Object.fromEntries(pmStats.map(s => [s.player_id, s]));
 
   function prefill(pid, team='home') {
-    const s = calcBoxScore(valid.filter(e => e.team===team), pid);
+    // Without game_events, use match score reference only; min from PM stats
     s.min = pmMap[pid]?.minutes ?? null;
     return s;
   }
-  // Pemain dianggap sudah punya data kalau ada event atau record statistik; selain itu kolom dikosongkan
+  // Pemain dianggap sudah punya data kalau ada record statistik; event data tidak lagi tersedia
   function playerHasData(pid) {
-    return !!pmMap[pid] || valid.some(e => e.team === 'home' && e.player_id === pid);
+    return !!pmMap[pid];
   }
 
   function homePlayerRow(p) {
@@ -130,7 +130,8 @@ async function showManualStatsModal(matchId) {
 
   // ---- Opponent aggregate row (single row, no player breakdown) ----
   function oppRow() {
-    const oppEvts = valid.filter(e => e.team === 'away');
+    // No event data available for opponent aggregation
+    const c = {pm2:0,pa2:0,pm3:0,pa3:0,ftm:0,fta:0,orb:0,drb:0,ast:0,stl:0,blk:0,tov:0,pf:0};
     const c = {pm2:0,pa2:0,pm3:0,pa3:0,ftm:0,fta:0,orb:0,drb:0,ast:0,stl:0,blk:0,tov:0,pf:0};
     for (const e of oppEvts) {
       if (e.type==='2PM'){c.pm2++;c.pa2++;} else if (e.type==='2PA'){c.pa2++;}
@@ -409,18 +410,11 @@ async function saveManualStats(matchId) {
 
   const createdAt = now();
 
-  // 1. Void existing events
-  const existing = await txGetAll('game_events', 'match_id', matchId);
-  if (existing.length) {
-    for (const ev of existing) {
-      ev.voided = true;
-      ev.voided_at = createdAt;
-      ev.voided_reason = 'replaced_by_manual_input';
-    }
-    await txMultiPut('game_events', existing);
-  }
+  // 1. Void existing events — game_events no longer stored;
+  //    clear player_match_stats instead and rely on manual input
+  // (old event data cannot be voided since it's no longer tracked)
 
-  // 2. Generate home player events
+  // 2. Generate home player events from manual input form
   const newEvents = [];
   const statsPerPlayer = {}; // store for player_match_stats
 
@@ -468,11 +462,10 @@ async function saveManualStats(matchId) {
     ...Array(getO('pf')).fill('PF'),
   ];
   for (const type of oppTypes) {
-    newEvents.push({ id:uuid(), match_id:matchId, period:1, player_id:null,
-      team:'away', type, voided:false, source:'manual_opp', created_at:createdAt });
+    // game_events no longer stored; record opponent type info only in manual stats note
+    // newEvents.push({ id:uuid(), match_id:matchId, period:1, player_id:null,
+    //   team:'away', type, voided:false, source:'manual_opp', created_at:createdAt });
   }
-
-  await txMultiPut('game_events', newEvents);
 
   // 4. Save player_match_stats (including MIN)
   const existingPMS = await txGetAll('player_match_stats', 'match_id', matchId);

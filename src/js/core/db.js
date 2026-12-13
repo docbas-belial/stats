@@ -329,8 +329,8 @@ function _refreshUI() {
 
 const PULL_CONCURRENCY = 2;
 const LOG_STORE_LIMITS = { backup_history: 20 };
-const SKIP_PULL_STORES = new Set(['audit_log']);
-const HEAVY_BG_PULL_STORES = new Set(['game_events']);
+const SKIP_PULL_STORES = new Set(['audit_log', 'game_events']);
+const HEAVY_BG_PULL_STORES = new Set();
 
 async function mapWithConcurrency(items, limit, fn) {
   const results = new Array(items.length);
@@ -369,6 +369,9 @@ async function _fetchTable(s, sb = _sb) {
       .limit(pageSize);
     if (lastKey !== null) {
       query = query.gt(k, lastKey);
+    }
+    if (s === 'settings') {
+      query = query.not('key', 'like', 'gs_match_%').not('key', 'like', 'share_token_%');
     }
     const { data, error } = await query;
     if (error) throw new Error(`${s}: ${error.message}`);

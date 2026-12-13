@@ -20,10 +20,9 @@ function _fmtMinutesAvg(totalMins, gp) {
 }
 
 async function _buildPlayerDirectoryData() {
-  const [players, matches, events, rosters, pmStats] = await Promise.all([
+  const [players, matches, rosters, pmStats] = await Promise.all([
     txGetAll('players'),
     txGetAll('matches'),
-    txGetAll('game_events'),
     txGetAll('match_rosters'),
     txGetAll('player_match_stats'),
   ]);
@@ -693,18 +692,17 @@ async function showPlayerModal(id = null) {
 async function deletePlayer(id) {
   const player = await txGet('players', id);
   if (!player) { toast('Player not found', 'error'); return; }
-  const [rosters, events, pms] = await Promise.all([
+  const [rosters, pms] = await Promise.all([
     txGetAll('match_rosters', 'player_id', id),
-    txGetAll('game_events', 'player_id', id),
     txGetAll('player_match_stats', 'player_id', id),
   ]);
-  const hasHistory = rosters.length || events.length || pms.length;
+  const hasHistory = rosters.length || pms.length;
   const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const body = `
     <p style="font-size:13px;line-height:1.6">Delete <strong>${esc(player.name)}</strong>${player.number!=null ? ' (#'+esc(player.number)+')' : ''} permanently?</p>
     ${hasHistory ? `<div style="margin-top:10px;padding:10px;background:var(--bg-elevated);border-radius:var(--radius-sm);font-size:12px;line-height:1.6">
       <span style="color:var(--accent-warning);font-weight:600">⚠ This player has history:</span><br>
-      ${rosters.length} match rosters, ${events.filter(e=>!e.voided).length} event, ${pms.length} manual stats.<br>
+      ${rosters.length} match rosters, ${pms.length} manual stats.<br>
       Semua data tersebut ikut terhapus dan statistik tim di pertandingan terkait bisa berubah.
       If just inactive, it is safer to set the status to <strong>inactive</strong>.</div>` : ''}
     <p style="font-size:12px;color:var(--text-muted);margin-top:10px">This action cannot be undone. Make a backup first if unsure..</p>`;
@@ -712,7 +710,6 @@ async function deletePlayer(id) {
     closeModal();
     try {
       for (const r of rosters) await txDelete('match_rosters', r.id);
-      for (const e of events)  await txDelete('game_events', e.id);
       for (const s of pms)     await txDelete('player_match_stats', s.id);
       await txDelete('players', id);
       await audit('player', id, 'delete', { name: player.name });

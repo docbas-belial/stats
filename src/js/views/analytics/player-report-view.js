@@ -599,9 +599,8 @@ async function _loadMatchShotsCached() {
 
 export async function renderPlayerReportPage() {
   const content = document.getElementById('content');
-  const [players, events, matches, rosters, pmsList, matchShots] = await Promise.all([
+  const [players, matches, rosters, pmsList, matchShots] = await Promise.all([
     txGetAll('players'),
-    txGetAll('game_events'),
     txGetAll('matches'),
     txGetAll('match_rosters'),
     txGetAll('player_match_stats'),
@@ -662,7 +661,7 @@ export async function renderPlayerReportPage() {
   const teamPlayers = state.prTeam
     ? aggregatePlayerStats(
       scoped.filter(m => m.home_team === state.prTeam || m.opponent === state.prTeam),
-      { gsMap, events, players, rosters, pmsMap, teamFilter: state.prTeam },
+      { gsMap, players, rosters, pmsMap, teamFilter: state.prTeam },
     ).sort((a, b) => a.name.localeCompare(b.name))
     : [];
 
@@ -730,7 +729,6 @@ export async function renderPlayerReportPage() {
     teamName: state.prTeam,
     playerName: state.prPlayer,
     gsMap,
-    events,
     players,
     rosters,
     pmsMap,

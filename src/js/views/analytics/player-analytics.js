@@ -150,9 +150,8 @@ function showPlayerAnalyticsFibaModal(idx) {
 
 async function renderPlayerAnalytics() {
   const content = document.getElementById('content');
-  const [players, events, matches, rosters, pmsList] = await Promise.all([
+  const [players, matches, rosters, pmsList] = await Promise.all([
     txGetAll('players'),
-    txGetAll('game_events'),
     txGetAll('matches'),
     txGetAll('match_rosters'),
     txGetAll('player_match_stats'),
@@ -251,7 +250,6 @@ async function renderPlayerAnalytics() {
 
   const aggList = aggregatePlayerStats(filteredMatches, {
     gsMap,
-    events,
     players,
     rosters,
     pmsMap,

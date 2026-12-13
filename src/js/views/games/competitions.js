@@ -589,10 +589,9 @@ export async function renderCompetitions() {
       </button>`;
   }
 
-  const [competitions, matches, events, players, rosters, pmsList, defaultTeamName] = await Promise.all([
+  const [competitions, matches, players, rosters, pmsList, defaultTeamName] = await Promise.all([
     getSetting('gs_competitions', []),
     txGetAll('matches'),
-    txGetAll('game_events'),
     txGetAll('players'),
     txGetAll('match_rosters'),
     txGetAll('player_match_stats'),

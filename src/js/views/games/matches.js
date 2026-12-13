@@ -30,8 +30,7 @@ function _gamesTabBarHtml(activeTab) {
 
 async function _ensureGamesCtx(matches, gsMap, metaByMatch) {
   if (window._gamesCtx && window._gamesCtx.matches === matches) return window._gamesCtx;
-  const [events, players, rosters, pmsList, defaultTeamName] = await Promise.all([
-    txGetAll('game_events'),
+  const [players, rosters, pmsList, defaultTeamName] = await Promise.all([
     txGetAll('players'),
     txGetAll('match_rosters'),
     txGetAll('player_match_stats'),
@@ -303,12 +302,10 @@ async function filterMatches() {
 async function deleteMatch(matchId, opponent, date) {
   if (!confirm(`Hapus pertandingan vs ${opponent} (${date||'?'})?\n\nSemua event, roster, dan statistik pertandingan ini akan ikut terhapus permanen.\n\nLanjut?`)) return;
 
-  // Delete related records
-  const [events, rosters] = await Promise.all([
-    txGetAll('game_events', 'match_id', matchId),
+  // Delete related records (game_events no longer stored)
+  const [rosters] = await Promise.all([
     txGetAll('match_rosters', 'match_id', matchId),
   ]);
-  for (const e of events)  await txDelete('game_events',    e.id);
   for (const r of rosters) await txDelete('match_rosters',  r.id);
   await txDelete('matches', matchId);
   await audit('match', matchId, 'delete', { opponent, date });

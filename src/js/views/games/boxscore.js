@@ -25,6 +25,76 @@ function _getMatchPlayerNumber(player, rosterByPid, gsHomeNumByName) {
   return player.number ?? null;
 }
 
+function calcPlayerStatsFromBoxData(p, roster, gsData, pmMap) {
+  // Try to find player in GS homeBox or awayBox
+  const homePlayers = gsData?.homeBox || [];
+  const awayPlayers = gsData?.awayBox || [];
+  
+  // Find the player by name in GS data
+  const gsPlayer = [...homePlayers, ...awayPlayers].find(
+    r => String(r.name || '').trim().toLowerCase() === String(p.name || '').trim().toLowerCase()
+  );
+  
+  if (gsPlayer) {
+    const s = {
+      pts: gsPlayer.pts || 0,
+      fgm: gsPlayer.fgm ?? 0, fga: gsPlayer.fga ?? 0,
+      pm2: gsPlayer.pm2 ?? 0, pa2: gsPlayer.pa2 ?? 0,
+      pm3: gsPlayer.pm3 ?? 0, pa3: gsPlayer.pa3 ?? 0,
+      ftm: gsPlayer.ftm || 0, fta: gsPlayer.fta || 0,
+      orb: gsPlayer.orb || 0, drb: gsPlayer.drb || 0,
+      ast: gsPlayer.ast || 0, stl: gsPlayer.stl || 0,
+      blk: gsPlayer.blk || 0, tov: gsPlayer.tov || 0, pf: gsPlayer.pf || 0,
+    };
+    // Calculate EFF
+    s.fga = s.fgm + (s.pm2 || 0) + (s.pm3 || 0);
+    s.trb = s.orb + s.drb;
+    s.eff = (s.pts + s.trb + s.ast + s.stl + s.blk) - (s.fga - s.fgm) - (s.fta - s.ftm) - s.tov;
+    return s;
+  }
+  
+  // Fallback: use match_score divided roughly, or zeros
+  return {
+    pts: 0, fgm: 0, fga: 0, pm2: 0, pa2: 0, pm3: 0, pa3: 0,
+    ftm: 0, fta: 0, orb: 0, drb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0,
+    fgPct: 'N/A', p2Pct: 'N/A', p3Pct: 'N/A', ftPct: 'N/A',
+    eff: 'N/A',
+  };
+}
+
+function calcTeamBoxScoreFromBoxScore(box, teamSide) {
+  // Calculate team box score from GS box score data
+  let pts = 0, fgm = 0, fga = 0, pm2 = 0, pa2 = 0, pm3 = 0, pa3 = 0;
+  let ftm = 0, fta = 0, orb = 0, drb = 0, ast = 0, stl = 0, blk = 0, tov = 0, pf = 0;
+  
+  for (const row of (box || [])) {
+    pts += row.pts || 0;
+    fgm += row.fgm || 0;
+    fga += row.fga || 0;
+    pm2 += row.pm2 || 0;
+    pa2 += row.pa2 || 0;
+    pm3 += row.pm3 || 0;
+    pa3 += row.pa3 || 0;
+    ftm += row.ftm || 0;
+    fta += row.fta || 0;
+    orb += row.orb || 0;
+    drb += row.drb || 0;
+    ast += row.ast || 0;
+    stl += row.stl || 0;
+    blk += row.blk || 0;
+    pf += row.pf || 0;
+  }
+  
+  const trb = orb + drb;
+  const fgPct = fga > 0 ? (fgm / fga * 100).toFixed(1) : 'N/A';
+  const p2Pct = pa2 > 0 ? (pm2 / pa2 * 100).toFixed(1) : 'N/A';
+  const p3Pct = pa3 > 0 ? (pm3 / pa3 * 100).toFixed(1) : 'N/A';
+  const ftPct = fta > 0 ? (ftm / fta * 100).toFixed(1) : 'N/A';
+  const eff = (pts + trb + ast + stl + blk) - (fga - fgm) - (fta - ftm) - tov;
+  
+  return { pts, fgm, fga, fgPct, pm2, pa2, p2Pct, pm3, pa3, p3Pct, ftm, fta, ftPct, orb, drb, trb, ast, stl, blk, tov, pf, eff };
+}
+
 async function renderBoxScore() {
   const content = document.getElementById('content');
   const actionsEl = document.getElementById('topbar-actions');
@@ -46,20 +116,27 @@ async function renderBoxScore() {
     <button class="btn btn-sm" style="background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.3)" onclick="showManualStatsModal('${state.selectedMatchId}')">📝 Edit Stats</button>
     <button class="btn btn-secondary btn-sm" onclick="exportBoxScoreCSV()">CSV</button>`;
   
-  const [events, players, roster, gsData] = await Promise.all([
-    txGetAll('game_events','match_id',match.id),
+  const [players, roster, gsData] = await Promise.all([
     txGetAll('players'),
     txGetAll('match_rosters','match_id',match.id),
     getSetting(`gs_match_${match.id}`, null),
   ]);
   
-  const validEvents = events.filter(e=>!e.voided);
-  const rosterIds = roster.length ? roster.map(r=>r.player_id) : [...new Set(validEvents.map(e=>e.player_id).filter(Boolean))];
+  const rosterIds = roster.length ? roster.map(r=>r.player_id) : [];
   const rosterPlayers = players.filter(p=>rosterIds.includes(p.id));
   
-  // Calculate team totals
-  const ts = calcTeamBoxScore(validEvents,'home');
-  const os = calcTeamBoxScore(validEvents,'away');
+  // Calculate team totals from Genius Sports box score data if available,
+  // otherwise fall back to basic match scores
+  // Try to get box score data from GS if available, otherwise use match scores
+  let tsPts = match.home_score || 0;
+  let osPts = match.away_score || 0;
+  
+  // Calculate from roster if we have GS data
+  if (gsData && (gsData.homeBox?.length || gsData.awayBox?.length)) {
+    // Will be calculated in the rendering section below
+    tsPts = gsData.homeBox?.reduce((sum, r) => sum + (r.pts || 0), 0) || match.home_score || 0;
+    osPts = gsData.awayBox?.reduce((sum, r) => sum + (r.pts || 0), 0) || match.away_score || 0;
+  }
   const teamName = await getSetting('team_name','My Team');
   const homeDisplay = match.home_team || teamName;
   
@@ -73,7 +150,8 @@ async function renderBoxScore() {
   const playerStats = rosterPlayers.map(p => ({
     p,
     matchNumber: _getMatchPlayerNumber(p, rosterByPid, gsHomeNumByName),
-    stats:   calcBoxScore(validEvents.filter(e => e.team === 'home'), p.id),
+    // Use GS box score data for per-player stats if available, otherwise use match scores
+    stats:   calcPlayerStatsFromBoxData(p, roster, gsData, pmMap),
     minutes: pmMap[p.id]?.minutes ?? null,
   }));
   // Urut sesuai nomor punggung (tanpa nomor di paling bawah)
@@ -468,16 +546,15 @@ async function setPlayerNumber(playerId, raw) {
 
   const matchId = state.selectedMatchId;
   if (matchId) {
-    const [roster, events, allPlayers, gsData] = await Promise.all([
+    const [roster, allPlayers, gsData] = await Promise.all([
       txGetAll('match_rosters', 'match_id', matchId),
-      txGetAll('game_events', 'match_id', matchId),
       txGetAll('players'),
       getSetting(`gs_match_${matchId}`, null),
     ]);
-    const validEvents = events.filter(e => !e.voided);
+    // Derive player IDs from roster only (no longer dependent on game_events)
     const rosterIds = roster.length
       ? roster.map(r => r.player_id)
-      : [...new Set(validEvents.map(e => e.player_id).filter(Boolean))];
+      : [];
     const rosterByPid = Object.fromEntries(roster.map(r => [r.player_id, r]));
     const gsHomeNumByName = _buildGsHomeNumberMap(gsData);
     const playerById = Object.fromEntries(allPlayers.map(p => [p.id, p]));
@@ -540,11 +617,10 @@ async function changeBoxScoreFilter(type, value) {
 async function renderBoxScoreList(allMatches) {
   const content = document.getElementById('content');
   document.getElementById('topbar-actions').innerHTML = '';
-  const [events, teamName, ...gsEntries] = await Promise.all([
-    txGetAll('game_events'),
-    getSetting('team_name', 'My Team'),
-    ...allMatches.map(m => getSetting(`gs_match_${m.id}`, null)),
-  ]);
+  const teamName = await getSetting('team_name', 'My Team');
+  const gsEntries = await Promise.all(
+    allMatches.map(m => getSetting(`gs_match_${m.id}`, null))
+  );
   const genderByMatch = Object.fromEntries(allMatches.map((m, i) => [m.id, gsEntries[i]?.gender || '']));
   const levelByMatch  = Object.fromEntries(allMatches.map((m, i) => [m.id, gsEntries[i]?.level || m.level || '']));
   const ageByMatch    = Object.fromEntries(allMatches.map((m, i) => [m.id, gsEntries[i]?.ageGroup || m.ageGroup || '']));
@@ -583,9 +659,11 @@ async function renderBoxScoreList(allMatches) {
 
   const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const cards = list.map(m => {
-    const evs = events.filter(e => e.match_id === m.id && !e.voided);
-    const hs = evs.length ? calcTeamBoxScore(evs, 'home').pts : m.home_score;
-    const as = evs.length ? calcTeamBoxScore(evs, 'away').pts : m.away_score;
+    const gs = gsEntries.find(g => g?.gsMatchId === m.id);
+    const homeBox = gs?.homeBox || [];
+    const awayBox = gs?.awayBox || [];
+    const hs = homeBox.length ? calcTeamBoxScoreFromBoxScore(homeBox, 'home').pts : m.home_score;
+    const as = awayBox.length ? calcTeamBoxScoreFromBoxScore(awayBox, 'away').pts : m.away_score;
     const win = hs != null && as != null ? (hs > as ? 'home' : as > hs ? 'away' : '') : '';
     const sc = (v, side) => `<span style="${win && win !== side ? 'color:var(--text-muted)' : ''}">${v ?? '—'}</span>`;
     return `<div class="card bs-match" style="margin-bottom:10px;padding:14px 16px" onclick="openBoxScore('${m.id}')">
@@ -652,9 +730,8 @@ async function changeBoxScoreMatch(id) {
 
 async function exportBoxScoreCSV() {
   if (!state.selectedMatchId) return;
-  const [match, events, players, roster, pmStats, gsData] = await Promise.all([
+  const [match, players, roster, pmStats, gsData] = await Promise.all([
     txGet('matches', state.selectedMatchId),
-    txGetAll('game_events', 'match_id', state.selectedMatchId),
     txGetAll('players'),
     txGetAll('match_rosters', 'match_id', state.selectedMatchId),
     txGetAll('player_match_stats', 'match_id', state.selectedMatchId),
@@ -663,8 +740,9 @@ async function exportBoxScoreCSV() {
   const pmMap      = Object.fromEntries(pmStats.map(s => [s.player_id, s]));
   const rosterByPid = Object.fromEntries(roster.map(r => [r.player_id, r]));
   const gsHomeNumByName = _buildGsHomeNumberMap(gsData);
-  const validHome  = events.filter(e => !e.voided && e.team === 'home');
-  const rosterIds  = [...new Set(validHome.map(e => e.player_id).filter(Boolean))];
+  // Derive roster IDs from match roster instead of game_events
+  const validHomeEvents = []; // no longer using game_events
+  const rosterIds = [...new Set(roster.map(r => r.player_id).filter(Boolean))];
 
   const numOf = pid => {
     const p = players.find(pl => pl.id === pid);
@@ -677,18 +755,41 @@ async function exportBoxScoreCSV() {
     const p = players.find(pl => pl.id === pid);
     if (!p) continue;
     const matchNum = _getMatchPlayerNumber(p, rosterByPid, gsHomeNumByName);
-    const s   = calcBoxScore(validHome, pid);
-    const rawMin = pmMap[pid]?.minutes;
+    // Use player_match_stats for minutes, and GS box score data for stats if available
+    const pm = pmMap[pid];
+    const rawMin = pm?.minutes;
     const min = (rawMin == null || rawMin === '' || isNaN(Number(rawMin))) ? '' :
       (() => { const t = Math.round(Number(rawMin)*60); return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'); })();
-    rows.push([matchNum ?? '', p.name, min,
+    
+    // Try to get stats from GS box score data first
+    let s = { pts: 0, fgm: 0, fga: 0, pm2: 0, pa2: 0, pm3: 0, pa3: 0, fgPct: 'N/A', p2Pct: 'N/A', p3Pct: 'N/A', ftm: 0, fta: 0, ftPct: 'N/A', orb: 0, drb: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0, eff: 'N/A' };
+    if (gsData && gsData.homeBox) {
+      const gsPlayer = gsData.homeBox.find(r => String(r.name || '').trim().toLowerCase() === String(p.name || '').trim().toLowerCase());
+      if (gsPlayer) {
+        s = {
+          pts: gsPlayer.pts || 0, fgm: gsPlayer.fgm ?? 0, fga: gsPlayer.fga ?? 0,
+          pm2: gsPlayer.pm2 ?? 0, pa2: gsPlayer.pa2 ?? 0, pm3: gsPlayer.pm3 ?? 0, pa3: gsPlayer.pa3 ?? 0,
+          fgPct: gsPlayer.fga > 0 ? (gsPlayer.fgm / gsPlayer.fga * 100).toFixed(1) : 'N/A',
+          p2Pct: gsPlayer.pa2 > 0 ? (gsPlayer.pm2 / gsPlayer.pa2 * 100).toFixed(1) : 'N/A',
+          p3Pct: gsPlayer.pa3 > 0 ? (gsPlayer.pm3 / gsPlayer.pa3 * 100).toFixed(1) : 'N/A',
+          ftm: gsPlayer.ftm || 0, fta: gsPlayer.fta || 0,
+          ftPct: gsPlayer.fta > 0 ? (gsPlayer.ftm / gsPlayer.fta * 100).toFixed(1) : 'N/A',
+          orb: gsPlayer.orb || 0, drb: gsPlayer.drb || 0, ast: gsPlayer.ast || 0, stl: gsPlayer.stl || 0, blk: gsPlayer.blk || 0, tov: gsPlayer.tov || 0, pf: gsPlayer.pf || 0,
+        };
+        s.trb = s.orb + s.drb;
+        s.eff = (s.pts + s.trb + s.ast + s.stl + s.blk) - (s.fga - s.fgm) - (s.fta - s.ftm) - s.tov;
+      }
+    }
+    
+    const fallbackMin = min || '—';
+    rows.push([matchNum ?? '', p.name, fallbackMin,
       s.pts, s.fga, s.fgm, s.fgPct,
       s.pm2, s.pa2, s.p2Pct,
       s.pm3, s.pa3, s.p3Pct,
       s.fta, s.ftm, s.ftPct,
       s.orb, s.drb, s.trb,
       s.ast, s.tov, s.stl, s.blk, s.pf,
-      (s.pts + s.trb + s.ast + s.stl + s.blk) - (s.fga - s.fgm) - (s.fta - s.ftm) - s.tov]);
+      s.eff]);
   }
 
   // Append opponent row if available

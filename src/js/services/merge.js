@@ -261,20 +261,13 @@ async function mergePlayers(sourceId, targetId, reopenModal = false, silent = fa
   }
 
   const ts = now();
-  const [events, rosters, pmsList, matches] = await Promise.all([
-    txGetAll('game_events'),
+  const [rosters, pmsList, matches] = await Promise.all([
     txGetAll('match_rosters'),
     txGetAll('player_match_stats'),
     txGetAll('matches'),
   ]);
 
-  for (const e of events) {
-    if (e.player_id === sourceId) {
-      e.player_id = targetId;
-      await txPut('game_events', e);
-    }
-  }
-
+  // game_events no longer tracked - player merge only applies to rosters & stats
   const existingRosterMatches = new Set(rosters.filter(r => r.player_id === targetId).map(r => r.match_id));
   for (const r of rosters) {
     if (r.player_id === sourceId) {

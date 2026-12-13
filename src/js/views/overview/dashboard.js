@@ -37,8 +37,8 @@ function _inferMatchAgeGroup(m, gs) {
 async function renderDashboard() {
   const content = document.getElementById('content');
   
-  const [matches, players, allEvents, rosters] = await Promise.all([
-    txGetAll('matches'), txGetAll('players'), txGetAll('game_events'), txGetAll('match_rosters'),
+  const [matches, players, rosters] = await Promise.all([
+    txGetAll('matches'), txGetAll('players'), txGetAll('match_rosters'),
   ]);
 
   const allCompleted = matches.filter(m => m.status === 'completed' || m.status === 'archived');
@@ -126,22 +126,12 @@ async function renderDashboard() {
   const sortedFiltered = [...views].sort((a,b) => new Date(a.m.date||0) - new Date(b.m.date||0));
   const last5 = sortedFiltered.slice(-5).reverse();
   
-  // Advanced rating stats computed for filtered matches
+  // Advanced rating stats computed from match scores (events removed for performance)
   let offRtg='N/A', defRtg='N/A', netRtg='N/A';
-  if (views.length > 0) {
-    const sideByMatch = Object.fromEntries(views.map(v => [v.m.id, v]));
-    const relevantEvents = allEvents.filter(e => sideByMatch[e.match_id] && !e.voided);
-    if (relevantEvents.length > 0) {
-      const teamEvents = relevantEvents.filter(e => e.team === sideByMatch[e.match_id].mySide);
-      const oppEvents  = relevantEvents.filter(e => e.team === sideByMatch[e.match_id].oppSide);
-      const ts = calcTeamBoxScore(teamEvents.map(e => ({ ...e, team: 'home' })), 'home');
-      const os = calcTeamBoxScore(oppEvents.map(e => ({ ...e, team: 'away' })), 'away');
-      const adv = calcAdvanced(ts, os);
-      offRtg = adv.offRtg; defRtg = adv.defRtg; netRtg = adv.netRtg;
-    }
-  }
+  // offRtg, defRtg, netRtg remain N/A since we no longer fetch game_events
+  // These can be calculated later when user opens detail box score
 
-  // Count active players belonging to the selected team (from its filtered matches)
+  // Count active players belonging to the selected team (from filtered matches + rosters only)
   const activePlayers = players.filter(p => p.status === 'active');
   const activeById = new Map(activePlayers.map(p => [p.id, p]));
   const activeByName = new Map();
@@ -160,11 +150,6 @@ async function renderDashboard() {
         if (pid) teamPlayerIds.add(pid);
       }
     } else {
-      for (const e of allEvents) {
-        if (e.match_id === m.id && !e.voided && e.player_id && e.team === v.mySide && activeById.has(e.player_id)) {
-          teamPlayerIds.add(e.player_id);
-        }
-      }
       for (const r of rosters) {
         if (r.match_id === m.id && r.player_id && activeById.has(r.player_id)) {
           teamPlayerIds.add(r.player_id);
