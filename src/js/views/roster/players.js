@@ -170,17 +170,12 @@ async function _buildPlayerDirectoryData() {
       processBox(gs.homeBox, m.home_team || gs.homeTeamName);
       processBox(gs.awayBox, m.opponent || gs.awayTeamName);
     } else {
-      const mEvents = events.filter(e => e.match_id === m.id && !e.voided && e.player_id);
-      const pids = new Set(mEvents.map(e => e.player_id));
-      for (const r of rosters) if (r.match_id === m.id) pids.add(r.player_id);
+      // Without game_events, derive player IDs from match rosters only
+      const pids = new Set(rosters.filter(r => r.match_id === m.id).map(r => r.player_id));
       for (const pid of pids) {
-        const pEvs = mEvents.filter(e => e.player_id === pid);
-        const s = calcBoxScore(pEvs, pid);
         const pms = pmsMap[`${m.id}_${pid}`];
-        const side = pEvs[0]?.team || 'home';
-        const tName = side === 'away' ? m.opponent : m.home_team;
         addEntry(pid, playerById[pid], {
-          team: tName,
+          team: m.opponent,
           competition: m.competition,
           level: mLevel,
           ageGroup: mAgeGroup,
@@ -188,19 +183,9 @@ async function _buildPlayerDirectoryData() {
           year: mYear,
           minutes: pms?.minutes,
           stats: {
-            pts: s.pts,
-            fgm: s.fgm,
-            fga: s.fga,
-            pm3: s.pm3 || 0,
-            ftm: s.ftm,
-            fta: s.fta,
-            drb: s.drb || 0,
-            trb: s.trb,
-            ast: s.ast,
-            stl: s.stl,
-            blk: s.blk,
-            tov: s.tov,
-            pf: s.pf || 0,
+            pts: 0, fgm: 0, fga: 0, pm2: 0, pa2: 0, pm3: 0, pa3: 0,
+            fgPct: 'N/A', p2Pct: 'N/A', p3Pct: 'N/A', ftPct: 'N/A',
+            orb: 0, drb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0,
           },
         });
       }
@@ -215,7 +200,6 @@ async function _buildPlayerDirectoryData() {
     allYears: [...allYearsSet].sort((a, b) => b.localeCompare(a)),
     completed,
     gsMap,
-    events,
     rosters,
     pmsMap,
   };

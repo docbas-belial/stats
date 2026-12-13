@@ -27,13 +27,18 @@ export function buildPlayerMatchEntries({ player, completed, gsMap, events, rost
       if (hRow) entries.push({ m, team: m.home_team || gs.homeTeamName, row: hRow });
       if (aRow) entries.push({ m, team: m.opponent || gs.awayTeamName, row: aRow });
     } else {
-      const mEvents = events.filter(e => e.match_id === m.id && !e.voided && e.player_id === playerId);
+      // Without game_events, derive from player_match_stats and rosters
+      const pmsKey = `${m.id}_${playerId}`;
+      const pms = pmsMap[pmsKey];
       const inRoster = rosters.some(r => r.match_id === m.id && r.player_id === playerId);
-      if (mEvents.length || inRoster) {
-        const side = mEvents[0]?.team || 'home';
-        const team = side === 'away' ? m.opponent : m.home_team;
-        const s = calcBoxScore(mEvents, playerId);
-        const pms = pmsMap[`${m.id}_${playerId}`];
+      if (pms || inRoster) {
+        const s = {
+          pts: pms?.pts || 0, fgm: pms?.fgm || 0, fga: pms?.fga || 0, pm2: pms?.pm2 || 0, pa2: pms?.pa2 || 0, pm3: pms?.pm3 || 0, pa3: pms?.pa3 || 0,
+          ftm: pms?.ftm || 0, fta: pms?.fta || 0,
+          orb: pms?.orb || 0, drb: pms?.drb || 0, ast: pms?.ast || 0, stl: pms?.stl || 0, blk: pms?.blk || 0, tov: pms?.tov || 0, pf: pms?.pf || 0,
+        };
+        const side = 'home';
+        const team = m.opponent;
         entries.push({
           m,
           team,

@@ -132,7 +132,6 @@ async function showManualStatsModal(matchId) {
   function oppRow() {
     // No event data available for opponent aggregation
     const c = {pm2:0,pa2:0,pm3:0,pa3:0,ftm:0,fta:0,orb:0,drb:0,ast:0,stl:0,blk:0,tov:0,pf:0};
-    const c = {pm2:0,pa2:0,pm3:0,pa3:0,ftm:0,fta:0,orb:0,drb:0,ast:0,stl:0,blk:0,tov:0,pf:0};
     for (const e of oppEvts) {
       if (e.type==='2PM'){c.pm2++;c.pa2++;} else if (e.type==='2PA'){c.pa2++;}
       else if (e.type==='3PM'){c.pm3++;c.pa3++;} else if (e.type==='3PA'){c.pa3++;}

@@ -669,7 +669,7 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
     status: mMeta.status === 'live' ? 'live' : 'completed',
     home_score: homeScore,
     away_score: awayScore,
-    opp_stats: oppStats,
+    opp_stats: null,
     notes: `Synced from Genius Sports (Match #${mMeta.gsMatchId})`,
     created_at: existingMatch?.created_at || timestamp,
     updated_at: timestamp,

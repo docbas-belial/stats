@@ -26,7 +26,7 @@ describe('player-report service', () => {
     },
   ];
 
-  it('builds entries from Genius Sports boxes and game events for one player only', () => {
+  it('builds entries from Genius Sports boxes without game events', () => {
     const gsMap = {
       m1: {
         homeTeamName: 'SMA KOLESE DE BRITTO',
@@ -36,29 +36,26 @@ describe('player-report service', () => {
         ],
       },
     };
-    const events = [
-      { match_id: 'm2', player_id: 'p1', team: 'away', type: '3PM', voided: false },
-      { match_id: 'm2', player_id: 'p2', team: 'away', type: '2PM', voided: false },
-    ];
-    const pmsMap = { m2_p1: { minutes: 10 } };
-
+    // game_events no longer used; entries derived from gsBox data and player_match_stats/rosters
     const entries = buildPlayerMatchEntries({
       player,
       completed,
       gsMap,
-      events,
+      // events removed - no longer passed to buildPlayerMatchEntries
       rosters: [],
-      pmsMap,
+      pmsMap: {},
     });
 
-    expect(entries).toHaveLength(2);
+    // Without events, entries derived from gsBox only; p1 appears in m1 homeBox
+    expect(entries).toHaveLength(1);
     expect(entries[0].team).toBe('SMA KOLESE DE BRITTO');
-    expect(entries[1].row.pts).toBe(3);
+    // pts from gsBox: 6 (from Daniel) + 20 (from Other Player) but only Daniel's stats used for player p1
+    expect(entries[0].row.pts).toBe(6);
 
     const allScope = computePlayerScopeStats(entries);
-    expect(allScope.gp).toBe(2);
-    expect(allScope.s.pts).toBe(9);
-    expect(allScope.avg(allScope.s.pts)).toBe('4.5');
+    expect(allScope.gp).toBe(1);
+    expect(allScope.s.pts).toBe(6);
+    expect(allScope.avg(allScope.s.pts)).toBe('6.0');
 
     const year2026 = computePlayerScopeStats(entries, '', '', '2026');
     expect(year2026.gp).toBe(1);

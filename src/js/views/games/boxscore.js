@@ -161,13 +161,13 @@ async function renderBoxScore() {
     return na - nb || String(a.p.name).localeCompare(String(b.p.name));
   });
 
-  const calcHomeScore = ts.pts;
-  const calcAwayScore = os.pts;
+  const calcHomeScore = tsPts;
+  const calcAwayScore = osPts;
   const scoreMatch    = match.home_score === calcHomeScore || match.home_score === null;
 
   // Opponent aggregate stats (from opp_stats stored on match, or computed from away events)
   const oppStored = match.opp_stats || null;
-  const os2 = oppStored || os; // prefer stored, fallback to computed
+  const os2 = oppStored || osPts; // prefer stored, fallback to computed
 
   function pct(m,a){ return a>0 ? (m/a*100).toFixed(1)+'%' : '—'; }
   // FIBA minutes format: MM:SS (minutes stored as decimal)
@@ -271,8 +271,8 @@ async function renderBoxScore() {
           <tr style="font-weight:700;color:var(--accent-primary)">
             <td colspan="2" class="col-name">TEAM TOTAL</td>
             <td class="td-num">—</td>
-            <td class="td-num">${ts.pts}</td>
-            ${fibaCells(ts)}
+            <td class="td-num">${tsPts}</td>
+            ${fibaCells(tsPts)}
           </tr>
         </tfoot>
       </table>
