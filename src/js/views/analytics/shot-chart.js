@@ -184,7 +184,7 @@ async function renderShotChartPage() {
   const content = document.getElementById('content');
   content.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
 
-  const [matches, matchShots, competitions, savedCompetitions, playersList, matchRosters, playerMatchStats] = await Promise.all([
+  const [matches, matchShots, competitions, savedCompetitions, playersList, matchRosters, playerMatchStats, matchIndex] = await Promise.all([
     txGetAll('matches'),
     txGetAll('match_shots').catch(() => []),
     txGetAll('competitions').catch(() => []),
@@ -192,6 +192,7 @@ async function renderShotChartPage() {
     txGetAll('players').catch(() => []),
     txGetAll('match_rosters').catch(() => []),
     txGetAll('player_match_stats').catch(() => []),
+    getSetting('gs_match_index', {}).catch(() => ({})),
   ]);
 
   const canonicalPlayers = playersList
@@ -292,12 +293,19 @@ async function renderShotChartPage() {
   );
 
   const matchMetaByGsId = new Map();
+  const completedById = new Map(completed.map(m => [String(m.id), m]));
   completed.forEach((m, idx) => {
     const gs = gsEntries[idx];
     const gid = _extractGsMatchIdFromRecord(m, gs);
     if (gid) matchMetaByGsId.set(gid, { m, gs });
     matchMetaByGsId.set(String(m.id), { m, gs });
   });
+  for (const [gsId, localId] of Object.entries(matchIndex || {})) {
+    const m = completedById.get(String(localId));
+    if (!m) continue;
+    const idx = completed.indexOf(m);
+    matchMetaByGsId.set(String(gsId), { m, gs: gsEntries[idx] || null });
+  }
 
   const allShots = [];
   const compSet = new Set();

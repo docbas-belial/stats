@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   extractMatchYear,
   normalizeGender,
+  normalizeMatchLevel,
   extractMatchAgeGroup,
   buildMatchMetaMap,
   filterMatchesByScope,
@@ -26,6 +27,16 @@ describe('match-utils', () => {
     expect(normalizeGender('Women')).toBe('Putri');
     expect(normalizeGender('Female')).toBe('Putri');
     expect(normalizeGender('unknown')).toBe('');
+  });
+
+  it('normalizes raw school level labels before filtering', () => {
+    expect(normalizeMatchLevel('SMA')).toBe('Senior High School');
+    expect(normalizeMatchLevel('High School')).toBe('Senior High School');
+    expect(normalizeMatchLevel('DBL Yogyakarta Series')).toBe('Senior High School');
+    const { metaByMatch } = buildMatchMetaMap([
+      { id: 'm1', competition: 'DBL Yogyakarta Series', home_team: 'SMA OLIFANT', opponent: 'SMA A' },
+    ], [{ level: 'High School', gender: 'Men', year: '2026' }]);
+    expect(metaByMatch.m1).toMatchObject({ level: 'Senior High School', gender: 'Putra', year: '2026' });
   });
 
   it('filters matches by scope including Club ageGroup and gender', () => {

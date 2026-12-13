@@ -3,9 +3,20 @@ import { calcAdvanced } from './stats.js';
 export function normalizeGender(value, fallback = '') {
   const raw = String(value ?? '').trim().toLowerCase();
   if (!raw) return fallback;
-  if (/^(putra|men|man|male|boys?|boy|m)$/.test(raw)) return 'Putra';
-  if (/^(putri|women|woman|female|girls?|girl|f)$/.test(raw)) return 'Putri';
-  if (/^(mix|mixed|coed|co-ed)$/.test(raw)) return 'MIX';
+  if (/\b(putri|women|woman|female|girls?|girl)\b/.test(raw)) return 'Putri';
+  if (/\b(putra|men|man|male|boys?|boy)\b/.test(raw) || raw === 'm') return 'Putra';
+  if (/\b(mix|mixed|coed|co-ed)\b/.test(raw)) return 'MIX';
+  return fallback;
+}
+
+export function normalizeMatchLevel(value, fallback = '') {
+  const raw = String(value ?? '').trim().toLowerCase();
+  if (!raw) return fallback;
+  if (/\b(sd|elementary|sekolah dasar)\b/.test(raw)) return 'Elementary';
+  if (/\b(smp|mts|junior high)\b/.test(raw)) return 'Junior High School';
+  if (/\b(universitas|university|campus|lima|mahasiswa)\b/.test(raw)) return 'Universitas';
+  if (/\bu(8|9|1[0-8])\b/.test(raw) || /\b(club|development league)\b/.test(raw)) return 'Club';
+  if (/\b(dbl|sma|smk|senior high|high school)\b/.test(raw)) return 'Senior High School';
   return fallback;
 }
 
@@ -75,7 +86,7 @@ export function extractMatchMeta(m, gs = null, compMeta = null) {
   return {
     ...(competition && competition !== m?.competition ? { competition } : {}),
     year,
-    level: gs?.level || m?.level || compMeta?.level || inferMatchLevel({
+    level: normalizeMatchLevel(gs?.level) || normalizeMatchLevel(m?.level) || normalizeMatchLevel(compMeta?.level) || inferMatchLevel({
       ...m,
       competition: compMeta?.name || m?.competition,
       category: [m?.category, gs?.category, compMeta?.category].filter(Boolean).join(' '),
