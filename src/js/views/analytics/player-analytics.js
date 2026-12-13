@@ -276,11 +276,13 @@ async function renderPlayerAnalytics() {
   const fmtPpp = s => (s.pppVal != null ? s.pppVal.toFixed(2) : '—');
 
   const mode = _paViewMode;
+  const showMinutes = mode === 'all';
   const showShooting = mode === 'all' || mode === 'shooting';
   const showAllAround = mode === 'all' || mode === 'allaround';
 
   const headerCols = `
     <th>GP</th>
+    ${showMinutes ? '<th>MIN Total</th><th>MIN/G</th>' : ''}
     <th>PPG</th>
     ${showShooting ? '<th>2PT%</th><th>3PT%</th><th>FT%</th>' : ''}
     ${showAllAround ? '<th>REB</th><th>APG</th><th>SPG</th><th>BPG</th><th>AST/TOV</th>' : ''}
@@ -289,6 +291,7 @@ async function renderPlayerAnalytics() {
 
   const cells = (s, gpVal) => `
     <td class="td-num">${gpVal}</td>
+    ${showMinutes ? `<td class="td-num" style="white-space:nowrap">${fmtMinutesTotal(s.minsSum, s.minsGp > 0)}</td><td class="td-num" style="white-space:nowrap">${fmtMinutesAvg(s.minsSum, s.minsGp)}</td>` : ''}
     <td class="td-num" style="font-weight:700">${fmt1(s.pts, gpVal)}</td>
     ${showShooting ? `
       <td class="td-num">${fmtPctStr(s.pm2, s.pa2)}</td>
@@ -344,9 +347,6 @@ async function renderPlayerAnalytics() {
         </tr>
       </tfoot>
     </table></div>` : `<div class="empty-state"><div class="empty-state-title">No player stats found for the selected filters</div></div>`}
-    <div style="font-size:11px;color:var(--text-muted);margin-top:8px;line-height:1.6">
-      eFG% = (FGM + 0.5×3PM) / FGA · TS% = PTS / (2 × (FGA + 0.44×FTA)) · PPP = PTS / (FGA + 0.44×FTA + TOV)
-    </div>
   </div>`;
 }
 

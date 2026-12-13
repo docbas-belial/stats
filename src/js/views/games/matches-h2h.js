@@ -50,6 +50,58 @@ function _cmpRow(label, valA, valB, { lowerBetter = false, neutral = false } = {
   </tr>`;
 }
 
+function _factorValue(stats, opponent, factor) {
+  const { fgm = 0, fga = 0, pm3 = 0, fta = 0, tov = 0, orb = 0 } = stats || {};
+  if (factor === 'efg') return fga > 0 ? `${((fgm + 0.5 * pm3) / fga * 100).toFixed(1)}%` : 'N/A';
+  if (factor === 'tov') {
+    const denom = fga + 0.44 * fta + tov;
+    return denom > 0 ? `${(tov / denom * 100).toFixed(1)}%` : 'N/A';
+  }
+  if (factor === 'orb') {
+    const oppDrb = opponent?.drb || 0;
+    if (oppDrb > 0) return `${(orb / (orb + oppDrb) * 100).toFixed(1)}%`;
+    const gp = stats?.gp || 0;
+    return gp > 0 ? `${(orb / gp).toFixed(1)}` : 'N/A';
+  }
+  if (factor === 'ftr') return fga > 0 ? `${(fta / fga * 100).toFixed(1)}%` : 'N/A';
+  return 'N/A';
+}
+
+function _renderTopPlayers(teamA, teamB, playersAgg) {
+  const topFor = team => playersAgg
+    .filter(p => p.team === team || p.teams?.includes(team))
+    .sort((a, b) => b.effPg - a.effPg || b.ppg - a.ppg || a.name.localeCompare(b.name))
+    .slice(0, 5);
+  const topA = topFor(teamA);
+  const topB = topFor(teamB);
+  const playerCell = p => p
+    ? `<div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${_esc(p.name)}">${_esc(p.name)}</div><div style="font-size:11px;color:var(--text-muted)">${p.gp} GP</div>`
+    : '—';
+  const statCell = (p, key, digits = 1) => p ? Number(p[key] || 0).toFixed(digits) : '—';
+  const pctCell = (p, made, attempted) => p ? fmtPctStr(p[made], p[attempted]) : '—';
+  const metricCell = (p, peer, key, formatter, lowerBetter = false) => {
+    if (!p) return '<td class="td-num" style="text-align:center">—</td>';
+    const value = Number(p[key]);
+    const peerValue = peer ? Number(peer[key]) : null;
+    const better = Number.isFinite(value) && Number.isFinite(peerValue) && value !== peerValue
+      && (lowerBetter ? value < peerValue : value > peerValue);
+    return `<td class="td-num" style="text-align:center;${better ? 'font-weight:700;color:var(--accent-success)' : ''}">${formatter(p)}</td>`;
+  };
+  const rankCell = rank => `<td class="td-num" style="text-align:center;font-weight:700;color:var(--text-muted)">${rank}</td>`;
+  const renderTeamTable = (team, players, peers) => `<div>
+    <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin:0 0 8px 2px">${_esc(team)}</div>
+    <div class="tbl-wrap"><table style="table-layout:fixed;font-size:12px"><colgroup><col style="width:34px"><col style="width:34%"><col span="6" style="width:auto"></colgroup><thead><tr>
+      <th style="width:42px;text-align:center">#</th><th>Player</th><th style="text-align:center">GP</th><th style="text-align:center">PTS/G</th><th style="text-align:center">REB/G</th><th style="text-align:center">AST/G</th><th style="text-align:center">FG%</th><th style="text-align:center">EFF/G</th>
+    </tr></thead><tbody>${players.map((p, i) => `<tr>
+      ${rankCell(i + 1)}<td>${playerCell(p)}</td><td class="td-num" style="text-align:center">${statCell(p, 'gp', 0)}</td>${metricCell(p, peers[i], 'ppg', q => statCell(q, 'ppg'))}${metricCell(p, peers[i], 'rpg', q => statCell(q, 'rpg'))}${metricCell(p, peers[i], 'apg', q => statCell(q, 'apg'))}${metricCell(p, peers[i], 'fgPctVal', q => pctCell(q, 'fgm', 'fga'))}${metricCell(p, peers[i], 'effPg', q => statCell(q, 'effPg'))}
+    </tr>`).join('') || '<tr><td colspan="8" class="td-muted" style="text-align:center">No player stats in scope</td></tr>'}</tbody></table></div>
+  </div>`;
+  return `<div class="card" style="margin-bottom:16px">
+    <div class="card-header"><span class="card-title">Top 5 Players</span></div>
+    <div style="display:grid;grid-template-columns:1fr;gap:20px">${renderTeamTable(teamA, topA, topB)}${renderTeamTable(teamB, topB, topA)}</div>
+  </div>`;
+}
+
 function _renderTeamHistoryCard(teamName, views) {
   const sorted = [...views].sort((a, b) => new Date(b.m.date || 0) - new Date(a.m.date || 0));
   return `
@@ -140,6 +192,13 @@ function _renderTeamComparison(ctx, scoped) {
   };
   const aggA = aggregateTeamMatches(mA, _h2h.teamA, aggOpts);
   const aggB = aggregateTeamMatches(mB, _h2h.teamB, aggOpts);
+  const playersAgg = aggregatePlayerStats(scoped, {
+    gsMap: ctx.gsMap,
+    players: ctx.players,
+    rosters: ctx.rosters,
+    pmsMap: ctx.pmsMap,
+    defaultTeamName: ctx.defaultTeamName,
+  });
 
   const pctOrNa = v => (v === 'N/A' ? 'N/A' : `${v}%`);
   const direct = scoped
@@ -207,10 +266,10 @@ function _renderTeamComparison(ctx, scoped) {
             <th style="text-align:center;width:34%">${_esc(_h2h.teamB)}</th>
           </tr></thead>
           <tbody>
-            ${_cmpRow('eFG%', pctOrNa(aggA.adv.efgPct), pctOrNa(aggB.adv.efgPct))}
-            ${_cmpRow('TOV%', pctOrNa(aggA.adv.tovPct), pctOrNa(aggB.adv.tovPct), { lowerBetter: true })}
-            ${_cmpRow('ORB%', pctOrNa(aggA.adv.orbPct), pctOrNa(aggB.adv.orbPct))}
-            ${_cmpRow('FT Rate', aggA.adv.ftRate, aggB.adv.ftRate)}
+            ${_cmpRow('eFG%', _factorValue(aggA.ts, aggA.os, 'efg'), _factorValue(aggB.ts, aggB.os, 'efg'))}
+            ${_cmpRow('TOV%', _factorValue(aggA.ts, aggA.os, 'tov'), _factorValue(aggB.ts, aggB.os, 'tov'), { lowerBetter: true })}
+            ${_cmpRow('ORB%', _factorValue(aggA.ts, aggA.os, 'orb'), _factorValue(aggB.ts, aggB.os, 'orb'))}
+            ${_cmpRow('FTR', _factorValue(aggA.ts, aggA.os, 'ftr'), _factorValue(aggB.ts, aggB.os, 'ftr'))}
             ${_cmpRow('Opp eFG%', pctOrNa(aggA.advOpp.efgPct), pctOrNa(aggB.advOpp.efgPct), { lowerBetter: true })}
             ${_cmpRow('Opp TOV%', pctOrNa(aggA.advOpp.tovPct), pctOrNa(aggB.advOpp.tovPct))}
             ${_cmpRow('DRB%', pctOrNa(aggA.drbPct), pctOrNa(aggB.drbPct))}
@@ -219,6 +278,8 @@ function _renderTeamComparison(ctx, scoped) {
         </table></div>
       </div>
     </div>
+
+    ${_renderTopPlayers(_h2h.teamA, _h2h.teamB, playersAgg)}
 
     ${directHtml}
 
