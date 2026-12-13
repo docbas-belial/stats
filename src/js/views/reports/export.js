@@ -1,3 +1,5 @@
+import { aggregatePlayerStats } from '../../core/match-utils.js';
+
 // ============================================================
 // REPORTS & EXPORT
 // ============================================================
@@ -79,15 +81,30 @@ async function exportEventsCSV() {
 }
 
 async function exportSeasonStatsCSV() {
-  const players = await txGetAll('players');
-  // Note: per-player stats cannot be calculated without game_events data.
-  // Show basic player info only.
-  const rows = [['ID','Name','Number','Position']];
+  const [matches, players, rosters, pmsList] = await Promise.all([
+    txGetAll('matches'), txGetAll('players'), txGetAll('match_rosters'), txGetAll('player_match_stats'),
+  ]);
+  const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived');
+  const gsEntries = await Promise.all(completed.map(m => getSetting(`gs_match_${m.id}`, null)));
+  const gsMap = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]]));
+  const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
+  const agg = aggregatePlayerStats(completed, { gsMap, players, rosters, pmsMap });
+  const byName = new Map(agg.map(a => [String(a.name || '').trim().toLowerCase(), a]));
+  const rows = [['ID','Name','Number','Position','GP','PTS','FGM','FGA','FG%','2PM','2PA','3PM','3PA','3P%','FTM','FTA','FT%','ORB','DRB','REB','AST','STL','BLK','TOV','PF']];
   for (const p of players) {
-    rows.push([p.id,p.name,p.number??'',p.position||'']);
+    const s = byName.get(String(p.name || '').trim().toLowerCase()) || {};
+    const gp = s.gp || 0;
+    rows.push([
+      p.id, p.name, p.number ?? '', p.position || '', gp,
+      s.pts || 0, s.fgm || 0, s.fga || 0, s.fgPctVal != null ? s.fgPctVal.toFixed(1) : '',
+      s.pm2 || 0, s.pa2 || 0, s.pm3 || 0, s.pa3 || 0, s.p3PctVal != null ? s.p3PctVal.toFixed(1) : '',
+      s.ftm || 0, s.fta || 0, s.ftPctVal != null ? s.ftPctVal.toFixed(1) : '',
+      s.orb || 0, s.drb || 0, s.trb || 0,
+      s.ast || 0, s.stl || 0, s.blk || 0, s.tov || 0, s.pf || 0,
+    ]);
   }
   downloadFile('season_stats.csv', rows.map(r=>r.join(',')).join('\n'), 'text/csv');
-  toast('Season stats CSV exported (basic info only)', 'success');
+  toast('Season stats CSV exported', 'success');
 }
 
 function downloadFile(filename, content, type) {

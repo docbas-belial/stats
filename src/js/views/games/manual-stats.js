@@ -409,13 +409,9 @@ async function saveManualStats(matchId) {
 
   const createdAt = now();
 
-  // 1. Void existing events — game_events no longer stored;
-  //    clear player_match_stats instead and rely on manual input
-  // (old event data cannot be voided since it's no longer tracked)
-
-  // 2. Generate home player events from manual input form
-  const newEvents = [];
-  const statsPerPlayer = {}; // store for player_match_stats
+  // 1. Per-player home stats from the manual input form. These go straight
+  //    into player_match_stats; game_events is no longer written.
+  const statsPerPlayer = {};
 
   for (const pid of playedIds) {
     const get = (f) => parseInt(document.getElementById(`ms-${pid}-${f}`)?.value) || 0;
@@ -424,23 +420,9 @@ async function saveManualStats(matchId) {
     statsPerPlayer[pid] = { pm2,pa2,pm3,pa3,ftm,fta,
       orb:get('orb'),drb:get('drb'),ast:get('ast'),stl:get('stl'),blk:get('blk'),tov:get('tov'),pf:get('pf'),
       minutes, pts: pm2*2+pm3*3+ftm };
-
-    const types = [
-      ...Array(pm2).fill('2PM'), ...Array(Math.max(0,pa2-pm2)).fill('2PA'),
-      ...Array(pm3).fill('3PM'), ...Array(Math.max(0,pa3-pm3)).fill('3PA'),
-      ...Array(ftm).fill('FTM'), ...Array(Math.max(0,fta-ftm)).fill('FTA'),
-      ...Array(get('orb')).fill('ORB'), ...Array(get('drb')).fill('DRB'),
-      ...Array(get('ast')).fill('AST'), ...Array(get('stl')).fill('STL'),
-      ...Array(get('blk')).fill('BLK'), ...Array(get('tov')).fill('TOV'),
-      ...Array(get('pf')).fill('PF'),
-    ];
-    for (const type of types) {
-      newEvents.push({ id:uuid(), match_id:matchId, period:1, player_id:pid,
-        team:'home', type, voided:false, source:'manual', created_at:createdAt });
-    }
   }
 
-  // 3. Generate opponent (away) aggregate events — so box score & analytics work
+  // 2. Opponent totals are stored as a single aggregate on the match.
   const oppPm2=getO('pm2'),oppPa2=getO('pa2'),oppPm3=getO('pm3'),oppPa3=getO('pa3');
   const oppFtm=getO('ftm'),oppFta=getO('fta');
   const oppStats = {
@@ -451,22 +433,8 @@ async function saveManualStats(matchId) {
     orb: getO('orb'), drb: getO('drb'), trb: getO('orb') + getO('drb'),
     ast: getO('ast'), stl: getO('stl'), blk: getO('blk'), tov: getO('tov'), pf: getO('pf'),
   };
-  const oppTypes = [
-    ...Array(oppPm2).fill('2PM'), ...Array(Math.max(0,oppPa2-oppPm2)).fill('2PA'),
-    ...Array(oppPm3).fill('3PM'), ...Array(Math.max(0,oppPa3-oppPm3)).fill('3PA'),
-    ...Array(oppFtm).fill('FTM'), ...Array(Math.max(0,oppFta-oppFtm)).fill('FTA'),
-    ...Array(getO('orb')).fill('ORB'), ...Array(getO('drb')).fill('DRB'),
-    ...Array(getO('ast')).fill('AST'), ...Array(getO('stl')).fill('STL'),
-    ...Array(getO('blk')).fill('BLK'), ...Array(getO('tov')).fill('TOV'),
-    ...Array(getO('pf')).fill('PF'),
-  ];
-  for (const type of oppTypes) {
-    // game_events no longer stored; record opponent type info only in manual stats note
-    // newEvents.push({ id:uuid(), match_id:matchId, period:1, player_id:null,
-    //   team:'away', type, voided:false, source:'manual_opp', created_at:createdAt });
-  }
 
-  // 4. Save player_match_stats (including MIN)
+  // 3. Save player_match_stats (including MIN)
   const existingPMS = await txGetAll('player_match_stats', 'match_id', matchId);
   await txMultiDelete('player_match_stats', existingPMS.map(s => s.id));
   const newPMS = Object.entries(statsPerPlayer).map(([pid, s]) => ({
@@ -477,7 +445,7 @@ async function saveManualStats(matchId) {
   }));
   await txMultiPut('player_match_stats', newPMS);
 
-  // 6. Update roster
+  // 4. Update roster
   const existingRoster = await txGetAll('match_rosters', 'match_id', matchId);
   await txMultiDelete('match_rosters', existingRoster.map(r => r.id));
   const newRoster = playedIds.map(pid => ({
@@ -485,11 +453,9 @@ async function saveManualStats(matchId) {
   }));
   await txMultiPut('match_rosters', newRoster);
 
-  // 7. Update match: status, scores, opp_stats
+  // 5. Update match: status, scores, opp_stats
   const matchRec = await txGet('matches', matchId);
-  const calcHome = newEvents.filter(e=>e.team==='home').reduce((a,e)=>{
-    if(e.type==='2PM')return a+2; if(e.type==='3PM')return a+3; if(e.type==='FTM')return a+1; return a;
-  }, 0);
+  const calcHome = Object.values(statsPerPlayer).reduce((a, s) => a + s.pts, 0);
   matchRec.status     = 'completed';
   matchRec.home_score = isNaN(homeScore) ? calcHome : homeScore;
   matchRec.away_score = isNaN(awayScore) ? oppStats.pts : awayScore;
@@ -498,13 +464,11 @@ async function saveManualStats(matchId) {
   await txPut('matches', matchRec);
 
   await audit('match', matchId, 'manual_stats_input', {
-    players: playedIds.length, events: newEvents.length,
+    players: playedIds.length,
     home_score: matchRec.home_score, away_score: matchRec.away_score,
   });
 
-  const homeEventCount = newEvents.filter(e => e.team === 'home').length;
-  const oppEventCount  = newEvents.filter(e => e.team === 'away').length;
-  toast(`✅ Disimpan! ${homeEventCount} event kami + ${oppEventCount} event lawan.`, 'success');
+  toast(`✅ Disimpan! Statistik ${playedIds.length} pemain + total lawan.`, 'success');
   closeModal();
 
   await openBoxScore(matchId);

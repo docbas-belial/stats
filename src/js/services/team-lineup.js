@@ -37,7 +37,6 @@ export function buildTeamLineupData({
   matches = [],
   teamName = '',
   gsMap = {},
-  events = [],
   players = [],
   rosters = [],
   pmsMap = {},
@@ -46,7 +45,6 @@ export function buildTeamLineupData({
 
   const pool = aggregatePlayerStats(matches, {
     gsMap,
-    events,
     players,
     rosters,
     pmsMap,

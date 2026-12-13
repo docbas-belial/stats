@@ -132,8 +132,14 @@ function _renderTeamComparison(ctx, scoped) {
 
   const mA = scoped.filter(m => m.home_team === _h2h.teamA || m.opponent === _h2h.teamA);
   const mB = scoped.filter(m => m.home_team === _h2h.teamB || m.opponent === _h2h.teamB);
-  const aggA = aggregateTeamMatches(mA, _h2h.teamA, { gsMap: ctx.gsMap, defaultTeamName: ctx.defaultTeamName });
-  const aggB = aggregateTeamMatches(mB, _h2h.teamB, { gsMap: ctx.gsMap, defaultTeamName: ctx.defaultTeamName });
+  const aggOpts = {
+    gsMap: ctx.gsMap,
+    defaultTeamName: ctx.defaultTeamName,
+    rosters: ctx.rosters,
+    pmsMap: ctx.pmsMap,
+  };
+  const aggA = aggregateTeamMatches(mA, _h2h.teamA, aggOpts);
+  const aggB = aggregateTeamMatches(mB, _h2h.teamB, aggOpts);
 
   const pctOrNa = v => (v === 'N/A' ? 'N/A' : `${v}%`);
   const direct = scoped

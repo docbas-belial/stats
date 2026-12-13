@@ -37,7 +37,6 @@ async function renderAnalytics() {
     getSetting('team_name', 'My Team'),
   ]);
   const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived');
-  // Note: game_events removed; all metrics computed from matches + player_match_stats below
 
   if (!completed.length) {
     content.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📈</div><div class="empty-state-title">No completed matches</div></div>`;
@@ -77,27 +76,19 @@ async function renderAnalytics() {
     ? scoped.filter(m => m.home_team === state.taTeam || m.opponent === state.taTeam)
     : scoped;
 
-  const gp = filtered.length;
-  let wins = 0;
-  let losses = 0;
-
-  // Compute match views from scores
-  const teamMatchViews = filtered.map(m => {
-    const myScore = m.home_team === state.taTeam ? m.home_score : m.away_score;
-    const oppScore = m.home_team === state.taTeam ? m.away_score : m.home_score;
-    if (myScore != null && oppScore != null) {
-      if (myScore > oppScore) wins++; else if (myScore < oppScore) losses++;
-    }
-    const isAwayTarget = Boolean(state.taTeam && m.opponent === state.taTeam && m.home_team !== state.taTeam);
-    return {
-      m,
-      myScore,
-      oppScore,
-      mySide: isAwayTarget ? 'away' : 'home',
-      oppSide: isAwayTarget ? 'home' : 'away',
-      oppLabel: isAwayTarget ? (m.home_team || 'My Team') : (m.opponent || 'Opponent'),
-    };
+  const agg = aggregateTeamMatches(filtered, state.taTeam, {
+    gsMap,
+    defaultTeamName,
+    rosters,
+    pmsMap: Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s])),
   });
+  const { ts, os, gp, adv, advOpp, oppPpg, views } = agg;
+  const drbPct = agg.drbPct === 'N/A' ? 'N/A' : agg.drbPct + '%';
+  const spg = gp > 0 ? (ts.stl / gp).toFixed(1) : 'N/A';
+  const bpg = gp > 0 ? (ts.blk / gp).toFixed(1) : 'N/A';
+  const pfPg = gp > 0 ? (ts.pf / gp).toFixed(1) : 'N/A';
+  const readyToShow = Boolean(state.taTeam && state.taCompetition);
+  const displayTeam = state.taTeam || 'Team Analytics';
   const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
   const lineupData = (readyToShow && filtered.length && _taTab === 'lineup')
     ? buildTeamLineupData({

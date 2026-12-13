@@ -389,6 +389,10 @@ async function renderShotChartPage() {
 
   window._globalShotChartData = allShots;
 
+  const comps = [...compSet].sort((a, b) => a.localeCompare(b));
+  const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
+  const years = [...yearSet].sort((a, b) => b.localeCompare(a));
+
   // Build competition name map from gs_competitions setting, keyed by match ID
   const gsByMatchName = new Map();
   for (let i = 0; i < completed.length; i++) {

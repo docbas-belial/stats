@@ -1,8 +1,8 @@
-import { calcBoxScore } from '../core/stats.js';
 import {
   aggregatePlayerStats,
   computePlayerDerived,
   normalizeBoxRow,
+  resolvePmsTeam,
   fmtMinutesAvg,
   fmtMinutesTotal,
 } from '../core/match-utils.js';
@@ -278,7 +278,6 @@ export function buildPlayerReportData({
   teamName = '',
   playerName = '',
   gsMap = {},
-  events = [],
   players = [],
   rosters = [],
   pmsMap = {},
@@ -286,11 +285,10 @@ export function buildPlayerReportData({
   if (!scopedMatches.length || !teamName || !playerName) return null;
 
   const targetLower = normName(playerName);
-  const validEvents = events.filter(e => !e.voided);
 
   // 1. Event-wide player pool (for event averages, event rank, percentiles, OVR)
   const rawEventPool = aggregatePlayerStats(scopedMatches, {
-    gsMap, events: validEvents, players, rosters, pmsMap,
+    gsMap, players, rosters, pmsMap,
   });
   const ratedEventPool = computeRatingsForPool(rawEventPool);
 
@@ -300,7 +298,7 @@ export function buildPlayerReportData({
     .sort((a, b) => String(a.date || a.created_at || '').localeCompare(String(b.date || b.created_at || '')));
 
   const rawTeamPool = aggregatePlayerStats(teamMatches, {
-    gsMap, events: validEvents, players, rosters, pmsMap, teamFilter: teamName,
+    gsMap, players, rosters, pmsMap, teamFilter: teamName,
   });
   // Attach event ratings to each team player
   const ratedByKey = new Map(ratedEventPool.map(p => [p.key, p]));
@@ -333,19 +331,21 @@ export function buildPlayerReportData({
     if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
       myBox = (isAway ? gs.awayBox : gs.homeBox) || [];
     } else {
-      const side = isAway ? 'away' : 'home';
-      const mEvents = validEvents.filter(e => e.match_id === m.id && e.team === side);
-      const pids = new Set(mEvents.map(e => e.player_id).filter(Boolean));
-      if (side === 'home') {
-        for (const r of rosters) if (r.match_id === m.id && r.player_id) pids.add(r.player_id);
+      const rosterByPid = {};
+      for (const r of rosters) if (r.match_id === m.id && r.player_id) rosterByPid[r.player_id] = r;
+      const pids = new Set(Object.keys(rosterByPid));
+      for (const s of Object.values(pmsMap)) {
+        if (s.match_id === m.id && s.player_id) pids.add(s.player_id);
       }
       for (const pid of pids) {
         const pRec = players.find(p => p.id === pid);
         if (!pRec) continue;
-        const pms = pmsMap[`${m.id}_${pid}`];
+        const pms = pmsMap[`${m.id}_${pid}`] || null;
+        const team = resolvePmsTeam(m, pms, rosterByPid[pid], 'My Team');
+        if (team !== teamName) continue;
         myBox.push({
           name: pRec.name,
-          ...calcBoxScore(mEvents, pid),
+          ...(pms || {}),
           minutes: pms?.minutes ?? null,
           plus_minus: pms?.plus_minus ?? null,
           is_starter: pms?.is_starter ?? null,

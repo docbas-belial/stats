@@ -46,7 +46,7 @@ describe('match-utils', () => {
     expect(metaByMatch.m2).toEqual({ year: '2026', level: 'Club', ageGroup: 'U13', gender: 'Putri' });
   });
 
-  it('aggregates team and player stats across gs_match_ and game_events sources', () => {
+  it('aggregates team and player stats across gs_match_ and player_match_stats sources', () => {
     const matches = [
       { id: 'm1', home_team: 'Team A', opponent: 'Team B', home_score: 60, away_score: 50, status: 'completed' },
       { id: 'm2', home_team: 'Team B', opponent: 'Team A', home_score: 45, away_score: 55, status: 'completed' },
@@ -62,20 +62,19 @@ describe('match-utils', () => {
       { id: 'p-budi', name: 'Budi', number: 7 },
       { id: 'p-andi', name: 'Andi', number: 10 },
     ];
-    const events = [
-      { match_id: 'm2', team: 'away', player_id: 'p-budi', type: '3PM', voided: false },
-      { match_id: 'm2', team: 'away', player_id: 'p-budi', type: 'AST', voided: false },
-      { match_id: 'm2', team: 'home', player_id: 'p-andi', type: '2PM', voided: false },
-    ];
+    const pmsMap = {
+      m2_p_budi: { match_id: 'm2', player_id: 'p-budi', team: 'away', pts: 3, pm3: 1, pa3: 1, ast: 1 },
+      m2_p_andi: { match_id: 'm2', player_id: 'p-andi', team: 'home', pts: 2, pm2: 1, pa2: 1 },
+    };
 
-    const teamA = aggregateTeamMatches(matches, 'Team A', { gsMap, events });
+    const teamA = aggregateTeamMatches(matches, 'Team A', { gsMap, pmsMap });
     expect(teamA.gp).toBe(2);
     expect(teamA.wins).toBe(2);
     expect(teamA.losses).toBe(0);
     expect(teamA.ts.pts).toBe(23);
     expect(teamA.os.pts).toBe(20);
 
-    const pStats = aggregatePlayerStats(matches, { gsMap, events, players });
+    const pStats = aggregatePlayerStats(matches, { gsMap, players, pmsMap });
     const budi = pStats.find(p => p.id === 'p-budi');
     expect(budi.gp).toBe(2);
     expect(budi.pts).toBe(23);

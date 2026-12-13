@@ -1,3 +1,5 @@
+import { resolvePmsTeam } from '../../core/match-utils.js';
+
 // ============================================================
 // TEAMS (Team Profile, Competitions, Four Factors, Top 5)
 // ============================================================
@@ -33,13 +35,9 @@ async function renderTeams() {
     txGetAll('match_rosters'),
     txGetAll('player_match_stats'),
   ]);
-
-  const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived');
-
-  // Build pmsMap for quick lookup
   const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
 
-  // Build gs entries from settings
+  const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived');
   const gsEntries = await Promise.all(completed.map(m => getSetting(`gs_match_${m.id}`, null)));
   const gsByMatch = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]]));
 
@@ -179,8 +177,6 @@ async function renderTeams() {
   }
   const compList = Object.values(compStats).sort((a, b) => b.gp - a.gp || a.name.localeCompare(b.name));
 
-  const sideByMatch = Object.fromEntries(views.map(v => [v.m.id, v]));
-
   // Aggregate per-player stats strictly for this team's filtered matches
   const playerById = new Map(players.map(p => [p.id, p]));
   const playerByName = new Map();
@@ -220,31 +216,29 @@ async function renderTeams() {
         a.ast += row.ast || 0; a.stl += row.stl || 0; a.blk += row.blk || 0; a.tov += row.tov || 0;
       }
     } else {
-      // Without game_events, derive player stats from player_match_stats
-      const pids = new Set();
-      for (const r of rosters) if (r.match_id === m.id && r.player_id) pids.add(r.player_id);
+      const rosterByPid = {};
+      for (const r of rosters) if (r.match_id === m.id && r.player_id) rosterByPid[r.player_id] = r;
+      const pids = new Set(Object.keys(rosterByPid));
+      for (const s of pmsList) if (s.match_id === m.id && s.player_id) pids.add(s.player_id);
+
       for (const pid of pids) {
-        const pm = pmsMap[`${m.id}_${pid}`];
-        const a = ensureAgg(pid, pm != null ? pm.name || '' : 'Unknown', pid);
-        if (pm) {
-          a.gp++;
-          a.pts += pm.pts || 0;
-          a.fgm += pm.fgm || 0;
-          a.fga += pm.fga || 0;
-          a.pm2 += pm.pm2 || 0;
-          a.pa2 += pm.pa2 || 0;
-          a.pm3 += pm.pm3 || 0;
-          a.pa3 += pm.pa3 || 0;
-          a.ftm += pm.ftm || 0;
-          a.fta += pm.fta || 0;
-          a.drb += pm.drb || 0;
-          a.trb += pm.trb || 0;
-          a.ast += pm.ast || 0;
-          a.stl += pm.stl || 0;
-          a.blk += pm.blk || 0;
-          a.tov += pm.tov || 0;
-          a.pf += pm.pf || 0;
-        }
+        const pms = pmsMap[`${m.id}_${pid}`] || null;
+        const team = resolvePmsTeam(m, pms, rosterByPid[pid], 'My Team');
+        if (team !== selectedTeam) continue;
+        const pRec = playerById.get(pid);
+        const a = ensureAgg(pid, pRec?.name || 'Unknown', pid);
+        a.gp++;
+        const pm2 = pms?.pm2 || 0;
+        const pa2 = pms?.pa2 || 0;
+        const pm3 = pms?.pm3 || 0;
+        const pa3 = pms?.pa3 || 0;
+        const orb = pms?.orb || 0;
+        const drb = pms?.drb || 0;
+        a.pts += pms?.pts || 0;
+        a.fgm += pm2 + pm3; a.fga += pa2 + pa3;
+        a.ftm += pms?.ftm || 0; a.fta += pms?.fta || 0;
+        a.drb += drb; a.trb += orb + drb;
+        a.ast += pms?.ast || 0; a.stl += pms?.stl || 0; a.blk += pms?.blk || 0; a.tov += pms?.tov || 0;
       }
     }
   }

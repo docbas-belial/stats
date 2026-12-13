@@ -6,6 +6,7 @@ import {
   renderPlayerStatsBodyHtml,
   downloadElementAsJpg,
 } from '../../services/player-report.js';
+import { resolvePmsTeam } from '../../core/match-utils.js';
 
 // ============================================================
 // PLAYERS (Multi-Team & Career Averages)
@@ -170,12 +171,24 @@ async function _buildPlayerDirectoryData() {
       processBox(gs.homeBox, m.home_team || gs.homeTeamName);
       processBox(gs.awayBox, m.opponent || gs.awayTeamName);
     } else {
-      // Without game_events, derive player IDs from match rosters only
-      const pids = new Set(rosters.filter(r => r.match_id === m.id).map(r => r.player_id));
+      const rosterByPid = {};
+      for (const r of rosters) if (r.match_id === m.id) rosterByPid[r.player_id] = r;
+      const pids = new Set(Object.keys(rosterByPid));
+      for (const s of pmStats) if (s.match_id === m.id && s.player_id) pids.add(s.player_id);
+
       for (const pid of pids) {
-        const pms = pmsMap[`${m.id}_${pid}`];
-        addEntry(pid, playerById[pid], {
-          team: m.home_team,
+        const p = playerById[pid];
+        if (!p) continue;
+        const pms = pmsMap[`${m.id}_${pid}`] || null;
+        const team = resolvePmsTeam(m, pms, rosterByPid[pid], 'My Team');
+        const pm2 = pms?.pm2 || 0;
+        const pa2 = pms?.pa2 || 0;
+        const pm3 = pms?.pm3 || 0;
+        const pa3 = pms?.pa3 || 0;
+        const orb = pms?.orb || 0;
+        const drb = pms?.drb || 0;
+        addEntry(pid, p, {
+          team,
           competition: m.competition,
           level: mLevel,
           ageGroup: mAgeGroup,
@@ -183,9 +196,19 @@ async function _buildPlayerDirectoryData() {
           year: mYear,
           minutes: pms?.minutes,
           stats: {
-            pts: 0, fgm: 0, fga: 0, pm2: 0, pa2: 0, pm3: 0, pa3: 0,
-            fgPct: 'N/A', p2Pct: 'N/A', p3Pct: 'N/A', ftPct: 'N/A',
-            orb: 0, drb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0,
+            pts: pms?.pts || 0,
+            fgm: pm2 + pm3,
+            fga: pa2 + pa3,
+            pm3,
+            ftm: pms?.ftm || 0,
+            fta: pms?.fta || 0,
+            drb,
+            trb: orb + drb,
+            ast: pms?.ast || 0,
+            stl: pms?.stl || 0,
+            blk: pms?.blk || 0,
+            tov: pms?.tov || 0,
+            pf: pms?.pf || 0,
           },
         });
       }
@@ -686,7 +709,7 @@ async function deletePlayer(id) {
     <p style="font-size:13px;line-height:1.6">Delete <strong>${esc(player.name)}</strong>${player.number!=null ? ' (#'+esc(player.number)+')' : ''} permanently?</p>
     ${hasHistory ? `<div style="margin-top:10px;padding:10px;background:var(--bg-elevated);border-radius:var(--radius-sm);font-size:12px;line-height:1.6">
       <span style="color:var(--accent-warning);font-weight:600">⚠ This player has history:</span><br>
-      ${rosters.length} match rosters, ${pms.length} manual stats.<br>
+      ${rosters.length} match rosters, ${pms.length} player stat rows.<br>
       Semua data tersebut ikut terhapus dan statistik tim di pertandingan terkait bisa berubah.
       If just inactive, it is safer to set the status to <strong>inactive</strong>.</div>` : ''}
     <p style="font-size:12px;color:var(--text-muted);margin-top:10px">This action cannot be undone. Make a backup first if unsure..</p>`;

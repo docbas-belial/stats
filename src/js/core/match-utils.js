@@ -1,4 +1,4 @@
-import { calcBoxScore, calcTeamBoxScore, calcAdvanced } from './stats.js';
+import { calcAdvanced } from './stats.js';
 
 export function extractMatchYear(m, gs = null) {
   if (gs?.year) return String(gs.year);
@@ -145,8 +145,45 @@ function addBoxRows(acc, box) {
   }
 }
 
-export function aggregateTeamMatches(matches, teamName, { gsMap = {}, events = [], defaultTeamName = 'My Team' } = {}) {
-  const validEvents = events.filter(e => !e.voided);
+/** Group player_match_stats records by match id. */
+export function pmsRowsByMatch(pmsMap = {}) {
+  const byMatch = new Map();
+  for (const rec of Object.values(pmsMap || {})) {
+    if (!rec || rec.match_id == null) continue;
+    const arr = byMatch.get(rec.match_id);
+    if (arr) arr.push(rec);
+    else byMatch.set(rec.match_id, [rec]);
+  }
+  return byMatch;
+}
+
+/**
+ * Resolve which team a player_match_stats record belongs to.
+ * player_match_stats may carry team/team_name; otherwise hope the roster row
+ * does; if neither does, fall back to the home team (the only team whose
+ * per-player rows are stored).
+ */
+export function resolvePmsTeam(m, rec = null, roster = null, defaultTeamName = 'My Team') {
+  const homeTeam = m?.home_team || defaultTeamName;
+  const awayTeam = m?.opponent || 'Opponent';
+  const raw = String(
+    rec?.team_name || rec?.team || roster?.team_name || roster?.team || roster?.side || '',
+  ).trim();
+  if (!raw) return homeTeam;
+  const low = raw.toLowerCase();
+  if (low === 'home' || low === String(homeTeam).toLowerCase()) return homeTeam;
+  if (low === 'away' || low === 'opponent' || low === String(awayTeam).toLowerCase()) return awayTeam;
+  return raw;
+}
+
+export function aggregateTeamMatches(matches, teamName, {
+  gsMap = {},
+  defaultTeamName = 'My Team',
+  rosters = [],
+  pmsMap = {},
+} = {}) {
+  const pmsByMatch = pmsRowsByMatch(pmsMap);
+  const rosterByKey = new Map(rosters.map(r => [`${r.match_id}_${r.player_id}`, r]));
   const ts = createEmptyBox();
   const os = createEmptyBox();
   let wins = 0;
@@ -171,21 +208,30 @@ export function aggregateTeamMatches(matches, teamName, { gsMap = {}, events = [
   for (const v of views) {
     const m = v.m;
     const gs = gsMap[m.id];
-    const mEvs = validEvents.filter(e => e.match_id === m.id);
     if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
       const myBox = v.mySide === 'away' ? gs.awayBox : gs.homeBox;
       const oppBox = v.mySide === 'away' ? gs.homeBox : gs.awayBox;
       if (myBox?.length) addBoxRows(ts, myBox);
-      else mergeBoxInto(ts, calcTeamBoxScore(mEvs, v.mySide));
       if (oppBox?.length) addBoxRows(os, oppBox);
-      else mergeBoxInto(os, calcTeamBoxScore(mEvs, v.oppSide));
     } else {
-      mergeBoxInto(ts, calcTeamBoxScore(mEvs, v.mySide));
-      const oppEvBox = calcTeamBoxScore(mEvs, v.oppSide);
-      if (oppEvBox.pts === 0 && oppEvBox.fga === 0 && v.mySide === 'home' && m.opp_stats) {
+      const myTeam = teamName || (m.home_team || defaultTeamName);
+      const oppTeam = v.mySide === 'away' ? (m.home_team || defaultTeamName) : (m.opponent || 'Opponent');
+      const rows = pmsByMatch.get(m.id) || [];
+      let oppRowCount = 0;
+      for (const rec of rows) {
+        const roster = rosterByKey.get(`${m.id}_${rec.player_id}`);
+        const team = resolvePmsTeam(m, rec, roster, defaultTeamName);
+        if (team === myTeam) {
+          mergeBoxInto(ts, normalizeBoxRow(rec));
+        } else if (team === oppTeam) {
+          mergeBoxInto(os, normalizeBoxRow(rec));
+          oppRowCount++;
+        }
+      }
+      // Only the home team's per-player rows are stored; the opponent total
+      // lives on match.opp_stats.
+      if (v.mySide === 'home' && oppRowCount === 0 && m.opp_stats) {
         mergeBoxInto(os, normalizeBoxRow(m.opp_stats));
-      } else {
-        mergeBoxInto(os, oppEvBox);
       }
     }
   }
@@ -251,7 +297,6 @@ export function aggregatePlayerStats(
   matches,
   {
     gsMap = {},
-    events = [],
     players = [],
     rosters = [],
     pmsMap = {},
@@ -259,13 +304,14 @@ export function aggregatePlayerStats(
     defaultTeamName = 'My Team',
   } = {},
 ) {
-  const validEvents = events.filter(e => !e.voided);
   const playerById = new Map(players.map(p => [p.id, p]));
   const playerByName = new Map();
   for (const p of players) {
     const k = String(p.name || '').trim().toLowerCase();
     if (k && !playerByName.has(k)) playerByName.set(k, p);
   }
+  const pmsByMatch = pmsRowsByMatch(pmsMap);
+  const rosterByKey = new Map(rosters.map(r => [`${r.match_id}_${r.player_id}`, r]));
 
   const aggMap = new Map();
   const ensureAgg = (key, { id = null, name = '', number = null, team = '' }) => {
@@ -336,28 +382,36 @@ export function aggregatePlayerStats(
         }
       }
     } else {
-      const sides = [];
-      if (!teamFilter || homeTeam === teamFilter) sides.push({ side: 'home', team: homeTeam });
-      if (!teamFilter || (awayTeam === teamFilter && homeTeam !== teamFilter)) sides.push({ side: 'away', team: awayTeam });
+      const rows = pmsByMatch.get(m.id) || [];
+      const seenPids = new Set();
 
-      for (const { side, team } of sides) {
-        const matchEvents = validEvents.filter(e => e.match_id === m.id && e.team === side);
-        const playedIds = new Set(matchEvents.map(e => e.player_id).filter(Boolean));
-        if (side === 'home') {
-          for (const r of rosters) {
-            if (r.match_id === m.id && r.player_id) playedIds.add(r.player_id);
-          }
-        }
-        for (const pid of playedIds) {
-          const p = playerById.get(pid);
-          if (!p) continue;
-          const pms = pmsMap[`${m.id}_${pid}`];
-          addPlayerRow(
-            p.id,
-            { id: p.id, name: p.name, number: p.number ?? null, team },
-            { ...calcBoxScore(matchEvents, pid), minutes: pms?.minutes ?? null },
-          );
-        }
+      for (const rec of rows) {
+        const pid = rec.player_id;
+        const p = pid ? playerById.get(pid) : null;
+        if (!p) continue;
+        const roster = rosterByKey.get(`${m.id}_${pid}`) || null;
+        const team = resolvePmsTeam(m, rec, roster, defaultTeamName);
+        if (teamFilter && team !== teamFilter) continue;
+        seenPids.add(pid);
+        addPlayerRow(
+          p.id,
+          { id: p.id, name: p.name, number: p.number ?? null, team },
+          { ...rec, minutes: rec.minutes ?? null },
+        );
+      }
+
+      // Players on the roster who have no stats row still count as games played.
+      for (const r of rosters) {
+        if (r.match_id !== m.id || !r.player_id || seenPids.has(r.player_id)) continue;
+        const p = playerById.get(r.player_id);
+        if (!p) continue;
+        const team = resolvePmsTeam(m, null, r, defaultTeamName);
+        if (teamFilter && team !== teamFilter) continue;
+        addPlayerRow(
+          p.id,
+          { id: p.id, name: p.name, number: p.number ?? null, team },
+          {},
+        );
       }
     }
   }

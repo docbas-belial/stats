@@ -1,3 +1,5 @@
+import { aggregateTeamMatches } from '../../core/match-utils.js';
+
 // ============================================================
 // DASHBOARD
 // ============================================================
@@ -37,9 +39,10 @@ function _inferMatchAgeGroup(m, gs) {
 async function renderDashboard() {
   const content = document.getElementById('content');
   
-  const [matches, players, rosters] = await Promise.all([
-    txGetAll('matches'), txGetAll('players'), txGetAll('match_rosters'),
+  const [matches, players, rosters, pmsList] = await Promise.all([
+    txGetAll('matches'), txGetAll('players'), txGetAll('match_rosters'), txGetAll('player_match_stats'),
   ]);
+  const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
 
   const allCompleted = matches.filter(m => m.status === 'completed' || m.status === 'archived');
   const gsEntries = await Promise.all(allCompleted.map(m => getSetting(`gs_match_${m.id}`, null)));
@@ -126,10 +129,19 @@ async function renderDashboard() {
   const sortedFiltered = [...views].sort((a,b) => new Date(a.m.date||0) - new Date(b.m.date||0));
   const last5 = sortedFiltered.slice(-5).reverse();
   
-  // Advanced rating stats computed from match scores (events removed for performance)
+  // Advanced rating stats from the scoped matches
   let offRtg='N/A', defRtg='N/A', netRtg='N/A';
-  // offRtg, defRtg, netRtg remain N/A since we no longer fetch game_events
-  // These can be calculated later when user opens detail box score
+  if (selectedTeam && filtered.length) {
+    const agg = aggregateTeamMatches(filtered, selectedTeam, {
+      gsMap: gsByMatch,
+      defaultTeamName,
+      rosters,
+      pmsMap,
+    });
+    offRtg = agg.adv.offRtg;
+    defRtg = agg.adv.defRtg;
+    netRtg = agg.adv.netRtg;
+  }
 
   // Count active players belonging to the selected team (from filtered matches + rosters only)
   const activePlayers = players.filter(p => p.status === 'active');

@@ -74,9 +74,8 @@ describe('players directory multi-level & scoped stats filter', () => {
     },
   };
 
-  const eventsData = [
-    { match_id: 'm3', player_id: 'p1', team: 'away', type: '3PM', voided: false },
-    { match_id: 'm3', player_id: 'p1', team: 'away', type: '2PM', voided: false },
+  const pmsData = [
+    { match_id: 'm3', player_id: 'p1', team: 'away', pts: 5, pm2: 1, pa2: 2, pm3: 1, pa3: 1, ast: 0 },
   ];
 
   const rostersData = [
@@ -109,7 +108,7 @@ describe('players directory multi-level & scoped stats filter', () => {
       if (store === 'players') return playersData;
       if (store === 'matches') return matchesData;
       if (store === 'match_rosters') return rostersData;
-      if (store === 'player_match_stats') return [];
+      if (store === 'player_match_stats') return pmsData;
       return [];
     });
     vi.stubGlobal('getSetting', async (key, fallback = null) => gsSettings[key] ?? fallback);
@@ -126,13 +125,12 @@ describe('players directory multi-level & scoped stats filter', () => {
 
     const data = await _buildPlayerDirectoryData();
     const c1 = data.careerByPid.p1;
-    // Without game_events, levels/genders come from gsSettings match entries
-    expect([...c1.levels]).toEqual(['Senior High School']);
+    // Levels/genders come from gsSettings and match fallbacks
+    expect([...c1.levels]).toEqual(['Senior High School', 'Club']);
     expect([...c1.genders]).toEqual(['Putra']);
-    // Teams from rosters only (p1 appears in m1 roster, m2 has Club X/Y via gs)
-    expect([...c1.teams]).toEqual(['SMA A']);
-    // entries from rosters only
-    expect(c1.entries).toHaveLength(1);
+    // Teams: GS box (m1, m2) plus the away side resolved from player_match_stats (m3)
+    expect([...c1.teams]).toEqual(['SMA A', 'Club X', 'Club Y']);
+    expect(c1.entries).toHaveLength(3);
 
     const c3 = data.careerByPid.p3;
     expect([...c3.levels]).toEqual(['Senior High School']);
