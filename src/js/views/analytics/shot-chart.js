@@ -398,10 +398,14 @@ async function renderShotChartPage() {
     }
   }
 
-  // Build match label map: matchId -> "date · home vs away"
+  // Build match label map: matchId -> "date · home vs away" using actual team names/scores from matches
   const matchLabels = [];
-  for (const [mid, label] of matchLabelsMap.entries()) {
-    matchLabels.push({ id: mid, label });
+  for (const m of completed) {
+    const dateStr = m.date ? m.date.split('T')[0] : '';
+    const homeName = m.home_team || 'Home';
+    const awayName = m.opponent || 'Away';
+    const label = [dateStr, `${homeName} vs ${awayName}`].filter(Boolean).join(' · ');
+    matchLabels.push({ id: String(m.id), label });
   }
   matchLabels.sort((a, b) => new Date(b.label.split('·')[0] || 0) - new Date(a.label.split('·')[0] || 0));
 

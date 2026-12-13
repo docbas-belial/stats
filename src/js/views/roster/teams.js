@@ -180,7 +180,6 @@ async function renderTeams() {
   const compList = Object.values(compStats).sort((a, b) => b.gp - a.gp || a.name.localeCompare(b.name));
 
   const sideByMatch = Object.fromEntries(views.map(v => [v.m.id, v]));
-  const relEvents = allEvents.filter(e => sideByMatch[e.match_id] && !e.voided);
 
   // Aggregate per-player stats strictly for this team's filtered matches
   const playerById = new Map(players.map(p => [p.id, p]));
@@ -221,18 +220,31 @@ async function renderTeams() {
         a.ast += row.ast || 0; a.stl += row.stl || 0; a.blk += row.blk || 0; a.tov += row.tov || 0;
       }
     } else {
-      const mEvs = relEvents.filter(e => e.match_id === m.id && e.team === v.mySide && e.player_id);
-      const pids = new Set(mEvs.map(e => e.player_id));
+      // Without game_events, derive player stats from player_match_stats
+      const pids = new Set();
       for (const r of rosters) if (r.match_id === m.id && r.player_id) pids.add(r.player_id);
       for (const pid of pids) {
-        const pRec = playerById.get(pid);
-        const pEvs = mEvs.filter(e => e.player_id === pid);
-        const s = calcBoxScore(pEvs, pid);
-        const a = ensureAgg(pid, pRec?.name || 'Unknown', pid);
-        a.gp++;
-        a.pts += s.pts; a.fgm += s.fgm; a.fga += s.fga;
-        a.ftm += s.ftm; a.fta += s.fta; a.drb += s.drb || 0; a.trb += s.trb;
-        a.ast += s.ast; a.stl += s.stl; a.blk += s.blk; a.tov += s.tov;
+        const pm = pmsMap[`${m.id}_${pid}`];
+        const a = ensureAgg(pid, pm != null ? pm.name || '' : 'Unknown', pid);
+        if (pm) {
+          a.gp++;
+          a.pts += pm.pts || 0;
+          a.fgm += pm.fgm || 0;
+          a.fga += pm.fga || 0;
+          a.pm2 += pm.pm2 || 0;
+          a.pa2 += pm.pa2 || 0;
+          a.pm3 += pm.pm3 || 0;
+          a.pa3 += pm.pa3 || 0;
+          a.ftm += pm.ftm || 0;
+          a.fta += pm.fta || 0;
+          a.drb += pm.drb || 0;
+          a.trb += pm.trb || 0;
+          a.ast += pm.ast || 0;
+          a.stl += pm.stl || 0;
+          a.blk += pm.blk || 0;
+          a.tov += pm.tov || 0;
+          a.pf += pm.pf || 0;
+        }
       }
     }
   }

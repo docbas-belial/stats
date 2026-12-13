@@ -235,7 +235,6 @@ function _renderPlayerComparison(ctx, scoped) {
 
   const playersAgg = aggregatePlayerStats(scoped, {
     gsMap: ctx.gsMap,
-    events: ctx.events,
     players: ctx.players,
     rosters: ctx.rosters,
     pmsMap: ctx.pmsMap,

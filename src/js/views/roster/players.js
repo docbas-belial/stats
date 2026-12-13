@@ -175,7 +175,7 @@ async function _buildPlayerDirectoryData() {
       for (const pid of pids) {
         const pms = pmsMap[`${m.id}_${pid}`];
         addEntry(pid, playerById[pid], {
-          team: m.opponent,
+          team: m.home_team,
           competition: m.competition,
           level: mLevel,
           ageGroup: mAgeGroup,
@@ -853,9 +853,9 @@ async function showPlayerStats(id) {
   const player = data.players.find(p => p.id === id) || await txGet('players', id);
   if (!player) return;
 
-  const { completed, gsMap, events, rosters, pmsMap } = data;
+  const { completed, gsMap, rosters, pmsMap } = data;
   const playerMatchEntries = buildPlayerMatchEntries({
-    player, completed, gsMap, events, rosters, pmsMap,
+    player, completed, gsMap, rosters, pmsMap,
   });
 
   const pComps = [...new Set(playerMatchEntries.map(x => x.m.competition).filter(Boolean))].sort();

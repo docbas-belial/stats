@@ -14,7 +14,7 @@ async function renderReports() {
       <div style="display:flex;flex-direction:column;gap:8px">
         <button class="btn btn-secondary" onclick="exportAllJSON()">
           📦 Full Database Export (JSON)
-          <span style="font-size:11px;color:var(--text-muted);margin-left:4px">${events.length} events, ${matches.length} matches</span>
+          <span style="font-size:11px;color:var(--text-muted);margin-left:4px">0 events, ${matches.length} matches</span>
         </button>
         <button class="btn btn-secondary" onclick="exportPlayersCSV()">📊 Players CSV</button>
         <button class="btn btn-secondary" onclick="exportMatchesCSV()">📊 Matches CSV</button>
@@ -28,8 +28,8 @@ async function renderReports() {
         <div style="display:flex;justify-content:space-between"><span class="text-muted">Matches</span><span style="font-weight:600">${matches.length}</span></div>
         <div style="display:flex;justify-content:space-between"><span class="text-muted">Completed</span><span style="font-weight:600">${matches.filter(m=>m.status==='completed').length}</span></div>
         <div style="display:flex;justify-content:space-between"><span class="text-muted">Players</span><span style="font-weight:600">${players.length}</span></div>
-        <div style="display:flex;justify-content:space-between"><span class="text-muted">Game Events</span><span style="font-weight:600">${events.length}</span></div>
-        <div style="display:flex;justify-content:space-between"><span class="text-muted">Voided Events</span><span style="font-weight:600">${events.filter(e=>e.voided).length}</span></div>
+        <div style="display:flex;justify-content:space-between"><span class="text-muted">Game Events</span><span style="font-weight:600">0</span></div>
+        <div style="display:flex;justify-content:space-between"><span class="text-muted">Voided Events</span><span style="font-weight:600">0</span></div>
         <div style="display:flex;justify-content:space-between"><span class="text-muted">Seasons</span><span style="font-weight:600">${seasons.length}</span></div>
       </div>
     </div>

@@ -624,7 +624,6 @@ export async function renderCompetitions() {
   const pmsMap = Object.fromEntries((pmsList || []).map(s => [`${s.match_id}_${s.player_id}`, s]));
   const playersAgg = aggregatePlayerStats(completed, {
     gsMap,
-    events: events || [],
     players: players || [],
     rosters: rosters || [],
     pmsMap,
