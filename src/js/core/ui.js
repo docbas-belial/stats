@@ -160,24 +160,33 @@ const NAV_ICONS = {
   settings: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>',
 };
 
+NAV_ICONS.team = NAV_ICONS.teams;
+NAV_ICONS['live-competition'] = NAV_ICONS.competitions;
+NAV_ICONS['video-analysis'] = NAV_ICONS.live;
+NAV_ICONS['team-analytics'] = NAV_ICONS.analytics;
+NAV_ICONS.export = NAV_ICONS.reports;
+
 export const PAGES = [
-  { id: 'dashboard', label: 'Dashboard', section: 'Overview' },
-  { id: 'players', label: 'Players', section: 'Roster' },
-  { id: 'teams', label: 'Teams', section: 'Roster' },
-  { id: 'matches', label: 'Matches', section: 'Games' },
-  { id: 'competitions', label: 'Competitions', section: 'Games' },
-  { id: 'live', label: 'Live Tracker', section: 'Games' },
+  { id: 'team', label: 'Team', section: 'Overview' },
+  { id: 'players', label: 'Players', section: 'Overview' },
+  { id: 'player-report', label: 'Player Report', section: 'Overview' },
+  { id: 'live-competition', label: 'Live Competition', section: 'Competition' },
+  { id: 'matches', label: 'Matches', section: 'Competition' },
+  { id: 'video-analysis', label: 'Video Analysis', section: 'Competition' },
   { id: 'boxscore', label: 'Box Score', section: 'Stats' },
-  { id: 'shotchart', label: 'Shooting Chart', section: 'Stats' },
-  { id: 'analytics', label: 'Team Analytics', section: 'Stats' },
+  { id: 'team-analytics', label: 'Team Analytics', section: 'Stats' },
   { id: 'player-analytics', label: 'Player Analytics', section: 'Stats' },
-  { id: 'player-report', label: 'Player Report', section: 'Stats' },
-  { id: 'history', label: 'Game History', section: 'Reports' },
-  { id: 'reports', label: 'Reports & Export', section: 'Reports' },
-  { id: 'backup', label: 'Backup & Restore', section: 'System' },
+  { id: 'shotchart', label: 'Shooting Chart', section: 'Stats' },
+  { id: 'export', label: 'Report & Export', section: 'System' },
   { id: 'sync', label: 'Sync Competitions', section: 'System' },
   { id: 'settings', label: 'Settings', section: 'System' },
 ];
+
+const LEGACY_ROUTES = {
+  dashboard: 'team', teams: 'team', competitions: 'live-competition',
+  livetracker: 'video-analysis', live: 'video-analysis',
+  history: 'matches', 'game-history': 'matches', backup: 'settings',
+};
 
 export function buildNav() {
   const nav = document.getElementById('nav-menu');
@@ -204,12 +213,13 @@ export async function navigateFromMenu(pageId) {
 }
 
 export function buildRouteState(pageId) {
-  const validPageId = PAGES.some(p => p.id === pageId) ? pageId : 'dashboard';
+  const validPageId = PAGES.some(p => p.id === pageId) ? pageId : 'team';
   const isBoxScoreDetail = validPageId === 'boxscore' && state.bsView === 'detail' && Boolean(state.selectedMatchId);
   return {
     pageId: validPageId,
     bsView: isBoxScoreDetail ? 'detail' : 'list',
     selectedMatchId: isBoxScoreDetail ? state.selectedMatchId : null,
+    settingsTab: validPageId === 'settings' && state.settingsTab === 'backup' ? 'backup' : 'general',
   };
 }
 
@@ -223,7 +233,10 @@ export function buildRouteHash(routeState) {
 export function parseLocationHash(hash = typeof window !== 'undefined' ? window.location.hash : '') {
   const raw = String(hash || '').replace(/^#/, '');
   const [pagePart, queryPart = ''] = raw.split('?');
-  const pageId = PAGES.some(p => p.id === pagePart) ? pagePart : 'dashboard';
+  const pageId = LEGACY_ROUTES[pagePart] || (PAGES.some(p => p.id === pagePart) ? pagePart : 'team');
+  if (pageId === 'settings') {
+    state.settingsTab = pagePart === 'backup' || new URLSearchParams(queryPart).get('tab') === 'backup' ? 'backup' : 'general';
+  }
   if (pageId === 'boxscore') {
     const params = new URLSearchParams(queryPart);
     const matchId = params.get('match');
@@ -263,15 +276,17 @@ export function initHistory() {
   window.addEventListener('popstate', async (event) => {
     const nextRoute = event.state?.pageId
       ? {
-          pageId: PAGES.some(p => p.id === event.state.pageId) ? event.state.pageId : 'dashboard',
+          pageId: PAGES.some(p => p.id === event.state.pageId) ? event.state.pageId : 'team',
           bsView: event.state.bsView === 'detail' && event.state.selectedMatchId ? 'detail' : 'list',
           selectedMatchId: event.state.bsView === 'detail' ? event.state.selectedMatchId || null : null,
+          settingsTab: event.state.settingsTab === 'backup' ? 'backup' : 'general',
         }
       : parseLocationHash(window.location.hash);
 
     closeModal();
     toggleSidebar(false);
 
+    if (nextRoute.pageId === 'settings') state.settingsTab = nextRoute.settingsTab || 'general';
     if (nextRoute.pageId === 'boxscore') {
       state.bsView = nextRoute.bsView;
       state.selectedMatchId = nextRoute.selectedMatchId;
@@ -344,20 +359,17 @@ export async function showManualStatsModal(matchId) {
 }
 
 const VIEW_LOADERS = {
-  dashboard: () => import('../views/overview/dashboard.js').then(m => m.renderDashboard()),
+  team: () => import('../views/roster/teams.js').then(m => m.renderTeams()),
   players: () => import('../views/roster/players.js').then(m => m.renderPlayers()),
-  teams: () => import('../views/roster/teams.js').then(m => m.renderTeams()),
   matches: () => import('../views/games/matches.js').then(m => m.renderMatches()),
-  competitions: () => import('../views/games/competitions.js').then(m => m.renderCompetitions()),
-  live: () => import('../views/games/live.js').then(m => m.renderLive()),
+  'live-competition': () => import('../views/games/competitions.js').then(m => m.renderCompetitions()),
+  'video-analysis': () => import('../views/games/live.js').then(m => m.renderLive()),
   boxscore: () => import('../views/games/boxscore.js').then(m => m.renderBoxScore()),
   shotchart: () => import('../views/analytics/shot-chart.js').then(m => m.renderShotChartPage()),
-  analytics: () => import('../views/analytics/team-analytics.js').then(m => m.renderAnalytics()),
+  'team-analytics': () => import('../views/analytics/team-analytics.js').then(m => m.renderAnalytics()),
   'player-analytics': () => import('../views/analytics/player-analytics.js').then(m => m.renderPlayerAnalytics()),
   'player-report': () => import('../views/analytics/player-report-view.js').then(m => m.renderPlayerReportPage()),
-  history: () => import('../views/reports/history.js').then(m => m.renderHistory()),
-  reports: () => import('../views/reports/export.js').then(m => m.renderReports()),
-  backup: () => import('../views/system/backup.js').then(m => m.renderBackup()),
+  export: () => import('../views/reports/export.js').then(m => m.renderReports()),
   sync: () => import('../views/system/sync.js').then(m => m.renderSync()),
   settings: () => import('../views/system/settings.js').then(m => m.renderSettings()),
 };

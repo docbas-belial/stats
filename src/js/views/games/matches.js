@@ -402,7 +402,7 @@ async function startLiveMatch(matchId) {
   state.liveMatch.status = 'live';
   state.liveMatch.current_period = state.liveMatch.current_period||1;
   await txPut('matches', state.liveMatch);
-  await navigate('live');
+  await navigate('video-analysis');
 }
 
 async function openBoxScore(matchId) {

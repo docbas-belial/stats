@@ -176,7 +176,7 @@ async function renderDashboard() {
   const hasSecondaryFilters = Boolean(state.dashCompetition || state.dashLevel || state.dashAgeGroup || state.dashYear || state.dashTeam || state.dashGender);
 
   const quickActionButtons = `
-    <button type="button" class="btn btn-primary btn-lg" onclick="navigate('live')" style="width:100%">
+    <button type="button" class="btn btn-primary btn-lg" onclick="navigate('video-analysis')" style="width:100%">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M16.24 7.76a6 6 0 010 8.49m-8.48-.01a6 6 0 010-8.49"/></svg>
       Start Live Game
     </button>
@@ -192,7 +192,7 @@ async function renderDashboard() {
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
       Manage Players
     </button>
-    <button type="button" class="btn btn-secondary" onclick="navigate('reports')" style="width:100%">
+    <button type="button" class="btn btn-secondary" onclick="navigate('export')" style="width:100%">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
       Export Data
     </button>`;

@@ -1,8 +1,8 @@
 // ============================================================
 // BACKUP & RESTORE
 // ============================================================
-async function renderBackup() {
-  const content = document.getElementById('content');
+async function renderBackup(target = document.getElementById('content')) {
+  const content = target;
   const actionsEl = document.getElementById('topbar-actions');
   actionsEl.innerHTML = `<button class="btn btn-primary" onclick="createManualBackup()">💾 Backup Now</button>`;
   
@@ -46,8 +46,8 @@ async function renderBackup() {
         <button class="btn btn-primary" onclick="createManualBackup()">💾 Create Backup Now</button>
         <button class="btn btn-secondary" onclick="restoreFromFile()">📂 Restore from File</button>
         <button class="btn btn-secondary" onclick="exportAllJSON()">📦 Export Full JSON</button>
-        <button class="btn btn-secondary" onclick="backupAsText()">📋 Backup sebagai Teks</button>
-        <button class="btn btn-secondary" onclick="restoreFromText()">📝 Restore dari Teks</button>
+        <button class="btn btn-secondary" onclick="backupAsText()">📋 Backup as Text</button>
+        <button class="btn btn-secondary" onclick="restoreFromText()">📝 Restore from Text</button>
       </div>
       <div style="margin-top:12px;padding:10px;background:var(--bg-elevated);border-radius:var(--radius-sm);font-size:11px;color:var(--text-muted)">
         <strong style="color:var(--accent-warning)">⚠ Important:</strong> Backups are downloaded as JSON files. 
@@ -116,7 +116,11 @@ async function createBackup(type = 'manual') {
   toast(`Backup created (${manifest.match_count} matches, ${manifest.event_count} events)`, 'success');
   updateStatusBar();
   
-  if (state.currentPage === 'backup') await renderBackup();
+  if (state.currentPage === 'settings') {
+    state.settingsTab = 'backup';
+    const { renderSettings } = await import('./settings.js');
+    await renderSettings();
+  }
 }
 
 async function redownloadBackup(id) {
@@ -141,7 +145,7 @@ async function applyBackup(backup) {
   await audit('system', 'restore', 'restore', { backup_id: m.backup_id, source_date: m.created_at });
   toast(`Restored: ${m.match_count ?? '?'} matches, ${m.player_count ?? '?'} players`, 'success');
   await updateStatusBar();
-  await navigate('dashboard');
+  await navigate('team');
 }
 
 function confirmRestore(backup) {
@@ -199,14 +203,14 @@ async function backupAsText() {
 }
 
 function restoreFromText() {
-  showModal('Restore dari Teks',
-    `<p style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Tempel isi backup JSON di sini.</p>
+  showModal('Restore from Text',
+    `<p style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Paste the backup JSON here.</p>
      <textarea id="rs-text" style="width:100%;height:160px;font-size:11px;font-family:monospace" placeholder='{"manifest":...}'></textarea>`,
     () => {
       const raw = document.getElementById('rs-text').value.trim();
       try { const b = JSON.parse(raw); closeModal(); confirmRestore(b); }
       catch (err) { toast('Teks bukan JSON backup yang valid', 'error'); }
-    }, 'Lanjut');
+    }, 'Continue');
 }
 
 

@@ -1,11 +1,27 @@
 // ============================================================
 // SETTINGS
 // ============================================================
+import { state } from '../../config/state.js';
+
 export async function renderSettings() {
   const content = document.getElementById('content');
+  const activeTab = state.settingsTab === 'backup' ? 'backup' : 'general';
+  content.innerHTML = `
+    <div class="tab-bar" role="tablist" aria-label="Settings sections">
+      <button type="button" class="tab ${activeTab === 'general' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'general'}" onclick="switchSettingsTab('general')">General</button>
+      <button type="button" class="tab ${activeTab === 'backup' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'backup'}" onclick="switchSettingsTab('backup')">Backup &amp; Restore</button>
+    </div>
+    <div id="settings-panel"></div>`;
+
+  if (activeTab === 'backup') {
+    const { renderBackup } = await import('./backup.js');
+    await renderBackup(document.getElementById('settings-panel'));
+    return;
+  }
+
   const teamName = await getSetting('team_name', 'My Team');
 
-  content.innerHTML = `
+  document.getElementById('settings-panel').innerHTML = `
   <div class="grid-2">
     <div class="card">
       <div class="card-header"><span class="card-title">Team Settings</span></div>
@@ -48,6 +64,11 @@ export async function renderSettings() {
   </div>`;
 }
 
+export async function switchSettingsTab(tab) {
+  state.settingsTab = tab === 'backup' ? 'backup' : 'general';
+  await renderSettings();
+}
+
 export async function saveSettings() {
   const name = document.getElementById('setting-team-name')?.value?.trim();
   if (name) await setSetting('team_name', name);
@@ -62,11 +83,12 @@ export async function resetAllData() {
   await createBackup('pre_reset');
   for (const store of Object.keys(STORES)) await txClear(store);
   toast('All data reset. A pre-reset backup was created.', 'success');
-  await navigate('dashboard');
+  await navigate('team');
 }
 
 Object.assign(window, {
   renderSettings,
+  switchSettingsTab,
   saveSettings,
   resetAllData,
 });

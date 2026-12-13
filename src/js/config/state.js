@@ -2,7 +2,8 @@
 // GLOBAL APPLICATION STATE
 // ============================================================
 export const state = {
-  currentPage: 'dashboard',
+  currentPage: 'team',
+  settingsTab: 'general',
   liveMatch: null,
   selectedPlayer: null,
   selectedMatchId: null,
@@ -26,6 +27,7 @@ export const state = {
   teamsAgeGroup: '',       // Teams page: age group filter (U8-U18)
   teamsYear: '',           // Teams page: year filter
   teamsGender: '',         // Teams page: gender filter (Men/Women)
+  teamsMetric: 'total',    // Teams page: Top 3 metric mode
   taCompetition: '',       // Team Analytics: competition filter
   taLevel: '',             // Team Analytics: level filter
   taAgeGroup: '',          // Team Analytics: age group filter (U8-U18)
