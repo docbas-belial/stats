@@ -43,14 +43,16 @@ async function renderAnalytics() {
     return;
   }
 
+  const { gsMap, metaByMatch } = await loadMatchMetaMap(completed, getSetting);
+
   // List of competitions & year from all completed matches
   const compSet = new Set();
   for (const m of completed) {
-    if (m.competition) compSet.add(m.competition);
+    const competition = metaByMatch[m.id]?.competition || m.competition;
+    if (competition) compSet.add(competition);
   }
   const comps = [...compSet].sort();
 
-  const { gsMap, metaByMatch } = await loadMatchMetaMap(completed, getSetting);
   const years = [...new Set(Object.values(metaByMatch).map(m => m.year).filter(Boolean))].sort((a, b) => b.localeCompare(a));
 
   // Scope dulu sebelum membangun daftar Team agar opsi Team sesuai filter Level / Year / Comp / Gender
@@ -381,7 +383,6 @@ function renderTeamLineupSection(data, teamName) {
       ${renderCourtDiagram(data.starting5, data.balance)}
     </div>`;
 }
-
 
 Object.assign(window, {
   changeTeamAnalyticsFilter,

@@ -8,6 +8,7 @@ import {
 } from '../../services/player-report.js';
 import {
   extractMatchMeta,
+  loadMatchMetaMap,
   matchRecordKeys,
   normalizeBoxRow,
   resolvePmsTeam,
@@ -34,8 +35,7 @@ async function _buildPlayerDirectoryData() {
   ]);
 
   const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived');
-  const gsEntries = await Promise.all(completed.map(m => getSetting(`gs_match_${m.id}`, null)));
-  const gsMap = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]]));
+  const { gsMap } = await loadMatchMetaMap(completed, getSetting);
 
   // Indeks pms per match+player
   const pmsMap = {};

@@ -20,6 +20,13 @@ describe('match-utils', () => {
     expect(extractMatchYear({ season: '2026/2027' }, null)).toBe('2026');
   });
 
+  it('uses explicit competition season before the match calendar date', () => {
+    const { metaByMatch } = buildMatchMetaMap([
+      { id: 'm1', date: '2026-01-10', competition: 'League', home_team: 'A', opponent: 'B' },
+    ], [null], [{ name: 'League', season: '2025/2026' }]);
+    expect(metaByMatch.m1.year).toBe('2025');
+  });
+
   it('normalizes Genius Sports gender labels without falling back to Women', () => {
     expect(normalizeGender('Men')).toBe('Putra');
     expect(normalizeGender('Male')).toBe('Putra');
@@ -52,6 +59,13 @@ describe('match-utils', () => {
 
     expect(filterMatchesByScope(matches, metaByMatch, { level: 'Club', ageGroup: 'U16' }).map(m => m.id)).toEqual(['m2']);
     expect(filterMatchesByScope(matches, metaByMatch, { gender: 'Putra' }).map(m => m.id)).toEqual(['m1']);
+  });
+
+  it('matches normalized metadata values and numeric year filters', () => {
+    const matches = [{ id: 'm1', home_team: 'Team A', opponent: 'Team B', competition: 'League' }];
+    expect(filterMatchesByScope(matches, {
+      m1: { year: 2025, level: 'Senior High School', gender: 'Men' },
+    }, { year: '2025', level: 'SMA', gender: 'Putra' })).toEqual(matches);
   });
 
   it('resolves duplicate competition names through in-memory shot metadata', () => {

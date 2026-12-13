@@ -1,5 +1,5 @@
 import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
-import { buildMatchMetaMap, extractMatchYear, normalizeGender } from '../../core/match-utils.js';
+import { loadMatchMetaMap, extractMatchYear, normalizeGender } from '../../core/match-utils.js';
 
 // ============================================================
 // SHOOTING CHART (Multi-Match / Competition / Team / Player)
@@ -283,19 +283,15 @@ async function renderShotChartPage() {
     .map(value => compById.get(String(value).trim()) || compByName.get(String(value).trim().toLowerCase()))
     .find(Boolean) || null;
 
-  const { metaByMatch } = buildMatchMetaMap(
-    completed,
-    [],
-    [...competitions, ...(Array.isArray(savedCompetitions) ? savedCompetitions : [])],
-    matchShots,
-    {},
-  );
+  const { gsMap, metaByMatch } = await loadMatchMetaMap(completed, getSetting);
 
   const matchMetaByGsId = new Map();
   completed.forEach(m => {
-    const gid = _extractGsMatchIdFromRecord(m, null);
-    if (gid) matchMetaByGsId.set(gid, { m, gs: null });
-    matchMetaByGsId.set(String(m.id), { m, gs: null });
+    const gs = gsMap[m.id] || null;
+    const gid = _extractGsMatchIdFromRecord(m, gs);
+    if (gid) matchMetaByGsId.set(gid, { m, gs });
+    if (gs?.gsMatchId) matchMetaByGsId.set(String(gs.gsMatchId), { m, gs });
+    matchMetaByGsId.set(String(m.id), { m, gs });
   });
 
   const lastSyncTimestamp = matchShots.reduce((latest, shot) => {

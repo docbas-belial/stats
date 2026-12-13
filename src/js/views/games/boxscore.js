@@ -1,6 +1,22 @@
+import { getMatchFilterMetadata } from '../../core/db.js';
+import { loadMatchMetaMap } from '../../core/match-utils.js';
+
 // ============================================================
 // BOX SCORE
 // ============================================================
+async function _getGsMatchData(matchId) {
+  const [local, remoteById] = await Promise.all([
+    getSetting(`gs_match_${matchId}`, null),
+    getMatchFilterMetadata([matchId]),
+  ]);
+  const remote = remoteById[String(matchId)] || {};
+  const merged = { ...remote, ...(local || {}) };
+  for (const side of ['homeBox', 'awayBox']) {
+    if ((!Array.isArray(merged[side]) || !merged[side].length) && remote[side]?.length) merged[side] = remote[side];
+  }
+  return merged;
+}
+
 // Get player jersey number for context of a specific match:
 // priority: match_rosters.number -> Genius Sports homeBox row.number -> fallback players.number
 function _buildGsHomeNumberMap(gsData) {
@@ -87,7 +103,7 @@ async function renderBoxScore() {
   const [players, roster, gsData, pmStats] = await Promise.all([
     txGetAll('players'),
     txGetAll('match_rosters','match_id',match.id),
-    getSetting(`gs_match_${match.id}`, null),
+    _getGsMatchData(match.id),
     txGetAll('player_match_stats', 'match_id', match.id),
   ]);
 
@@ -118,7 +134,7 @@ async function renderBoxScore() {
       minutes: pms?.minutes ?? gsRow?.minutes ?? null,
     };
   });
-  // Urut sesuai nomor punggung (tanpa nomor di paling bawah)
+  // Sort by jersey number, with players without a number last.
   playerStats.sort((a,b) => {
     const na = (a.matchNumber == null || a.matchNumber === '') ? Infinity : Number(a.matchNumber);
     const nb = (b.matchNumber == null || b.matchNumber === '') ? Infinity : Number(b.matchNumber);
@@ -224,7 +240,7 @@ async function renderBoxScore() {
   <div class="card" style="margin-bottom:14px">
     <div class="card-header">
       <span class="card-title">${homeDisplay} — Player Stats</span>
-      <span style="font-size:11px;color:var(--text-muted)">${playerStats.length} pemain · urut nomor punggung</span>
+      <span style="font-size:11px;color:var(--text-muted)">${playerStats.length} players · sorted by jersey number</span>
     </div>
     <div class="tbl-wrap">
       <table class="bs-tbl">
@@ -512,7 +528,7 @@ async function setPlayerNumber(playerId, raw) {
   if (v !== '') {
     num = Number(v);
     if (!Number.isInteger(num) || num < 0 || num > 99) {
-      toast('Nomor punggung harus angka 0–99', 'error');
+      toast('Jersey number must be between 0 and 99.', 'error');
       await renderBoxScore(); return;
     }
   }
@@ -522,7 +538,7 @@ async function setPlayerNumber(playerId, raw) {
     const [roster, allPlayers, gsData] = await Promise.all([
       txGetAll('match_rosters', 'match_id', matchId),
       txGetAll('players'),
-      getSetting(`gs_match_${matchId}`, null),
+      _getGsMatchData(matchId),
     ]);
     const rosterIds = roster.map(r => r.player_id);
     const rosterByPid = Object.fromEntries(roster.map(r => [r.player_id, r]));
@@ -539,7 +555,7 @@ async function setPlayerNumber(playerId, raw) {
       });
       if (dupPid) {
         const dup = playerById[dupPid];
-        toast(`Nomor ${num} sudah dipakai ${dup?.name || 'pemain lain'} di pertandingan ini`, 'error');
+        toast(`Number ${num} is already assigned to ${dup?.name || 'another player'} in this match.`, 'error');
         await renderBoxScore(); return;
       }
     }
@@ -587,20 +603,20 @@ async function changeBoxScoreFilter(type, value) {
 async function renderBoxScoreList(allMatches) {
   const content = document.getElementById('content');
   document.getElementById('topbar-actions').innerHTML = '';
-  const [teamName, ...gsEntries] = await Promise.all([
+  const [teamName, { gsMap, metaByMatch }] = await Promise.all([
     getSetting('team_name', 'My Team'),
-    ...allMatches.map(m => getSetting(`gs_match_${m.id}`, null)),
+    loadMatchMetaMap(allMatches, getSetting),
   ]);
-  const gsByMatch = Object.fromEntries(allMatches.map((m, i) => [m.id, gsEntries[i]]));
-  const genderByMatch = Object.fromEntries(allMatches.map((m, i) => [m.id, gsEntries[i]?.gender || '']));
-  const levelByMatch  = Object.fromEntries(allMatches.map((m, i) => [m.id, gsEntries[i]?.level || m.level || '']));
-  const ageByMatch    = Object.fromEntries(allMatches.map((m, i) => [m.id, gsEntries[i]?.ageGroup || m.ageGroup || '']));
-  const yearByMatch   = Object.fromEntries(allMatches.map((m, i) => [m.id, gsEntries[i]?.year ? String(gsEntries[i].year) : (m.date && /^\d{4}/.test(m.date) ? m.date.slice(0, 4) : '')]));
+  const genderByMatch = Object.fromEntries(allMatches.map(m => [m.id, metaByMatch[m.id]?.gender || '']));
+  const levelByMatch  = Object.fromEntries(allMatches.map(m => [m.id, metaByMatch[m.id]?.level || m.level || '']));
+  const ageByMatch    = Object.fromEntries(allMatches.map(m => [m.id, metaByMatch[m.id]?.ageGroup || m.ageGroup || '']));
+  const yearByMatch   = Object.fromEntries(allMatches.map(m => [m.id, metaByMatch[m.id]?.year || '']));
 
   const compSet = new Set();
   const yearSet = new Set();
   for (const m of allMatches) {
-    if (m.competition) compSet.add(m.competition);
+    const competition = metaByMatch[m.id]?.competition || m.competition;
+    if (competition) compSet.add(competition);
     if (yearByMatch[m.id]) yearSet.add(yearByMatch[m.id]);
   }
   const comps = [...compSet].sort((a, b) => a.localeCompare(b));
@@ -611,7 +627,7 @@ async function renderBoxScoreList(allMatches) {
 
   let scoped = allMatches;
   if (state.bsYear) scoped = scoped.filter(m => yearByMatch[m.id] === state.bsYear);
-  if (state.bsCompetition) scoped = scoped.filter(m => m.competition === state.bsCompetition);
+  if (state.bsCompetition) scoped = scoped.filter(m => (metaByMatch[m.id]?.competition || m.competition) === state.bsCompetition);
   if (state.bsLevel) scoped = scoped.filter(m => levelByMatch[m.id] === state.bsLevel);
   if (state.bsLevel === 'Club' && state.bsAgeGroup) scoped = scoped.filter(m => ageByMatch[m.id] === state.bsAgeGroup);
   if (state.bsGender) scoped = scoped.filter(m => genderByMatch[m.id] === state.bsGender);
@@ -630,7 +646,7 @@ async function renderBoxScoreList(allMatches) {
 
   const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const cards = list.map(m => {
-    const gs = gsByMatch[m.id];
+    const gs = gsMap[m.id];
     const homeBox = gs?.homeBox || [];
     const awayBox = gs?.awayBox || [];
     const hs = homeBox.length ? _sumPlayerBoxes(homeBox.map(_normalizePlayerBox)).pts : m.home_score;
@@ -708,7 +724,7 @@ async function exportBoxScoreCSV() {
     txGetAll('players'),
     txGetAll('match_rosters', 'match_id', state.selectedMatchId),
     txGetAll('player_match_stats', 'match_id', state.selectedMatchId),
-    getSetting(`gs_match_${state.selectedMatchId}`, null),
+    _getGsMatchData(state.selectedMatchId),
   ]);
   const pmMap      = Object.fromEntries(pmStats.map(s => [s.player_id, s]));
   const rosterByPid = Object.fromEntries(roster.map(r => [r.player_id, r]));

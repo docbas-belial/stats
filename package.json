@@ -15,7 +15,9 @@
     "html-to-image": "^1.11.13"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "eslint": "^10.16.0",
+    "tailwindcss": "^4.3.5",
     "vite": "^6.2.0",
     "vite-plugin-pwa": "^0.21.1",
     "vitest": "^3.0.8"

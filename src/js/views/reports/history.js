@@ -1,31 +1,24 @@
+import { loadMatchMetaMap } from '../../core/match-utils.js';
+
 // ============================================================
 // HISTORY
 // ============================================================
-function _histInferYear(m, gs) {
-  if (gs?.year) return String(gs.year);
-  if (m.date && /^\d{4}/.test(m.date)) return m.date.slice(0, 4);
-  return '';
-}
-
 async function renderHistory() {
   const content = document.getElementById('content');
   const matches = await txGetAll('matches');
   const sorted  = [...matches].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-  const gsEntries = await Promise.all(sorted.map(m => getSetting(`gs_match_${m.id}`, null)));
+  const { metaByMatch } = await loadMatchMetaMap(sorted, getSetting);
 
   const metaMap = {};
   const compSet = new Set();
   const yearSet = new Set();
   const teamSet = new Set();
 
-  sorted.forEach((m, i) => {
-    const gs = gsEntries[i];
-    const year = _histInferYear(m, gs);
-    const level = gs?.level || m.level || '';
-    const ageGroup = gs?.ageGroup || m.ageGroup || '';
-    const gender = gs?.gender || '';
-    metaMap[m.id] = { year, level, ageGroup, gender };
-    if (m.competition) compSet.add(m.competition);
+  sorted.forEach(m => {
+    const meta = metaByMatch[m.id] || {};
+    const { year = '', level = '', ageGroup = '', gender = '', competition = '' } = meta;
+    metaMap[m.id] = { year, level, ageGroup, gender, competition };
+    if (competition || m.competition) compSet.add(competition || m.competition);
     if (year) yearSet.add(year);
     if (m.home_team) teamSet.add(m.home_team);
     if (m.opponent)  teamSet.add(m.opponent);
@@ -110,7 +103,7 @@ function renderHistoryTable(matches, metaMap = {}, selectedTeam = '') {
     return `<tr>
       <td style="white-space:nowrap">${m.date?.split('T')[0] || '—'}</td>
       <td style="font-weight:600">${matchup}</td>
-      <td class="td-muted">${m.competition || '—'}</td>
+      <td class="td-muted">${meta.competition || m.competition || '—'}</td>
       <td class="td-muted" style="font-size:12px">${lvLabel}</td>
       <td class="td-num" style="font-weight:700">${myScore ?? '—'}–${oppScore ?? '—'}</td>
       <td>${m.status === 'completed' || m.status === 'archived'
@@ -144,7 +137,7 @@ async function filterHistory() {
   if (teamEl) {
     let scoped = allMatches;
     if (year)  scoped = scoped.filter(m => (metaMap[m.id]?.year || '') === year);
-    if (comp)  scoped = scoped.filter(m => m.competition === comp);
+    if (comp)  scoped = scoped.filter(m => (metaMap[m.id]?.competition || m.competition) === comp);
     if (level) scoped = scoped.filter(m => (metaMap[m.id]?.level || '') === level);
     if (level === 'Club' && ageGroup) scoped = scoped.filter(m => (metaMap[m.id]?.ageGroup || '') === ageGroup);
 
@@ -175,9 +168,9 @@ async function filterHistory() {
   if (search) matches = matches.filter(m =>
     (m.home_team || '').toLowerCase().includes(search) ||
     (m.opponent || '').toLowerCase().includes(search) ||
-    (m.competition || '').toLowerCase().includes(search));
+    (metaMap[m.id]?.competition || m.competition || '').toLowerCase().includes(search));
   if (year)  matches = matches.filter(m => (metaMap[m.id]?.year || '') === year);
-  if (comp)  matches = matches.filter(m => m.competition === comp);
+  if (comp)  matches = matches.filter(m => (metaMap[m.id]?.competition || m.competition) === comp);
   if (level) matches = matches.filter(m => (metaMap[m.id]?.level || '') === level);
   if (level === 'Club' && ageGroup) matches = matches.filter(m => (metaMap[m.id]?.ageGroup || '') === ageGroup);
   if (team)  matches = matches.filter(m => m.home_team === team || m.opponent === team);

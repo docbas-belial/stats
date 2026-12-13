@@ -1,0 +1,95 @@
+import { toPng } from 'html-to-image';
+
+const logo = `<svg viewBox="0 0 180 124" width="38" height="28" xmlns="http://www.w3.org/2000/svg" aria-label="YS"><defs><linearGradient id="yr" x2="1" y2="1"><stop stop-color="#ef4444"/><stop offset="1" stop-color="#7f1d1d"/></linearGradient><linearGradient id="yg" x2="1" y2="1"><stop stop-color="#fef08a"/><stop offset=".5" stop-color="#f59e0b"/><stop offset="1" stop-color="#b45309"/></linearGradient></defs><path d="M76 18C110 8 152 24 166 56 148 34 114 20 76 18Z" fill="url(#yr)"/><path d="M68 22C114-4 174 18 174 66c0 16-8 28-20 36 8-12 12-24 12-38 0-40-50-58-98-42Z" fill="url(#yg)"/><polygon points="22,46 62,46 78,66 62,78" fill="url(#yr)"/><polygon points="128,46 106,46 62,78 34,116 74,86" fill="#b91c1c"/><path d="M168 62h-60c-14 0-24 6-34 18h48c12 0 14 10 0 14H64c-16 0-28 10-38 24 18-10 38-14 62-14h40c26 0 38-18 22-30h-46l10-6h46Z" fill="url(#yg)"/></svg>`;
+const esc = value => String(value ?? '—').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = value => Number.isFinite(Number(value)) ? Number(value) : 0;
+let boxMode = 'Total';
+const card = (label, value, sub = '') => `<article class="x-card"><small>${esc(label)}</small><strong>${esc(value)}</strong>${sub ? `<span>${esc(sub)}</span>` : ''}</article>`;
+const pct = (made, att) => att ? `${(made / att * 100).toFixed(1)}%` : 'N/A';
+
+function trendSvg(games, key, oppKey, title, type = 'line') {
+  const W = 860, H = 245, l = 48, r = 18, t = 20, b = 44, ph = H - t - b, pw = W - l - r;
+  const max = type === 'shoot' ? 100 : Math.max(100, ...games.flatMap(g => [num(g[key]), num(g[oppKey])])) * 1.12;
+  const x = i => l + (games.length < 2 ? pw / 2 : i * pw / (games.length - 1));
+  const y = v => t + ph - num(v) / max * ph;
+  const ticks = type === 'shoot' ? [0,25,50,75,100] : [0,.25,.5,.75,1].map(v => Math.round(max*v));
+  const grid = ticks.map(v => `<line x1="${l}" y1="${y(v)}" x2="${W-r}" y2="${y(v)}" stroke="#334155" stroke-dasharray="4 5"/><text x="${l-8}" y="${y(v)+4}" text-anchor="end" fill="#94a3b8" font-size="10">${v}${type==='shoot'?'%':''}</text>`).join('');
+  if (type === 'shoot') {
+    const bars = games.map((g,i) => { const yy=y(g[key]); const xx=x(i); return `<rect x="${xx-18}" y="${yy}" width="36" height="${t+ph-yy}" rx="5" fill="#1e3a8a" stroke="#3b82f6"/><text x="${xx}" y="${Math.min(t+ph-7,yy+18)}" text-anchor="middle" fill="#dbeafe" font-size="9" font-weight="700">${num(g[key]).toFixed(1)}%</text><text x="${xx}" y="${H-15}" text-anchor="middle" fill="#cbd5e1" font-size="10">${esc(g.game||`G${i+1}`)}</text>`; }).join('');
+    const points = games.map((g,i)=>`${x(i)},${y(g[oppKey])}`).join(' ');
+    const pills = games.map((g,i)=>`<circle cx="${x(i)}" cy="${y(g[oppKey])}" r="4" fill="#f59e0b"/><rect x="${x(i)-17}" y="${y(g[oppKey])-23}" width="34" height="14" rx="4" fill="#451a03" stroke="#f59e0b"/><text x="${x(i)}" y="${y(g[oppKey])-13}" text-anchor="middle" fill="#fcd34d" font-size="9">${num(g[oppKey]).toFixed(1)}%</text>`).join('');
+    return `<section class="x-panel"><h3>${title}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">${grid}${bars}<polyline points="${points}" fill="none" stroke="#f59e0b" stroke-width="3"/>${pills}</svg></section>`;
+  }
+  const team = games.map((g,i)=>`${x(i)},${y(g[key])}`).join(' '), opp = games.map((g,i)=>`${x(i)},${y(g[oppKey])}`).join(' ');
+  const nodes = games.map((g,i)=>`<circle cx="${x(i)}" cy="${y(g[key])}" r="4" fill="#3b82f6"/><text x="${x(i)}" y="${H-14}" text-anchor="middle" fill="#cbd5e1" font-size="10">${esc(g.game||`G${i+1}`)}</text>`).join('');
+  return `<section class="x-panel"><h3>${title}</h3><div class="x-legend">Team <i></i> Opponent <b></b></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">${grid}<polyline points="${opp}" fill="none" stroke="#fb7185" stroke-width="2.5" stroke-dasharray="7 5"/><polyline points="${team}" fill="none" stroke="#3b82f6" stroke-width="3.5"/>${nodes}</svg></section>`;
+}
+
+function renderBody(type, d) {
+  if (type === 'overview') {
+    const games = d.games || [], wins = games.filter(g => num(g.pts) > num(g.oppPts)).length;
+    const avg = (key) => games.length ? (games.reduce((s,g)=>s+num(g[key]),0)/games.length).toFixed(1) : 'N/A';
+    return `<h2>Team Overview</h2><div class="x-grid">${card('Record',`${wins}-${games.length-wins}`,`${games.length ? (wins/games.length*100).toFixed(1) : '0.0'}% Win · ${games.length} GP`)}${card('Points Per Game',avg('pts'),`${games.reduce((s,g)=>s+num(g.pts),0)} Total Points`)}${card('Opponent PPG',avg('oppPts'),`${games.reduce((s,g)=>s+num(g.oppPts),0)} Points Allowed`)}${card('Net Rating',d.netRtg ?? (Number.isFinite(Number(avg('pts')))?(num(avg('pts'))-num(avg('oppPts'))).toFixed(1):'N/A'),`${d.offRtg ?? '—'} ORtg / ${d.defRtg ?? '—'} DRtg`)}</div><h2>Last 5 Matches</h2><div class="x-strip">${games.slice(-5).reverse().map(g=>`<div class="x-game"><b class="${num(g.pts)>num(g.oppPts)?'win':'loss'}">${num(g.pts)>num(g.oppPts)?'W':'L'}</b><span>${esc(g.date)} · ${esc(g.opp)}</span><strong>${esc(g.pts)} / ${esc(g.oppPts)}</strong></div>`).join('')}</div><h2>Top 3 Performers</h2><div class="x-grid">${(d.performers||[]).slice(0,3).map(p=>card(p.role||'Performer',p.name,p.sub||p.value)).join('')||'<div class="x-empty">Player performance data unavailable.</div>'}</div>`;
+  }
+  if (type === 'analytics') {
+    const f = d.factors || [], e = d.efficiency || [], games = d.games || [];
+    return `<h2>FIBA Four Factors</h2><div class="x-grid">${f.map(v=>`<article class="x-card"><small>${esc(v.label)}</small><strong>${esc(v.value)}</strong><span>Opp ${esc(v.opp)}</span><i class="x-progress"><b style="width:${Math.max(0,Math.min(100,num(v.progress)))}%"></b></i></article>`).join('')}</div><h2>Efficiency &amp; Tempo</h2><div class="x-grid">${e.map(v=>card(v.label,v.value,v.sub)).join('')}</div><h2>Shooting Breakdown</h2>${table(d.shooting||[],['Category','Made / Att','FG%','Total','Per Game','Pts Share'],['category','madeAtt','pct','total','perGame','share'])}<h2>Team Trends</h2><div class="x-grid">${(d.highlights||[]).map(v=>card(v.label,v.value)).join('')}</div>${trendSvg(games,'pts','oppPts','Points Scored vs Opponent Points')}${trendSvg(games,'fgPct','ftPct','Shooting Accuracy Trend (FG% & FT%)','shoot')}<div class="x-strip">${games.map((g,i)=>`<div class="x-index"><b>G${i+1} ${num(g.pts)>num(g.oppPts)?'W':'L'}</b><strong>${esc(g.pts)}-${esc(g.oppPts)}</strong><span>${esc(g.date)}</span></div>`).join('')}</div>`;
+  }
+  if (type === 'trends') {
+    const games=d.games||[];
+    return `<h2>Team Trends</h2><div class="x-grid">${(d.highlights||[]).map(v=>card(v.label,v.value)).join('')}</div>${trendSvg(games,'pts','oppPts','Points Scored vs Opponent Points')}${trendSvg(games,'fgPct','ftPct','Shooting Accuracy Trend (FG% & FT%)','shoot')}<div class="x-strip">${games.map((g,i)=>`<div class="x-index"><b>G${i+1} ${num(g.pts)>num(g.oppPts)?'W':'L'}</b><strong>${esc(g.pts)}-${esc(g.oppPts)}</strong><span>${esc(g.date)}</span></div>`).join('')}</div>`;
+  }
+  if (type === 'boxscore') {
+    const keys=['number','name','gp','min','pts','fg','three','ft','reb','ast','stl','blk','tov','eff'];
+    const divisor = d.mode === 'Per Game' ? Math.max(1,num(d.gp)) : 1;
+    const cells = row => keys.map(key=>{let value=row[key];if(d.mode==='Per Game'&&['pts','reb','ast','stl','blk','tov','eff'].includes(key))value=(num(value)/Math.max(1,num(row.gp)||divisor)).toFixed(1);if(d.mode==='Per Game'&&['fg','three','ft'].includes(key)&&String(value).includes('/'))value=String(value).split('/').map(part=>(num(part)/Math.max(1,num(row.gp)||divisor)).toFixed(1)).join('/');return `<td>${esc(value)}</td>`;}).join('');
+    const statCells = row => keys.slice(4).map(key=>`<td>${esc(row[key])}</td>`).join('');
+    return `<h2>Box Score · ${esc(d.mode || 'Total')}</h2><div class="x-table-wrap"><table class="x-table centered"><thead><tr>${['#','Player','GP','MIN','PTS','FGM/FGA','3PM/3PA','FTM/FTA','REB','AST','STL','BLK','TO','EFF'].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${(d.rows||[]).map(row=>`<tr>${cells(row)}</tr>`).join('')}</tbody><tfoot><tr><td></td><td>TEAM TOTAL</td><td></td><td></td>${statCells(d.total||{})}</tr><tr><td></td><td>TEAM AVERAGE</td><td></td><td></td>${statCells(d.average||{})}</tr></tfoot></table></div>`;
+  }
+  if (type === 'shotchart') return `<h2>Shooting Summary</h2><div class="x-grid">${(d.summary||[]).map(v=>card(v.label,v.value,v.sub)).join('')}</div><section class="x-panel x-court">${d.court || '<p>No court shot data available.</p>'}</section>`;
+  return d.html || '';
+}
+function table(rows, headers, keys, centered = false) { return `<div class="x-table-wrap"><table class="x-table ${centered?'centered':''}"><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${keys.map(k=>`<td>${esc(row[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
+
+export function addTabExport(container, section, data = {}) {
+  if (!container || typeof container.querySelector !== 'function' || typeof container.prepend !== 'function') return;
+  container.querySelector('[data-tab-export]')?.remove();
+  const toolbar = document.createElement('div'); toolbar.className='x-toolbar no-print'; toolbar.dataset.tabExport='true';
+  toolbar.innerHTML=`${data.type==='boxscore'?`<div class="x-mode"><button type="button" data-box-mode="Total" class="${boxMode==='Total'?'selected':''}">Total</button><button type="button" data-box-mode="Per Game" class="${boxMode==='Per Game'?'selected':''}">Per Game</button></div>`:''}<button type="button" data-export="png"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 17v3h16v-3"/></svg><span>Export PNG</span></button><button type="button" data-export="pdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8"/></svg><span>Export PDF</span></button>`;
+  const header = container.querySelector('.section-header, .card-header') || container;
+  header.prepend(toolbar);
+  toolbar.addEventListener('click', async event => {
+    const modeButton=event.target.closest('[data-box-mode]');
+    if(modeButton){boxMode=modeButton.dataset.boxMode;toolbar.querySelectorAll('[data-box-mode]').forEach(button=>button.classList.toggle('selected',button===modeButton));return;}
+    const action=event.target.closest('[data-export]')?.dataset.export; if(!action)return;
+    const payload=typeof data==='function'?data():{...data};
+    if(payload.type==='boxscore') payload.mode=boxMode;
+    const mode=action==='pdf'?'pdf':'png', team=payload.team||section, year=payload.year||new Date().getFullYear();
+    const root=document.createElement('div'); root.className=`x-report ${mode==='pdf'?'x-pdf':'x-png'}`;
+    root.innerHTML=`<header class="x-banner"><div class="x-brand">YOUR STATS</div><div class="x-section">${esc(section)}</div></header><div class="x-meta"><h1>${esc(team)}</h1><p>${esc(payload.competition||'All Competitions')} • ${esc(payload.level||'All Levels')} • ${esc(payload.gender||'All Genders')}</p></div><main>${renderBody(payload.type, payload)}</main><footer><span>Generated by</span>${logo}<b>• Basketball Performance Analytics</b></footer>`;
+    const host=document.createElement('div'); host.className='x-host'; host.append(root); document.body.append(host);
+    try {
+      if(mode==='pdf') { const popup=window.open('','_blank'); if(!popup)return; popup.document.write(`<!doctype html><html><head><title>${esc(team)}_${esc(section)}_${year}</title><style>${css}</style></head><body>${root.outerHTML}<script>window.onload=()=>window.print()<\/script></body></html>`); popup.document.close(); return; }
+      await document.fonts.ready; const url=await toPng(root,{pixelRatio:2,backgroundColor:'#070d19',cacheBust:true}); const a=document.createElement('a'); a.download=`${String(team).replace(/[^\w-]+/g,'_')}_${String(section).replace(/[^\w-]+/g,'_')}_${year}.png`; a.href=url; a.click();
+    } finally { host.remove(); }
+  });
+}
+
+const css=`*{box-sizing:border-box}.x-toolbar{display:flex;justify-content:flex-end;gap:8px;margin:0 0 10px}.x-toolbar button{display:inline-flex;align-items:center;gap:8px;padding:9px 13px;color:#f8fafc;background:#0b1120;border:1px solid #334155;border-radius:10px;font:600 12px Inter,Arial,sans-serif;cursor:pointer}.x-toolbar button[data-export="png"]{background:#2563eb;border-color:#2563eb}.x-mode{display:flex;gap:3px;margin-right:auto;padding:3px;background:#0b1120;border:1px solid #334155;border-radius:10px}.x-mode button{padding:6px 9px;font-size:11px}.x-mode button.selected{background:#334155}.x-toolbar svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.x-host{position:fixed;left:-12000px;top:0;z-index:-1}.x-report{width:920px;padding:28px;color:#f8fafc;background:radial-gradient(circle at 90% 6%,rgba(59,130,246,.16),transparent 40%),linear-gradient(165deg,#0b1120,#0e1629 60%,#090e1c);border:1px solid #1e293b;border-radius:18px;box-shadow:0 24px 50px -12px #000b;font:13px Inter,Arial,sans-serif}.x-report.x-pdf{width:794px;background:#fff;color:#0f172a;border:1px solid #94a3b8;border-radius:4px;box-shadow:none;padding:0}.x-banner{padding:14px 22px;background:#0b1120;border-bottom:1px solid #cbd5e1;display:flex;align-items:center;justify-content:space-between}.x-brand{background:#1e293b;border:1px solid #475569;border-radius:999px;padding:6px 11px;color:#f8fafc;font-size:10px;font-weight:800;letter-spacing:.12em}.x-section{color:#cbd5e1;text-transform:uppercase;font-size:12px;font-weight:800;letter-spacing:.1em}.x-meta{padding:18px 28px 10px}.x-meta h1{font-size:24px;margin:0 0 5px;font-weight:800}.x-meta p{margin:0;color:#94a3b8;font-size:11px}.x-pdf .x-meta p{color:#475569}.x-report main{padding:8px 28px 24px}.x-report h2{font-size:13px;margin:18px 0 9px;text-transform:uppercase;letter-spacing:.08em}.x-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.x-card,.x-panel,.x-game,.x-index{border:1px solid #334155;border-radius:10px;background:#131c31;padding:12px}.x-card{min-height:88px;display:flex;flex-direction:column;gap:4px}.x-card small{color:#94a3b8;font-size:9px;text-transform:uppercase;font-weight:700}.x-card strong{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}.x-card span{font-size:9px;color:#94a3b8}.x-progress{height:5px;background:#1e293b;border-radius:5px;margin-top:5px}.x-progress b{height:100%;display:block;background:#3b82f6;border-radius:5px}.x-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.x-game{display:grid;grid-template-columns:24px 1fr;gap:4px;font-size:9px}.x-game strong{grid-column:2}.win{color:#34d399}.loss{color:#fb7185}.x-table-wrap{overflow:hidden;border:1px solid #64748b;border-radius:7px}.x-table{width:100%;border-collapse:collapse;font-size:9px}.x-table th,.x-table td{padding:7px 5px;border-right:1px solid #64748b;border-bottom:1px solid #cbd5e1;text-align:left}.x-table th{background:#e2e8f0;color:#0f172a;font-weight:800}.x-table td{background:#fff;color:#0f172a}.x-table.centered th,.x-table.centered td{text-align:center}.x-panel{margin-top:10px;background:#131c31}.x-panel h3{margin:0 0 8px;font-size:11px}.x-panel svg{width:100%;height:auto;display:block}.x-legend{font-size:9px;color:#cbd5e1;display:flex;gap:15px;margin-bottom:5px}.x-legend i{width:12px;height:3px;background:#3b82f6;margin:auto 0 auto -12px}.x-legend b{width:12px;border-top:2px dashed #fb7185;margin:auto 0 auto -12px}.x-index{display:flex;flex-direction:column;gap:3px;text-align:center;font-size:9px}.x-index span{color:#94a3b8}.x-report footer{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-top:1px solid #334155;color:#94a3b8;font-size:9px}.x-report footer svg{width:30px;height:21px}.x-report footer b{font-size:9px;color:#cbd5e1}.x-empty{color:#94a3b8}.x-pdf .x-card,.x-pdf .x-panel,.x-pdf .x-game,.x-pdf .x-index{background:#f8fafc;border-color:#94a3b8;color:#0f172a}.x-pdf .x-card small,.x-pdf .x-card span,.x-pdf .x-index span,.x-pdf .x-legend{color:#475569}.x-pdf .x-panel{border-color:#94a3b8}.x-court{padding:10px}.x-court svg{max-height:400px;object-fit:contain}.x-pdf .x-banner{background:#0b1120}@page{size:A4 portrait;margin:8mm} @media print{body{margin:0;background:#fff}.x-report{width:100%;border:1px solid #94a3b8;border-radius:0;box-shadow:none}.x-host{position:static}.x-toolbar{display:none}}`;
+
+export function renderReportStage(stage, section, data, format='png') {
+  if(!document.getElementById('ys-vrc-css')){const style=document.createElement('style');style.id='ys-vrc-css';style.textContent=css;document.head.append(style);}
+  const title=section.toUpperCase(),type=section==='Team Trends'?'trends':data.type;
+  stage.innerHTML='<article class="ys-vrc-report x-report max-w-[920px] mx-auto bg-[#0b1120] border border-slate-800 rounded-[18px] p-7 text-slate-50 '+(format==='pdf'?'x-pdf':'')+'"><header class="x-banner"><div class="x-brand">YOUR STATS</div><div class="x-section">'+esc(title)+'</div></header><div class="x-meta"><h1>'+esc(data.team)+'</h1><p>'+esc(data.competition)+' • '+esc(data.level)+' • '+esc(data.gender)+'</p></div><main>'+renderBody(type,data)+'</main><footer><span>Generated by</span>'+logo+'<b>• Basketball Performance Analytics</b></footer></article>';
+  stage.dataset.reportTitle=String(data.team+'_'+title+'_'+data.year).replace(/[^\w-]+/g,'_');
+}
+
+export async function exportReportStage(stage, format) {
+  const source=stage.firstElementChild;if(!source)return;
+  const clone=source.cloneNode(true),originals=[source,...source.querySelectorAll('*')],copies=[clone,...clone.querySelectorAll('*')];
+  originals.forEach((node,i)=>{const styles=getComputedStyle(node),copy=copies[i];for(const property of styles)copy.style.setProperty(property,styles.getPropertyValue(property));});
+  const name=stage.dataset.reportTitle||'Team_Report';
+  if(format==='pdf'){const popup=window.open('','_blank');if(!popup)return;popup.document.write('<!doctype html><html><head><title>'+esc(name)+'</title><style>'+css+'@page{size:A4 portrait;margin:8mm}@media print{body{margin:0}.ys-vrc-report{width:100%;border:1px solid #94a3b8!important;box-shadow:none!important}}</style></head><body>'+clone.outerHTML+'<script>window.onload=()=>window.print()<\\/script></body></html>');popup.document.close();return;}
+  const host=document.createElement('div');host.style.cssText='position:fixed;left:-12000px;top:0;width:'+source.offsetWidth+'px;z-index:-1';host.append(clone);document.body.append(host);
+  try{await document.fonts.ready;const url=await toPng(clone,{pixelRatio:1,cacheBust:true});const image=new Image();image.src=url;await image.decode();const canvas=document.createElement('canvas');canvas.width=clone.offsetWidth*2;canvas.height=clone.offsetHeight*2;canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);const link=document.createElement('a');link.download=name+'.png';link.href=canvas.toDataURL('image/png');link.click();}finally{host.remove();}
+}

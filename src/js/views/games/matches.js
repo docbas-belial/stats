@@ -86,7 +86,8 @@ async function renderMatches() {
     if (m.home_team) teamSet.add(m.home_team);
     if (m.opponent)  teamSet.add(m.opponent);
     if (yr) yearSet.add(yr);
-    if (m.competition) compSet.add(m.competition);
+    const competition = metaByMatch[m.id]?.competition || m.competition;
+    if (competition) compSet.add(competition);
   }
 
   const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
@@ -200,7 +201,7 @@ function renderMatchesTable(matches, metaByMatch = {}, selectedTeam = '') {
     return `<tr>
       <td style="white-space:nowrap">${m.date ? m.date.split('T')[0] : '—'}</td>
       <td style="font-weight:600">${matchup}</td>
-      <td class="td-muted">${m.competition || '—'}</td>
+      <td class="td-muted">${meta.competition || m.competition || '—'}</td>
       <td class="td-muted" style="font-size:12px">${lvLabel}</td>
       <td>
         <span style="font-weight:700;font-variant-numeric:tabular-nums">${myScore ?? '—'}–${oppScore ?? '—'}</span>
@@ -299,7 +300,7 @@ async function filterMatches() {
 }
 
 async function deleteMatch(matchId, opponent, date) {
-  if (!confirm(`Hapus pertandingan vs ${opponent} (${date||'?'})?\n\nSemua event, roster, dan statistik pertandingan ini akan ikut terhapus permanen.\n\nLanjut?`)) return;
+  if (!confirm(`Delete the match vs ${opponent} (${date||'?'})?\n\nAll events, roster entries, and match stats will also be permanently deleted.\n\nContinue?`)) return;
 
   // Delete related records (game_events no longer stored)
   const [rosters] = await Promise.all([
@@ -309,7 +310,7 @@ async function deleteMatch(matchId, opponent, date) {
   await txDelete('matches', matchId);
   await audit('match', matchId, 'delete', { opponent, date });
 
-  toast(`Match vs ${opponent} dihapus`, 'success');
+  toast(`Match vs ${opponent} deleted.`, 'success');
 
   // Remove from in-memory list and re-render
   window._allMatches = (window._allMatches || []).filter(m => m.id !== matchId);
