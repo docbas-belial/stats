@@ -632,7 +632,8 @@ export async function renderPlayerReportPage() {
   });
   const compSet = new Set();
   for (const m of preCompScoped) {
-    if (m.competition) compSet.add(m.competition);
+    const name = metaByMatch[m.id]?.competition || m.competition;
+    if (name) compSet.add(name);
   }
   const comps = [...compSet].sort((a, b) => a.localeCompare(b));
   if (state.prCompetition && !compSet.has(state.prCompetition)) {

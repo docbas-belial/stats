@@ -169,7 +169,8 @@ async function renderPlayerAnalytics() {
   const compSet = new Set();
   const yearSet = new Set();
   for (const m of done) {
-    if (m.competition) compSet.add(m.competition);
+    const name = metaByMatch[m.id]?.competition || m.competition;
+    if (name) compSet.add(name);
     const yr = metaByMatch[m.id]?.year;
     if (yr) yearSet.add(yr);
   }

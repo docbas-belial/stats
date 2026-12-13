@@ -603,7 +603,10 @@ export async function renderCompetitions() {
   const { gsMap, metaByMatch } = await loadMatchMetaMap(allMatches, getSetting);
 
   const optionNames = new Set();
-  for (const m of allMatches) if (m.competition) optionNames.add(m.competition);
+  for (const m of allMatches) {
+    const name = metaByMatch[m.id]?.competition || m.competition;
+    if (name) optionNames.add(name);
+  }
   for (const c of comps) if (c.name) optionNames.add(c.name);
   const years = [...new Set([
     ...allMatches.map(m => metaByMatch[m.id]?.year).filter(Boolean),

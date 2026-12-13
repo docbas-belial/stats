@@ -32,14 +32,14 @@ export function extractMatchAgeGroup(m, gs = null) {
 }
 
 export function inferMatchGender(m) {
-  const hay = `${m?.competition || ''} ${m?.home_team || ''} ${m?.opponent || ''}`;
+  const hay = `${m?.competition || ''} ${m?.competition_name || ''} ${m?.comp_name || ''} ${m?.category || ''} ${m?.division || ''} ${m?.gender || ''} ${m?.home_team || ''} ${m?.opponent || ''}`;
   if (/\b(putri|women|woman|girls?|female)\b/i.test(hay)) return 'Putri';
   if (/\b(putra|men|man|boys?|male)\b/i.test(hay)) return 'Putra';
   return '';
 }
 
 export function inferMatchLevel(m) {
-  const hay = `${m?.competition || ''}`;
+  const hay = `${m?.competition || ''} ${m?.competition_name || ''} ${m?.comp_name || ''} ${m?.category || ''} ${m?.division || ''} ${m?.level || ''}`;
   if (/\b(SD|ELEMENTARY|SEKOLAH DASAR)\b/i.test(hay)) return 'Elementary';
   if (/\bU(8|9|1[0-8])\b/i.test(hay) || /\b(club|development league)\b/i.test(hay)) return 'Club';
   if (/\b(universitas|university|campus|lima|mahasiswa)\b/i.test(hay)) return 'Universitas';
@@ -49,11 +49,35 @@ export function inferMatchLevel(m) {
 }
 
 export function extractMatchMeta(m, gs = null, compMeta = null) {
+  const genderValues = [gs?.gender, gs?.category, gs?.division, m?.gender, m?.category, m?.division, compMeta?.gender, compMeta?.category, compMeta?.division];
+  let gender = '';
+  for (const value of genderValues) {
+    gender = normalizeGender(value);
+    if (gender) break;
+  }
+  if (!gender) gender = inferMatchGender({
+    ...m,
+    competition: compMeta?.name || m?.competition,
+    category: [m?.category, gs?.category, compMeta?.category].filter(Boolean).join(' '),
+    division: [m?.division, gs?.division, compMeta?.division].filter(Boolean).join(' '),
+  });
+  const year = extractMatchYear(m, gs)
+    || _matchYearFrom(gs?.comp_name)
+    || _matchYearFrom(gs?.competition_name)
+    || _matchYearFrom(compMeta?.year)
+    || _matchYearFrom(compMeta?.season);
+  const competition = compMeta?.name || m?.competition_name || m?.competition || '';
   return {
-    year: extractMatchYear(m, gs) || (compMeta?.year ? String(compMeta.year) : ''),
-    level: gs?.level || m?.level || compMeta?.level || inferMatchLevel(m),
+    ...(competition && competition !== m?.competition ? { competition } : {}),
+    year,
+    level: gs?.level || m?.level || compMeta?.level || inferMatchLevel({
+      ...m,
+      competition: compMeta?.name || m?.competition,
+      category: [m?.category, gs?.category, compMeta?.category].filter(Boolean).join(' '),
+      division: [m?.division, gs?.division, compMeta?.division].filter(Boolean).join(' '),
+    }),
     ageGroup: extractMatchAgeGroup(m, gs) || compMeta?.ageGroup || '',
-    gender: normalizeGender(gs?.gender || m?.gender || compMeta?.gender || inferMatchGender(m)),
+    gender,
   };
 }
 
@@ -65,11 +89,18 @@ export function buildMatchMetaMap(matches, gsEntries = [], compList = []) {
   }
   const gsMap = {};
   const metaByMatch = {};
+  const compById = new Map();
+  for (const c of (compList || [])) {
+    for (const key of [c?.id, c?.gs_comp_id, c?.competition_id, c?.compId, c?.gsCompId]) {
+      if (key != null && String(key).trim()) compById.set(String(key).trim(), c);
+    }
+  }
   matches.forEach((m, i) => {
     const gs = gsEntries[i] || null;
     const compKey = String(m?.competition || '').trim().toLowerCase();
-    const compId = String(m?.competition_id ?? m?.competitionId ?? '').trim();
-    const compMeta = (compId && (compList || []).find(c => String(c?.id ?? c?.compId ?? '') === compId))
+    const compIds = [m?.competition_id, m?.competitionId, gs?.compId, gs?.gs_comp_id, gs?.competition_id, gs?.competitionId]
+      .filter(v => v != null && String(v).trim()).map(v => String(v).trim());
+    const compMeta = compIds.map(id => compById.get(id)).find(Boolean)
       || (compKey ? compByName[compKey] || null : null);
     gsMap[m.id] = gs;
     metaByMatch[m.id] = extractMatchMeta(m, gs, compMeta);
@@ -102,7 +133,7 @@ export function filterMatchesByScope(matches, metaMap = {}, filters = {}) {
   return matches.filter(m => {
     const meta = metaMap[m.id] || {};
     if (year && (meta.year || '') !== year) return false;
-    if (competition && m.competition !== competition) return false;
+    if (competition && (meta.competition || m.competition || '') !== competition) return false;
     if (category && m.category !== category) return false;
     if (level && (meta.level || '') !== level) return false;
     if (level === 'Club' && ageGroup && (meta.ageGroup || '') !== ageGroup) return false;
