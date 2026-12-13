@@ -63,6 +63,35 @@ for (const s of STORE_NAMES) _mem[s] = {};
 let _outbox = [];            // [{op:'upsert'|'delete'|'clear', store, rows?, id?}]
 let _saveTimer = null;
 
+const SUPABASE_COLUMNS = {
+  players: ['id', 'name', 'number', 'position', 'height', 'dob', 'dominant_hand', 'gender', 'level', 'status', 'notes', 'created_at', 'updated_at'],
+  seasons: ['id', 'name', 'start_year', 'end_year', 'is_current', 'created_at', 'updated_at'],
+  matches: ['id', 'date', 'home_team', 'opponent', 'competition', 'season_id', 'venue', 'category', 'quarter_duration', 'status', 'home_score', 'away_score', 'opp_stats', 'notes', 'current_period', 'created_at', 'updated_at'],
+  match_rosters: ['id', 'match_id', 'player_id', 'number', 'jersey_number', 'created_at', 'updated_at'],
+  player_match_stats: ['id', 'match_id', 'player_id', 'minutes', 'pts', 'pm2', 'pa2', 'pm3', 'pa3', 'ftm', 'fta', 'orb', 'drb', 'trb', 'ast', 'stl', 'blk', 'tov', 'pf', 'created_at', 'updated_at'],
+  team_match_stats: ['id', 'match_id', 'team_id', 'team_name', 'pts', 'fgm', 'fga', 'pm2', 'pa2', 'pm3', 'pa3', 'ftm', 'fta', 'orb', 'drb', 'trb', 'ast', 'stl', 'blk', 'tov', 'pf', 'created_at', 'updated_at'],
+  period_scores: ['id', 'match_id', 'period', 'home_score', 'away_score', 'created_at', 'updated_at'],
+  match_shots: ['id', 'gs_match_id', 'competition_id', 'team_name', 'team_code', 'player_number', 'player_name', 'quarter', 'made', 'shot_type', 'norm_x', 'norm_y', 'synced_at'],
+  settings: ['key', 'value', 'updated_at'],
+};
+
+function sanitizeSupabaseRow(store, row) {
+  const columns = SUPABASE_COLUMNS[store];
+  if (!columns || !row || typeof row !== 'object') return row;
+  const clean = {};
+  for (const column of columns) {
+    if (Object.prototype.hasOwnProperty.call(row, column)) clean[column] = row[column];
+  }
+  return clean;
+}
+
+function sanitizeOutbox(outbox) {
+  return (Array.isArray(outbox) ? outbox : []).map(item => {
+    if (item?.op !== 'upsert') return item;
+    return { ...item, rows: (item.rows || []).map(row => sanitizeSupabaseRow(item.store, row)) };
+  });
+}
+
 function _openCacheDB() {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') return reject(new Error('No IndexedDB'));
@@ -125,10 +154,10 @@ async function _loadFromStorage() {
   try {
     const obIdb = await _idbGet(OUTBOX_KEY);
     if (Array.isArray(obIdb)) {
-      _outbox = obIdb;
+      _outbox = sanitizeOutbox(obIdb);
     } else {
       const ob = localStorage.getItem(OUTBOX_KEY);
-      if (ob) _outbox = JSON.parse(ob) || [];
+      if (ob) _outbox = sanitizeOutbox(JSON.parse(ob) || []);
     }
   } catch (e) { _outbox = []; }
   return ok;
@@ -221,7 +250,7 @@ async function _sendOp(op, store, payload) {
   const k = keyOf(store);
   let res;
   if (op === 'upsert') {
-    let rows = payload;
+    let rows = payload.map(row => sanitizeSupabaseRow(store, row));
     if (store === 'game_events') {
       rows = payload.map(r => {
         const clean = { ...r };
