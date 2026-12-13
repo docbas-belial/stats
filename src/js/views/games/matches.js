@@ -43,7 +43,6 @@ async function _ensureGamesCtx(matches, gsMap, metaByMatch) {
     completed,
     gsMap,
     metaByMatch,
-    events,
     players,
     rosters,
     pmsMap,

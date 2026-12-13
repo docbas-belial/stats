@@ -388,9 +388,46 @@ async function renderShotChartPage() {
   }
 
   window._globalShotChartData = allShots;
-  const comps = [...compSet].sort((a, b) => a.localeCompare(b));
-  const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
-  const years = [...yearSet].sort((a, b) => b.localeCompare(a));
+
+  // Build competition name map from gs_competitions setting, keyed by match ID
+  const gsByMatchName = new Map();
+  for (let i = 0; i < completed.length; i++) {
+    const gs = gsEntries[i];
+    if (gs && gs.name) {
+      gsByMatchName.set(completed[i].id, gs.name);
+    }
+  }
+
+  // Build match label map: matchId -> "date · home vs away"
+  const matchLabels = [];
+  for (const [mid, label] of matchLabelsMap.entries()) {
+    matchLabels.push({ id: mid, label });
+  }
+  matchLabels.sort((a, b) => new Date(b.label.split('·')[0] || 0) - new Date(a.label.split('·')[0] || 0));
+
+  const compOptions = [];
+  const seenComps = new Set();
+  for (const c of comps) {
+    let dispName = c;
+    if (c !== '(No Competition)' && c !== '') {
+      // Try to find named competition from gs_competitions setting
+      for (const [mid, gsName] of Object.entries(gsByMatchName)) {
+        if (String(gsName || '').trim().toLowerCase() === String(c || '').trim().toLowerCase()) {
+          dispName = gsName;
+          break;
+        }
+      }
+    }
+    const cleanName = c.replace(/^Competition #/, '').trim();
+    const finalName = seenComps.has(cleanName) ? '' : (dispName || cleanName);
+    if (finalName && !seenComps.has(finalName)) {
+      seenComps.add(finalName);
+      compOptions.push(`<option value="${c.replace(/"/g, '&quot;')}">${finalName}</option>`);
+    }
+  }
+
+  // Build team options from teamSet
+  const teamOptions = teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('');
 
   content.innerHTML = `
   <div class="card">
@@ -412,7 +449,7 @@ async function renderShotChartPage() {
       </select>
       <select class="form-select" id="gsc-comp" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:190px;font-size:13px">
         <option value="">All Competitions</option>
-        ${comps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
+        ${compOptions.join('')}
       </select>
       <select class="form-select" id="gsc-level" onchange="onGlobalShotChartLevelChange()" style="width:auto;min-width:155px;font-size:13px">
         <option value="">All Levels</option>
@@ -429,13 +466,14 @@ async function renderShotChartPage() {
       </select>
       <select class="form-select" id="gsc-team" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:190px;font-size:13px">
         <option value="">All Teams</option>
-        ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
+        ${teamOptions}
       </select>
     </div>
 
     <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
       <select class="form-select" id="gsc-match" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:210px;font-size:12px">
         <option value="">All Matches</option>
+        ${matchLabels.map(m => `<option value="${m.id.replace(/"/g, '&quot;')}">${m.label}</option>`).join('')}
       </select>
       <select class="form-select" id="gsc-player" onchange="filterGlobalShotChart()" style="width:auto;min-width:200px;font-size:12px">
         <option value="">All Players</option>

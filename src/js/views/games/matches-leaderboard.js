@@ -92,7 +92,6 @@ export function renderLeaderboardTab(ctx) {
   const cat = cats.find(c => c.id === _lb.category) || cats[0];
   const playersAgg = aggregatePlayerStats(scoped, {
     gsMap: ctx.gsMap,
-    events: ctx.events,
     players: ctx.players,
     rosters: ctx.rosters,
     pmsMap: ctx.pmsMap,

@@ -27,13 +27,19 @@ async function clearTeamsFilters() {
 
 async function renderTeams() {
   const content = document.getElementById('content');
-  const [matches, players, rosters] = await Promise.all([
+  const [matches, players, rosters, pmsList] = await Promise.all([
     txGetAll('matches'),
     txGetAll('players'),
     txGetAll('match_rosters'),
+    txGetAll('player_match_stats'),
   ]);
 
   const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived');
+
+  // Build pmsMap for quick lookup
+  const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
+
+  // Build gs entries from settings
   const gsEntries = await Promise.all(completed.map(m => getSetting(`gs_match_${m.id}`, null)));
   const gsByMatch = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]]));
 
