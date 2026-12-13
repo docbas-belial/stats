@@ -290,6 +290,8 @@ async function renderShotChartPage() {
     completed,
     gsEntries,
     [...competitions, ...(Array.isArray(savedCompetitions) ? savedCompetitions : [])],
+    matchShots,
+    matchIndex,
   );
 
   const matchMetaByGsId = new Map();

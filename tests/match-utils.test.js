@@ -54,6 +54,24 @@ describe('match-utils', () => {
     expect(filterMatchesByScope(matches, metaByMatch, { gender: 'Putra' }).map(m => m.id)).toEqual(['m1']);
   });
 
+  it('resolves duplicate competition names through in-memory shot metadata', () => {
+    const matches = [
+      { id: 'm1', competition: 'DBL Yogyakarta Series', notes: 'Synced from Genius Sports (Match #4960701)' },
+    ];
+    const comps = [
+      { name: 'DBL Yogyakarta Series', compId: '49609', gender: 'Putri', level: 'Senior High School' },
+      { name: 'DBL Yogyakarta Series', compId: '49607', gender: 'Putra', level: 'Senior High School' },
+    ];
+    const { metaByMatch } = buildMatchMetaMap(
+      matches,
+      [null],
+      comps,
+      [{ gs_match_id: '4960701', competition_id: '49607' }],
+      { '4960701': 'm1' },
+    );
+    expect(metaByMatch.m1).toMatchObject({ gender: 'Putra' });
+  });
+
   it('falls back to competition metadata and name inference when gs_match_ is missing', () => {
     const matches = [
       { id: 'm1', date: '2026-01-10', competition: 'DBL Yogyakarta Series', home_team: 'SMA A', opponent: 'SMA B', status: 'completed' },

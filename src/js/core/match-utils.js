@@ -1,4 +1,5 @@
 import { calcAdvanced } from './stats.js';
+import { txGetAll } from './db.js';
 
 export function normalizeGender(value, fallback = '') {
   const raw = String(value ?? '').trim().toLowerCase();
@@ -97,7 +98,7 @@ export function extractMatchMeta(m, gs = null, compMeta = null) {
   };
 }
 
-export function buildMatchMetaMap(matches, gsEntries = [], compList = []) {
+export function buildMatchMetaMap(matches, gsEntries = [], compList = [], matchShots = [], matchIndex = {}) {
   const compByName = {};
   for (const c of (compList || [])) {
     const key = String(c?.name || '').trim().toLowerCase();
@@ -106,6 +107,13 @@ export function buildMatchMetaMap(matches, gsEntries = [], compList = []) {
   const gsMap = {};
   const metaByMatch = {};
   const compById = new Map();
+  const shotCompByGsId = new Map();
+  for (const shot of (matchShots || [])) {
+    const gsId = String(shot?.gs_match_id || '').trim();
+    const compId = String(shot?.competition_id || '').trim();
+    if (gsId && compId && !shotCompByGsId.has(gsId)) shotCompByGsId.set(gsId, compId);
+  }
+  const gsIdByMatchId = new Map(Object.entries(matchIndex || {}).map(([gsId, matchId]) => [String(matchId), String(gsId)]));
   for (const c of (compList || [])) {
     for (const key of [c?.id, c?.gs_comp_id, c?.competition_id, c?.compId, c?.gsCompId]) {
       if (key != null && String(key).trim()) compById.set(String(key).trim(), c);
@@ -115,7 +123,13 @@ export function buildMatchMetaMap(matches, gsEntries = [], compList = []) {
     const gs = gsEntries[i] || null;
     const compKeys = [m?.competition, m?.competition_name, m?.comp_name]
       .map(value => String(value || '').trim().toLowerCase()).filter(Boolean);
-    const compIds = [m?.competition_id, m?.competitionId, m?.competition, gs?.compId, gs?.gs_comp_id, gs?.competition_id, gs?.competitionId]
+    const gsIds = [
+      m?.gs_match_id, m?.external_id, gs?.gsMatchId, gs?.matchId,
+      gsIdByMatchId.get(String(m?.id)),
+      String(m?.notes || '').match(/Match #(\d+)/i)?.[1],
+    ].filter(Boolean).map(value => String(value).trim());
+    const shotCompId = gsIds.map(gsId => shotCompByGsId.get(gsId)).find(Boolean);
+    const compIds = [m?.competition_id, m?.competitionId, m?.competition, shotCompId, gs?.compId, gs?.gs_comp_id, gs?.competition_id, gs?.competitionId]
       .filter(v => v != null && String(v).trim()).map(v => String(v).trim());
     const compMeta = compIds.map(id => compById.get(id)).find(Boolean)
       || compKeys.map(key => compByName[key]).find(Boolean)
@@ -127,11 +141,19 @@ export function buildMatchMetaMap(matches, gsEntries = [], compList = []) {
 }
 
 export async function loadMatchMetaMap(matches, getSettingFn) {
-  const [gsEntries, compList] = await Promise.all([
+  const [gsEntries, compList, matchIndex, matchShots] = await Promise.all([
     Promise.all(matches.map(m => getSettingFn(`gs_match_${m.id}`, null))),
     getSettingFn('gs_competitions', []),
+    getSettingFn('gs_match_index', {}),
+    txGetAll('match_shots').catch(() => []),
   ]);
-  return buildMatchMetaMap(matches, gsEntries, Array.isArray(compList) ? compList : []);
+  return buildMatchMetaMap(
+    matches,
+    gsEntries,
+    Array.isArray(compList) ? compList : [],
+    Array.isArray(matchShots) ? matchShots : [],
+    matchIndex && typeof matchIndex === 'object' ? matchIndex : {},
+  );
 }
 
 export function filterMatchesByScope(matches, metaMap = {}, filters = {}) {
