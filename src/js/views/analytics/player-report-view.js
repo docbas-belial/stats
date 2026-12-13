@@ -628,7 +628,7 @@ export async function renderPlayerReportPage() {
     year: state.prYear,
     level: state.prLevel,
     ageGroup: state.prAgeGroup,
-    gender: state.prGender,
+    gender: state.prTeam ? '' : state.prGender,
   });
   const compSet = new Set();
   for (const m of preCompScoped) {

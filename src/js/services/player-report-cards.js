@@ -2,6 +2,7 @@ import {
   aggregatePlayerStats,
   computePlayerDerived,
   normalizeBoxRow,
+  matchRecordKeys,
   resolvePmsTeam,
   fmtMinutesAvg,
   fmtMinutesTotal,
@@ -9,6 +10,19 @@ import {
 
 function normName(name) {
   return String(name || '').trim().toLowerCase();
+}
+
+function playerRowMatches(row, player, targetName) {
+  const rowName = normName(row.name);
+  if (rowName === targetName) return true;
+  const targetTokens = targetName.split(/\s+/).filter(Boolean);
+  const rowTokens = rowName.split(/\s+/).filter(Boolean);
+  const sharedTokens = targetTokens.filter(token => rowTokens.includes(token));
+  if (sharedTokens.length >= Math.min(2, targetTokens.length)) return true;
+  if (player.number != null && [row.number, row.player_number, row.playerNumber, row.no, row.jersey].some(number => (
+    number != null && String(number).trim() === String(player.number).trim()
+  ))) return true;
+  return false;
 }
 
 function pctVal(m, a) {
@@ -294,7 +308,7 @@ export function buildPlayerReportData({
 
   // 2. Team-filtered matches & team pool
   const teamMatches = [...scopedMatches]
-    .filter(m => m.home_team === teamName || m.opponent === teamName)
+    .filter(m => normName(m.home_team) === normName(teamName) || normName(m.opponent) === normName(teamName))
     .sort((a, b) => String(a.date || a.created_at || '').localeCompare(String(b.date || b.created_at || '')));
 
   const rawTeamPool = aggregatePlayerStats(teamMatches, {
@@ -367,8 +381,22 @@ export function buildPlayerReportData({
       if (nr.pts > maxPtsInGame) maxPtsInGame = nr.pts;
     }
 
-    const rawPlayerRow = myBox.find(r => normName(r.name) === targetLower);
-    if (rawPlayerRow) {
+    let rawPlayerRow = myBox.find(r => {
+      if (playerRowMatches(r, playerObj, targetLower)) return true;
+      if (playerObj.id != null && [r.player_id, r.playerId, r.id].some(id => id != null && String(id) === String(playerObj.id))) return true;
+      if (playerObj.number != null && [r.number, r.player_number, r.playerNumber].some(number => number != null && String(number) === String(playerObj.number))) return true;
+      return false;
+    });
+    if (!rawPlayerRow) {
+      const matchKeys = new Set(matchRecordKeys(m, gs));
+      rawPlayerRow = Object.values(pmsMap).find(row => {
+        if (!matchKeys.has(String(row?.match_id ?? '').trim())) return false;
+        if (playerObj.id != null && String(row?.player_id ?? '') === String(playerObj.id)) return true;
+        return playerRowMatches({ name: row?.player_name || row?.name, number: row?.number }, playerObj, targetLower);
+      });
+    }
+    rawPlayerRow ||= { name: playerObj.name || playerName };
+    {
       const nr = normalizeBoxRow(rawPlayerRow);
       const derived = computePlayerDerived({ ...nr, gp: 1, minsSum: nr.minutes || 0, minsGp: nr.minutes != null ? 1 : 0 });
       const roleVal = rawPlayerRow.is_starter === true ? 'Starter' : rawPlayerRow.is_starter === false ? 'Bench' : null;

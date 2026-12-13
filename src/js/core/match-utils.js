@@ -10,6 +10,33 @@ export function normalizeGender(value, fallback = '') {
   return fallback;
 }
 
+export function inferTeamGender(match, gs, teamName, players = [], rosters = [], fallback = '') {
+  const normTeam = value => String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const target = normTeam(teamName);
+  const playerById = new Map(players.map(p => [String(p.id), p]));
+  const playerByName = new Map(players.map(p => [normTeam(p.name), p]));
+  const genders = new Set();
+  const addPlayerGender = player => {
+    const gender = normalizeGender(player?.gender);
+    if (gender) genders.add(gender);
+  };
+
+  const home = normTeam(match?.home_team);
+  const away = normTeam(match?.opponent);
+  const sideBox = target && target === away && target !== home ? gs?.awayBox : gs?.homeBox;
+  for (const row of (sideBox || [])) {
+    addPlayerGender(playerById.get(String(row.player_id ?? row.playerId ?? row.id)));
+    addPlayerGender(playerByName.get(normTeam(row.name)));
+  }
+  for (const roster of rosters) {
+    if (!matchRecordKeys(match, gs).includes(String(roster.match_id))) continue;
+    if (target && normTeam(roster.team_name || roster.team || roster.side) !== target) continue;
+    addPlayerGender(playerById.get(String(roster.player_id)));
+  }
+  if (genders.size === 1) return [...genders][0];
+  return fallback;
+}
+
 export function normalizeMatchLevel(value, fallback = '') {
   const raw = String(value ?? '').trim().toLowerCase();
   if (!raw) return fallback;
@@ -420,6 +447,8 @@ export function aggregatePlayerStats(
     defaultTeamName = 'My Team',
   } = {},
 ) {
+  const sameTeam = (a, b) => String(a || '').trim().toLowerCase().replace(/\s+/g, ' ')
+    === String(b || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const playerById = new Map(players.map(p => [p.id, p]));
   const playerByName = new Map();
   for (const p of players) {
@@ -476,10 +505,11 @@ export function aggregatePlayerStats(
 
     if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
       const sides = [];
-      if ((!teamFilter || homeTeam === teamFilter) && gs.homeBox?.length) {
+      const boxPlayerKeys = new Set();
+      if ((!teamFilter || sameTeam(homeTeam, teamFilter)) && gs.homeBox?.length) {
         sides.push({ box: gs.homeBox, team: homeTeam });
       }
-      if ((!teamFilter || awayTeam === teamFilter) && gs.awayBox?.length) {
+      if ((!teamFilter || sameTeam(awayTeam, teamFilter)) && gs.awayBox?.length) {
         sides.push({ box: gs.awayBox, team: awayTeam });
       }
       for (const { box, team } of sides) {
@@ -487,6 +517,8 @@ export function aggregatePlayerStats(
           const rawName = String(row.name || '').trim();
           if (!rawName) continue;
           const pRec = playerByName.get(rawName.toLowerCase());
+          if (pRec) boxPlayerKeys.add(`${pRec.id}|${team}`);
+          boxPlayerKeys.add(`${rawName.toLowerCase()}|${team}`);
           const key = pRec ? pRec.id : `name:${rawName.toLowerCase()}@${team.toLowerCase()}`;
           addPlayerRow(
             key,
@@ -500,6 +532,15 @@ export function aggregatePlayerStats(
           );
         }
       }
+      for (const r of rosters) {
+        if (r.match_id !== m.id || !r.player_id) continue;
+        const pRec = playerById.get(r.player_id);
+        if (!pRec) continue;
+        const team = resolvePmsTeam(m, null, r, defaultTeamName);
+        if (teamFilter && !sameTeam(team, teamFilter)) continue;
+        if (boxPlayerKeys.has(`${pRec.id}|${team}`) || boxPlayerKeys.has(`${pRec.name.toLowerCase()}|${team}`)) continue;
+        addPlayerRow(pRec.id, { id: pRec.id, name: pRec.name, number: pRec.number ?? null, team }, {});
+      }
     } else {
       const rows = pmsByMatch.get(m.id) || [];
       const seenPids = new Set();
@@ -511,7 +552,7 @@ export function aggregatePlayerStats(
         if (!p) continue;
         const roster = rosterFor(m, pid, gs);
         const team = resolvePmsTeam(m, rec, roster, defaultTeamName);
-        if (teamFilter && team !== teamFilter) continue;
+        if (teamFilter && !sameTeam(team, teamFilter)) continue;
         seenPids.add(pid);
         addPlayerRow(
           p.id,
@@ -526,7 +567,7 @@ export function aggregatePlayerStats(
         const p = playerById.get(r.player_id);
         if (!p) continue;
         const team = resolvePmsTeam(m, null, r, defaultTeamName);
-        if (teamFilter && team !== teamFilter) continue;
+        if (teamFilter && !sameTeam(team, teamFilter)) continue;
         addPlayerRow(
           p.id,
           { id: p.id, name: p.name, number: p.number ?? null, team },

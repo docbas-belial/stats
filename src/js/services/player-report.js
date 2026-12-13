@@ -22,35 +22,37 @@ export function buildPlayerMatchEntries({ player, completed, gsMap, rosters, pms
   const pNameLower = String(player.name || '').trim().toLowerCase();
   const pmsRows = Object.values(pmsMap || {});
   const entries = [];
+  const entryByGame = new Map();
+  const norm = value => String(value || '').trim().toLowerCase().replace(/^\.+\s*/, '').replace(/\s+/g, ' ');
+  const quality = row => Number(row?.minutes || 0) * 1000
+    + ['pts', 'pm2', 'pa2', 'pm3', 'pa3', 'ftm', 'fta', 'orb', 'drb', 'ast', 'stl', 'blk', 'tov', 'pf']
+      .reduce((sum, key) => sum + Math.abs(Number(row?.[key]) || 0), 0);
 
   for (const m of completed) {
     const gs = gsMap[m.id];
+    const keys = matchRecordKeys(m, gs).map(String);
+    const gsId = m.gs_match_id || m.external_id || gs?.gsMatchId || gs?.matchId || gs?.id;
+    const gameKey = gsId ? `gs:${gsId}` : `match:${String(m.date || '').slice(0, 10)}|${norm(m.home_team)}|${norm(m.opponent)}`;
+    const candidates = [];
     if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
-      const hRow = (gs.homeBox || []).find(r => String(r.name || '').trim().toLowerCase() === pNameLower);
-      const aRow = (gs.awayBox || []).find(r => String(r.name || '').trim().toLowerCase() === pNameLower);
-      if (hRow) entries.push({ m, team: m.home_team || gs.homeTeamName, row: hRow });
-      if (aRow) entries.push({ m, team: m.opponent || gs.awayTeamName, row: aRow });
-    } else {
-      const matchKeys = new Set(matchRecordKeys(m, gs));
-      const pms = pmsRows.find(row => matchKeys.has(String(row.match_id ?? '').trim())
-        && (String(row.player_id ?? '') === String(playerId)
-          || String(row.player_name || row.name || '').trim().toLowerCase() === pNameLower));
-      const roster = rosters.find(r => matchKeys.has(String(r.match_id ?? '').trim())
-        && String(r.player_id ?? '') === String(playerId)) || null;
-      if (pms || roster) {
-        const team = resolvePmsTeam(m, pms, roster, defaultTeamName);
-        const box = normalizeBoxRow(pms || {});
-        entries.push({
-          m,
-          team,
-          row: {
-            ...box,
-          },
-        });
+      for (const [box, team] of [[gs.homeBox, m.home_team || gs.homeTeamName], [gs.awayBox, m.opponent || gs.awayTeamName]]) {
+        const row = (box || []).find(r => norm(r.name) === norm(player.name));
+        if (row) candidates.push({ m, team, row: normalizeBoxRow(row) });
       }
     }
+    const pms = pmsRows.filter(row => keys.includes(String(row.match_id ?? '').trim())
+      && (String(row.player_id ?? '') === String(playerId)
+        || norm(row.player_name || row.name) === norm(player.name)));
+    const roster = rosters.find(r => keys.includes(String(r.match_id ?? '').trim())
+      && String(r.player_id ?? '') === String(playerId)) || null;
+    for (const row of pms) candidates.push({ m, team: resolvePmsTeam(m, row, roster, defaultTeamName), row: normalizeBoxRow(row) });
+    if (!candidates.length && roster) candidates.push({ m, team: resolvePmsTeam(m, null, roster, defaultTeamName), row: normalizeBoxRow({}) });
+    for (const candidate of candidates) {
+      const prev = entryByGame.get(gameKey);
+      if (!prev || quality(candidate.row) > quality(prev.row)) entryByGame.set(gameKey, candidate);
+    }
   }
-
+  entries.push(...entryByGame.values());
   return entries;
 }
 

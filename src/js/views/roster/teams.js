@@ -1,4 +1,11 @@
-import { resolvePmsTeam } from '../../core/match-utils.js';
+import {
+  inferMatchGender,
+  inferMatchLevel,
+  inferTeamGender,
+  normalizeGender,
+  normalizeMatchLevel,
+  resolvePmsTeam,
+} from '../../core/match-utils.js';
 
 // ============================================================
 // TEAMS (Team Profile, Competitions, Four Factors, Top 3)
@@ -32,19 +39,59 @@ async function changeTeamsMetric(metric) {
   await renderTeams();
 }
 
+function getTeamMatchGender(match, gs, compMeta = null) {
+  return normalizeGender(
+    gs?.gender || gs?.category || gs?.division
+      || match.gender || match.category || match.division
+      || compMeta?.gender || compMeta?.category || compMeta?.division,
+    inferMatchGender({
+      ...match,
+      competition: compMeta?.name || match.competition,
+      category: [match.category, compMeta?.category].filter(Boolean).join(' '),
+      division: [match.division, compMeta?.division].filter(Boolean).join(' '),
+    }),
+  );
+}
+
+function getTeamMatchLevel(match, gs, compMeta = null) {
+  return normalizeMatchLevel(
+    gs?.level || match.level || compMeta?.level,
+    inferMatchLevel({
+      ...match,
+      competition: compMeta?.name || match.competition,
+      category: [match.category, compMeta?.category].filter(Boolean).join(' '),
+      division: [match.division, compMeta?.division].filter(Boolean).join(' '),
+    }),
+  );
+}
+
 async function renderTeams() {
   const content = document.getElementById('content');
-  const [matches, players, rosters, pmsList] = await Promise.all([
+  const [matches, players, rosters, pmsList, competitionMetadata] = await Promise.all([
     txGetAll('matches'),
     txGetAll('players'),
     txGetAll('match_rosters'),
     txGetAll('player_match_stats'),
+    getSetting('gs_competitions', []),
   ]);
+  const compById = new Map();
+  const compByName = new Map();
+  for (const comp of (competitionMetadata || [])) {
+    for (const id of [comp.id, comp.compId, comp.gs_comp_id, comp.competition_id]) {
+      if (id != null && String(id).trim()) compById.set(String(id).trim(), comp);
+    }
+    if (comp.name) compByName.set(String(comp.name).trim().toLowerCase(), comp);
+  }
+  const getMatchCompetition = (match, gs = null) => compById.get(String(
+    match.competition_id || gs?.compId || '',
+  ).trim())
+    || compByName.get(String(match.competition || '').trim().toLowerCase())
+    || null;
   const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
 
   const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived');
-  const gsEntries = await Promise.all(completed.map(m => getSetting(`gs_match_${m.id}`, null)));
-  const gsByMatch = Object.fromEntries(completed.map((m, i) => [m.id, gsEntries[i]]));
+  const gsEntries = await Promise.all(matches.map(m => getSetting(`gs_match_${m.id}`, null)));
+  const gsByMatch = Object.fromEntries(matches.map((m, i) => [m.id, gsEntries[i]]));
 
   const yearByMatch = {};
   const levelByMatch = {};
@@ -53,10 +100,11 @@ async function renderTeams() {
   const yearSet = new Set();
   const teamSet = new Set();
 
-  for (const m of completed) {
+  for (const m of matches) {
     const gs = gsByMatch[m.id];
+    const compMeta = getMatchCompetition(m, gs);
     const yr = gs?.year ? String(gs.year) : (m.date && /^\d{4}/.test(m.date) ? m.date.slice(0, 4) : '');
-    const lv = gs?.level || m.level || '';
+    const lv = getTeamMatchLevel(m, gs, compMeta);
     const ag = gs?.ageGroup || m.ageGroup || '';
     yearByMatch[m.id] = yr;
     levelByMatch[m.id] = lv;
@@ -64,7 +112,6 @@ async function renderTeams() {
     if (m.competition) compSet.add(m.competition);
     if (yr) yearSet.add(yr);
 
-    if (state.teamsGender && (gs?.gender || '') !== state.teamsGender) continue;
     if (state.teamsLevel && lv !== state.teamsLevel) continue;
     if (state.teamsLevel === 'Club' && state.teamsAgeGroup && ag !== state.teamsAgeGroup) continue;
     if (state.teamsYear && yr !== state.teamsYear) continue;
@@ -137,8 +184,7 @@ async function renderTeams() {
 
   // Filter matches for selectedTeam (+ optional comp, level, year, gender)
   let teamMatches = completed.filter(m => m.home_team === selectedTeam || m.opponent === selectedTeam);
-  if (state.teamsGender) teamMatches = teamMatches.filter(m => (gsByMatch[m.id]?.gender || '') === state.teamsGender);
-  if (state.teamsLevel)  teamMatches = teamMatches.filter(m => levelByMatch[m.id] === state.teamsLevel);
+  if (state.teamsLevel) teamMatches = teamMatches.filter(m => levelByMatch[m.id] === state.teamsLevel);
   if (state.teamsLevel === 'Club' && state.teamsAgeGroup) teamMatches = teamMatches.filter(m => ageByMatch[m.id] === state.teamsAgeGroup);
   if (state.teamsYear)   teamMatches = teamMatches.filter(m => yearByMatch[m.id] === state.teamsYear);
   if (state.teamsComp)   teamMatches = teamMatches.filter(m => m.competition === state.teamsComp);
