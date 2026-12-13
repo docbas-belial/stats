@@ -242,6 +242,15 @@ async function _buildPlayerDirectoryData() {
   };
 }
 
+// Older syncs accidentally created opponent box-score players in the roster
+// table. They have a jersey number but no local roster/history, while a real
+// manually-added new player normally has no imported jersey number yet. Keep
+// those legacy rows out of the "new roster" bucket without deleting data.
+function _isLegacyOpponentOrphan(player, careerByPid) {
+  if (careerByPid[player.id]?.entries?.length) return false;
+  return player.number != null && !player.position && !player.height && !player.dob && !player.notes;
+}
+
 async function renderPlayers() {
   const content = document.getElementById('content');
   const actionsEl = document.getElementById('topbar-actions');
@@ -543,6 +552,7 @@ async function filterPlayers() {
 
   if (team === '__no_match__') {
     const unplayed = data.players.filter(p =>
+      !_isLegacyOpponentOrphan(p, careerByPid) &&
       !(careerByPid[p.id]?.entries?.length) &&
       matchesSearch(p) &&
       matchesUnplayedMeta(p)
@@ -587,7 +597,7 @@ async function filterPlayers() {
         if (!scoped) continue;
         scopedStatsByPid[p.id] = scoped;
         players.push(p);
-      } else if (!year && !comp && !ageGroup && !team && matchesUnplayedMeta(p)) {
+      } else if (!year && !comp && !ageGroup && !team && !_isLegacyOpponentOrphan(p, careerByPid) && matchesUnplayedMeta(p)) {
         players.push(p);
       }
     }
@@ -602,7 +612,7 @@ async function filterPlayers() {
 
   const unplayed = (!year && !comp && !ageGroup)
     ? data.players
-        .filter(p => !(careerByPid[p.id]?.entries?.length) && matchesUnplayedMeta(p))
+        .filter(p => !_isLegacyOpponentOrphan(p, careerByPid) && !(careerByPid[p.id]?.entries?.length) && matchesUnplayedMeta(p))
         .sort((a, b) => String(a.name).localeCompare(String(b.name)))
     : [];
 

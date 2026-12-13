@@ -576,7 +576,10 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
     if (cur) seasonId = cur.id;
   }
 
-  // Upsert pemain Home & Away ke tabel players (multi-team)
+  // Hanya roster tim sendiri yang masuk ke tabel players. Pemain Away tetap
+  // disimpan di gs_match_* untuk Box Score/Shooting Chart, tetapi bukan roster
+  // pengguna; memasukkannya ke players membuat pemain lawan tampil sebagai
+  // "Not Yet Playing" tanpa tim/kompetisi.
   const allPlayers = await txGetAll('players');
   const playerByName = Object.fromEntries(allPlayers.map(p => [String(p.name).trim().toLowerCase(), p]));
   const upsertBoxPlayers = async (box) => {
@@ -614,7 +617,6 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
     return pidMap;
   };
   const homePidMap = await upsertBoxPlayers(homeBox);
-  await upsertBoxPlayers(awayBox);
 
   // Bersihkan data lama jika re-sync (hanya player_match_stats & match_rosters,
   // game_events sudah tidak disimpan lagi)
