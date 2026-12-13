@@ -1,4 +1,4 @@
-import { resolvePmsTeam } from '../core/match-utils.js';
+import { matchRecordKeys, normalizeBoxRow, resolvePmsTeam } from '../core/match-utils.js';
 
 export function fmtMinutesAvg(totalMins, gp) {
   if (!gp || totalMins == null || totalMins <= 0) return '—';
@@ -10,13 +10,17 @@ export function fmtMinutesAvg(totalMins, gp) {
 }
 
 export function extractMatchYear(m) {
-  const raw = m?.date || m?.created_at || '';
-  return /^\d{4}/.test(raw) ? raw.slice(0, 4) : '';
+  for (const raw of [m?.year, m?.season, m?.date, m?.created_at]) {
+    const hit = String(raw ?? '').match(/\b(19|20)\d{2}\b/);
+    if (hit) return hit[0];
+  }
+  return '';
 }
 
 export function buildPlayerMatchEntries({ player, completed, gsMap, rosters, pmsMap, defaultTeamName = 'My Team' }) {
   const playerId = player.id;
   const pNameLower = String(player.name || '').trim().toLowerCase();
+  const pmsRows = Object.values(pmsMap || {});
   const entries = [];
 
   for (const m of completed) {
@@ -27,33 +31,20 @@ export function buildPlayerMatchEntries({ player, completed, gsMap, rosters, pms
       if (hRow) entries.push({ m, team: m.home_team || gs.homeTeamName, row: hRow });
       if (aRow) entries.push({ m, team: m.opponent || gs.awayTeamName, row: aRow });
     } else {
-      const pms = pmsMap[`${m.id}_${playerId}`];
-      const roster = rosters.find(r => r.match_id === m.id && r.player_id === playerId) || null;
+      const matchKeys = new Set(matchRecordKeys(m, gs));
+      const pms = pmsRows.find(row => matchKeys.has(String(row.match_id ?? '').trim())
+        && (String(row.player_id ?? '') === String(playerId)
+          || String(row.player_name || row.name || '').trim().toLowerCase() === pNameLower));
+      const roster = rosters.find(r => matchKeys.has(String(r.match_id ?? '').trim())
+        && String(r.player_id ?? '') === String(playerId)) || null;
       if (pms || roster) {
         const team = resolvePmsTeam(m, pms, roster, defaultTeamName);
-        const pm2 = pms?.pm2 || 0;
-        const pa2 = pms?.pa2 || 0;
-        const pm3 = pms?.pm3 || 0;
-        const pa3 = pms?.pa3 || 0;
-        const orb = pms?.orb || 0;
-        const drb = pms?.drb || 0;
+        const box = normalizeBoxRow(pms || {});
         entries.push({
           m,
           team,
           row: {
-            pts: pms?.pts || 0,
-            fgm: pm2 + pm3,
-            fga: pa2 + pa3,
-            pm2, pa2, pm3, pa3,
-            ftm: pms?.ftm || 0,
-            fta: pms?.fta || 0,
-            orb, drb, trb: orb + drb,
-            ast: pms?.ast || 0,
-            stl: pms?.stl || 0,
-            blk: pms?.blk || 0,
-            tov: pms?.tov || 0,
-            pf: pms?.pf || 0,
-            minutes: pms?.minutes ?? null,
+            ...box,
           },
         });
       }

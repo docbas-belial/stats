@@ -1,4 +1,5 @@
 import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
+import { extractMatchYear, normalizeGender } from '../../core/match-utils.js';
 
 // ============================================================
 // SHOOTING CHART (Multi-Match / Competition / Team / Player)
@@ -178,10 +179,11 @@ async function renderShotChartPage() {
   const content = document.getElementById('content');
   content.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
 
-  const [matches, matchShots, competitions, playersList, matchRosters] = await Promise.all([
+  const [matches, matchShots, competitions, savedCompetitions, playersList, matchRosters] = await Promise.all([
     txGetAll('matches'),
     txGetAll('match_shots').catch(() => []),
     txGetAll('competitions').catch(() => []),
+    getSetting('gs_competitions', []).catch(() => []),
     txGetAll('players').catch(() => []),
     txGetAll('match_rosters').catch(() => []),
   ]);
@@ -247,7 +249,7 @@ async function renderShotChartPage() {
   const gsEntries = await Promise.all(completed.map(m => getSetting(`gs_match_${m.id}`, null)));
 
   const compById = new Map();
-  for (const c of competitions) {
+  for (const c of [...competitions, ...(Array.isArray(savedCompetitions) ? savedCompetitions : [])]) {
     if (c?.compId != null) compById.set(String(c.compId), c);
     if (c?.id != null) compById.set(String(c.id), c);
   }
@@ -274,16 +276,18 @@ async function renderShotChartPage() {
     const gs = meta?.gs;
     const compObj = compById.get(String(s.competition_id || ''));
 
-    const compName = m?.competition || compObj?.name || (s.competition_id ? `Competition #${s.competition_id}` : '(No Competition)');
+    const matchCompId = m?.competition_id ?? m?.competitionId ?? m?.competition;
+    const matchCompObj = matchCompId != null ? compById.get(String(matchCompId)) : null;
+    const rawComp = String(m?.competition || '').trim();
+    const compName = matchCompObj?.name || (rawComp && !/^\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$/.test(rawComp) ? rawComp : '')
+      || compObj?.name || (s.competition_id ? `Competition #${s.competition_id}` : '(No Competition)');
     const homeName = m?.home_team || gs?.homeTeamName || 'Home';
     const awayName = m?.opponent || gs?.awayTeamName || 'Away';
     const dateStr = m?.date ? m.date.split('T')[0] : '';
-    const yearStr = gs?.year
-      ? String(gs.year)
-      : (compObj?.year ? String(compObj.year) : (dateStr && /^\d{4}/.test(dateStr) ? dateStr.slice(0, 4) : ''));
+    const yearStr = extractMatchYear(m, gs) || (compObj?.year ? String(compObj.year) : '');
     const levelStr = gs?.level || m?.level || compObj?.level || '';
     const ageStr = gs?.ageGroup || m?.ageGroup || compObj?.ageGroup || '';
-    const genderStr = gs?.gender || m?.gender || compObj?.gender || '';
+    const genderStr = normalizeGender(gs?.gender || m?.gender || compObj?.gender || '');
 
     const rawTeam = (s.team_name || '').trim();
     const tNorm = rawTeam.toLowerCase();
@@ -336,10 +340,13 @@ async function renderShotChartPage() {
     const gid = _extractGsMatchIdFromRecord(m, gs);
     if (gid && syncedGsMatchIds.has(gid)) return;
 
-    const compName = m.competition || '(No Competition)';
+    const compId = m.competition_id ?? m.competitionId ?? m.competition;
+    const compObj = compId != null ? compById.get(String(compId)) : null;
+    const rawComp = String(m.competition || '').trim();
+    const compName = compObj?.name || (rawComp && !/^\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$/.test(rawComp) ? rawComp : '') || '(No Competition)';
     const homeName = m.home_team || gs.homeTeamName || 'Home';
     const awayName = m.opponent || gs.awayTeamName || 'Away';
-    const yearStr = gs.year ? String(gs.year) : (m.date && /^\d{4}/.test(m.date) ? m.date.slice(0, 4) : '');
+    const yearStr = extractMatchYear(m, gs);
     const levelStr = gs.level || m.level || '';
     const ageStr = gs.ageGroup || m.ageGroup || '';
 
@@ -358,7 +365,7 @@ async function renderShotChartPage() {
         matchId: String(m.id),
         date: dateStr,
         competition: compName,
-        gender: gs.gender || '',
+        gender: normalizeGender(gs.gender || m.gender || compObj?.gender || ''),
         level: levelStr,
         ageGroup: ageStr,
         year: yearStr,
@@ -393,15 +400,6 @@ async function renderShotChartPage() {
   const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
   const years = [...yearSet].sort((a, b) => b.localeCompare(a));
 
-  // Build competition name map from gs_competitions setting, keyed by match ID
-  const gsByMatchName = new Map();
-  for (let i = 0; i < completed.length; i++) {
-    const gs = gsEntries[i];
-    if (gs && gs.name) {
-      gsByMatchName.set(completed[i].id, gs.name);
-    }
-  }
-
   // Build match label map: matchId -> "date · home vs away" using actual team names/scores from matches
   const matchLabels = [];
   for (const m of completed) {
@@ -417,15 +415,6 @@ async function renderShotChartPage() {
   const seenComps = new Set();
   for (const c of comps) {
     let dispName = c;
-    if (c !== '(No Competition)' && c !== '') {
-      // Try to find named competition from gs_competitions setting
-      for (const [mid, gsName] of Object.entries(gsByMatchName)) {
-        if (String(gsName || '').trim().toLowerCase() === String(c || '').trim().toLowerCase()) {
-          dispName = gsName;
-          break;
-        }
-      }
-    }
     const cleanName = c.replace(/^Competition #/, '').trim();
     const finalName = seenComps.has(cleanName) ? '' : (dispName || cleanName);
     if (finalName && !seenComps.has(finalName)) {

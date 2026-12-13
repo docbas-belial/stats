@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   extractMatchYear,
+  normalizeGender,
   extractMatchAgeGroup,
   buildMatchMetaMap,
   filterMatchesByScope,
@@ -15,6 +16,16 @@ describe('match-utils', () => {
     expect(extractMatchAgeGroup({ competition: 'Kejurda U16 Putra' }, null)).toBe('U16');
     expect(extractMatchAgeGroup({ competition: 'League', ageGroup: 'U14' }, null)).toBe('U14');
     expect(extractMatchAgeGroup({ competition: 'League', ageGroup: 'U14' }, { ageGroup: 'U18' })).toBe('U18');
+    expect(extractMatchYear({ season: '2026/2027' }, null)).toBe('2026');
+  });
+
+  it('normalizes Genius Sports gender labels without falling back to Women', () => {
+    expect(normalizeGender('Men')).toBe('Putra');
+    expect(normalizeGender('Male')).toBe('Putra');
+    expect(normalizeGender('Boys')).toBe('Putra');
+    expect(normalizeGender('Women')).toBe('Putri');
+    expect(normalizeGender('Female')).toBe('Putri');
+    expect(normalizeGender('unknown')).toBe('');
   });
 
   it('filters matches by scope including Club ageGroup and gender', () => {

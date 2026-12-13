@@ -1,8 +1,25 @@
 import { calcAdvanced } from './stats.js';
 
+export function normalizeGender(value, fallback = '') {
+  const raw = String(value ?? '').trim().toLowerCase();
+  if (!raw) return fallback;
+  if (/^(putra|men|man|male|boys?|boy|m)$/.test(raw)) return 'Putra';
+  if (/^(putri|women|woman|female|girls?|girl|f)$/.test(raw)) return 'Putri';
+  if (/^(mix|mixed|coed|co-ed)$/.test(raw)) return 'MIX';
+  return fallback;
+}
+
+function _matchYearFrom(value) {
+  if (value == null || value === '') return '';
+  const hit = String(value).match(/\b(19|20)\d{2}\b/);
+  return hit ? hit[0] : '';
+}
+
 export function extractMatchYear(m, gs = null) {
-  if (gs?.year) return String(gs.year);
-  if (m?.date && /^\d{4}/.test(m.date)) return m.date.slice(0, 4);
+  for (const value of [gs?.year, gs?.season, m?.year, m?.season, m?.date]) {
+    const year = _matchYearFrom(value);
+    if (year) return year;
+  }
   return '';
 }
 
@@ -36,7 +53,7 @@ export function extractMatchMeta(m, gs = null, compMeta = null) {
     year: extractMatchYear(m, gs) || (compMeta?.year ? String(compMeta.year) : ''),
     level: gs?.level || m?.level || compMeta?.level || inferMatchLevel(m),
     ageGroup: extractMatchAgeGroup(m, gs) || compMeta?.ageGroup || '',
-    gender: gs?.gender || m?.gender || compMeta?.gender || inferMatchGender(m),
+    gender: normalizeGender(gs?.gender || m?.gender || compMeta?.gender || inferMatchGender(m)),
   };
 }
 
@@ -51,7 +68,9 @@ export function buildMatchMetaMap(matches, gsEntries = [], compList = []) {
   matches.forEach((m, i) => {
     const gs = gsEntries[i] || null;
     const compKey = String(m?.competition || '').trim().toLowerCase();
-    const compMeta = compKey ? compByName[compKey] || null : null;
+    const compId = String(m?.competition_id ?? m?.competitionId ?? '').trim();
+    const compMeta = (compId && (compList || []).find(c => String(c?.id ?? c?.compId ?? '') === compId))
+      || (compKey ? compByName[compKey] || null : null);
     gsMap[m.id] = gs;
     metaByMatch[m.id] = extractMatchMeta(m, gs, compMeta);
   });
@@ -157,6 +176,29 @@ export function pmsRowsByMatch(pmsMap = {}) {
   return byMatch;
 }
 
+export function matchRecordKeys(m, gs = null) {
+  return [...new Set([
+    m?.id,
+    m?.gs_match_id,
+    m?.external_id,
+    gs?.gsMatchId,
+    gs?.matchId,
+  ].filter(v => v != null && String(v).trim() !== '').map(v => String(v).trim()))];
+}
+
+export function rowsForMatch(pmsByMatch, m, gs = null) {
+  const rows = [];
+  const seen = new Set();
+  for (const key of matchRecordKeys(m, gs)) {
+    for (const row of pmsByMatch.get(key) || []) {
+      if (row?.id != null && seen.has(row.id)) continue;
+      if (row?.id != null) seen.add(row.id);
+      rows.push(row);
+    }
+  }
+  return rows;
+}
+
 /**
  * Resolve which team a player_match_stats record belongs to.
  * player_match_stats may carry team/team_name; otherwise hope the roster row
@@ -184,6 +226,9 @@ export function aggregateTeamMatches(matches, teamName, {
 } = {}) {
   const pmsByMatch = pmsRowsByMatch(pmsMap);
   const rosterByKey = new Map(rosters.map(r => [`${r.match_id}_${r.player_id}`, r]));
+  const rosterFor = (m, pid, gs) => matchRecordKeys(m, gs)
+    .map(key => rosterByKey.get(`${key}_${pid}`))
+    .find(Boolean) || null;
   const ts = createEmptyBox();
   const os = createEmptyBox();
   let wins = 0;
@@ -216,10 +261,10 @@ export function aggregateTeamMatches(matches, teamName, {
     } else {
       const myTeam = teamName || (m.home_team || defaultTeamName);
       const oppTeam = v.mySide === 'away' ? (m.home_team || defaultTeamName) : (m.opponent || 'Opponent');
-      const rows = pmsByMatch.get(m.id) || [];
+      const rows = rowsForMatch(pmsByMatch, m, gs);
       let oppRowCount = 0;
       for (const rec of rows) {
-        const roster = rosterByKey.get(`${m.id}_${rec.player_id}`);
+        const roster = rosterFor(m, rec.player_id, gs);
         const team = resolvePmsTeam(m, rec, roster, defaultTeamName);
         if (team === myTeam) {
           mergeBoxInto(ts, normalizeBoxRow(rec));
@@ -312,6 +357,9 @@ export function aggregatePlayerStats(
   }
   const pmsByMatch = pmsRowsByMatch(pmsMap);
   const rosterByKey = new Map(rosters.map(r => [`${r.match_id}_${r.player_id}`, r]));
+  const rosterFor = (m, pid, gs) => matchRecordKeys(m, gs)
+    .map(key => rosterByKey.get(`${key}_${pid}`))
+    .find(Boolean) || null;
 
   const aggMap = new Map();
   const ensureAgg = (key, { id = null, name = '', number = null, team = '' }) => {
@@ -387,9 +435,10 @@ export function aggregatePlayerStats(
 
       for (const rec of rows) {
         const pid = rec.player_id;
-        const p = pid ? playerById.get(pid) : null;
+        const p = (pid ? playerById.get(pid) : null)
+          || playerByName.get(String(rec.player_name || rec.name || '').trim().toLowerCase());
         if (!p) continue;
-        const roster = rosterByKey.get(`${m.id}_${pid}`) || null;
+        const roster = rosterFor(m, pid, gs);
         const team = resolvePmsTeam(m, rec, roster, defaultTeamName);
         if (teamFilter && team !== teamFilter) continue;
         seenPids.add(pid);

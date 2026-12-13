@@ -6,7 +6,12 @@ import {
   renderPlayerStatsBodyHtml,
   downloadElementAsJpg,
 } from '../../services/player-report.js';
-import { resolvePmsTeam } from '../../core/match-utils.js';
+import {
+  extractMatchMeta,
+  matchRecordKeys,
+  normalizeBoxRow,
+  resolvePmsTeam,
+} from '../../core/match-utils.js';
 
 // ============================================================
 // PLAYERS (Multi-Team & Career Averages)
@@ -35,7 +40,7 @@ async function _buildPlayerDirectoryData() {
   // Indeks pms per match+player
   const pmsMap = {};
   for (const s of pmStats) {
-    pmsMap[`${s.match_id}_${s.player_id}`] = s;
+    pmsMap[`${s.match_id}_${s.player_id || s.player_name}`] = s;
   }
 
   // Indeks player by id & lowercase name untuk mencocokkan data Genius Sports
@@ -127,10 +132,11 @@ async function _buildPlayerDirectoryData() {
     if (m.competition) allCompsSet.add(m.competition);
 
     const gs = gsMap[m.id];
-    const mLevel = gs?.level || m.level || '';
-    const mAgeGroup = gs?.ageGroup || m.ageGroup || '';
-    const mGender = gs?.gender || m.gender || '';
-    const mYear = gs?.year ? String(gs.year) : extractMatchYear(m);
+    const meta = extractMatchMeta(m, gs);
+    const mLevel = meta.level;
+    const mAgeGroup = meta.ageGroup;
+    const mGender = meta.gender;
+    const mYear = meta.year || extractMatchYear(m);
     if (mYear) allYearsSet.add(mYear);
 
     if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
@@ -171,22 +177,30 @@ async function _buildPlayerDirectoryData() {
       processBox(gs.homeBox, m.home_team || gs.homeTeamName);
       processBox(gs.awayBox, m.opponent || gs.awayTeamName);
     } else {
-      const rosterByPid = {};
-      for (const r of rosters) if (r.match_id === m.id) rosterByPid[r.player_id] = r;
-      const pids = new Set(Object.keys(rosterByPid));
-      for (const s of pmStats) if (s.match_id === m.id && s.player_id) pids.add(s.player_id);
+      const matchKeys = new Set(matchRecordKeys(m, gs));
+      const rosterRows = rosters.filter(r => matchKeys.has(String(r.match_id ?? '').trim()));
+      const rosterByPid = Object.fromEntries(rosterRows.filter(r => r.player_id).map(r => [r.player_id, r]));
+      const statsRows = pmStats.filter(s => matchKeys.has(String(s.match_id ?? '').trim()));
+      const pmsByPlayer = new Map();
+      for (const s of statsRows) {
+        const p = playerById[s.player_id]
+          || playerByName[String(s.player_name || s.name || '').trim().toLowerCase()];
+        if (p) pmsByPlayer.set(p.id, s);
+      }
+      const pids = new Set([...Object.keys(rosterByPid), ...pmsByPlayer.keys()]);
 
       for (const pid of pids) {
-        const p = playerById[pid];
+        const p = playerById[pid] || playerByName[String(pid).trim().toLowerCase()];
         if (!p) continue;
-        const pms = pmsMap[`${m.id}_${pid}`] || null;
-        const team = resolvePmsTeam(m, pms, rosterByPid[pid], 'My Team');
-        const pm2 = pms?.pm2 || 0;
-        const pa2 = pms?.pa2 || 0;
-        const pm3 = pms?.pm3 || 0;
-        const pa3 = pms?.pa3 || 0;
-        const orb = pms?.orb || 0;
-        const drb = pms?.drb || 0;
+        const pms = pmsByPlayer.get(p.id) || null;
+        const team = resolvePmsTeam(m, pms, rosterByPid[p.id], 'My Team');
+        const box = normalizeBoxRow(pms || {});
+        const pm2 = box.pm2;
+        const pa2 = box.pa2;
+        const pm3 = box.pm3;
+        const pa3 = box.pa3;
+        const orb = box.orb;
+        const drb = box.drb;
         addEntry(pid, p, {
           team,
           competition: m.competition,
@@ -196,19 +210,19 @@ async function _buildPlayerDirectoryData() {
           year: mYear,
           minutes: pms?.minutes,
           stats: {
-            pts: pms?.pts || 0,
+            pts: box.pts,
             fgm: pm2 + pm3,
             fga: pa2 + pa3,
             pm3,
-            ftm: pms?.ftm || 0,
-            fta: pms?.fta || 0,
+            ftm: box.ftm,
+            fta: box.fta,
             drb,
             trb: orb + drb,
-            ast: pms?.ast || 0,
-            stl: pms?.stl || 0,
-            blk: pms?.blk || 0,
-            tov: pms?.tov || 0,
-            pf: pms?.pf || 0,
+            ast: box.ast,
+            stl: box.stl,
+            blk: box.blk,
+            tov: box.tov,
+            pf: box.pf,
           },
         });
       }
