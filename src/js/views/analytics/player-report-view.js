@@ -5,7 +5,7 @@ import { escapeHtml, toast } from '../../core/ui.js';
 import { loadMatchMetaMap, filterMatchesByScope, aggregatePlayerStats, fmtMinutesAvg, dedupeMatchesBySourceId } from '../../core/match-utils.js';
 import { downloadElementAsJpg } from '../../services/player-report.js';
 import { buildPlayerReportData } from '../../services/player-report-cards.js';
-import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
+import { buildHexHeatmapMarkup, buildHalfCourtSvgMarkup, extractShotHalfCourtPoint } from '../../services/shot-heatmap.js';
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 
@@ -944,19 +944,10 @@ function _buildCardMiniCourtHtml(d) {
   if (shots.length) {
     const made = shots.filter(s => s.made).length;
     const fgPct = ((made / shots.length) * 100).toFixed(1);
-    const dots = shots.map(s => {
-      let nx = Number(s.x ?? s.left ?? 50);
-      let ny = Number(s.y ?? s.top ?? 50);
-      if (nx <= 1 && ny <= 1) {
-        nx *= 100;
-        ny *= 100;
-      }
-      // Map full-court horizontal coordinates onto half-court (0..100%)
-      const halfX = nx > 50 ? (100 - nx) * 2 : nx * 2;
-      const cx = Math.max(14, Math.min(446, 10 + (ny / 100) * 440));
-      const cy = Math.max(14, Math.min(226, 10 + (halfX / 100) * 220));
-      const fill = s.made ? '#10b981' : '#f43f5e';
-      return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5.5" fill="${fill}" fill-opacity="0.9" stroke="#0b1120" stroke-width="1.2"/>`;
+    // Reuse the heatmap projection so dot placement matches the Shooting Chart heatmap exactly
+    const dots = shots.map(extractShotHalfCourtPoint).filter(Boolean).map(p => {
+      const fill = p.made ? '#10b981' : '#f43f5e';
+      return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="26" fill="${fill}" fill-opacity="0.92" stroke="#0b1120" stroke-width="6"/>`;
     }).join('');
 
     return `
@@ -965,15 +956,9 @@ function _buildCardMiniCourtHtml(d) {
         <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:800;color:#34d399">${made}/${shots.length} FG (${fgPct}%)</span>
       </div>
       <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:10px">
-        <svg width="460" height="240" viewBox="0 0 460 240" style="width:100%;height:auto;display:block">
-          <rect x="6" y="6" width="448" height="228" rx="8" fill="#0b1120" stroke="#334155" stroke-width="1.6"/>
-          <rect x="164" y="6" width="132" height="98" fill="rgba(59,130,246,0.1)" stroke="#334155" stroke-width="1.4"/>
-          <circle cx="230" cy="104" r="38" fill="none" stroke="#334155" stroke-width="1.4"/>
-          <path d="M 48 6 L 48 72 A 182 182 0 0 0 412 72 L 412 6" fill="none" stroke="#475569" stroke-width="1.5"/>
-          <circle cx="230" cy="34" r="7" fill="none" stroke="#f59e0b" stroke-width="2"/>
-          <line x1="208" y1="22" x2="252" y2="22" stroke="#94a3b8" stroke-width="2.5"/>
-          ${dots}
-        </svg>
+        <div style="width:100%;max-width:340px;margin:0 auto;border-radius:10px;overflow:hidden;border:1px solid #1e293b;background:#131c2e">
+          ${buildHalfCourtSvgMarkup({ shotDotsMarkup: dots, svgStyle: 'width:100%;height:auto;display:block' })}
+        </div>
         <div style="display:flex;justify-content:center;gap:16px;margin-top:6px;font-size:11px;font-weight:700;color:#94a3b8">
           <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-right:5px"></span>MADE (${made})</span>
           <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f43f5e;margin-right:5px"></span>MISSED (${shots.length - made})</span>

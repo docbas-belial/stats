@@ -130,6 +130,47 @@ function _computeBaselines(points) {
 }
 
 /**
+ * Shared FIBA half-court artwork (15m x 14m, 100 units = 1m, basket at bottom).
+ * Both the heatmap and the player card shot map render this exact court so they stay identical.
+ * @param {Object} [opts]
+ * @param {string} [opts.hexMarkup] - Optional layer painted under the court lines
+ * @param {string} [opts.shotDotsMarkup] - Optional layer painted above the court lines
+ * @param {string} [opts.svgStyle] - Inline style for the <svg> element
+ */
+export function buildHalfCourtSvgMarkup({ hexMarkup = '', shotDotsMarkup = '', svgStyle = 'width:100%;height:100%;display:block' } = {}) {
+    // Extra 60-unit outer padding in viewBox (-60 -40 1620 1500) prevents corner/baseline elements clipping
+    return `
+        <svg viewBox="-60 -40 1620 1500" style="${svgStyle}">
+          <!-- Court Background -->
+          <rect x="-60" y="-40" width="1620" height="1500" fill="#131c2e" />
+          <rect x="0" y="0" width="1500" height="1400" fill="#162035" />
+          <rect x="505" y="820" width="490" height="580" fill="rgba(59,130,246,0.06)" />
+
+          ${hexMarkup}
+
+          <!-- FIBA Half-Court Line Overlay (15m x 14m, basket at bottom) -->
+          <g style="pointer-events:none">
+            <rect x="0" y="0" width="1500" height="1400" fill="none" stroke="#475569" stroke-width="4.5" />
+            <!-- Half-Court Center Arc -->
+            <path d="M 570 0 A 180 180 0 0 0 930 0" fill="none" stroke="#475569" stroke-width="4.5" />
+            <!-- Restricted Paint (4.9m x 5.8m) -->
+            <rect x="505" y="820" width="490" height="580" fill="none" stroke="#475569" stroke-width="4.5" />
+            <!-- Free-Throw Circle -->
+            <path d="M 570 820 A 180 180 0 0 1 930 820" fill="none" stroke="#475569" stroke-width="4.5" />
+            <path d="M 570 820 A 180 180 0 0 0 930 820" fill="none" stroke="#475569" stroke-width="4.5" stroke-dasharray="24 24" />
+            <!-- 3-Point Arc (6.75m radius, 0.90m corner sidelines) -->
+            <path d="M 90 1400 L 90 1101 A 675 675 0 0 1 1410 1101 L 1410 1400" fill="none" stroke="#64748b" stroke-width="4.5" />
+            <!-- No-Charge Semi-Circle (1.25m) -->
+            <path d="M 625 1280 L 625 1242.5 A 125 125 0 0 1 875 1242.5 L 875 1280" fill="none" stroke="#475569" stroke-width="4" />
+            <!-- Backboard & Rim -->
+            <line x1="660" y1="1280" x2="840" y2="1280" stroke="#cbd5e1" stroke-width="8" />
+            <circle cx="750" cy="1242.5" r="22.5" fill="none" stroke="#f59e0b" stroke-width="7.5" />
+          </g>
+          ${shotDotsMarkup}
+        </svg>`;
+}
+
+/**
  * Build responsive FIBA Half-Court Hexbin Heatmap HTML + SVG
  * @param {Object} opts
  * @param {Array} opts.shots - Filtered shot objects
@@ -203,38 +244,11 @@ export function buildHexHeatmapMarkup({
     </polygon>`;
     }).join('');
 
-    // Extra 60-unit outer padding in viewBox (-60 -40 1620 1500) prevents corner/baseline hex clipping
+    // Extra 60-unit outer padding lives in buildHalfCourtSvgMarkup so both courts share the same frame
     return `
     <div style="width:100%;max-width:${maxWidth};margin:0 auto">
       <div style="position:relative;width:100%;aspect-ratio:162/150;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#131c2e">
-        <svg viewBox="-60 -40 1620 1500" style="width:100%;height:100%;display:block">
-          <!-- Court Background -->
-          <rect x="-60" y="-40" width="1620" height="1500" fill="#131c2e" />
-          <rect x="0" y="0" width="1500" height="1400" fill="#162035" />
-          <rect x="505" y="820" width="490" height="580" fill="rgba(59,130,246,0.06)" />
-
-          <!-- Hexbin Layer (underneath court lines so rim & paint remain crisp) -->
-          <g>${hexSvg}</g>
-
-          <!-- FIBA Half-Court Line Overlay (15m x 14m, basket at bottom) -->
-          <g style="pointer-events:none">
-            <rect x="0" y="0" width="1500" height="1400" fill="none" stroke="#475569" stroke-width="4.5" />
-            <!-- Half-Court Center Arc -->
-            <path d="M 570 0 A 180 180 0 0 0 930 0" fill="none" stroke="#475569" stroke-width="4.5" />
-            <!-- Restricted Paint (4.9m x 5.8m) -->
-            <rect x="505" y="820" width="490" height="580" fill="none" stroke="#475569" stroke-width="4.5" />
-            <!-- Free-Throw Circle -->
-            <path d="M 570 820 A 180 180 0 0 1 930 820" fill="none" stroke="#475569" stroke-width="4.5" />
-            <path d="M 570 820 A 180 180 0 0 0 930 820" fill="none" stroke="#475569" stroke-width="4.5" stroke-dasharray="24 24" />
-            <!-- 3-Point Arc (6.75m radius, 0.90m corner sidelines) -->
-            <path d="M 90 1400 L 90 1101 A 675 675 0 0 1 1410 1101 L 1410 1400" fill="none" stroke="#64748b" stroke-width="4.5" />
-            <!-- No-Charge Semi-Circle (1.25m) -->
-            <path d="M 625 1280 L 625 1242.5 A 125 125 0 0 1 875 1242.5 L 875 1280" fill="none" stroke="#475569" stroke-width="4" />
-            <!-- Backboard & Rim -->
-            <line x1="660" y1="1280" x2="840" y2="1280" stroke="#cbd5e1" stroke-width="8" />
-            <circle cx="750" cy="1242.5" r="22.5" fill="none" stroke="#f59e0b" stroke-width="7.5" />
-          </g>
-        </svg>
+        ${buildHalfCourtSvgMarkup({ hexMarkup: `<g>${hexSvg}</g>` })}
       </div>
 
       <div id="${infoElementId}" style="margin-top:8px;font-size:12px;color:var(--text-secondary);text-align:center;min-height:18px">
