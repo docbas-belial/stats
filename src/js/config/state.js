@@ -8,7 +8,6 @@ export const state = {
   selectedPlayer: null,
   selectedMatchId: null,
   bsView: 'list',          // Box Score: 'list' (match list) | 'detail'
-  bsTab: 'boxscore',       // Box Score detail tab: 'boxscore' | 'shotchart' | 'playbyplay'
   bsCompetition: '',       // Box Score: competition filter
   bsLevel: '',             // Box Score: level filter
   bsAgeGroup: '',          // Box Score: age group filter (U8-U18)

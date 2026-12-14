@@ -1,5 +1,5 @@
 // ============================================================
-// GENIUS SPORTS SYNC (Competition -> Box Score, Shot Chart, PBP)
+// GENIUS SPORTS SYNC (Competition -> Box Score, Shot Chart)
 // ============================================================
 
 import {
@@ -300,46 +300,6 @@ function _parseBoxScoreDoc(doc) {
   };
 }
 
-function _parsePlayByPlayDoc(doc, swapped) {
-  const rows = [];
-  const els = doc.querySelectorAll('.play-by-play .pbpa');
-  els.forEach(el => {
-    const cls = el.className || '';
-    const perMatch = cls.match(/\bper_(\d+)\b/);
-    const period = perMatch ? parseInt(perMatch[1], 10) : 1;
-
-    let side = 'neutral';
-    if (cls.includes('pbpt1')) side = swapped ? 'away' : 'home';
-    else if (cls.includes('pbpt2')) side = swapped ? 'home' : 'away';
-
-    const scoreEl = el.querySelector('.pbpsc');
-    let score = scoreEl ? scoreEl.textContent.trim() : '';
-    if (swapped && score.includes('-')) {
-      const [s1, s2] = score.split('-');
-      score = `${s2}-${s1}`;
-    }
-
-    const timeEl = el.querySelector('.pbp-time');
-    let clock = '';
-    if (timeEl) {
-      clock = timeEl.textContent.replace(/P\d+/gi, '').replace(scoreEl?.textContent || '', '').replace(/\s+/g, ' ').trim();
-      // Trim trailing :00 on MM:SS:00
-      if (/^\d{2}:\d{2}:00$/.test(clock)) clock = clock.slice(0, 5);
-    }
-
-    const actionEl = el.querySelector('.pbp-action');
-    const action = actionEl ? actionEl.textContent.replace(/\s+/g, ' ').trim() : '';
-    if (!action) return;
-
-    const isScoring = cls.includes('scaction');
-    const typeMatch = cls.match(/\bpbpty([a-z0-9]+)\b/);
-    const actionType = typeMatch ? typeMatch[1] : 'other';
-
-    rows.push({ period, side, clock, score, action, isScoring, actionType });
-  });
-  return rows;
-}
-
 function _parseShotChartDoc(doc, homeTeamId, awayTeamId, swapped) {
   const shots = [];
   const markers = doc.querySelectorAll('.shot-chart .sc_img');
@@ -501,9 +461,8 @@ async function _backfillMissingMatchShots(comp, matches = []) {
 }
 
 async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = {}) {
-  const [bsRes, pbpRes, scRes] = await Promise.allSettled([
+  const [bsRes, scRes] = await Promise.allSettled([
     fetchDocFn(`${mMeta.matchBaseUrl}/boxscore?`),
-    fetchDocFn(`${mMeta.matchBaseUrl}/playbyplay?`),
     fetchDocFn(`${mMeta.matchBaseUrl}/shotchart?`),
   ]);
 
@@ -511,9 +470,6 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
     throw bsRes.reason;
   }
   const bsDoc = bsRes.value;
-  if (pbpRes.status === 'rejected') {
-    console.warn('[GS Sync] Play-by-Play unavailable, fallback []:', mMeta.gsMatchId, pbpRes.reason?.message || pbpRes.reason);
-  }
   if (scRes.status === 'rejected') {
     console.warn('[GS Sync] Shot Chart unavailable, fallback []:', mMeta.gsMatchId, scRes.reason?.message || scRes.reason);
   }
@@ -551,9 +507,6 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
     bp.name = resolvePlayerName(bp.name);
   }
 
-  const playByPlay = pbpRes.status === 'fulfilled' && pbpRes.value
-    ? _parsePlayByPlayDoc(pbpRes.value, swapped)
-    : [];
   const shotChart = scRes.status === 'fulfilled' && scRes.value
     ? _parseShotChartDoc(scRes.value, mMeta.homeTeamId, mMeta.awayTeamId, swapped)
     : [];
@@ -689,7 +642,7 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
   };
   await txPut('matches', matchObj);
 
-  // Simpan detail lengkap Genius Sports (Box Score kedua tim, Shot Chart, Play-by-Play) di settings
+  // Save Genius Sports box scores and shot chart in settings.
   await setSetting(`gs_match_${matchId}`, {
     gsMatchId: mMeta.gsMatchId,
     compId: comp.compId,
@@ -703,7 +656,6 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
     homeBox,
     awayBox,
     shotChart,
-    playByPlay,
     syncedAt: timestamp,
   });
 
@@ -824,7 +776,7 @@ async function renderSync() {
         <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Genius Sports Sync</h1>
         <div class="text-xs text-slate-400" style="margin-top:4px">Load schedules, select matches and sync stats into Your Stats</div>
       </div>
-      <span class="badge badge-blue">Box Score · Shot Chart · Play-by-Play</span>
+      <span class="badge badge-blue">Box Score · Shot Chart</span>
     </div>
     <div class="ys-sync-load-grid">
       <label class="flex flex-col gap-1.5">
@@ -1293,7 +1245,7 @@ async function executeGeniusSync() {
     ? { source: 'manual', done, failed, failedMatches }
     : null;
 
-  if (failed === 0) toast(`✅ Successfully synced ${done} matches (Box Score, Shot Chart & Play-by-Play)!`, 'success');
+  if (failed === 0) toast(`✅ Successfully synced ${done} matches (Box Score & Shot Chart)!`, 'success');
   else toast(`Sync finished: ${done} done, ${failed} failed.`, 'warning');
 
   await renderSync();
@@ -1585,7 +1537,6 @@ Object.assign(window, {
   _extractTeamIdFromHref,
   _parseScheduleDoc,
   _parseBoxScoreDoc,
-  _parsePlayByPlayDoc,
   _parseShotChartDoc,
   _sumPlayersToOppStats,
   _buildEventsFromBoxScore,

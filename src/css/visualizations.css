@@ -39,29 +39,3 @@
 .sc-dot.missed { background: rgba(239, 68, 68, 0.88); border: 1.5px solid #fee2e2; }
 .sc-dot.away.made { background: #38bdf8; border-color: #e0f2fe; }
 .sc-dot.away.missed { background: rgba(249, 115, 22, 0.88); border-color: #ffedd5; }
-
-/* Play-by-Play */
-.pbp-list {
-  max-height: 520px;
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
-}
-
-.pbp-item {
-  display: grid;
-  grid-template-columns: 54px 62px 72px 1fr;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: 12px;
-}
-
-.pbp-item:last-child { border-bottom: none; }
-.pbp-item.scoring { background: rgba(16, 185, 129, 0.06); }
-.pbp-item.neutral { background: rgba(148, 163, 184, 0.05); color: var(--text-muted); }
-.pbp-qtr { font-weight: 700; font-size: 11px; color: var(--accent-primary-text); }
-.pbp-clk { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
-.pbp-scr { font-family: var(--font-mono); font-weight: 700; font-size: 12px; text-align: center; background: var(--bg-elevated); padding: 2px 6px; border-radius: 4px; }

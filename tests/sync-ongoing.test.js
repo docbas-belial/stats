@@ -207,7 +207,7 @@ describe('Genius Sports Ongoing/Completed status & Auto-Sync', () => {
     expect(notFoundFetch).toHaveBeenCalledTimes(1);
   });
 
-  it('saves match & boxscore when playbyplay or shotchart fail, and skips empty player names', async () => {
+  it('saves match & boxscore when shotchart fails without requesting play-by-play, and skips empty player names', async () => {
     const makeBoxDoc = () => {
       const makeRow = (num, name, pts) => ({
         querySelectorAll: () => [
@@ -234,7 +234,6 @@ describe('Genius Sports Ongoing/Completed status & Auto-Sync', () => {
 
     const fetchDocFn = vi.fn(async (url) => {
       if (url.includes('/boxscore?')) return makeBoxDoc();
-      if (url.includes('/playbyplay?')) throw new Error('HTTP 404');
       if (url.includes('/shotchart?')) throw new Error('HTTP 404');
       return null;
     });
@@ -256,7 +255,8 @@ describe('Genius Sports Ongoing/Completed status & Auto-Sync', () => {
     const matchId = await _syncSingleMatch(comp, mMeta, { fetchDocFn });
     expect(matchId).toBeTruthy();
     const savedDetail = settingsStore[`gs_match_${matchId}`];
-    expect(savedDetail.playByPlay).toEqual([]);
+    expect(Object.hasOwn(savedDetail, 'playByPlay')).toBe(false);
+    expect(fetchDocFn.mock.calls.some(([url]) => url.includes('/playbyplay?'))).toBe(false);
     expect(savedDetail.shotChart).toEqual([]);
     expect(savedDetail.homeBox).toHaveLength(1);
     expect(savedDetail.homeBox[0].name).toBe('Andi Pratama');
