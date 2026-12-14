@@ -386,7 +386,7 @@ async function renderDashboard() {
       </div>
 
       <!-- Cascading Filter Bar -->
-      <div class="${filterColumnsClass} mt-4 pt-4 border-t border-slate-800/80">
+      <div class="${filterColumnsClass} ys-shared-filter-grid mt-4 pt-4 border-t border-slate-800/80">
         <label class="flex flex-col gap-1">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
           <select class="form-select w-full" id="dash-year-filter" onchange="changeDashboardFilter('year', this.value)">

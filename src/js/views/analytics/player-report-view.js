@@ -712,7 +712,7 @@ export async function renderPlayerReportPage() {
         ${state.prTeam && state.prPlayer ? `<button type="button" class="btn btn-primary btn-sm" onclick="exportPlayerReportJpg()">Download JPG</button>` : ''}
       </div>
 
-      <div class="${filterColumnsClass} border-t border-slate-800/80">
+      <div class="${filterColumnsClass} ys-shared-filter-grid border-t border-slate-800/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
           <select class="form-select w-full" onchange="changePlayerReportFilter('year', this.value)">

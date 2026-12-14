@@ -29,38 +29,38 @@ async function renderHistory() {
   const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
 
   content.innerHTML = `
-  <div class="filter-bar">
-    <input class="input-search" id="hist-search" placeholder="Search opponent / competition…" oninput="filterHistory()" style="width:200px">
-    <select class="form-select" id="hist-year" onchange="filterHistory()" style="width:105px">
+  <div class="filter-bar ys-shared-filter-grid">
+    <label><span>Search</span><input class="input-search" id="hist-search" placeholder="Opponent or competition…" oninput="filterHistory()"></label>
+    <label><span>Year</span><select class="form-select" id="hist-year" onchange="filterHistory()">
       <option value="">All Years</option>
       ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
-    </select>
-    <select class="form-select" id="hist-comp" onchange="filterHistory()" style="width:auto;min-width:175px">
+    </select></label>
+    <label><span>Competition</span><select class="form-select" id="hist-comp" onchange="filterHistory()">
       <option value="">— Select Competition —</option>
       ${comps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
-    </select>
-    <select class="form-select" id="hist-level" onchange="onHistoryLevelChange()" style="width:auto;min-width:155px">
+    </select></label>
+    <label><span>Level</span><select class="form-select" id="hist-level" onchange="onHistoryLevelChange()">
       <option value="">All Levels</option>
       ${BSM_LEVELS.map(lv => `<option value="${lv}">${lv}</option>`).join('')}
-    </select>
-    <select class="form-select" id="hist-age" onchange="filterHistory()" style="width:auto;min-width:110px;display:none">
+    </select></label>
+    <label id="hist-age-wrap" style="display:none"><span>Age Group</span><select class="form-select" id="hist-age" onchange="filterHistory()">
       <option value="">All U8–U18</option>
       ${BSM_CLUB_AGES.map(a => `<option value="${a}">${a}</option>`).join('')}
-    </select>
-    <select class="form-select" id="hist-team" onchange="filterHistory()" style="width:auto;min-width:175px">
+    </select></label>
+    <label><span>Team</span><select class="form-select" id="hist-team" onchange="filterHistory()">
       <option value="">— Select Team —</option>
       ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
-    </select>
-    <select class="form-select" id="hist-result" onchange="filterHistory()" style="width:110px">
+    </select></label>
+    <label><span>Result</span><select class="form-select" id="hist-result" onchange="filterHistory()">
       <option value="">All Results</option>
       <option value="W">Wins</option>
       <option value="L">Losses</option>
-    </select>
-    <select class="form-select" id="hist-sort" onchange="filterHistory()" style="width:140px">
+    </select></label>
+    <label><span>Sort</span><select class="form-select" id="hist-sort" onchange="filterHistory()">
       <option value="date-desc">Newest First</option>
       <option value="date-asc">Oldest First</option>
       <option value="score-desc">Highest Score</option>
-    </select>
+    </select></label>
   </div>
   <div id="hist-count" style="font-size:12px;color:var(--text-muted);margin-bottom:8px"></div>
   <div id="history-table" class="tbl-wrap">
@@ -78,8 +78,9 @@ async function renderHistory() {
 function onHistoryLevelChange() {
   const lv = document.getElementById('hist-level')?.value || '';
   const ageEl = document.getElementById('hist-age');
+  const ageWrap = document.getElementById('hist-age-wrap');
   if (ageEl) {
-    ageEl.style.display = lv === 'Club' ? '' : 'none';
+    if (ageWrap) ageWrap.style.display = lv === 'Club' ? '' : 'none';
     if (lv !== 'Club') ageEl.value = '';
   }
   filterHistory();

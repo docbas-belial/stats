@@ -298,7 +298,7 @@ function _renderFilterBar(years, competitions, filters, ongoingCount, matchCount
       </div>
       <span class="text-xs text-slate-400">${ongoingCount} ongoing · ${matchCount} matches in scope</span>
     </div>
-    <div class="${filterColumnsClass} border-t border-slate-800/80">
+    <div class="${filterColumnsClass} ys-shared-filter-grid border-t border-slate-800/80">
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
         <select class="form-select w-full" onchange="setCompetitionFilter('year', this.value)" aria-label="Year">

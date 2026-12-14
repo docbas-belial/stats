@@ -484,7 +484,7 @@ async function renderShotChartPage() {
 
       <div id="gsc-summary-badges" class="flex flex-wrap gap-2 text-xs" style="margin-top:14px"></div>
 
-      <div class="ys-sc-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 border-t border-slate-800/80">
+      <div class="ys-sc-filter-grid ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 border-t border-slate-800/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
           <select class="form-select w-full" id="gsc-year" onchange="onGlobalShotChartScopeChange()">
@@ -530,7 +530,7 @@ async function renderShotChartPage() {
         </label>
       </div>
 
-      <div class="ys-sc-filter-detail grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div class="ys-sc-filter-detail ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Match</span>
           <select class="form-select w-full" id="gsc-match" onchange="onGlobalShotChartScopeChange()">

@@ -348,7 +348,7 @@ async function renderAnalytics() {
         </div>
       </div>
 
-      <div class="ys-ta-hero-filters ${filterColumnsClass} border-t border-slate-800/80">
+      <div class="ys-ta-hero-filters ${filterColumnsClass} ys-shared-filter-grid border-t border-slate-800/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
           <select class="form-select w-full" onchange="changeTeamAnalyticsFilter('year', this.value)">

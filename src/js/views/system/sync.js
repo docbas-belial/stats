@@ -925,16 +925,22 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
     </div>
 
     <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center;justify-content:space-between">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <select class="form-select" style="width:140px;font-size:12px" onchange="_syncRuntime.statusFilter=this.value;renderSync()">
-          <option value="completed" ${_syncRuntime.statusFilter === 'completed' ? 'selected' : ''}>Completed</option>
-          <option value="all" ${_syncRuntime.statusFilter === 'all' ? 'selected' : ''}>All Statuses</option>
-          <option value="scheduled" ${_syncRuntime.statusFilter === 'scheduled' ? 'selected' : ''}>Scheduled</option>
-        </select>
-        <select class="form-select" style="width:180px;font-size:12px" onchange="_syncRuntime.teamFilter=this.value;renderSync()">
-          <option value="">All Teams</option>
-          ${sched.teams.map(t => `<option value="${t.id}" ${_syncRuntime.teamFilter === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
-        </select>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <div class="ys-shared-filter-grid" style="width:min(100%, 420px)">
+          <label><span>Status</span>
+            <select class="form-select" onchange="_syncRuntime.statusFilter=this.value;renderSync()">
+              <option value="completed" ${_syncRuntime.statusFilter === 'completed' ? 'selected' : ''}>Completed</option>
+              <option value="all" ${_syncRuntime.statusFilter === 'all' ? 'selected' : ''}>All Statuses</option>
+              <option value="scheduled" ${_syncRuntime.statusFilter === 'scheduled' ? 'selected' : ''}>Scheduled</option>
+            </select>
+          </label>
+          <label><span>Team</span>
+            <select class="form-select" onchange="_syncRuntime.teamFilter=this.value;renderSync()">
+              <option value="">All Teams</option>
+              ${sched.teams.map(t => `<option value="${t.id}" ${_syncRuntime.teamFilter === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
+            </select>
+          </label>
+        </div>
         <button class="btn btn-secondary btn-sm" onclick="toggleSelectAllSyncMatches(true)">Select All (${list.length})</button>
         <button class="btn btn-secondary btn-sm" onclick="toggleSelectAllSyncMatches(false)">Deselect All</button>
       </div>

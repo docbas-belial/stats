@@ -431,7 +431,7 @@ export function renderHeadToHeadTab(ctx) {
           <button type="button" class="btn btn-sm ${_h2h.mode === 'players' ? 'btn-primary' : 'btn-secondary'}" onclick="setH2hField('mode', 'players')">Compare Players</button>
         </div>
       </div>
-      <div class="${filterColumnsClass} border-t border-slate-800/80">
+      <div class="${filterColumnsClass} ys-shared-filter-grid border-t border-slate-800/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
           <select class="form-select w-full" onchange="setH2hField('year', this.value)">

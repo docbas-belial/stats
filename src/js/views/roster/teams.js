@@ -301,7 +301,7 @@ async function renderTeams() {
       </div>
     </div>
 
-    <div class="ys-t-hero-filters ${filterColumnsClass} border-t border-slate-800/80">
+    <div class="ys-t-hero-filters ${filterColumnsClass} ys-shared-filter-grid border-t border-slate-800/80">
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
         <select class="form-select w-full" id="teams-year-filter" onchange="changeTeamsFilter('year', this.value)">

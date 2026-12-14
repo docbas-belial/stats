@@ -144,7 +144,7 @@ async function renderMatches() {
         <div id="match-count-label" class="text-xs text-slate-400"></div>
       </div>
 
-      <div class="ys-matches-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 border-t border-slate-800/80">
+      <div class="ys-matches-filters ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 border-t border-slate-800/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Search</span>
           <input class="form-input w-full" id="match-search" placeholder="Team or competition…" oninput="filterMatches()">

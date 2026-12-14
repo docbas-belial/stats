@@ -459,8 +459,8 @@ function _updatePlayersHeroMeta() {
   }
   if (filtersGrid) {
     filtersGrid.className = state.playersLevel === 'Club'
-      ? 'ys-pl-hero-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7'
-      : 'ys-pl-hero-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6';
+      ? 'ys-pl-hero-filters ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7'
+      : 'ys-pl-hero-filters ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6';
   }
 }
 
@@ -584,7 +584,7 @@ async function renderPlayers() {
         </div>
       </div>
 
-      <div id="ys-pl-filters-grid" class="${filterColumnsClass} border-t border-slate-800/80">
+      <div id="ys-pl-filters-grid" class="${filterColumnsClass} ys-shared-filter-grid border-t border-slate-800/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Search</span>
           <input class="input-search w-full" id="player-search" placeholder="Name or #…" value="${escAttr(state.playersSearch || '')}" oninput="filterPlayers()">

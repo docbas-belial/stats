@@ -236,7 +236,7 @@ async function renderPlayerAnalytics() {
         <div class="text-xs text-slate-400" style="margin-top:4px">${state.paTeam ? 'Player performance across the selected team and filters' : 'Compare player performance by season, competition, level &amp; team'}</div>
       </div>
 
-      <div class="${filterColumnsClass} border-t border-slate-800/80">
+      <div class="${filterColumnsClass} ys-shared-filter-grid border-t border-slate-800/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
           <select class="form-select w-full" onchange="changePlayerAnalyticsFilter('year', this.value)">

@@ -2,6 +2,48 @@
 .form-group { margin-bottom: 14px; }
 .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; }
 
+/* Shared scope-filter layout used across the app. */
+.ys-shared-filter-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+.ys-shared-filter-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #94a3b8;
+}
+.ys-shared-filter-grid label > span {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #94a3b8;
+}
+.ys-shared-filter-grid .form-input,
+.ys-shared-filter-grid .form-select,
+.ys-shared-filter-grid .input-search {
+  min-height: 38px;
+  height: auto;
+  padding: 7px 12px;
+  width: 100% !important;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.ys-shared-filter-grid > .form-input,
+.ys-shared-filter-grid > .form-select,
+.ys-shared-filter-grid > .input-search {
+  align-self: end;
+}
+@media (min-width: 768px) {
+  .ys-shared-filter-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  }
+}
+
 .form-input, .form-select, .form-textarea {
   width: 100%;
   min-height: 38px;
