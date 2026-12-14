@@ -15,6 +15,67 @@ const safe = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&
 const vrcSections = ['Team Overview', 'Team Analytics', 'Player Analytics', 'Box Score', 'Shooting Chart', 'Team Trends'];
 const vrcYear = (match, meta = {}) => String(meta.year || match.year || (match.date || '').slice(0, 4) || '');
 
+/**
+ * Extracts the GameStats / external match ID consistently with shot-chart.js.
+ */
+function extractGsMatchId(match, gs = {}) {
+  const candidates = [
+    gs?.gsMatchId,
+    gs?.matchId,
+    gs?.gs_match_id,
+    match?.gs_match_id,
+    match?.external_id,
+    _vrcData?.gsIdByMatchId?.[match?.id],
+  ];
+  for (const c of candidates) {
+    if (c != null && String(c).trim() !== '') return String(c).trim();
+  }
+  const idStr = String(match?.id || '');
+  const mPrefix = idStr.match(/^(?:gs[_-])?(\d+)$/i);
+  if (mPrefix) return mPrefix[1];
+  const mTail = idStr.match(/[_-](\d{5,})$/);
+  if (mTail) return mTail[1];
+  return '';
+}
+
+/**
+ * Converts shot coordinates (0-100% scale from match_shots, 0-1 normalized, or raw 2800x1500)
+ * into 0-100 percentage coordinates matching shot-chart.js.
+ */
+function normalizeShotPercent(shot) {
+  const rawX = Number(shot?.norm_x) || 0;
+  const rawY = Number(shot?.norm_y) || 0;
+
+  if (rawX <= 1 && rawY <= 1 && (rawX !== 0 || rawY !== 0)) {
+    return { nx: rawX * 100, ny: rawY * 100 };
+  }
+  if (rawX <= 100 && rawY <= 100) {
+    return { nx: rawX, ny: rawY };
+  }
+  return {
+    nx: (rawX / 2800) * 100,
+    ny: (rawY / 1500) * 100,
+  };
+}
+
+/**
+ * Maps a shot onto the 2800x1500 full-court SVG coordinate space.
+ * When flipSecondHalf is true (Full Court Dots view for a single team), Q3+ shots
+ * are mirrored to match shot-chart.js orientation.
+ */
+function toFullCourtCoords(shot, flipSecondHalf = false) {
+  const { nx, ny } = normalizeShotPercent(shot);
+  const period = Number(shot?.quarter) || 1;
+  const isSecondHalf = flipSecondHalf && period >= 3;
+  const leftPct = isSecondHalf ? (100 - nx) : nx;
+  const topPct = isSecondHalf ? ny : (100 - ny);
+
+  return {
+    x: Math.max(0, Math.min(2800, (leftPct / 100) * 2800)),
+    y: Math.max(0, Math.min(1500, (topPct / 100) * 1500)),
+  };
+}
+
 async function loadVisualReportData() {
   const [matches, players, rosters, pmsList] = await Promise.all([
     txGetAll('matches'),
@@ -502,10 +563,15 @@ async function buildVrcReport() {
 async function buildVrcShotChart(games, team) {
   const cached = await Promise.all(games.map(({ view }) => {
     const gs = _vrcData.gsByMatch[view.m.id] || {};
-    const id = gs.gsMatchId || gs.matchId || gs.gs_match_id || view.m.gs_match_id || _vrcData.gsIdByMatchId[view.m.id];
+    const id = extractGsMatchId(view.m, gs);
     return id ? txGetAll('match_shots', 'gs_match_id', String(id)) : [];
   }));
-  const shots = cached.flat().filter(shot => !shot.team_name || shot.team_name.toLowerCase() === team.toLowerCase());
+  const normTeam = String(team || '').trim().toLowerCase();
+  const shots = cached.flat().filter(shot => {
+    const shotTeam = String(shot.team_name || '').trim().toLowerCase();
+    if (!shotTeam || !normTeam) return true;
+    return shotTeam === normTeam || shotTeam.includes(normTeam) || normTeam.includes(shotTeam);
+  });
   const group = list => {
     const made = list.filter(s => s.made).length;
     return { label: '', value: list.length ? `${((made / list.length) * 100).toFixed(1)}%` : 'N/A', sub: `${made} / ${list.length} FGM-FGA` };
@@ -513,9 +579,10 @@ async function buildVrcShotChart(games, team) {
   const threes = shots.filter(s => /3/i.test(s.shot_type || ''));
   const twos = shots.filter(s => !(/3/i.test(s.shot_type || '')));
   const paint = twos.filter(s => {
-    const x = (Number(s.norm_x) || 0) * (Number(s.norm_x) <= 1 ? 2800 : 1);
-    const y = (Number(s.norm_y) || 0) * (Number(s.norm_y) <= 1 ? 1500 : 1);
-    return Math.min(Math.hypot(x - 157.5, y - 750), Math.hypot(x - 2642.5, y - 750)) <= 400;
+    const { x, y } = toFullCourtCoords(s, false);
+    const inLeftPaint = x <= 580 && y >= 505 && y <= 995;
+    const inRightPaint = x >= 2220 && y >= 505 && y <= 995;
+    return inLeftPaint || inRightPaint;
   });
   const accents = [
     ['text-white', 'text-slate-900'],
@@ -534,17 +601,13 @@ async function buildVrcShotChart(games, team) {
 }
 
 function fullCourtSvg(shots) {
-  const dots = shots.map(s => {
-    let x = Number(s.norm_x) || 0;
-    let y = Number(s.norm_y) || 0;
-    if (x <= 1) x *= 2800;
-    if (y <= 1) y *= 1500;
-    y = 1500 - y;
-    const cx = Math.max(0, Math.min(2800, x));
-    const cy = Math.max(0, Math.min(1500, y));
+  // Draw missed shots first and made shots on top so made markers remain clearly visible
+  const orderedShots = [...shots].sort((a, b) => Number(Boolean(a.made)) - Number(Boolean(b.made)));
+  const dots = orderedShots.map(s => {
+    const { x: cx, y: cy } = toFullCourtCoords(s, true);
     return s.made
-      ? `<circle cx="${cx}" cy="${cy}" r="14" fill="#10b981" fill-opacity=".92" stroke="#064e3b" stroke-width="3"/>`
-      : `<g stroke="#f43f5e" stroke-width="4.5" stroke-linecap="round"><path d="M${cx - 11} ${cy - 11}l22 22m0-22-22 22"/></g>`;
+      ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="14" fill="#10b981" fill-opacity=".92" stroke="#064e3b" stroke-width="3"/>`
+      : `<g stroke="#f43f5e" stroke-width="4.5" stroke-linecap="round"><path d="M${(cx - 11).toFixed(1)} ${(cy - 11).toFixed(1)}l22 22m0-22-22 22"/></g>`;
   }).join('');
 
   return `
@@ -581,13 +644,7 @@ function heatCourtSvg(shots) {
   const zoneStats = Array.from({ length: 12 }, () => ({ made: 0, att: 0 }));
 
   for (const s of shots) {
-    let fx = Number(s.norm_x) || 0;
-    let fy = Number(s.norm_y) || 0;
-    if (fx <= 1 && fy <= 1) {
-      fx *= 2800;
-      fy *= 1500;
-    }
-    fy = 1500 - fy;
+    const { x: fx, y: fy } = toFullCourtCoords(s, false);
 
     // Fold both full-court halves onto the top-basket half-court (1500 x 1200, basket at 750, 157.5)
     let hx;
