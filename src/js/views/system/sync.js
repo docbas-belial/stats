@@ -775,7 +775,28 @@ function dismissSyncSummary() {
   renderSync();
 }
 
+function ensureSyncPageStyles() {
+  if (document.getElementById('ys-sync-page-css')) return;
+  if (!document.head || !document.createElement) return;
+  const style = document.createElement('style');
+  style.id = 'ys-sync-page-css';
+  style.textContent = `
+    .ys-sync-page { display: flex; flex-direction: column; gap: 16px; }
+    .ys-sync-hero { padding: 22px 24px; border: 1px solid #1e293b; border-radius: 16px; background: linear-gradient(135deg, #0b1120, #0e1629 55%, #090e1c); }
+    .ys-sync-load-grid { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(170px, 220px) auto; align-items: end; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(30, 41, 59, 0.8); }
+    .ys-sync-load-grid input, .ys-sync-load-grid select { height: 36px; }
+    .ys-sync-page .card { background: #0b1120; border-color: #1e293b; border-radius: 16px; }
+    @media (max-width: 720px) {
+      .ys-sync-hero { padding: 16px; }
+      .ys-sync-load-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      .ys-sync-load-grid > * { width: 100% !important; min-width: 0 !important; }
+    }
+  `;
+  document.head.append(style);
+}
+
 async function renderSync() {
+  ensureSyncPageStyles();
   const content = document.getElementById('content');
   const [savedComps, seasons, matchIndex] = await Promise.all([
     getSetting('gs_competitions', []),
@@ -791,33 +812,41 @@ async function renderSync() {
   const sched = _syncRuntime.fetchedSchedule;
 
   content.innerHTML = `
+  <div class="ys-sync-page">
   ${_renderSyncFailureBanner(_syncRuntime.lastSyncSummary)}
-  <div class="card" style="margin-bottom:16px">
-    <div class="card-header">
-      <span class="card-title">🔄 Add / Load Genius Sports Competition</span>
+  <section class="ys-sync-hero">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+          <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">SYNC COMPETITIONS</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Genius Sports Sync</h1>
+        <div class="text-xs text-slate-400" style="margin-top:4px">Load schedules, select matches and sync stats into Your Stats</div>
+      </div>
       <span class="badge badge-blue">Box Score · Shot Chart · Play-by-Play</span>
     </div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
-      <div style="flex:1;min-width:260px">
-        <label class="form-label">Genius Sports Competition URL</label>
-        <input class="form-input" id="gs-comp-url" placeholder="https://hosted.dcd.shared.geniussports.com/IBF/en/competition/49607/teams?"
+    <div class="ys-sync-load-grid">
+      <label class="flex flex-col gap-1.5">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Genius Sports Competition URL</span>
+        <input class="form-input w-full" id="gs-comp-url" placeholder="https://hosted.dcd.shared.geniussports.com/IBF/en/competition/49607/teams?"
           value="${activeComp ? activeComp.url : ''}">
-      </div>
-      <div style="width:170px">
-        <label class="form-label">Assign to Season</label>
-        <select class="form-select" id="gs-comp-season">
+      </label>
+      <label class="flex flex-col gap-1.5">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Assign to Season</span>
+        <select class="form-select w-full" id="gs-comp-season">
           <option value="">Auto (Current)</option>
           ${seasons.map(s => `<option value="${s.id}" ${activeComp?.seasonId === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
         </select>
-      </div>
+      </label>
       <button class="btn btn-primary" onclick="loadGeniusCompetition()" ${_syncRuntime.syncing ? 'disabled' : ''}>
         🔍 Load Competition Schedule
       </button>
     </div>
-    <div style="font-size:11px;color:var(--text-muted);margin-top:8px">
+    <div class="text-xs text-slate-400" style="margin-top:10px">
       Paste a competition link from <code>hosted.dcd.shared.geniussports.com</code>. Only the selected competition will be fetched.
     </div>
-  </div>
+  </section>
 
   ${comps.length ? (() => {
       const ongoingComps = comps.filter(c => (c.status || 'ongoing') === 'ongoing');
@@ -874,7 +903,8 @@ async function renderSync() {
         Click <strong>Load Competition Schedule</strong> above to view matches and select data to sync.
       </div>
     </div>
-  </div>`}`;
+  </div>`}
+  </div>`;
 }
 
 function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {

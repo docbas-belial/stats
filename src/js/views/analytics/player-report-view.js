@@ -10,6 +10,24 @@ import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
 const fmt1 = v => (v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(1));
 const fmtPct = v => (v == null || Number.isNaN(v) ? '—' : `${Math.round(v)}%`);
 
+function ensurePlayerReportStyles() {
+  if (document.getElementById('ys-pr-page-css')) return;
+  const style = document.createElement('style');
+  style.id = 'ys-pr-page-css';
+  style.textContent = `
+    .ys-pr-page { display: flex; flex-direction: column; gap: 16px; }
+    .ys-pr-hero { padding: 22px 24px; }
+    .ys-pr-hero-filters { margin-top: 16px; padding-top: 16px; gap: 12px; }
+    .ys-pr-hero-filters select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+    .ys-pr-empty { padding: 44px 24px; }
+    @media (max-width: 640px) {
+      .ys-pr-hero { padding: 16px; }
+      .ys-pr-hero-filters { gap: 10px; }
+    }
+  `;
+  document.head.append(style);
+}
+
 function renderDonutSvg(label, made, att, pct, eventPct) {
   const val = pct == null ? 0 : Math.max(0, Math.min(100, pct));
   const r = 30;
@@ -599,6 +617,7 @@ async function _loadMatchShotsCached() {
 }
 
 export async function renderPlayerReportPage() {
+  ensurePlayerReportStyles();
   const content = document.getElementById('content');
   const [players, matches, rosters, pmsList, matchShots] = await Promise.all([
     txGetAll('players'),
@@ -610,7 +629,7 @@ export async function renderPlayerReportPage() {
 
   const done = matches.filter(m => m.status === 'completed' || m.status === 'archived');
   if (!done.length) {
-    content.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📋</div><div class="empty-state-title">No completed matches yet</div></div>`;
+    content.innerHTML = `<div class="ys-pr-page"><section class="ys-pr-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center"><div class="empty-state-icon">📋</div><div class="empty-state-title">No completed matches yet</div></section></div>`;
     return;
   }
 
@@ -676,54 +695,86 @@ export async function renderPlayerReportPage() {
   }
   _autoPickPlayer = false;
 
+  const filterColumnsClass = state.prLevel === 'Club'
+    ? 'ys-pr-hero-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7'
+    : 'ys-pr-hero-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6';
   const filterBar = `
-    <div class="card" style="margin-bottom:16px">
-      <div class="card-header" style="flex-wrap:wrap;gap:8px;margin-bottom:0">
-        <span class="card-title">Player Report</span>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <select class="form-select" onchange="changePlayerReportFilter('year', this.value)" style="width:auto;min-width:95px;font-size:13px">
+    <section class="ys-pr-hero rounded-2xl border border-slate-800 bg-gradient-to-br from-[#0b1120] via-[#0e1629] to-[#090e1c] shadow-xl">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+            <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">PLAYER REPORT</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Player Performance</h1>
+          <div class="text-xs text-slate-400" style="margin-top:4px">Filter by season, competition, team &amp; player</div>
+        </div>
+        ${state.prTeam && state.prPlayer ? `<button type="button" class="btn btn-primary btn-sm" onclick="exportPlayerReportJpg()">Download JPG</button>` : ''}
+      </div>
+
+      <div class="${filterColumnsClass} border-t border-slate-800/80">
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
+          <select class="form-select w-full" onchange="changePlayerReportFilter('year', this.value)">
             <option value="">All Years</option>
             ${years.map(y => `<option value="${y}" ${state.prYear === y ? 'selected' : ''}>${y}</option>`).join('')}
           </select>
-          <select class="form-select" onchange="changePlayerReportFilter('comp', this.value)" style="width:auto;min-width:160px;font-size:13px">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
+          <select class="form-select w-full" onchange="changePlayerReportFilter('comp', this.value)">
             <option value="">All Competitions</option>
             ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${state.prCompetition === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
           </select>
-          <select class="form-select" onchange="changePlayerReportFilter('level', this.value)" style="width:auto;min-width:135px;font-size:13px">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
+          <select class="form-select w-full" onchange="changePlayerReportFilter('level', this.value)">
             <option value="">All Levels</option>
             ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.prLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
-          ${state.prLevel === 'Club' ? `
-            <select class="form-select" onchange="changePlayerReportFilter('ageGroup', this.value)" style="width:auto;min-width:100px;font-size:13px">
-              <option value="">U8–U18</option>
+        </label>
+        ${state.prLevel === 'Club' ? `
+          <label class="flex flex-col gap-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
+            <select class="form-select w-full" onchange="changePlayerReportFilter('ageGroup', this.value)">
+              <option value="">All U8–U18</option>
               ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.prAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
-            </select>` : ''}
-          <select class="form-select" onchange="changePlayerReportFilter('gender', this.value)" style="width:auto;min-width:110px;font-size:13px">
+            </select>
+          </label>` : ''}
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
+          <select class="form-select w-full" onchange="changePlayerReportFilter('gender', this.value)">
             <option value="">All Genders</option>
             <option value="Putra" ${state.prGender === 'Putra' ? 'selected' : ''}>Men</option>
             <option value="Putri" ${state.prGender === 'Putri' ? 'selected' : ''}>Women</option>
             ${isMixGenderAllowed(state.prLevel) ? `<option value="MIX" ${state.prGender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
           </select>
-          <select class="form-select" onchange="changePlayerReportFilter('team', this.value)" style="width:auto;min-width:165px;font-size:13px">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Team</span>
+          <select class="form-select w-full" onchange="changePlayerReportFilter('team', this.value)">
             <option value="">— Select Team —</option>
             ${teams.map(t => `<option value="${encodeURIComponent(t)}" ${state.prTeam === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
           </select>
-          <select class="form-select" onchange="changePlayerReportFilter('player', this.value)" style="width:auto;min-width:170px;font-size:13px" ${!teamPlayers.length ? 'disabled' : ''}>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Player</span>
+          <select class="form-select w-full" onchange="changePlayerReportFilter('player', this.value)" ${!teamPlayers.length ? 'disabled' : ''}>
             <option value="">— Select Player —</option>
             ${teamPlayers.map(p => `<option value="${encodeURIComponent(p.name)}" ${state.prPlayer.toLowerCase() === p.name.toLowerCase() ? 'selected' : ''}>${p.number != null ? `#${p.number} ` : ''}${escapeHtml(p.name)}</option>`).join('')}
           </select>
-          ${state.prTeam && state.prPlayer ? `<button type="button" class="btn btn-secondary btn-sm" onclick="exportPlayerReportJpg()">Download JPG</button>` : ''}
-        </div>
+        </label>
       </div>
-    </div>`;
+    </section>`;
 
   if (!state.prTeam || !state.prPlayer) {
-    content.innerHTML = filterBar + `
-      <div class="card empty-state" style="padding:40px 20px;text-align:center">
+    content.innerHTML = `<div class="ys-pr-page">${filterBar}
+      <section class="ys-pr-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center">
         <div class="empty-state-icon">📋</div>
         <div class="empty-state-title">Select Team &amp; Player</div>
         <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a team and player from the filters above, or click a player name from Player Analytics.</div>
-      </div>`;
+      </section></div>`;
     return;
   }
 
@@ -738,7 +789,7 @@ export async function renderPlayerReportPage() {
   });
 
   if (!report) {
-    content.innerHTML = filterBar + `<div class="card empty-state"><div class="empty-state-title">No player data found for the selected filters</div></div>`;
+    content.innerHTML = `<div class="ys-pr-page">${filterBar}<section class="ys-pr-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center"><div class="empty-state-title">No player data found for the selected filters</div></section></div>`;
     return;
   }
 
@@ -779,7 +830,7 @@ export async function renderPlayerReportPage() {
   else if (activeTab === 'rating') body = renderRatingTab(report);
   else body = renderRecapTab(report);
 
-  content.innerHTML = filterBar + `
+  content.innerHTML = `<div class="ys-pr-page">${filterBar}
     <div id="pr-export-root">
       <div class="card" style="margin-bottom:14px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
         <div>
@@ -797,7 +848,7 @@ export async function renderPlayerReportPage() {
         </div>
       </div>
       ${body}
-    </div>`;
+    </div></div>`;
 }
 
 Object.assign(window, {

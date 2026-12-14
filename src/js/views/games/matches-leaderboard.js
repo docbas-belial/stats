@@ -113,54 +113,80 @@ export function renderLeaderboardTab(ctx) {
   window._lbRows = displayRows;
 
   const filterBar = `
-    <div class="card" style="margin-bottom:16px;padding:12px 16px">
-      <div class="filter-bar" style="margin-bottom:10px">
-        <select class="form-select" onchange="setLeaderboardField('year', this.value)" style="width:105px">
+    <section class="ys-games-hero">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+            <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">COMPETITION LEADERBOARD</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Player Rankings</h1>
+          <div class="text-xs text-slate-400" style="margin-top:4px">Rank players by per-game or total performance</div>
+        </div>
+        <span class="text-xs text-slate-400">${scoped.length} matches · ${displayRows.length} players${isEfg && playersAgg.length ? ` · min ${minEfgFga} FGA` : ''}</span>
+      </div>
+
+      <div class="ys-games-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 border-t border-slate-800/80">
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
+          <select class="form-select w-full" onchange="setLeaderboardField('year', this.value)">
           <option value="">All Years</option>
           ${years.map(y => `<option value="${_esc(y)}" ${_lb.year === y ? 'selected' : ''}>${_esc(y)}</option>`).join('')}
-        </select>
-        <select class="form-select" onchange="setLeaderboardField('comp', decodeURIComponent(this.value))" style="width:auto;min-width:170px">
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
+          <select class="form-select w-full" onchange="setLeaderboardField('comp', decodeURIComponent(this.value))">
           <option value="">All Competitions</option>
           ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${_lb.comp === c ? 'selected' : ''}>${_esc(c)}</option>`).join('')}
-        </select>
-        <select class="form-select" onchange="setLeaderboardField('level', this.value)" style="width:auto;min-width:150px">
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
+          <select class="form-select w-full" onchange="setLeaderboardField('level', this.value)">
           <option value="">All Levels</option>
           ${BSM_LEVELS.map(lv => `<option value="${_esc(lv)}" ${_lb.level === lv ? 'selected' : ''}>${_esc(lv)}</option>`).join('')}
-        </select>
+          </select>
+        </label>
         ${_lb.level === 'Club' ? `
-          <select class="form-select" onchange="setLeaderboardField('ageGroup', this.value)" style="width:auto;min-width:110px">
+          <label class="flex flex-col gap-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
+            <select class="form-select w-full" onchange="setLeaderboardField('ageGroup', this.value)">
             <option value="">All U8–U18</option>
             ${BSM_CLUB_AGES.map(a => `<option value="${_esc(a)}" ${_lb.ageGroup === a ? 'selected' : ''}>${_esc(a)}</option>`).join('')}
-          </select>` : ''}
-        <select class="form-select" onchange="setLeaderboardField('gender', this.value)" style="width:125px">
+            </select>
+          </label>` : ''}
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
+          <select class="form-select w-full" onchange="setLeaderboardField('gender', this.value)">
           <option value="">All Genders</option>
           <option value="Putra" ${_lb.gender === 'Putra' ? 'selected' : ''}>Men</option>
           <option value="Putri" ${_lb.gender === 'Putri' ? 'selected' : ''}>Women</option>
           ${isMixGenderAllowed(_lb.level) ? `<option value="MIX" ${_lb.gender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
-        </select>
+          </select>
+        </label>
       </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3" style="margin-top:14px">
+        <div class="flex flex-wrap gap-2">
           ${cats.map(c => `
             <button type="button" class="btn btn-sm ${_lb.category === c.id ? 'btn-primary' : 'btn-secondary'}" onclick="setLeaderboardField('category', '${c.id}')">${c.label}</button>
           `).join('')}
         </div>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <div style="display:inline-flex;gap:4px;padding:2px;border-radius:8px;border:1px solid var(--border-subtle,rgba(255,255,255,0.1))" role="group" aria-label="Leaderboard Mode">
+        <div class="flex items-center gap-3 flex-wrap">
+          <div class="inline-flex gap-1 rounded-lg border border-slate-700 bg-slate-900/70 p-1" role="group" aria-label="Leaderboard Mode">
             <button type="button" class="btn btn-sm ${_lb.mode === 'per_game' ? 'btn-primary' : 'btn-secondary'}" onclick="setLeaderboardField('mode', 'per_game')">Per Game</button>
             <button type="button" class="btn btn-sm ${_lb.mode === 'total' ? 'btn-primary' : 'btn-secondary'}" onclick="setLeaderboardField('mode', 'total')">Total</button>
           </div>
-          <span style="font-size:12px;color:var(--text-muted)">${scoped.length} matches · ${displayRows.length} players${isEfg && playersAgg.length ? ` (min ${minEfgFga} FGA)` : ''}</span>
         </div>
       </div>
-    </div>`;
+    </section>`;
 
   if (!displayRows.length) {
     const emptyMsg = isEfg && playersAgg.length
       ? `No players meet the minimum ${minEfgFga} FGA qualification for eFG% in the selected filters.`
       : 'No completed match player stats found for the selected filters.';
     return filterBar + `
-      <div class="card empty-state" style="padding:36px 20px;text-align:center">
+      <div class="card empty-state ys-matches-empty text-center">
         <div class="empty-state-icon">🏆</div>
         <div class="empty-state-title">No Leaderboard Data</div>
         <div style="font-size:13px;color:var(--text-muted);margin-top:4px">${emptyMsg}</div>

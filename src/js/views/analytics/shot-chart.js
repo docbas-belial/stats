@@ -7,6 +7,28 @@ import { loadMatchMetaMap, extractMatchYear, normalizeGender } from '../../core/
 let _shotChartViewMode = 'dots'; // 'dots' | 'heatmap'
 const MAX_SCATTER_DOTS = 500;
 
+function ensureShotChartStyles() {
+  if (document.getElementById('ys-sc-page-css')) return;
+  if (!document.head || !document.createElement) return;
+  const style = document.createElement('style');
+  style.id = 'ys-sc-page-css';
+  style.textContent = `
+    .ys-sc-page { display: flex; flex-direction: column; gap: 16px; }
+    .ys-sc-hero, .ys-sc-panel { padding: 22px 24px; border: 1px solid #1e293b; border-radius: 16px; }
+    .ys-sc-hero { background: linear-gradient(135deg, #0b1120, #0e1629 55%, #090e1c); }
+    .ys-sc-filter-grid { margin-top: 16px; padding-top: 16px; gap: 12px; }
+    .ys-sc-filter-grid select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+    .ys-sc-filter-detail { margin-top: 12px; gap: 12px; }
+    .ys-sc-panel { background: #0b1120; }
+    .ys-sc-panel .sc-court-wrap { margin-left: auto; margin-right: auto; }
+    @media (max-width: 640px) {
+      .ys-sc-hero, .ys-sc-panel { padding: 16px; }
+      .ys-sc-filter-grid, .ys-sc-filter-detail { gap: 10px; }
+    }
+  `;
+  document.head.append(style);
+}
+
 function _cleanPlayerLabel(str) {
   return String(str || '').trim().replace(/^[.\u2022]+\s*/, '').replace(/\s+/g, ' ');
 }
@@ -181,6 +203,7 @@ function setGlobalShotChartViewMode(mode) {
 }
 
 async function renderShotChartPage() {
+  ensureShotChartStyles();
   const content = document.getElementById('content');
   content.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
 
@@ -395,14 +418,16 @@ async function renderShotChartPage() {
 
   if (!allShots.length) {
     content.innerHTML = `
-    <div class="card">
-      <div class="empty-state" style="padding:48px 20px">
+    <div class="ys-sc-page">
+      <section class="ys-sc-panel text-center">
+      <div class="empty-state" style="padding:32px 20px">
         <div class="empty-state-icon">🎯</div>
         <div class="empty-state-title">No Shooting Chart Data Yet</div>
         <div style="font-size:13px;color:var(--text-muted);margin-top:6px">
           Sync matches from <strong>Sync Competitions</strong> first to view shooting charts.
         </div>
       </div>
+      </section>
     </div>`;
     return;
   }
@@ -440,70 +465,111 @@ async function renderShotChartPage() {
   const teamOptions = teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('');
 
   content.innerHTML = `
-  <div class="card">
-    <div class="card-header" style="flex-wrap:wrap;gap:10px">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <span class="card-title">🎯 Shooting Chart</span>
-        <div style="display:inline-flex;gap:4px;background:var(--bg-elevated);padding:3px;border-radius:8px;border:1px solid var(--border)">
-          <button type="button" id="gsc-mode-dots" class="btn btn-sm ${_shotChartViewMode === 'dots' ? 'btn-primary' : 'btn-secondary'}" onclick="setGlobalShotChartViewMode('dots')" style="font-size:11.5px;padding:4px 10px">Dots (Full Court)</button>
-          <button type="button" id="gsc-mode-heatmap" class="btn btn-sm ${_shotChartViewMode === 'heatmap' ? 'btn-primary' : 'btn-secondary'}" onclick="setGlobalShotChartViewMode('heatmap')" style="font-size:11.5px;padding:4px 10px">Heatmap (Half Court)</button>
+  <div class="ys-sc-page">
+    <section class="ys-sc-hero">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+            <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">SHOOTING CHART</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Shot Analysis</h1>
+          <div class="text-xs text-slate-400" style="margin-top:4px">Explore shot locations by competition, team, player &amp; game situation</div>
+        </div>
+        <div class="inline-flex flex-wrap gap-1 rounded-lg border border-slate-700 bg-slate-900/70 p-1">
+          <button type="button" id="gsc-mode-dots" class="btn btn-sm ${_shotChartViewMode === 'dots' ? 'btn-primary' : 'btn-secondary'}" onclick="setGlobalShotChartViewMode('dots')">Dots · Full Court</button>
+          <button type="button" id="gsc-mode-heatmap" class="btn btn-sm ${_shotChartViewMode === 'heatmap' ? 'btn-primary' : 'btn-secondary'}" onclick="setGlobalShotChartViewMode('heatmap')">Heatmap · Half Court</button>
         </div>
       </div>
-      <div id="gsc-summary-badges" style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px"></div>
-    </div>
 
-    <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center">
-      <select class="form-select" id="gsc-year" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:105px;font-size:13px">
-        <option value="">All Years</option>
-        ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
-      </select>
-      <select class="form-select" id="gsc-comp" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:190px;font-size:13px">
-        <option value="">All Competitions</option>
-        ${compOptions.join('')}
-      </select>
-      <select class="form-select" id="gsc-level" onchange="onGlobalShotChartLevelChange()" style="width:auto;min-width:155px;font-size:13px">
-        <option value="">All Levels</option>
-        ${BSM_LEVELS.map(lv => `<option value="${lv}">${lv}</option>`).join('')}
-      </select>
-      <select class="form-select" id="gsc-age" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:110px;font-size:13px;display:none">
-        <option value="">All U8–U18</option>
-        ${BSM_CLUB_AGES.map(a => `<option value="${a}">${a}</option>`).join('')}
-      </select>
-      <select class="form-select" id="gsc-gender" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:125px;font-size:13px">
-        <option value="">All Genders</option>
-        <option value="Putra">Men</option>
-        <option value="Putri">Women</option>
-      </select>
-      <select class="form-select" id="gsc-team" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:190px;font-size:13px">
-        <option value="">All Teams</option>
-        ${teamOptions}
-      </select>
-    </div>
+      <div id="gsc-summary-badges" class="flex flex-wrap gap-2 text-xs" style="margin-top:14px"></div>
 
-    <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
-      <select class="form-select" id="gsc-match" onchange="onGlobalShotChartScopeChange()" style="width:auto;min-width:210px;font-size:12px">
-        <option value="">All Matches</option>
-        ${matchLabels.map(m => `<option value="${m.id.replace(/"/g, '&quot;')}">${m.label}</option>`).join('')}
-      </select>
-      <select class="form-select" id="gsc-player" onchange="filterGlobalShotChart()" style="width:auto;min-width:200px;font-size:12px">
-        <option value="">All Players</option>
-      </select>
-      <select class="form-select" id="gsc-period" onchange="filterGlobalShotChart()" style="width:auto;min-width:130px;font-size:12px">
-        <option value="">All Quarters</option>
-        <option value="1">Q1</option>
-        <option value="2">Q2</option>
-        <option value="3">Q3</option>
-        <option value="4">Q4</option>
-        <option value="ot">OT</option>
-      </select>
-      <select class="form-select" id="gsc-result" onchange="filterGlobalShotChart()" style="width:auto;min-width:135px;font-size:12px">
-        <option value="">Made & Missed</option>
-        <option value="made">Made Only</option>
-        <option value="missed">Missed Only</option>
-      </select>
-      <button class="btn btn-secondary btn-sm" onclick="resetGlobalShotChartFilters()" style="font-size:12px">✕ Reset</button>
-    </div>
+      <div class="ys-sc-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 border-t border-slate-800/80">
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
+          <select class="form-select w-full" id="gsc-year" onchange="onGlobalShotChartScopeChange()">
+            <option value="">All Years</option>
+            ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
+          <select class="form-select w-full" id="gsc-comp" onchange="onGlobalShotChartScopeChange()">
+            <option value="">All Competitions</option>
+            ${compOptions.join('')}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
+          <select class="form-select w-full" id="gsc-level" onchange="onGlobalShotChartLevelChange()">
+            <option value="">All Levels</option>
+            ${BSM_LEVELS.map(lv => `<option value="${lv}">${lv}</option>`).join('')}
+          </select>
+        </label>
+        <label id="gsc-age-filter-wrap" class="flex flex-col gap-1.5" style="display:none">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
+          <select class="form-select w-full" id="gsc-age" onchange="onGlobalShotChartScopeChange()">
+            <option value="">All U8–U18</option>
+            ${BSM_CLUB_AGES.map(a => `<option value="${a}">${a}</option>`).join('')}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
+          <select class="form-select w-full" id="gsc-gender" onchange="onGlobalShotChartScopeChange()">
+            <option value="">All Genders</option>
+            <option value="Putra">Men</option>
+            <option value="Putri">Women</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Team</span>
+          <select class="form-select w-full" id="gsc-team" onchange="onGlobalShotChartScopeChange()">
+            <option value="">All Teams</option>
+            ${teamOptions}
+          </select>
+        </label>
+      </div>
 
+      <div class="ys-sc-filter-detail grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Match</span>
+          <select class="form-select w-full" id="gsc-match" onchange="onGlobalShotChartScopeChange()">
+            <option value="">All Matches</option>
+            ${matchLabels.map(m => `<option value="${m.id.replace(/"/g, '&quot;')}">${m.label}</option>`).join('')}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Player</span>
+          <select class="form-select w-full" id="gsc-player" onchange="filterGlobalShotChart()">
+            <option value="">All Players</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Period</span>
+          <select class="form-select w-full" id="gsc-period" onchange="filterGlobalShotChart()">
+            <option value="">All Quarters</option>
+            <option value="1">Q1</option>
+            <option value="2">Q2</option>
+            <option value="3">Q3</option>
+            <option value="4">Q4</option>
+            <option value="ot">OT</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Result</span>
+          <select class="form-select w-full" id="gsc-result" onchange="filterGlobalShotChart()">
+            <option value="">Made &amp; Missed</option>
+            <option value="made">Made Only</option>
+            <option value="missed">Missed Only</option>
+          </select>
+        </label>
+        <div class="flex items-end">
+          <button class="btn btn-secondary btn-sm w-full" onclick="resetGlobalShotChartFilters()">✕ Reset Filters</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="ys-sc-panel">
     <div id="gsc-dots-container" style="${_shotChartViewMode === 'dots' ? '' : 'display:none'}">
       <div class="sc-court-wrap" style="aspect-ratio:28/15;height:auto">
         <svg class="sc-court-svg" viewBox="0 0 2800 1500" preserveAspectRatio="xMidYMid meet">
@@ -539,6 +605,7 @@ async function renderShotChartPage() {
     </div>
 
     <div id="gsc-heatmap-container" style="${_shotChartViewMode === 'heatmap' ? '' : 'display:none'}"></div>
+    </section>
   </div>`;
 
   _bindShotChartInteractions();
@@ -563,10 +630,9 @@ function _syncShotChartMixGenderOption(level) {
 function onGlobalShotChartLevelChange() {
   const lv = document.getElementById('gsc-level')?.value || '';
   const ageEl = document.getElementById('gsc-age');
-  if (ageEl) {
-    ageEl.style.display = lv === 'Club' ? '' : 'none';
-    if (lv !== 'Club') ageEl.value = '';
-  }
+  const ageWrap = document.getElementById('gsc-age-filter-wrap');
+  if (ageWrap) ageWrap.style.display = lv === 'Club' ? '' : 'none';
+  if (ageEl && lv !== 'Club') ageEl.value = '';
   _syncShotChartMixGenderOption(lv);
   onGlobalShotChartScopeChange();
 }
@@ -636,8 +702,8 @@ function resetGlobalShotChartFilters() {
   setVal('gsc-comp', '');
   setVal('gsc-level', '');
   setVal('gsc-age', '');
-  const ageEl = document.getElementById('gsc-age');
-  if (ageEl) ageEl.style.display = 'none';
+  const ageWrap = document.getElementById('gsc-age-filter-wrap');
+  if (ageWrap) ageWrap.style.display = 'none';
   setVal('gsc-year', '');
   setVal('gsc-team', '');
   setVal('gsc-gender', '');

@@ -3,15 +3,41 @@
 // ============================================================
 import { state } from '../../config/state.js';
 
+function ensureSettingsStyles() {
+  if (document.getElementById('ys-settings-page-css')) return;
+  if (!document.head || !document.createElement) return;
+  const style = document.createElement('style');
+  style.id = 'ys-settings-page-css';
+  style.textContent = `
+    .ys-settings-page { display: flex; flex-direction: column; gap: 16px; }
+    .ys-settings-hero { padding: 22px 24px; border: 1px solid #1e293b; border-radius: 16px; background: linear-gradient(135deg, #0b1120, #0e1629 55%, #090e1c); }
+    .ys-settings-page > .tab-bar { margin: 0; }
+    .ys-settings-page #settings-panel .card { background: #0b1120; border-color: #1e293b; border-radius: 16px; }
+    @media (max-width: 640px) { .ys-settings-hero { padding: 16px; } }
+  `;
+  document.head.append(style);
+}
+
 export async function renderSettings() {
+  ensureSettingsStyles();
   const content = document.getElementById('content');
   const activeTab = state.settingsTab === 'backup' ? 'backup' : 'general';
   content.innerHTML = `
+  <div class="ys-settings-page">
+    <section class="ys-settings-hero">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+        <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">SETTINGS</span>
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">System Settings</h1>
+      <div class="text-xs text-slate-400" style="margin-top:4px">Manage your team profile, data backup and application storage</div>
+    </section>
     <div class="tab-bar" role="tablist" aria-label="Settings sections">
       <button type="button" class="tab ${activeTab === 'general' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'general'}" onclick="switchSettingsTab('general')">General</button>
       <button type="button" class="tab ${activeTab === 'backup' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'backup'}" onclick="switchSettingsTab('backup')">Backup &amp; Restore</button>
     </div>
-    <div id="settings-panel"></div>`;
+    <div id="settings-panel"></div>
+  </div>`;
 
   if (activeTab === 'backup') {
     const { renderBackup } = await import('./backup.js');

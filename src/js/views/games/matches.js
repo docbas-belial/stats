@@ -15,6 +15,40 @@ import { renderLeaderboardTab } from './matches-leaderboard.js';
 const _matchYear = extractMatchYear;
 const _matchAgeGroup = extractMatchAgeGroup;
 
+function ensureMatchesStyles() {
+  if (document.getElementById('ys-matches-page-css')) return;
+  if (!document.head || !document.createElement) return;
+  const style = document.createElement('style');
+  style.id = 'ys-matches-page-css';
+  style.textContent = `
+    .ys-matches-page { display: flex; flex-direction: column; gap: 16px; }
+    .ys-matches-hero { padding: 22px 24px; }
+    .ys-matches-filters { margin-top: 16px; padding-top: 16px; gap: 12px; }
+    .ys-matches-filters input, .ys-matches-filters select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+    .ys-matches-results { border: 1px solid #1e293b; border-radius: 16px; background: #0b1120; overflow: hidden; }
+    .ys-matches-results table th { padding: 10px 14px !important; font-size: 11px !important; }
+    .ys-matches-results table td { padding: 10px 14px !important; font-size: 13px !important; }
+    .ys-matches-empty { padding: 44px 24px; }
+    .ys-games-subtab-page { display: flex; flex-direction: column; gap: 16px; }
+    .ys-games-hero { padding: 22px 24px; border: 1px solid #1e293b; border-radius: 16px; background: linear-gradient(135deg, #0b1120, #0e1629 55%, #090e1c); }
+    .ys-games-filter-grid { margin-top: 16px; padding-top: 16px; gap: 12px; }
+    .ys-games-filter-grid select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+    .ys-games-subtab-page .card { background: #0b1120; border-color: #1e293b; border-radius: 16px; }
+    .ys-games-selector-panel { padding: 20px 22px; border: 1px solid #1e293b; border-radius: 16px; background: #0b1120; }
+    .ys-h2h-team-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
+    @media (max-width: 640px) {
+      .ys-matches-hero { padding: 16px; }
+      .ys-matches-filters { gap: 10px; }
+      .ys-matches-results table th, .ys-matches-results table td { padding: 8px 10px !important; }
+      .ys-games-hero, .ys-games-selector-panel { padding: 16px; }
+      .ys-games-filter-grid { gap: 10px; }
+      .ys-h2h-team-grid { grid-template-columns: minmax(0, 1fr); }
+      .ys-h2h-vs { padding: 0 !important; text-align: center; }
+    }
+  `;
+  document.head.append(style);
+}
+
 function _gamesTabBarHtml(activeTab) {
   const tabs = [
     ['matches', 'Matches'],
@@ -57,6 +91,7 @@ async function switchGamesTab(tabId) {
 }
 
 async function renderMatches() {
+  ensureMatchesStyles();
   const content = document.getElementById('content');
   document.getElementById('topbar-actions').innerHTML = `<button class="btn btn-primary" onclick="showNewMatchModal()">+ New Match</button>`;
   const matches = await txGetAll('matches');
@@ -73,7 +108,7 @@ async function renderMatches() {
   if (activeTab === 'h2h' || activeTab === 'leaderboard') {
     const ctx = await _ensureGamesCtx(matches, gsMap, metaByMatch);
     const body = activeTab === 'h2h' ? renderHeadToHeadTab(ctx) : renderLeaderboardTab(ctx);
-    content.innerHTML = `${tabBar}<div id="games-tab-content">${body}</div>`;
+    content.innerHTML = `${tabBar}<div id="games-tab-content" class="ys-games-subtab-page">${body}</div>`;
     return;
   }
 
@@ -95,58 +130,98 @@ async function renderMatches() {
   const competitions = [...compSet].sort((a, b) => a.localeCompare(b));
 
   content.innerHTML = `${tabBar}
-  <div id="games-tab-content">
-  <div class="filter-bar">
-    <input class="input-search" id="match-search" placeholder="Search team / competition…" oninput="filterMatches()" style="width:200px">
-    <select class="form-select" id="match-year-filter" onchange="filterMatches()" style="width:105px">
-      <option value="">All Years</option>
-      ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
-    </select>
-    <select class="form-select" id="match-comp-filter" onchange="filterMatches()" style="width:auto;min-width:175px">
-      <option value="">— Select Competition —</option>
-      ${competitions.map(c => `<option value="__comp__${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
-      <option value="regular">Regular Season</option>
-      <option value="friendly">Friendly</option>
-      <option value="playoff">Playoff</option>
-      <option value="tournament">Tournament</option>
-    </select>
-    <select class="form-select" id="match-level-filter" onchange="onMatchLevelChange()" style="width:auto;min-width:155px">
-      <option value="">All Levels</option>
-      ${BSM_LEVELS.map(lv => `<option value="${lv}">${lv}</option>`).join('')}
-    </select>
-    <select class="form-select" id="match-age-filter" onchange="filterMatches()" style="width:auto;min-width:110px;display:none">
-      <option value="">All U8–U18</option>
-      ${BSM_CLUB_AGES.map(a => `<option value="${a}">${a}</option>`).join('')}
-    </select>
-    <select class="form-select" id="match-gender-filter" onchange="filterMatches()" style="width:125px">
-      <option value="">All Genders</option>
-      <option value="Putra">Men</option>
-      <option value="Putri">Women</option>
-    </select>
-    <select class="form-select" id="match-team-filter" onchange="filterMatches()" style="width:auto;min-width:175px">
-      <option value="">— Select Team —</option>
-      ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
-    </select>
-    <select class="form-select" id="match-status-filter" onchange="filterMatches()" style="width:125px">
-      <option value="all">All Statuses</option>
-      <option value="scheduled">Scheduled</option>
-      <option value="live">Live</option>
-      <option value="completed">Completed</option>
-    </select>
-    <select class="form-select" id="match-result-filter" onchange="filterMatches()" style="width:110px">
-      <option value="">All Results</option>
-      <option value="W">Wins only</option>
-      <option value="L">Losses only</option>
-    </select>
-  </div>
-  <div id="match-count-label" style="font-size:12px;color:var(--text-muted);margin-bottom:8px"></div>
-  <div class="tbl-wrap" id="matches-table-wrap">
-    <div class="empty-state" style="padding:40px 20px;text-align:center">
-      <div class="empty-state-icon">🗓️</div>
-      <div class="empty-state-title">Select Competition &amp; Team First</div>
-      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a competition and team from the filter above to view matches.</div>
+  <div id="games-tab-content" class="ys-matches-page">
+    <section class="ys-matches-hero rounded-2xl border border-slate-800 bg-gradient-to-br from-[#0b1120] via-[#0e1629] to-[#090e1c] shadow-xl">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+            <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">MATCHES</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Match Center</h1>
+          <div class="text-xs text-slate-400" style="margin-top:4px">Search and filter your team's match history</div>
+        </div>
+        <div id="match-count-label" class="text-xs text-slate-400"></div>
+      </div>
+
+      <div class="ys-matches-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 border-t border-slate-800/80">
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Search</span>
+          <input class="form-input w-full" id="match-search" placeholder="Team or competition…" oninput="filterMatches()">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
+          <select class="form-select w-full" id="match-year-filter" onchange="filterMatches()">
+            <option value="">All Years</option>
+            ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
+          <select class="form-select w-full" id="match-comp-filter" onchange="filterMatches()">
+            <option value="">— Select Competition —</option>
+            ${competitions.map(c => `<option value="__comp__${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
+            <option value="regular">Regular Season</option>
+            <option value="friendly">Friendly</option>
+            <option value="playoff">Playoff</option>
+            <option value="tournament">Tournament</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
+          <select class="form-select w-full" id="match-level-filter" onchange="onMatchLevelChange()">
+            <option value="">All Levels</option>
+            ${BSM_LEVELS.map(lv => `<option value="${lv}">${lv}</option>`).join('')}
+          </select>
+        </label>
+        <label id="match-age-filter-wrap" class="flex flex-col gap-1.5" style="display:none">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
+          <select class="form-select w-full" id="match-age-filter" onchange="filterMatches()">
+            <option value="">All U8–U18</option>
+            ${BSM_CLUB_AGES.map(a => `<option value="${a}">${a}</option>`).join('')}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
+          <select class="form-select w-full" id="match-gender-filter" onchange="filterMatches()">
+            <option value="">All Genders</option>
+            <option value="Putra">Men</option>
+            <option value="Putri">Women</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Team</span>
+          <select class="form-select w-full" id="match-team-filter" onchange="filterMatches()">
+            <option value="">— Select Team —</option>
+            ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status</span>
+          <select class="form-select w-full" id="match-status-filter" onchange="filterMatches()">
+            <option value="all">All Statuses</option>
+            <option value="scheduled">Scheduled</option>
+            <option value="live">Live</option>
+            <option value="completed">Completed</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Result</span>
+          <select class="form-select w-full" id="match-result-filter" onchange="filterMatches()">
+            <option value="">All Results</option>
+            <option value="W">Wins only</option>
+            <option value="L">Losses only</option>
+          </select>
+        </label>
+      </div>
+    </section>
+    <div class="tbl-wrap ys-matches-results" id="matches-table-wrap">
+      <div class="ys-matches-empty text-center">
+        <div class="empty-state-icon">🗓️</div>
+        <div class="empty-state-title">Select Competition &amp; Team First</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a competition and team from the filter above to view matches.</div>
+      </div>
     </div>
-  </div>
   </div>`;
 }
 
@@ -168,10 +243,9 @@ function _syncMatchMixGenderOption(level) {
 function onMatchLevelChange() {
   const lv = document.getElementById('match-level-filter')?.value || '';
   const ageEl = document.getElementById('match-age-filter');
-  if (ageEl) {
-    ageEl.style.display = lv === 'Club' ? '' : 'none';
-    if (lv !== 'Club') ageEl.value = '';
-  }
+  const ageWrap = document.getElementById('match-age-filter-wrap');
+  if (ageWrap) ageWrap.style.display = lv === 'Club' ? '' : 'none';
+  if (ageEl && lv !== 'Club') ageEl.value = '';
   _syncMatchMixGenderOption(lv);
   filterMatches();
 }
@@ -182,7 +256,7 @@ function updateMatchCountLabel(n) {
 }
 
 function renderMatchesTable(matches, metaByMatch = {}, selectedTeam = '') {
-  if (!matches.length) return `<div class="empty-state"><div class="empty-state-icon">🗒️</div><div class="empty-state-title">No matches found</div><div>Try adjusting filters or add a new match.</div></div>`;
+  if (!matches.length) return `<div class="empty-state ys-matches-empty text-center"><div class="empty-state-icon">🗒️</div><div class="empty-state-title">No matches found</div><div>Try adjusting filters or add a new match.</div></div>`;
 
   return `<table><thead><tr>
     <th>Date</th><th>Matchup</th><th>Competition</th><th>Level</th><th>Score</th><th>Status</th><th>Actions</th>
@@ -262,7 +336,7 @@ async function filterMatches() {
 
   if (!comp || !team) {
     document.getElementById('matches-table-wrap').innerHTML = `
-      <div class="empty-state" style="padding:40px 20px;text-align:center">
+      <div class="empty-state ys-matches-empty text-center">
         <div class="empty-state-icon">🗓️</div>
         <div class="empty-state-title">Select Competition &amp; Team First</div>
         <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a competition and team from the filter above to view matches.</div>

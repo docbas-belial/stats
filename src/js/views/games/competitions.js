@@ -21,6 +21,26 @@ const _runtime = {
   syncingAll: false,
 };
 
+function ensureCompetitionsStyles() {
+  if (document.getElementById('ys-comps-page-css')) return;
+  if (!document.head || !document.createElement) return;
+  const style = document.createElement('style');
+  style.id = 'ys-comps-page-css';
+  style.textContent = `
+    .ys-comps-page { display: flex; flex-direction: column; gap: 16px; }
+    .ys-comps-hero { padding: 22px 24px; border: 1px solid #1e293b; border-radius: 16px; background: linear-gradient(135deg, #0b1120, #0e1629 55%, #090e1c); }
+    .ys-comps-filter-grid { margin-top: 16px; padding-top: 16px; gap: 12px; }
+    .ys-comps-filter-grid select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+    .ys-comps-page > .card, .ys-comps-page .card { background: #0b1120; border-color: #1e293b; border-radius: 16px; }
+    .ys-comps-page .ys-comps-empty { padding: 44px 24px !important; }
+    @media (max-width: 640px) {
+      .ys-comps-hero { padding: 16px; }
+      .ys-comps-filter-grid { gap: 10px; }
+    }
+  `;
+  document.head.append(style);
+}
+
 export const LEADER_CATEGORIES = [
   { id: 'pts', label: 'PTS', title: 'Points', key: 'ppg', fmt: p => p.ppg.toFixed(1) },
   { id: 'reb', label: 'REB', title: 'Rebounds', key: 'rpg', fmt: p => p.rpg.toFixed(1) },
@@ -260,42 +280,71 @@ function _scopeMatches(matches, metaByMatch, filters) {
   });
 }
 
-function _renderFilterBar(years, competitions, filters) {
+function _renderFilterBar(years, competitions, filters, ongoingCount, matchCount) {
   const options = getCompetitionFilterOptions(filters.level);
+  const filterColumnsClass = options.showAgeGroup
+    ? 'ys-comps-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+    : 'ys-comps-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4';
   return `
-  <div class="card" style="margin-bottom:16px;padding:12px 16px">
-    <div class="filter-bar" style="margin-bottom:0">
-      <select class="form-select" onchange="setCompetitionFilter('year', this.value)" style="width:110px" aria-label="Year">
+  <section class="ys-comps-hero">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+          <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">LIVE COMPETITIONS</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Competition Center</h1>
+        <div class="text-xs text-slate-400" style="margin-top:4px">Track schedules, standings and player leaders</div>
+      </div>
+      <span class="text-xs text-slate-400">${ongoingCount} ongoing · ${matchCount} matches in scope</span>
+    </div>
+    <div class="${filterColumnsClass} border-t border-slate-800/80">
+      <label class="flex flex-col gap-1.5">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
+        <select class="form-select w-full" onchange="setCompetitionFilter('year', this.value)" aria-label="Year">
         <option value="">All Years</option>
         ${years.map(y => `<option value="${_esc(y)}" ${filters.year === y ? 'selected' : ''}>${_esc(y)}</option>`).join('')}
-      </select>
-      <select class="form-select" onchange="setCompetitionFilter('competition', this.value)" style="width:auto;min-width:190px" aria-label="Competition">
+        </select>
+      </label>
+      <label class="flex flex-col gap-1.5">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
+        <select class="form-select w-full" onchange="setCompetitionFilter('competition', this.value)" aria-label="Competition">
         <option value="">All Competitions</option>
         ${competitions.map(c => `<option value="${_esc(c)}" ${filters.competition === c ? 'selected' : ''}>${_esc(c)}</option>`).join('')}
-      </select>
-      <select class="form-select" onchange="setCompetitionFilter('level', this.value)" style="width:auto;min-width:160px" aria-label="Level">
+        </select>
+      </label>
+      <label class="flex flex-col gap-1.5">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
+        <select class="form-select w-full" onchange="setCompetitionFilter('level', this.value)" aria-label="Level">
         <option value="">All Levels</option>
         ${BSM_LEVELS.map(lv => `<option value="${_esc(lv)}" ${filters.level === lv ? 'selected' : ''}>${_esc(lv)}</option>`).join('')}
-      </select>
+        </select>
+      </label>
       ${options.showAgeGroup ? `
-        <select class="form-select" onchange="setCompetitionFilter('ageGroup', this.value)" style="width:auto;min-width:110px" aria-label="Age Group">
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
+          <select class="form-select w-full" onchange="setCompetitionFilter('ageGroup', this.value)" aria-label="Age Group">
           <option value="">All U8–U18</option>
           ${BSM_CLUB_AGES.map(age => `<option value="${_esc(age)}" ${filters.ageGroup === age ? 'selected' : ''}>${_esc(age)}</option>`).join('')}
-        </select>` : ''}
-      <select class="form-select" onchange="setCompetitionFilter('gender', this.value)" style="width:130px" aria-label="Gender">
+          </select>
+        </label>` : ''}
+      <label class="flex flex-col gap-1.5">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
+        <select class="form-select w-full" onchange="setCompetitionFilter('gender', this.value)" aria-label="Gender">
         <option value="">All Genders</option>
         <option value="Putra" ${filters.gender === 'Putra' ? 'selected' : ''}>Men</option>
         <option value="Putri" ${filters.gender === 'Putri' ? 'selected' : ''}>Women</option>
         ${options.genders.includes('MIX') ? `<option value="MIX" ${filters.gender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
-      </select>
+        </select>
+      </label>
     </div>
-  </div>`;
+  </section>`;
 }
 
 function _renderOngoingCards(competitions) {
   if (!competitions.length) {
     return `
-    <div class="card empty-state" style="padding:32px 20px;text-align:center">
+    <div class="card empty-state ys-comps-empty text-center">
       <div class="empty-state-icon">🏀</div>
       <div class="empty-state-title">No ongoing competitions</div>
       <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Add a competition from the Sync Competitions page to start tracking its schedule.</div>
@@ -579,6 +628,7 @@ async function openCompetitionPlayerReport(encodedName, encodedTeam) {
 }
 
 export async function renderCompetitions() {
+  ensureCompetitionsStyles();
   const content = document.getElementById('content');
   const actions = document.getElementById('topbar-actions');
   if (actions) {
@@ -633,17 +683,14 @@ export async function renderCompetitions() {
     defaultTeamName,
   });
 
-  content.innerHTML = `
-    ${_renderFilterBar(years, [...optionNames].sort((a, b) => a.localeCompare(b)), filters)}
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px">
-      <h2 style="font-size:16px;margin:0">Ongoing Competitions</h2>
-      <span style="font-size:12px;color:var(--text-muted)">${ongoing.length} ongoing · ${scoped.length} matches in scope</span>
-    </div>
+  content.innerHTML = `<div class="ys-comps-page">
+    ${_renderFilterBar(years, [...optionNames].sort((a, b) => a.localeCompare(b)), filters, ongoing.length, scoped.length)}
+    <h2 class="text-base font-extrabold text-white" style="margin:0">Ongoing Competitions</h2>
     ${_renderOngoingCards(ongoing)}
     ${_renderScheduleSection(ongoing)}
     ${_renderStandings(completed, metaByMatch)}
     ${_renderLeaders(playersAgg)}
-  `;
+  </div>`;
 }
 
 if (typeof window !== 'undefined') {

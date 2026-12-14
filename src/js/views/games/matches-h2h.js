@@ -153,33 +153,33 @@ function _renderTeamComparison(ctx, scoped) {
   if (_h2h.teamB && !teamSet.has(_h2h.teamB)) _h2h.teamB = '';
 
   const selectorsHtml = `
-    <div class="card" style="margin-bottom:16px">
-      <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center">
+    <section class="ys-games-selector-panel">
+      <div class="ys-h2h-team-grid">
         <div>
-          <label class="form-label" style="margin-bottom:4px">Team A</label>
-          <select class="form-select" onchange="setH2hField('teamA', this.value)">
+          <label class="form-label">Team A</label>
+          <select class="form-select w-full" onchange="setH2hField('teamA', this.value)">
             <option value="">— Select Team A —</option>
             ${teams.map(t => `<option value="${_esc(t)}" ${_h2h.teamA === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
           </select>
         </div>
-        <div style="font-weight:800;color:var(--text-muted);padding-top:18px;font-size:13px">VS</div>
+        <div class="ys-h2h-vs" style="font-weight:800;color:var(--text-muted);padding-top:18px;font-size:13px">VS</div>
         <div>
-          <label class="form-label" style="margin-bottom:4px">Team B</label>
-          <select class="form-select" onchange="setH2hField('teamB', this.value)">
+          <label class="form-label">Team B</label>
+          <select class="form-select w-full" onchange="setH2hField('teamB', this.value)">
             <option value="">— Select Team B —</option>
             ${teams.map(t => `<option value="${_esc(t)}" ${_h2h.teamB === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
           </select>
         </div>
       </div>
-    </div>`;
+    </section>`;
 
   if (!_h2h.teamA || !_h2h.teamB) {
     return selectorsHtml + `
-      <div class="card empty-state" style="padding:36px 20px;text-align:center">
+      <section class="ys-games-selector-panel empty-state text-center">
         <div class="empty-state-icon">⚔️</div>
         <div class="empty-state-title">Select Team A &amp; Team B</div>
         <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose two teams above to compare Ratings, Four Factors, and Match History.</div>
-      </div>`;
+      </section>`;
   }
 
   const mA = scoped.filter(m => m.home_team === _h2h.teamA || m.opponent === _h2h.teamA);
@@ -323,46 +323,46 @@ function _renderPlayerComparison(ctx, scoped) {
   const optLabel = p => `${p.name}${p.team ? ` (${p.team})` : ''} — ${p.gp} GP`;
 
   const selectorsHtml = `
-    <div class="card" style="margin-bottom:16px">
-      <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center">
+    <section class="ys-games-selector-panel">
+      <div class="ys-h2h-team-grid">
         <div>
-          <label class="form-label" style="margin-bottom:4px">Team A</label>
-          <select class="form-select" style="margin-bottom:8px" onchange="setH2hField('playerTeamA', this.value)">
+          <label class="form-label">Team A</label>
+          <select class="form-select w-full" style="margin-bottom:8px" onchange="setH2hField('playerTeamA', this.value)">
             <option value="">All Teams</option>
             ${teams.map(t => `<option value="${_esc(t)}" ${_h2h.playerTeamA === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
           </select>
           <label class="form-label" style="margin-bottom:4px">Player A</label>
-          <select class="form-select" onchange="setH2hField('playerA', this.value)">
+          <select class="form-select w-full" onchange="setH2hField('playerA', this.value)">
             <option value="">— Select Player A —</option>
             ${playersA.map(p => `<option value="${_esc(p.key)}" ${_h2h.playerA === p.key ? 'selected' : ''}>${_esc(optLabel(p))}</option>`).join('')}
           </select>
         </div>
-        <div style="font-weight:800;color:var(--text-muted);padding-top:18px;font-size:13px">VS</div>
+        <div class="ys-h2h-vs" style="font-weight:800;color:var(--text-muted);padding-top:18px;font-size:13px">VS</div>
         <div>
-          <label class="form-label" style="margin-bottom:4px">Team B</label>
-          <select class="form-select" style="margin-bottom:8px" onchange="setH2hField('playerTeamB', this.value)">
+          <label class="form-label">Team B</label>
+          <select class="form-select w-full" style="margin-bottom:8px" onchange="setH2hField('playerTeamB', this.value)">
             <option value="">All Teams</option>
             ${teams.map(t => `<option value="${_esc(t)}" ${_h2h.playerTeamB === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
           </select>
           <label class="form-label" style="margin-bottom:4px">Player B</label>
-          <select class="form-select" onchange="setH2hField('playerB', this.value)">
+          <select class="form-select w-full" onchange="setH2hField('playerB', this.value)">
             <option value="">— Select Player B —</option>
             ${playersB.map(p => `<option value="${_esc(p.key)}" ${_h2h.playerB === p.key ? 'selected' : ''}>${_esc(optLabel(p))}</option>`).join('')}
           </select>
         </div>
       </div>
-    </div>`;
+    </section>`;
 
   const pA = byKey.get(_h2h.playerA);
   const pB = byKey.get(_h2h.playerB);
 
   if (!pA || !pB) {
     return selectorsHtml + `
-      <div class="card empty-state" style="padding:36px 20px;text-align:center">
+      <section class="ys-games-selector-panel empty-state text-center">
         <div class="empty-state-icon">🏀</div>
         <div class="empty-state-title">Select Player A &amp; Player B</div>
         <div style="font-size:13px;color:var(--text-muted);margin-top:4px">${playersAgg.length ? 'Choose any two players in scope (same or different teams) to compare side by side.' : 'No player stats found in the selected filter scope.'}</div>
-      </div>`;
+      </section>`;
   }
 
   const avg = v => v.toFixed(1);
@@ -412,41 +412,66 @@ export function renderHeadToHeadTab(ctx) {
     gender: _h2h.gender,
   });
 
+  const filterColumnsClass = _h2h.level === 'Club'
+    ? 'ys-games-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+    : 'ys-games-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4';
   const filterBar = `
-    <div class="card" style="margin-bottom:16px;padding:12px 16px">
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:10px">
-        <div style="display:flex;gap:6px">
+    <section class="ys-games-hero">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+            <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">HEAD-TO-HEAD</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Compare Teams &amp; Players</h1>
+          <div class="text-xs text-slate-400" style="margin-top:4px">${scoped.length} completed matches in scope</div>
+        </div>
+        <div class="inline-flex flex-wrap gap-1 rounded-lg border border-slate-700 bg-slate-900/70 p-1">
           <button type="button" class="btn btn-sm ${_h2h.mode === 'teams' ? 'btn-primary' : 'btn-secondary'}" onclick="setH2hField('mode', 'teams')">Compare Teams</button>
           <button type="button" class="btn btn-sm ${_h2h.mode === 'players' ? 'btn-primary' : 'btn-secondary'}" onclick="setH2hField('mode', 'players')">Compare Players</button>
         </div>
-        <span style="font-size:12px;color:var(--text-muted)">${scoped.length} completed matches in scope</span>
       </div>
-      <div class="filter-bar" style="margin-bottom:0">
-        <select class="form-select" onchange="setH2hField('year', this.value)" style="width:105px">
-          <option value="">All Years</option>
-          ${years.map(y => `<option value="${_esc(y)}" ${_h2h.year === y ? 'selected' : ''}>${_esc(y)}</option>`).join('')}
-        </select>
-        <select class="form-select" onchange="setH2hField('comp', decodeURIComponent(this.value))" style="width:auto;min-width:170px">
-          <option value="">All Competitions</option>
-          ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${_h2h.comp === c ? 'selected' : ''}>${_esc(c)}</option>`).join('')}
-        </select>
-        <select class="form-select" onchange="setH2hField('level', this.value)" style="width:auto;min-width:150px">
-          <option value="">All Levels</option>
-          ${BSM_LEVELS.map(lv => `<option value="${_esc(lv)}" ${_h2h.level === lv ? 'selected' : ''}>${_esc(lv)}</option>`).join('')}
-        </select>
+      <div class="${filterColumnsClass} border-t border-slate-800/80">
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
+          <select class="form-select w-full" onchange="setH2hField('year', this.value)">
+            <option value="">All Years</option>
+            ${years.map(y => `<option value="${_esc(y)}" ${_h2h.year === y ? 'selected' : ''}>${_esc(y)}</option>`).join('')}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
+          <select class="form-select w-full" onchange="setH2hField('comp', decodeURIComponent(this.value))">
+            <option value="">All Competitions</option>
+            ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${_h2h.comp === c ? 'selected' : ''}>${_esc(c)}</option>`).join('')}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
+          <select class="form-select w-full" onchange="setH2hField('level', this.value)">
+            <option value="">All Levels</option>
+            ${BSM_LEVELS.map(lv => `<option value="${_esc(lv)}" ${_h2h.level === lv ? 'selected' : ''}>${_esc(lv)}</option>`).join('')}
+          </select>
+        </label>
         ${_h2h.level === 'Club' ? `
-          <select class="form-select" onchange="setH2hField('ageGroup', this.value)" style="width:auto;min-width:110px">
-            <option value="">All U8–U18</option>
-            ${BSM_CLUB_AGES.map(a => `<option value="${_esc(a)}" ${_h2h.ageGroup === a ? 'selected' : ''}>${_esc(a)}</option>`).join('')}
-          </select>` : ''}
-        <select class="form-select" onchange="setH2hField('gender', this.value)" style="width:125px">
-          <option value="">All Genders</option>
-          <option value="Putra" ${_h2h.gender === 'Putra' ? 'selected' : ''}>Men</option>
-          <option value="Putri" ${_h2h.gender === 'Putri' ? 'selected' : ''}>Women</option>
-          ${isMixGenderAllowed(_h2h.level) ? `<option value="MIX" ${_h2h.gender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
-        </select>
+          <label class="flex flex-col gap-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
+            <select class="form-select w-full" onchange="setH2hField('ageGroup', this.value)">
+              <option value="">All U8–U18</option>
+              ${BSM_CLUB_AGES.map(a => `<option value="${_esc(a)}" ${_h2h.ageGroup === a ? 'selected' : ''}>${_esc(a)}</option>`).join('')}
+            </select>
+          </label>` : ''}
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
+          <select class="form-select w-full" onchange="setH2hField('gender', this.value)">
+            <option value="">All Genders</option>
+            <option value="Putra" ${_h2h.gender === 'Putra' ? 'selected' : ''}>Men</option>
+            <option value="Putri" ${_h2h.gender === 'Putri' ? 'selected' : ''}>Women</option>
+            ${isMixGenderAllowed(_h2h.level) ? `<option value="MIX" ${_h2h.gender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
+          </select>
+        </label>
       </div>
-    </div>`;
+    </section>`;
 
   return filterBar + (_h2h.mode === 'players' ? _renderPlayerComparison(ctx, scoped) : _renderTeamComparison(ctx, scoped));
 }

@@ -4,6 +4,37 @@ import { loadMatchMetaMap } from '../../core/match-utils.js';
 // ============================================================
 // BOX SCORE
 // ============================================================
+function ensureBoxScoreStyles() {
+  if (document.getElementById('ys-bs-page-css')) return;
+  if (!document.head || !document.createElement) return;
+  const style = document.createElement('style');
+  style.id = 'ys-bs-page-css';
+  style.textContent = `
+    .ys-bs-list-page, .ys-bs-detail-page { display: flex; flex-direction: column; gap: 16px; }
+    .ys-bs-hero { padding: 22px 24px; }
+    .ys-bs-filter-grid { margin-top: 16px; padding-top: 16px; gap: 12px; }
+    .ys-bs-filter-grid select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+    .ys-bs-empty { padding: 44px 24px; }
+    .ys-bs-match-list { display: flex; flex-direction: column; gap: 10px; }
+    .ys-bs-match-card { margin-bottom: 0 !important; }
+    .ys-bs-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; margin-top: 18px; padding: 16px; border: 1px solid rgba(51, 65, 85, 0.75); border-radius: 14px; background: rgba(11, 17, 32, 0.72); }
+    .ys-bs-score-side { min-width: 0; text-align: center; }
+    .ys-bs-score-team { overflow-wrap: anywhere; font-size: 11px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px; }
+    .ys-bs-score-value { font-size: clamp(38px, 6vw, 50px); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+    .ys-bs-detail-page > #bs-tab-body > .card,
+    .ys-bs-detail-page > #bs-tab-body > .ys-bs-section { margin-bottom: 0 !important; padding: 20px 22px; border: 1px solid #1e293b; border-radius: 16px; background: #0b1120; }
+    .ys-bs-detail-page > .tab-bar { margin-bottom: 0; }
+    @media (max-width: 640px) {
+      .ys-bs-hero, .ys-bs-detail-page > #bs-tab-body > .card,
+      .ys-bs-detail-page > #bs-tab-body > .ys-bs-section { padding: 16px; }
+      .ys-bs-filter-grid { gap: 10px; }
+      .ys-bs-score { gap: 6px; padding: 12px 8px; }
+      .ys-bs-score-value { font-size: 38px; }
+    }
+  `;
+  document.head.append(style);
+}
+
 async function _getGsMatchData(matchId) {
   const [local, remoteById] = await Promise.all([
     getSetting(`gs_match_${matchId}`, null),
@@ -80,6 +111,7 @@ function _sumPlayerBoxes(list) {
 }
 
 async function renderBoxScore() {
+  ensureBoxScoreStyles();
   const content = document.getElementById('content');
   const actionsEl = document.getElementById('topbar-actions');
   
@@ -88,7 +120,7 @@ async function renderBoxScore() {
   completedMatches.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
   
   if (!completedMatches.length) {
-    content.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📊</div><div class="empty-state-title">No completed matches</div></div>`;
+    content.innerHTML = `<div class="ys-bs-list-page"><section class="ys-bs-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center"><div class="empty-state-icon">📊</div><div class="empty-state-title">No completed matches</div></section></div>`;
     return;
   }
   
@@ -203,30 +235,34 @@ async function renderBoxScore() {
   oppS.fgm = oppS.pm2 + oppS.pm3; oppS.fga = oppS.pa2 + oppS.pa3; oppS.trb = oppS.orb + oppS.drb;
 
   content.innerHTML = `
-  <div style="margin-bottom:14px">
-    <div style="font-size:20px;font-weight:800;margin-bottom:4px">${homeDisplay} vs ${match.opponent}</div>
-    <div style="color:var(--text-muted);font-size:13px">${match.date?.split('T')[0]||'—'} · ${match.competition||'—'} · ${match.category||''} · ${match.venue||'No venue'}</div>
+  <div class="ys-bs-detail-page">
+  <section class="ys-bs-hero rounded-2xl border border-slate-800 bg-gradient-to-br from-[#0b1120] via-[#0e1629] to-[#090e1c] shadow-xl">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+      <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">BOX SCORE</span>
+      ${match.status === 'live' ? '<span class="badge badge-red">LIVE</span>' : ''}
+    </div>
+    <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">${homeDisplay} vs ${match.opponent}</h1>
+    <div class="text-xs text-slate-400" style="margin-top:4px">${match.date?.split('T')[0]||'—'} · ${match.competition||'—'} · ${match.category||''} · ${match.venue||'No venue'}</div>
     ${!scoreMatch && match.home_score !== null
       ? `<div style="color:var(--accent-warning);font-size:12px;margin-top:4px">⚠ Stored score (${match.home_score}) differs from player-stat total (${calcHomeScore}). Player stats are the primary source.</div>`
       : ''}
-  </div>
 
-  <!-- Score banner -->
-  <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-bottom:16px;
-              background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px">
-    <div style="text-align:center">
-      <div style="font-size:11px;font-weight:700;color:var(--accent-primary);text-transform:uppercase;margin-bottom:4px">${homeDisplay}</div>
-      <div style="font-size:50px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1">${calcHomeScore}</div>
+    <div class="ys-bs-score">
+      <div class="ys-bs-score-side">
+        <div class="ys-bs-score-team" style="color:var(--accent-primary)">${homeDisplay}</div>
+        <div class="ys-bs-score-value">${calcHomeScore}</div>
+      </div>
+      <div style="text-align:center;color:var(--text-muted);font-size:12px;font-weight:700;letter-spacing:.08em">FINAL</div>
+      <div class="ys-bs-score-side">
+        <div class="ys-bs-score-team" style="color:var(--accent-danger)">${match.opponent}</div>
+        <div class="ys-bs-score-value">${calcAwayScore}</div>
+      </div>
     </div>
-    <div style="text-align:center;color:var(--text-muted);font-size:18px;font-weight:600">FINAL</div>
-    <div style="text-align:center">
-      <div style="font-size:11px;font-weight:700;color:var(--accent-danger);text-transform:uppercase;margin-bottom:4px">${match.opponent}</div>
-      <div style="font-size:50px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1">${calcAwayScore}</div>
-    </div>
-  </div>
+  </section>
 
   <!-- Detail Tabs -->
-  <div class="tab-bar">
+  <div class="tab-bar ys-bs-tab-bar">
     <div class="tab ${state.bsTab!=='playbyplay'?'active':''}" onclick="switchBoxScoreTab('boxscore')">📊 Box Score</div>
     <div class="tab ${state.bsTab==='playbyplay'?'active':''}" onclick="switchBoxScoreTab('playbyplay')">📋 Play-by-Play ${gsData?.playByPlay?.length ? `(${gsData.playByPlay.length})` : ''}</div>
   </div>
@@ -319,6 +355,7 @@ async function renderBoxScore() {
       </table>
     </div>
   </div>` : ''}`}
+  </div>
   </div>`;
   window._currentGsData = gsData;
   window._currentGsTeams = { home: match.home_team || teamName, away: match.opponent };
@@ -601,6 +638,7 @@ async function changeBoxScoreFilter(type, value) {
 
 // Tampilan awal Box Score: filter lengkap + daftar pertandingan setelah memilih tim
 async function renderBoxScoreList(allMatches) {
+  ensureBoxScoreStyles();
   const content = document.getElementById('content');
   document.getElementById('topbar-actions').innerHTML = '';
   const [teamName, { gsMap, metaByMatch }] = await Promise.all([
@@ -655,7 +693,7 @@ async function renderBoxScoreList(allMatches) {
       : m.away_score;
     const win = hs != null && as != null ? (hs > as ? 'home' : as > hs ? 'away' : '') : '';
     const sc = (v, side) => `<span style="${win && win !== side ? 'color:var(--text-muted)' : ''}">${v ?? '—'}</span>`;
-    return `<div class="card bs-match" style="margin-bottom:10px;padding:14px 16px" onclick="openBoxScore('${m.id}')">
+    return `<div class="card bs-match ys-bs-match-card" style="padding:14px 16px" onclick="openBoxScore('${m.id}')">
       <div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--text-muted)">
         <span>${m.date ? m.date.split('T')[0] : '—'}${m.venue ? ' · ' + esc(m.venue) : ''}</span>
         <span>${m.status === 'live' ? '<span class="badge badge-red">LIVE</span>' : esc(m.competition || '')}</span>
@@ -668,47 +706,79 @@ async function renderBoxScoreList(allMatches) {
     </div>`;
   }).join('');
 
+  const filterColumnsClass = state.bsLevel === 'Club'
+    ? 'ys-bs-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6'
+    : 'ys-bs-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-5';
   content.innerHTML = `
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <select class="form-select" onchange="changeBoxScoreFilter('year', this.value)" style="width:auto;min-width:100px;font-size:13px">
+    <div class="ys-bs-list-page">
+      <section class="ys-bs-hero rounded-2xl border border-slate-800 bg-gradient-to-br from-[#0b1120] via-[#0e1629] to-[#090e1c] shadow-xl">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+            <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">BOX SCORE</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Match Box Score</h1>
+          <div class="text-xs text-slate-400" style="margin-top:4px">${state.bsTeam ? `${esc(state.bsTeam)} · ${list.length} ${list.length === 1 ? 'match' : 'matches'}` : 'Filter matches by season, competition, level, gender &amp; team'}</div>
+        </div>
+        <div class="${filterColumnsClass} border-t border-slate-800/80">
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
+          <select class="form-select w-full" onchange="changeBoxScoreFilter('year', this.value)">
           <option value="">All Years</option>
           ${years.map(y => `<option value="${y}" ${state.bsYear === y ? 'selected' : ''}>${y}</option>`).join('')}
-        </select>
-        <select class="form-select" onchange="changeBoxScoreFilter('comp', this.value)" style="width:auto;min-width:170px;font-size:13px">
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
+          <select class="form-select w-full" onchange="changeBoxScoreFilter('comp', this.value)">
           <option value="">All Competitions</option>
           ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${state.bsCompetition === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
-        </select>
-        <select class="form-select" onchange="changeBoxScoreFilter('level', this.value)" style="width:auto;min-width:150px;font-size:13px">
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
+          <select class="form-select w-full" onchange="changeBoxScoreFilter('level', this.value)">
           <option value="">All Levels</option>
           ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.bsLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
-        </select>
+          </select>
+        </label>
         ${state.bsLevel === 'Club' ? `
-          <select class="form-select" onchange="changeBoxScoreFilter('ageGroup', this.value)" style="width:auto;min-width:105px;font-size:13px">
+          <label class="flex flex-col gap-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
+            <select class="form-select w-full" onchange="changeBoxScoreFilter('ageGroup', this.value)">
             <option value="">U8–U18</option>
             ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.bsAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
-          </select>
+            </select>
+          </label>
         ` : ''}
-        <select class="form-select" onchange="changeBoxScoreFilter('gender', this.value)" style="width:auto;min-width:120px;font-size:13px">
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
+          <select class="form-select w-full" onchange="changeBoxScoreFilter('gender', this.value)">
           <option value="">All Genders</option>
           <option value="Putra" ${state.bsGender === 'Putra' ? 'selected' : ''}>Men</option>
           <option value="Putri" ${state.bsGender === 'Putri' ? 'selected' : ''}>Women</option>
           ${isMixGenderAllowed(state.bsLevel) ? `<option value="MIX" ${state.bsGender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
-        </select>
-        <select class="form-select" onchange="changeBoxScoreFilter('team', this.value)" style="width:auto;min-width:175px;font-size:13px">
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Team</span>
+          <select class="form-select w-full" onchange="changeBoxScoreFilter('team', this.value)">
           <option value="" ${!state.bsTeam ? 'selected' : ''}>— Select Team —</option>
           ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${state.bsTeam === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
-        </select>
+          </select>
+        </label>
       </div>
-      ${state.bsTeam ? `<span style="font-size:12px;color:var(--text-muted)">${list.length} matches · click to view box score</span>` : ''}
-    </div>
+      </section>
     ${!state.bsTeam ? `
-      <div class="card empty-state" style="padding:40px 20px;text-align:center">
+      <section class="ys-bs-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center">
         <div class="empty-state-icon">📊</div>
         <div class="empty-state-title">Select a Team First</div>
         <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a team from the filter above to view match box scores.</div>
-      </div>
-    ` : (list.length ? cards : `<div class="card empty-state" style="padding:36px 20px;text-align:center"><div class="empty-state-title">No matches match the selected filters</div></div>`)}`;
+      </section>
+    ` : (list.length
+      ? `<div class="ys-bs-match-list">${cards}</div>`
+      : `<section class="ys-bs-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center"><div class="empty-state-title">No matches match the selected filters</div></section>`)}
+  </div>`;
 }
 
 async function changeBoxScoreMatch(id) {

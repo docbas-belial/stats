@@ -17,6 +17,27 @@ import { openPlayerReport, closeModal } from '../../core/ui.js';
 // ============================================================
 let _paViewMode = 'all';
 
+function ensurePlayerAnalyticsStyles() {
+  if (document.getElementById('ys-pa-css')) return;
+  const style = document.createElement('style');
+  style.id = 'ys-pa-css';
+  style.textContent = `
+    .ys-pa-page { display: flex; flex-direction: column; gap: 16px; }
+    .ys-pa-hero { padding: 22px 24px; }
+    .ys-pa-hero-filters { margin-top: 16px; padding-top: 16px; gap: 12px; }
+    .ys-pa-hero-filters select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+    .ys-pa-section { padding: 20px 22px; }
+    .ys-pa-empty { padding: 44px 24px; }
+    .ys-pa-table-wrap th { padding: 10px 14px !important; font-size: 11px !important; }
+    .ys-pa-table-wrap td { padding: 10px 14px !important; font-size: 13px !important; }
+    @media (max-width: 640px) {
+      .ys-pa-hero, .ys-pa-section { padding: 16px; }
+      .ys-pa-hero-filters { gap: 10px; }
+    }
+  `;
+  document.head.append(style);
+}
+
 function changePlayerAnalyticsViewMode(mode) {
   _paViewMode = mode;
   renderPlayerAnalytics();
@@ -149,6 +170,7 @@ function showPlayerAnalyticsFibaModal(idx) {
 }
 
 async function renderPlayerAnalytics() {
+  ensurePlayerAnalyticsStyles();
   const content = document.getElementById('content');
   const [players, matches, rosters, pmsList] = await Promise.all([
     txGetAll('players'),
@@ -159,7 +181,7 @@ async function renderPlayerAnalytics() {
   const done = matches.filter(m => m.status === 'completed' || m.status === 'archived');
 
   if (!done.length) {
-    content.innerHTML = `<div class="empty-state"><div class="empty-state-icon">🏃</div><div class="empty-state-title">No completed matches yet</div></div>`;
+    content.innerHTML = `<div class="ys-pa-page"><section class="ys-pa-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center"><div class="empty-state-icon">🏃</div><div class="empty-state-title">No completed matches yet</div></section></div>`;
     return;
   }
 
@@ -200,50 +222,76 @@ async function renderPlayerAnalytics() {
 
   const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
+  const filterColumnsClass = state.paLevel === 'Club'
+    ? 'ys-pa-hero-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6'
+    : 'ys-pa-hero-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5';
   const filterBar = `
-    <div class="card" style="margin-bottom:16px">
-      <div class="card-header" style="flex-wrap:wrap;gap:8px;margin-bottom:0">
-        <span class="card-title">Player Analytics${state.paTeam ? ' — ' + esc(state.paTeam) : ''}</span>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <select class="form-select" onchange="changePlayerAnalyticsFilter('year', this.value)" style="width:auto;min-width:100px;font-size:13px">
+    <section class="ys-pa-hero rounded-2xl border border-slate-800 bg-gradient-to-br from-[#0b1120] via-[#0e1629] to-[#090e1c] shadow-xl">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+          <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">PLAYER ANALYTICS</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">${state.paTeam ? esc(state.paTeam) : 'Player Analytics'}</h1>
+        <div class="text-xs text-slate-400" style="margin-top:4px">${state.paTeam ? 'Player performance across the selected team and filters' : 'Compare player performance by season, competition, level &amp; team'}</div>
+      </div>
+
+      <div class="${filterColumnsClass} border-t border-slate-800/80">
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
+          <select class="form-select w-full" onchange="changePlayerAnalyticsFilter('year', this.value)">
             <option value="">All Years</option>
             ${years.map(y => `<option value="${y}" ${state.paYear === y ? 'selected' : ''}>${y}</option>`).join('')}
           </select>
-          <select class="form-select" onchange="changePlayerAnalyticsFilter('comp', this.value)" style="width:auto;min-width:170px;font-size:13px">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
+          <select class="form-select w-full" onchange="changePlayerAnalyticsFilter('comp', this.value)">
             <option value="">All Competitions</option>
             ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${state.paCompetition === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
           </select>
-          <select class="form-select" onchange="changePlayerAnalyticsFilter('level', this.value)" style="width:auto;min-width:150px;font-size:13px">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
+          <select class="form-select w-full" onchange="changePlayerAnalyticsFilter('level', this.value)">
             <option value="">All Levels</option>
             ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.paLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
-          ${state.paLevel === 'Club' ? `
-            <select class="form-select" onchange="changePlayerAnalyticsFilter('ageGroup', this.value)" style="width:auto;min-width:105px;font-size:13px">
+        </label>
+        ${state.paLevel === 'Club' ? `
+          <label class="flex flex-col gap-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
+            <select class="form-select w-full" onchange="changePlayerAnalyticsFilter('ageGroup', this.value)">
               <option value="">U8–U18</option>
               ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.paAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
             </select>
-          ` : ''}
-          <select class="form-select" onchange="changePlayerAnalyticsFilter('gender', this.value)" style="width:auto;min-width:120px;font-size:13px">
+          </label>` : ''}
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
+          <select class="form-select w-full" onchange="changePlayerAnalyticsFilter('gender', this.value)">
             <option value="">All Genders</option>
             <option value="Putra" ${state.paGender === 'Putra' ? 'selected' : ''}>Men</option>
             <option value="Putri" ${state.paGender === 'Putri' ? 'selected' : ''}>Women</option>
             ${isMixGenderAllowed(state.paLevel) ? `<option value="MIX" ${state.paGender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
           </select>
-          <select class="form-select" onchange="changePlayerAnalyticsFilter('team', this.value)" style="width:auto;min-width:175px;font-size:13px">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Team</span>
+          <select class="form-select w-full" onchange="changePlayerAnalyticsFilter('team', this.value)">
             <option value="" ${!state.paTeam ? 'selected' : ''}>— Select Team —</option>
             ${compTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${state.paTeam === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
           </select>
-        </div>
+        </label>
       </div>
-    </div>`;
+    </section>`;
 
   if (!state.paTeam) {
-    content.innerHTML = filterBar + `
-      <div class="card empty-state" style="padding:40px 20px;text-align:center">
+    content.innerHTML = `<div class="ys-pa-page">${filterBar}
+      <section class="ys-pa-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center">
         <div class="empty-state-icon">🏃</div>
         <div class="empty-state-title">Select a Team First</div>
         <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a team from the filter above to view player analytics.</div>
-      </div>`;
+      </section></div>`;
     return;
   }
 
@@ -313,8 +361,8 @@ async function renderPlayerAnalytics() {
   const scopeParts = [state.paYear, state.paCompetition, state.paLevel, state.paAgeGroup, state.paGender === 'Putra' ? 'Men' : state.paGender === 'Putri' ? 'Women' : state.paGender === 'MIX' ? 'MIX' : ''].filter(Boolean);
   window._paCtx = { rows, team: state.paTeam, scopeLabel: scopeParts.join(' · ') };
 
-  content.innerHTML = filterBar + `
-  <div class="card">
+  content.innerHTML = `<div class="ys-pa-page">${filterBar}
+  <section class="ys-pa-section rounded-2xl border border-slate-800 bg-[#0b1120]">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
       <div style="font-size:12px;color:var(--text-muted)">
         ${filteredMatches.length} matches · ${rows.length} players · click a player name for full FIBA box score
@@ -326,7 +374,7 @@ async function renderPlayerAnalytics() {
       </div>
     </div>
     ${rows.length ? `
-    <div class="tbl-wrap"><table class="bs-tbl">
+    <div class="tbl-wrap ys-pa-table-wrap"><table class="bs-tbl">
       <thead><tr>
         <th>#</th><th class="col-name">Player</th>
         ${headerCols}
@@ -347,7 +395,7 @@ async function renderPlayerAnalytics() {
         </tr>
       </tfoot>
     </table></div>` : `<div class="empty-state"><div class="empty-state-title">No player stats found for the selected filters</div></div>`}
-  </div>`;
+  </section></div>`;
 }
 
 function openPlayerReportFromAnalytics(idx) {
