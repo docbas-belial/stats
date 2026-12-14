@@ -429,9 +429,92 @@ function renderTrends(d, isPdf) {
   `;
 }
 
+function renderPlayerAnalyticsReport(d, isPdf) {
+  const leaders = (d.paLeaders || []).map(l => reportCard(
+    isPdf,
+    `<div class="text-[11px] font-semibold uppercase tracking-wider ${isPdf ? 'text-slate-600' : 'text-slate-400'}">${esc(l.label)}</div>
+     <div class="text-xl sm:text-2xl font-extrabold font-mono-num ${isPdf ? l.pdfAccent : l.accent} mt-1">${esc(l.value)}</div>
+     <div class="text-[11px] ${isPdf ? 'text-slate-600' : 'text-slate-400'} mt-0.5 truncate">${esc(l.sub)}</div>`,
+    'p-3.5'
+  ));
+
+  const colBdr = isPdf ? 'border-r border-slate-300' : 'border-r border-slate-800/90';
+  const cellPad = 'px-1.5 py-2';
+  const namePad = 'px-2.5 py-2';
+  const headings = ['#', 'Player', 'GP', 'MIN/G', 'PPG', 'FG%', '2PT%', '3PT%', 'FT%', 'RPG', 'APG', 'SPG', 'BPG', 'AST/TOV', 'eFG%', 'TS%', 'PPP', 'EFF'];
+
+  const rows = (d.paRows || []).map((r, i) => `
+    <tr class="${i % 2 === 1 ? (isPdf ? 'bg-slate-100/75' : 'bg-slate-900/35') : ''}">
+      <td class="${cellPad} text-center font-mono-num ${isPdf ? 'text-slate-600' : 'text-slate-400'} ${colBdr}">${esc(r.no)}</td>
+      <td class="${namePad} text-left font-semibold ${isPdf ? 'text-slate-900' : 'text-white'} truncate ${colBdr}">${esc(r.name)}</td>
+      <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(r.gp)}</td>
+      <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(r.minAvg)}</td>
+      <td class="${cellPad} text-center font-mono-num font-bold ${isPdf ? 'text-blue-700' : 'text-blue-400'} ${colBdr}">${esc(r.ppg)}</td>
+      <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(r.fgPct)}</td>
+      <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(r.p2Pct)}</td>
+      <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(r.p3Pct)}</td>
+      <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(r.ftPct)}</td>
+      <td class="${cellPad} text-center font-mono-num font-semibold ${colBdr}">${esc(r.rpg)}</td>
+      <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(r.apg)}</td>
+      <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(r.spg)}</td>
+      <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(r.bpg)}</td>
+      <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(r.astTov)}</td>
+      <td class="${cellPad} text-center font-mono-num font-semibold ${isPdf ? 'text-blue-700' : 'text-blue-400'} ${colBdr}">${esc(r.efgPct)}</td>
+      <td class="${cellPad} text-center font-mono-num font-semibold ${colBdr}">${esc(r.tsPct)}</td>
+      <td class="${cellPad} text-center font-mono-num font-bold ${isPdf ? 'text-amber-700' : 'text-amber-400'} ${colBdr}">${esc(r.ppp)}</td>
+      <td class="${cellPad} text-center font-mono-num font-extrabold ${isPdf ? 'text-emerald-700' : 'text-emerald-400'}">${esc(r.effPg)}</td>
+    </tr>
+  `).join('');
+
+  const tot = d.paTotal || {};
+
+  return `
+    ${leaders.length ? `<div data-vrc-kpis class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">${leaders.join('')}</div>` : ''}
+    <div class="mt-5">
+      ${sectionHeading(`Player Efficiency & Splits (${(d.paRows || []).length})`, isPdf, 'Per-Game Averages & Shooting Efficiency')}
+      <div data-vrc-player-analytics class="rounded-xl overflow-hidden border ${isPdf ? 'border-slate-400' : 'border-slate-800 bg-[#131c31]'}">
+        <div class="overflow-x-auto">
+          <table class="w-full text-[10px] border-collapse">
+            <thead>
+              <tr class="${isPdf ? 'bg-slate-200 text-slate-800 border-b border-slate-400' : 'bg-slate-900/70 text-slate-400 border-b border-slate-800'}">
+                ${headings.map((h, i, arr) => `<th class="${h === 'Player' ? namePad : cellPad} ${h === 'Player' ? 'text-left' : 'text-center'} whitespace-nowrap ${i < arr.length - 1 ? colBdr : ''}">${h}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody class="divide-y ${isPdf ? 'divide-slate-300' : 'divide-slate-800/80'}">${rows}</tbody>
+            ${tot.gp ? `
+              <tfoot class="border-t-2 ${isPdf ? 'border-slate-400 bg-slate-200 text-slate-900' : 'border-slate-700 bg-slate-900/90 text-white'} font-extrabold">
+                <tr>
+                  <td colspan="2" class="${namePad} text-left whitespace-nowrap ${colBdr}">TEAM TOTAL (${(d.paRows || []).length} PL)</td>
+                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.gp)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.minAvg)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${isPdf ? 'text-blue-700' : 'text-blue-400'} ${colBdr}">${esc(tot.ppg)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.fgPct)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.p2Pct)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.p3Pct)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.ftPct)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.rpg)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.apg)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.spg)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.bpg)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.astTov)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${isPdf ? 'text-blue-700' : 'text-blue-400'} ${colBdr}">${esc(tot.efgPct)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.tsPct)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${isPdf ? 'text-amber-700' : 'text-amber-400'} ${colBdr}">${esc(tot.ppp)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${isPdf ? 'text-emerald-700' : 'text-emerald-400'}">${esc(tot.effPg)}</td>
+                </tr>
+              </tfoot>
+            ` : ''}
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderBody(type, d, isPdf = false) {
   if (type === 'overview') return renderOverview(d, isPdf);
   if (type === 'analytics') return renderAnalytics(d, isPdf);
+  if (type === 'playeranalytics') return renderPlayerAnalyticsReport(d, isPdf);
   if (type === 'boxscore') return renderBoxScore(d, isPdf);
   if (type === 'shotchart') return renderShotChart(d, isPdf);
   if (type === 'trends') return renderTrends(d, isPdf);
@@ -497,7 +580,7 @@ const css = `*{box-sizing:border-box}.x-toolbar{display:flex;justify-content:fle
 const reportCss = String.raw`
 /* Workspace & Toolbar Controls */
 .ys-vrc-workspace {
-  max-width: 1040px;
+  max-width: 1280px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -970,6 +1053,32 @@ const reportCss = String.raw`
   letter-spacing: -0.02em;
 }
 
+/* Equal-width column layout for Player Analytics (18 columns) */
+.png-card.report-playeranalytics {
+  max-width: 1180px;
+}
+.ys-vrc-report [data-vrc-player-analytics] table {
+  width: 100%;
+  min-width: 1110px;
+  table-layout: fixed;
+}
+.ys-vrc-report [data-vrc-player-analytics] th:nth-child(1),
+.ys-vrc-report [data-vrc-player-analytics] td:nth-child(1) {
+  width: 36px;
+}
+.ys-vrc-report [data-vrc-player-analytics] th:nth-child(2),
+.ys-vrc-report [data-vrc-player-analytics] td:nth-child(2) {
+  width: 210px;
+}
+.ys-vrc-report [data-vrc-player-analytics] th:nth-child(n+3),
+.ys-vrc-report [data-vrc-player-analytics] td:nth-child(n+3) {
+  width: calc((100% - 246px) / 16);
+  padding-left: 4px;
+  padding-right: 4px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
 /* Legend & Shot Indicator Helpers */
 .ys-dot-made {
   width: 10px;
@@ -1153,10 +1262,59 @@ const pdfA4Css = String.raw`
   background: #dbeafe !important;
 }
 .pdf-sheet [data-vrc-box-score] tr,
+.pdf-sheet [data-vrc-player-analytics] tr,
 .pdf-sheet .mt-5,
 .pdf-sheet .mt-4.rounded-xl {
   break-inside: avoid;
   page-break-inside: avoid;
+}
+.pdf-sheet [data-vrc-player-analytics] table {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 7.4px;
+  line-height: 1.15;
+}
+.pdf-sheet [data-vrc-player-analytics] th,
+.pdf-sheet [data-vrc-player-analytics] td {
+  padding: 3px 1.5px !important;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.pdf-sheet [data-vrc-player-analytics] th:nth-child(1),
+.pdf-sheet [data-vrc-player-analytics] td:nth-child(1) {
+  width: 3.2%;
+}
+.pdf-sheet [data-vrc-player-analytics] th:nth-child(2),
+.pdf-sheet [data-vrc-player-analytics] td:nth-child(2) {
+  width: 18.8%;
+  text-align: left;
+  font-size: 7.4px;
+  font-weight: 600;
+}
+.pdf-sheet [data-vrc-player-analytics] th:nth-child(n+3),
+.pdf-sheet [data-vrc-player-analytics] td:nth-child(n+3) {
+  width: 4.875%;
+}
+.pdf-sheet [data-vrc-player-analytics] th {
+  font-size: 6.8px;
+  line-height: 1.1;
+}
+.pdf-sheet [data-vrc-player-analytics] td {
+  color: #334155 !important;
+  background: #ffffff !important;
+}
+.pdf-sheet [data-vrc-player-analytics] tbody tr:nth-child(even) td {
+  background: #f1f5f9 !important;
+}
+.pdf-sheet [data-vrc-player-analytics] [colspan="2"] {
+  white-space: nowrap;
+  font-size: 6.5px;
+}
+.pdf-sheet [data-vrc-player-analytics] tfoot td {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
 }
 @media print {
   .pdf-sheet {

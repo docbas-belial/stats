@@ -7,11 +7,11 @@ let _vrcSection = 'Team Overview';
 let _vrcFormat = 'png';
 let _vrcBoxMode = 'Total';
 let _vrcCourtMode = 'dots';
-let _vrcFilters = { year: '', competition: '', level: '', gender: '', team: '' };
+let _vrcFilters = { year: '', competition: '', level: '', ageGroup: '', gender: '', team: '' };
 let _vrcData = null;
 
 const safe = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-const vrcSections = ['Team Overview', 'Team Analytics', 'Box Score', 'Shooting Chart', 'Team Trends'];
+const vrcSections = ['Team Overview', 'Team Analytics', 'Player Analytics', 'Box Score', 'Shooting Chart', 'Team Trends'];
 const vrcYear = (match, meta = {}) => String(meta.year || match.year || (match.date || '').slice(0, 4) || '');
 
 async function loadVisualReportData() {
@@ -111,7 +111,7 @@ function renderVisualReportView() {
 
 function scopedVrcMatches() {
   const { _vrcFilters: f, _vrcData: d } = { _vrcFilters, _vrcData };
-  let list = filterMatchesByScope(d.completed, d.metaByMatch, { year: f.year, competition: f.competition, level: f.level, gender: f.gender });
+  let list = filterMatchesByScope(d.completed, d.metaByMatch, { year: f.year, competition: f.competition, level: f.level, ageGroup: f.ageGroup, gender: f.gender });
   if (f.team) list = list.filter(match => match.home_team === f.team || match.opponent === f.team);
   const unique = new Map();
   for (const match of list) {
@@ -348,6 +348,79 @@ async function buildVrcReport() {
 
   if (_vrcSection === 'Team Analytics') report.type = 'analytics';
   if (_vrcSection === 'Team Trends') report.type = 'trends';
+  if (_vrcSection === 'Player Analytics') {
+    const pctFmt = (m, a) => (a ? `${((m / a) * 100).toFixed(1)}%` : '—');
+    const fmtMinSec = (sum, count) => {
+      if (!count || sum <= 0) return '—';
+      const totalSec = Math.round((sum / count) * 60);
+      return `${String(Math.floor(totalSec / 60)).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}`;
+    };
+    const activePlayers = enrichedPlayers.filter(p => (p.gp || 0) > 0);
+    const topPts = [...activePlayers].sort((a, b) => (b.pts / b.gp) - (a.pts / a.gp))[0];
+    const topEff = [...activePlayers].sort((a, b) => (b.eff / b.gp) - (a.eff / a.gp))[0];
+    const qualShooters = activePlayers.filter(p => p.fga >= 3 && p.tsPctVal != null);
+    const topTs = [...(qualShooters.length ? qualShooters : activePlayers.filter(p => p.tsPctVal != null))]
+      .sort((a, b) => (b.tsPctVal ?? -1) - (a.tsPctVal ?? -1))[0];
+    const topReb = [...activePlayers].sort((a, b) => (b.trb / b.gp) - (a.trb / a.gp))[0];
+
+    report.type = 'playeranalytics';
+    report.paLeaders = activePlayers.length ? [
+      { label: 'Scoring Leader', value: topPts ? `${(topPts.pts / topPts.gp).toFixed(1)} PPG` : '—', sub: topPts ? `${topPts.name} · ${topPts.pts} PTS` : '—', accent: 'text-blue-400', pdfAccent: 'text-blue-700' },
+      { label: 'Efficiency Leader', value: topEff ? `${(topEff.eff / topEff.gp).toFixed(1)} EFF` : '—', sub: topEff ? `${topEff.name} · ${topEff.gp} GP` : '—', accent: 'text-emerald-400', pdfAccent: 'text-emerald-700' },
+      { label: 'True Shooting Leader', value: topTs?.tsPctVal != null ? `${topTs.tsPctVal.toFixed(1)}% TS` : '—', sub: topTs ? `${topTs.name}${topTs.efgPctVal != null ? ` · eFG ${topTs.efgPctVal.toFixed(1)}%` : ''}` : '—', accent: 'text-blue-300', pdfAccent: 'text-blue-700' },
+      { label: 'Rebound Leader', value: topReb ? `${(topReb.trb / topReb.gp).toFixed(1)} RPG` : '—', sub: topReb ? `${topReb.name} · ${topReb.trb} REB` : '—', accent: 'text-amber-400', pdfAccent: 'text-amber-700' },
+    ] : [];
+
+    report.paRows = enrichedPlayers.map(p => {
+      const pGp = Math.max(1, p.gp || 1);
+      return {
+        no: p.no || '—',
+        name: p.name,
+        gp: p.gp || 0,
+        minAvg: fmtMinSec(p.minsSum || 0, p.minsGp || 0),
+        ppg: ((p.pts || 0) / pGp).toFixed(1),
+        fgPct: pctFmt(p.fgm, p.fga),
+        p2Pct: pctFmt(p.pm2, p.pa2),
+        p3Pct: pctFmt(p.pm3, p.pa3),
+        ftPct: pctFmt(p.ftm, p.fta),
+        rpg: ((p.trb || 0) / pGp).toFixed(1),
+        apg: ((p.ast || 0) / pGp).toFixed(1),
+        spg: ((p.stl || 0) / pGp).toFixed(1),
+        bpg: ((p.blk || 0) / pGp).toFixed(1),
+        astTov: p.tov > 0 ? (p.ast / p.tov).toFixed(2) : '—',
+        efgPct: p.efgPctVal != null ? `${p.efgPctVal.toFixed(1)}%` : '—',
+        tsPct: p.tsPctVal != null ? `${p.tsPctVal.toFixed(1)}%` : '—',
+        ppp: p.pppVal != null ? p.pppVal.toFixed(2) : '—',
+        effPg: ((p.eff || 0) / pGp).toFixed(1),
+      };
+    });
+
+    const totMinSum = enrichedPlayers.reduce((s, p) => s + (Number(p.minsSum) || 0), 0);
+    const totMinGp = enrichedPlayers.some(p => (p.minsGp || 0) > 0) ? gp : 0;
+    const totEff = enrichedPlayers.reduce((s, p) => s + (p.eff || 0), 0);
+    const totEfg = agg.ts.fga > 0 ? `${(((agg.ts.fgm + 0.5 * agg.ts.pm3) / agg.ts.fga) * 100).toFixed(1)}%` : '—';
+    const tsDenom = 2 * (agg.ts.fga + 0.44 * agg.ts.fta);
+    const totTs = tsDenom > 0 ? `${((agg.ts.pts / tsDenom) * 100).toFixed(1)}%` : '—';
+    const totPoss = agg.ts.fga + 0.44 * agg.ts.fta + agg.ts.tov;
+    report.paTotal = {
+      gp: agg.gp,
+      minAvg: fmtMinSec(totMinSum, totMinGp),
+      ppg: (agg.ts.pts / gp).toFixed(1),
+      fgPct: pctFmt(agg.ts.fgm, agg.ts.fga),
+      p2Pct: pctFmt(agg.ts.pm2, agg.ts.pa2),
+      p3Pct: pctFmt(agg.ts.pm3, agg.ts.pa3),
+      ftPct: pctFmt(agg.ts.ftm, agg.ts.fta),
+      rpg: (agg.ts.trb / gp).toFixed(1),
+      apg: (agg.ts.ast / gp).toFixed(1),
+      spg: (agg.ts.stl / gp).toFixed(1),
+      bpg: (agg.ts.blk / gp).toFixed(1),
+      astTov: agg.ts.tov > 0 ? (agg.ts.ast / agg.ts.tov).toFixed(2) : '—',
+      efgPct: totEfg,
+      tsPct: totTs,
+      ppp: totPoss > 0 ? (agg.ts.pts / totPoss).toFixed(2) : '—',
+      effPg: (totEff / gp).toFixed(1),
+    };
+  }
   if (_vrcSection === 'Box Score') {
     const pctFmt = (m, a) => (a ? `${((m / a) * 100).toFixed(1)}%` : '0.0%');
     const fmtMinSec = mins => {
@@ -671,6 +744,7 @@ async function renderReports() {
           year: prefill.year || '',
           competition: prefill.competition || '',
           level: prefill.level || '',
+          ageGroup: prefill.ageGroup || '',
           gender: prefill.gender || '',
           team: prefill.team || '',
         };

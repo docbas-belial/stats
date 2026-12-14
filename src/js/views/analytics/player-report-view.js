@@ -10,50 +10,299 @@ import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
 const fmt1 = v => (v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(1));
 const fmtPct = v => (v == null || Number.isNaN(v) ? '—' : `${Math.round(v)}%`);
 
+// Inject scoped styles for Player Report so typography, cards, segmented tabs,
+// and tables match the unified dark slate design across Your Stats.
 function ensurePlayerReportStyles() {
   if (document.getElementById('ys-pr-page-css')) return;
+  if (!document.head || !document.createElement) return;
   const style = document.createElement('style');
   style.id = 'ys-pr-page-css';
   style.textContent = `
     .ys-pr-page { display: flex; flex-direction: column; gap: 16px; }
-    .ys-pr-hero { padding: 22px 24px; }
+    .ys-pr-hero {
+      padding: 22px 24px;
+      background:
+        radial-gradient(circle at 92% 8%, rgba(59, 130, 246, 0.15), transparent 42%),
+        linear-gradient(165deg, #0b1120 0%, #0e1629 60%, #090e1c 100%);
+    }
     .ys-pr-hero-filters { margin-top: 16px; padding-top: 16px; gap: 12px; }
     .ys-pr-hero-filters select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
     .ys-pr-empty { padding: 44px 24px; }
+
+    /* Player Header Banner & Segmented Tabs */
+    .ys-pr-player-card {
+      margin-bottom: 16px;
+      padding: 16px 20px;
+      border: 1px solid #1e293b;
+      border-radius: 16px;
+      background: #0b1120;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .ys-pr-jersey-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      height: 44px;
+      padding: 0 10px;
+      border-radius: 12px;
+      background: rgba(37, 99, 235, 0.16);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      color: #60a5fa;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-size: 16px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .ys-pr-ovr-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #34d399;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .ys-pr-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 12px;
+      background: #131c31;
+      border: 1px solid #1e293b;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .ys-pr-tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      color: #94a3b8;
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all .15s ease;
+    }
+    .ys-pr-tab-btn:hover { color: #f8fafc; background: rgba(30, 41, 59, 0.65); }
+    .ys-pr-tab-btn.active {
+      color: #93c5fd;
+      background: rgba(37, 99, 235, 0.2);
+      border-color: rgba(59, 130, 246, 0.45);
+    }
+
+    /* KPI Strip */
+    .ys-pr-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .ys-pr-kpi-card {
+      background: #131c31;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 13px 10px;
+      text-align: center;
+      transition: border-color .15s ease;
+    }
+    .ys-pr-kpi-card:hover { border-color: rgba(59, 130, 246, 0.45); }
+    .ys-pr-kpi-val {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-size: 21px;
+      font-weight: 800;
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+      color: #60a5fa;
+    }
+    .ys-pr-kpi-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: #94a3b8;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    /* Section Cards inside Export Root */
+    #pr-export-root .card {
+      border: 1px solid #1e293b;
+      border-radius: 16px;
+      background: #0b1120;
+    }
+
+    /* Table Styling (matching Box Score & Export Preview) */
+    .ys-pr-table-shell {
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      background: #131c31;
+      overflow: hidden;
+    }
+    .ys-pr-table-shell .tbl-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .ys-pr-table-shell .bs-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .ys-pr-table-shell .bs-tbl thead tr {
+      background: rgba(15, 23, 42, 0.9);
+      border-bottom: 1px solid #1e293b;
+      color: #94a3b8;
+    }
+    .ys-pr-table-shell .bs-tbl th {
+      padding: 9px 10px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      border-right: 1px solid rgba(30, 41, 59, 0.9);
+    }
+    .ys-pr-table-shell .bs-tbl td {
+      padding: 8px 10px;
+      border-right: 1px solid rgba(30, 41, 59, 0.85);
+      border-bottom: 1px solid rgba(30, 41, 59, 0.7);
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    .ys-pr-table-shell .bs-tbl th:last-child,
+    .ys-pr-table-shell .bs-tbl td:last-child { border-right: none; }
+    .ys-pr-table-shell .bs-tbl tbody tr:nth-child(even) { background: rgba(15, 23, 42, 0.35); }
+    .ys-pr-table-shell .bs-tbl tbody tr:hover { background: rgba(59, 130, 246, 0.08); }
+    .ys-pr-table-shell .bs-tbl td.col-name,
+    .ys-pr-table-shell .bs-tbl th.col-name {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      text-align: left;
+    }
+    .ys-pr-table-shell .bs-tbl tfoot tr.ys-row-total {
+      background: #0f172a;
+      color: #ffffff;
+      font-weight: 800;
+      border-top: 2px solid #334155;
+    }
+    .ys-pr-table-shell .bs-tbl tfoot tr.ys-row-avg {
+      background: rgba(23, 37, 84, 0.45);
+      color: #dbeafe;
+      font-weight: 700;
+      border-top: 1px solid #1e293b;
+    }
+
+    @media (max-width: 900px) {
+      .ys-pr-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
     @media (max-width: 640px) {
-      .ys-pr-hero { padding: 16px; }
+      .ys-pr-hero, .ys-pr-player-card { padding: 16px; }
       .ys-pr-hero-filters { gap: 10px; }
+      .ys-pr-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    }
+
+    /* Export Format Controls & Card Preview Modal */
+    .ys-pr-export-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .ys-pr-format-select {
+      height: 32px;
+      padding: 0 10px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 9px;
+      background: #131c31;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+    }
+    .ys-pr-card-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(2, 6, 23, 0.84);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .ys-pr-card-modal {
+      width: 100%;
+      max-width: 980px;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      border-radius: 18px;
+      border: 1px solid #1e293b;
+      background: #0b1120;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+    }
+    .ys-pr-card-modal-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .ys-pr-card-stage {
+      flex: 1;
+      overflow: auto;
+      padding: 20px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      background: #060a14;
     }
   `;
   document.head.append(style);
 }
 
+// Render donut gauge comparing player shooting percentage against event average
 function renderDonutSvg(label, made, att, pct, eventPct) {
   const val = pct == null ? 0 : Math.max(0, Math.min(100, pct));
   const r = 30;
   const c = 2 * Math.PI * r;
   const dash = (val / 100) * c;
   const above = pct != null && eventPct != null && pct >= eventPct;
-  const stroke = above ? 'var(--accent-primary)' : 'var(--text-secondary)';
+  const stroke = above ? '#3b82f6' : '#64748b';
   return `
-    <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px">
+    <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:#131c31;border:1px solid #1e293b;border-radius:12px">
       <svg width="74" height="74" viewBox="0 0 74 74" style="flex-shrink:0">
         <circle cx="37" cy="37" r="${r}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="7"/>
         <circle cx="37" cy="37" r="${r}" fill="none" stroke="${stroke}" stroke-width="7"
           stroke-dasharray="${dash.toFixed(1)} ${c.toFixed(1)}" stroke-linecap="round"
           transform="rotate(-90 37 37)"/>
-        <text x="37" y="41" text-anchor="middle" fill="var(--text-primary)" font-size="14" font-weight="800">${pct == null ? '—' : `${Math.round(pct)}%`}</text>
+        <text x="37" y="41" text-anchor="middle" fill="#f8fafc" font-family="'JetBrains Mono', monospace" font-size="13.5" font-weight="800">${pct == null ? '—' : `${Math.round(pct)}%`}</text>
       </svg>
       <div style="min-width:0">
-        <div style="font-size:13px;font-weight:800;color:var(--text-primary)">${label}</div>
-        <div style="font-size:12px;color:var(--text-secondary);font-variant-numeric:tabular-nums">${made}/${att}</div>
-        <div style="font-size:11px;color:${above ? 'var(--accent-success-text)' : 'var(--text-muted)'}">Event Avg ${eventPct == null ? '—' : `${Math.round(eventPct)}%`}</div>
+        <div style="font-size:13px;font-weight:800;color:#f8fafc">${escapeHtml(label)}</div>
+        <div style="font-family:'JetBrains Mono', monospace;font-size:12px;color:#cbd5e1;font-variant-numeric:tabular-nums">${made}/${att}</div>
+        <div style="font-size:11px;color:${above ? '#34d399' : '#64748b'}">Event Avg ${eventPct == null ? '—' : `${Math.round(eventPct)}%`}</div>
       </div>
     </div>`;
 }
 
+// Render SVG column + EFF trendline chart across games
 function renderGameByGameChart(gameRows) {
-  if (!gameRows.length) return '<div style="color:var(--text-muted);font-size:12px">No game data</div>';
+  if (!gameRows.length) return '<div style="color:#64748b;font-size:12px">No game data</div>';
   const maxStat = Math.max(10, ...gameRows.map(g => Math.max(g.pts, g.trb)));
   const maxEff = Math.max(10, ...gameRows.map(g => Math.abs(g.eff)));
   const colW = Math.max(104, Math.floor(720 / Math.max(1, gameRows.length)));
@@ -73,10 +322,11 @@ function renderGameByGameChart(gameRows) {
   return `
     <div style="overflow-x:auto;-webkit-overflow-scrolling:touch">
       <svg viewBox="0 0 ${w} ${h}" style="width:100%;min-width:${Math.max(340, gameRows.length * 92)}px;height:auto;display:block">
-        <path d="${effLine}" fill="none" stroke="var(--accent-warning)" stroke-width="2" stroke-dasharray="3 3"/>
+        <line x1="16" y1="${barBase}" x2="${w - 16}" y2="${barBase}" stroke="#1e293b" stroke-width="1"/>
+        <path d="${effLine}" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="3 3"/>
         ${effPoints.map(p => `
-          <circle cx="${p.x}" cy="${p.y}" r="11" fill="var(--bg-surface)" stroke="var(--accent-warning)" stroke-width="1.8"/>
-          <text x="${p.x}" y="${p.y + 3.5}" text-anchor="middle" fill="var(--accent-warning)" font-size="9.5" font-weight="800">${p.eff}</text>
+          <circle cx="${p.x}" cy="${p.y}" r="11" fill="#131c31" stroke="#f59e0b" stroke-width="1.8"/>
+          <text x="${p.x}" y="${p.y + 3.5}" text-anchor="middle" fill="#fbbf24" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="800">${p.eff}</text>
         `).join('')}
         ${gameRows.map((g, i) => {
     const cx = 16 + i * colW + colW / 2;
@@ -86,24 +336,25 @@ function renderGameByGameChart(gameRows) {
     return `
             <g>
               <title>${escapeHtml(g.gameLabel)} vs ${escapeHtml(g.opponent)} — ${g.pts} PTS, ${g.trb} REB, EFF ${g.eff}</title>
-              <rect x="${cx - 18}" y="${barBase - ptsH}" width="15" height="${ptsH}" rx="3" fill="var(--accent-primary)"/>
-              <text x="${cx - 10.5}" y="${barBase - ptsH - 4}" text-anchor="middle" fill="var(--accent-primary-text)" font-size="10" font-weight="700">${g.pts}</text>
+              <rect x="${cx - 18}" y="${barBase - ptsH}" width="15" height="${ptsH}" rx="3" fill="#3b82f6"/>
+              <text x="${cx - 10.5}" y="${barBase - ptsH - 4}" text-anchor="middle" fill="#93c5fd" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">${g.pts}</text>
               <rect x="${cx + 3}" y="${barBase - rebH}" width="15" height="${rebH}" rx="3" fill="rgba(226,232,240,0.82)"/>
-              <text x="${cx + 10.5}" y="${barBase - rebH - 4}" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-weight="700">${g.trb}</text>
-              <text x="${cx}" y="${barBase + 15}" text-anchor="middle" fill="var(--text-primary)" font-size="10" font-weight="700">${escapeHtml(g.gameLabel)}</text>
-              <text x="${cx}" y="${barBase + 29}" text-anchor="middle" fill="var(--text-muted)" font-size="8.8">vs ${escapeHtml(shortOpp)}</text>
+              <text x="${cx + 10.5}" y="${barBase - rebH - 4}" text-anchor="middle" fill="#f8fafc" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">${g.trb}</text>
+              <text x="${cx}" y="${barBase + 15}" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="700">${escapeHtml(g.gameLabel)}</text>
+              <text x="${cx}" y="${barBase + 29}" text-anchor="middle" fill="#94a3b8" font-size="8.8">vs ${escapeHtml(shortOpp)}</text>
             </g>
           `;
   }).join('')}
       </svg>
     </div>
-    <div style="display:flex;gap:14px;justify-content:flex-end;font-size:11px;color:var(--text-muted);margin-top:4px">
-      <span><span style="display:inline-block;width:9px;height:9px;background:var(--accent-primary);border-radius:2px;margin-right:4px"></span>PTS</span>
+    <div style="display:flex;gap:14px;justify-content:flex-end;font-size:11px;color:#94a3b8;margin-top:6px">
+      <span><span style="display:inline-block;width:9px;height:9px;background:#3b82f6;border-radius:2px;margin-right:4px"></span>PTS</span>
       <span><span style="display:inline-block;width:9px;height:9px;background:rgba(226,232,240,0.82);border-radius:2px;margin-right:4px"></span>REB</span>
-      <span><span style="display:inline-block;width:9px;height:9px;border:1.5px solid var(--accent-warning);border-radius:50%;margin-right:4px"></span>EFF</span>
+      <span><span style="display:inline-block;width:9px;height:9px;border:1.5px solid #f59e0b;border-radius:50%;margin-right:4px"></span>EFF</span>
     </div>`;
 }
 
+// Render 7-axis skill percentile radar chart
 function renderRadarSvg(percentiles) {
   const axes = [
     { key: 'scoring', label: 'SCORING' },
@@ -138,8 +389,8 @@ function renderRadarSvg(percentiles) {
     const [x, y] = pt(i, maxR + 22);
     const val = percentiles[ax.key] ?? 50;
     return `
-      <text x="${x.toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle" fill="var(--text-secondary)" font-size="9" font-weight="700">${ax.label}</text>
-      <text x="${x.toFixed(1)}" y="${(y + 9).toFixed(1)}" text-anchor="middle" fill="var(--accent-primary-text)" font-size="9.5" font-weight="800">${val}</text>
+      <text x="${x.toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle" fill="#94a3b8" font-size="9" font-weight="700">${ax.label}</text>
+      <text x="${x.toFixed(1)}" y="${(y + 9).toFixed(1)}" text-anchor="middle" fill="#60a5fa" font-family="'JetBrains Mono', monospace" font-size="9.5" font-weight="800">${val}</text>
     `;
   }).join('');
 
@@ -147,32 +398,34 @@ function renderRadarSvg(percentiles) {
     <svg viewBox="0 0 300 280" style="width:100%;max-width:300px;height:auto;display:block;margin:0 auto">
       ${rings}
       ${spokes}
-      <polygon points="${polyPts}" fill="rgba(59,130,246,0.28)" stroke="var(--accent-primary)" stroke-width="2.2"/>
+      <polygon points="${polyPts}" fill="rgba(59,130,246,0.28)" stroke="#3b82f6" stroke-width="2.2"/>
       ${labels}
     </svg>`;
 }
 
+// Tab 1: Performance Detail (KPI strip, Game-by-Game chart, Shooting donuts, Points breakdown, Heatmap, Game Log)
 function renderDetailTab(d) {
   const { player, stats, gameRows, eventAvgs, scoringSources, stageSplit } = d;
   const kpis = [
-    ['PTS / G', fmt1(stats.ppg)],
-    ['AST / G', fmt1(stats.apg)],
-    ['REB / G', fmt1(stats.rpg)],
-    ['STL / G', fmt1(stats.spg)],
-    ['TO / G', fmt1(stats.tovPg)],
-    ['MIN / G', player.minPerGame],
-    ['EFF / G', fmt1(stats.effPg)],
+    { label: 'PTS / G', val: fmt1(stats.ppg), color: '#60a5fa' },
+    { label: 'AST / G', val: fmt1(stats.apg), color: '#f8fafc' },
+    { label: 'REB / G', val: fmt1(stats.rpg), color: '#f8fafc' },
+    { label: 'STL / G', val: fmt1(stats.spg), color: '#f8fafc' },
+    { label: 'TO / G', val: fmt1(stats.tovPg), color: '#fb7185' },
+    { label: 'MIN / G', val: player.minPerGame, color: '#cbd5e1' },
+    { label: 'EFF / G', val: fmt1(stats.effPg), color: (stats.effPg ?? 0) >= 0 ? '#34d399' : '#fb7185' },
   ];
 
   const hasPlusMinus = gameRows.some(g => g.plusMinus != null);
   const hasRole = gameRows.some(g => g.role != null);
+  const gpDiv = Math.max(1, Number(player.gp) || gameRows.filter(g => g.hasBoxScore).length || 1);
 
   return `
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin-bottom:16px">
-      ${kpis.map(([label, val]) => `
-        <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;padding:12px 10px;text-align:center">
-          <div style="font-size:22px;font-weight:800;color:var(--accent-primary-text);font-variant-numeric:tabular-nums">${val}</div>
-          <div style="font-size:10px;color:var(--text-muted);letter-spacing:.06em;margin-top:2px">${label}</div>
+    <div class="ys-pr-kpi-grid">
+      ${kpis.map(({ label, val, color }) => `
+        <div class="ys-pr-kpi-card">
+          <div class="ys-pr-kpi-val" style="color:${color}">${val}</div>
+          <div class="ys-pr-kpi-lbl">${label}</div>
         </div>
       `).join('')}
     </div>
@@ -196,33 +449,44 @@ function renderDetailTab(d) {
       <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
         <div>
           <div class="card-header"><span class="card-title">Points Breakdown</span></div>
-          <div style="display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--bg-elevated);margin-bottom:10px">
-            <div style="width:${scoringSources.pct2.toFixed(1)}%;background:var(--accent-primary)" title="2P: ${scoringSources.pts2} pts"></div>
-            <div style="width:${scoringSources.pct3.toFixed(1)}%;background:var(--accent-warning)" title="3P: ${scoringSources.pts3} pts"></div>
-            <div style="width:${scoringSources.pctFt.toFixed(1)}%;background:rgba(226,232,240,0.65)" title="FT: ${scoringSources.ptsFt} pts"></div>
+          <div style="display:flex;height:22px;border-radius:8px;overflow:hidden;background:#131c31;border:1px solid #1e293b;margin-bottom:12px">
+            <div style="width:${scoringSources.pct2.toFixed(1)}%;background:#3b82f6" title="2P: ${scoringSources.pts2} pts"></div>
+            <div style="width:${scoringSources.pct3.toFixed(1)}%;background:#f59e0b" title="3P: ${scoringSources.pts3} pts"></div>
+            <div style="width:${scoringSources.pctFt.toFixed(1)}%;background:rgba(226,232,240,0.75)" title="FT: ${scoringSources.ptsFt} pts"></div>
           </div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:12px">
-            <div><span style="color:var(--text-muted)">2 Points</span><div style="font-weight:800;font-size:15px">${scoringSources.pts2} · ${Math.round(scoringSources.pct2)}%</div></div>
-            <div><span style="color:var(--text-muted)">3 Points</span><div style="font-weight:800;font-size:15px">${scoringSources.pts3} · ${Math.round(scoringSources.pct3)}%</div></div>
-            <div><span style="color:var(--text-muted)">Free Throw</span><div style="font-weight:800;font-size:15px">${scoringSources.ptsFt} · ${Math.round(scoringSources.pctFt)}%</div></div>
+            <div style="background:#131c31;border:1px solid #1e293b;border-radius:10px;padding:8px 10px">
+              <span style="color:#60a5fa;font-size:11px;font-weight:700">2 Points</span>
+              <div style="font-family:'JetBrains Mono', monospace;font-weight:800;font-size:14px;color:#f8fafc;margin-top:2px">${scoringSources.pts2} · ${Math.round(scoringSources.pct2)}%</div>
+            </div>
+            <div style="background:#131c31;border:1px solid #1e293b;border-radius:10px;padding:8px 10px">
+              <span style="color:#fbbf24;font-size:11px;font-weight:700">3 Points</span>
+              <div style="font-family:'JetBrains Mono', monospace;font-weight:800;font-size:14px;color:#f8fafc;margin-top:2px">${scoringSources.pts3} · ${Math.round(scoringSources.pct3)}%</div>
+            </div>
+            <div style="background:#131c31;border:1px solid #1e293b;border-radius:10px;padding:8px 10px">
+              <span style="color:#cbd5e1;font-size:11px;font-weight:700">Free Throw</span>
+              <div style="font-family:'JetBrains Mono', monospace;font-weight:800;font-size:14px;color:#f8fafc;margin-top:2px">${scoringSources.ptsFt} · ${Math.round(scoringSources.pctFt)}%</div>
+            </div>
           </div>
         </div>
         ${stageSplit ? `
-          <div style="border-top:1px solid var(--border);padding-top:12px">
-            <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:8px">Group Stage vs Knockout Stage</div>
+          <div style="border-top:1px solid #1e293b;padding-top:12px">
+            <div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px">Group Stage vs Knockout Stage</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px">
               ${['group', 'knockout'].map(k => {
     const sp = stageSplit[k];
-    return `<div style="background:var(--bg-elevated);padding:8px 10px;border-radius:8px">
-                  <div style="font-weight:700;margin-bottom:4px">${k === 'group' ? 'Group' : 'Knockout'} (${sp ? sp.gp : 0} GP)</div>
-                  ${sp ? `<div>PTS/G: <strong>${fmt1(sp.ppg)}</strong> · FG%: <strong>${fmtPct(sp.fgPct)}</strong></div>
-                    <div>REB/G: <strong>${fmt1(sp.rpg)}</strong> · EFF/G: <strong>${fmt1(sp.effPg)}</strong></div>` : '<div style="color:var(--text-muted)">No data yet</div>'}
+    return `<div style="background:#131c31;border:1px solid #1e293b;padding:8px 10px;border-radius:10px">
+                  <div style="font-weight:700;color:#f8fafc;margin-bottom:4px">${k === 'group' ? 'Group' : 'Knockout'} (${sp ? sp.gp : 0} GP)</div>
+                  ${sp ? `<div style="color:#cbd5e1">PTS/G: <strong>${fmt1(sp.ppg)}</strong> · FG%: <strong>${fmtPct(sp.fgPct)}</strong></div>
+                    <div style="color:#cbd5e1">REB/G: <strong>${fmt1(sp.rpg)}</strong> · EFF/G: <strong>${fmt1(sp.effPg)}</strong></div>` : '<div style="color:#64748b">No data yet</div>'}
                 </div>`;
   }).join('')}
             </div>
           </div>` : `
-          <div style="border-top:1px solid var(--border);padding-top:10px;font-size:12px;color:var(--text-muted)">
-            Advanced: <strong>eFG%</strong> ${fmtPct(stats.efgPctVal)} · <strong>TS%</strong> ${fmtPct(stats.tsPctVal)} · <strong>PPP</strong> ${stats.pppVal != null ? stats.pppVal.toFixed(2) : '—'}
+          <div style="border-top:1px solid #1e293b;padding-top:10px;font-size:12px;color:#94a3b8;display:flex;flex-wrap:wrap;gap:12px">
+            <span>eFG%: <strong style="color:#f8fafc;font-family:'JetBrains Mono', monospace">${fmtPct(stats.efgPctVal)}</strong></span>
+            <span>TS%: <strong style="color:#f8fafc;font-family:'JetBrains Mono', monospace">${fmtPct(stats.tsPctVal)}</strong></span>
+            <span>PPP: <strong style="color:#f8fafc;font-family:'JetBrains Mono', monospace">${stats.pppVal != null ? stats.pppVal.toFixed(2) : '—'}</strong></span>
           </div>`}
       </div>
     </div>
@@ -231,7 +495,7 @@ function renderDetailTab(d) {
     <div class="card" style="margin-bottom:16px">
       <div class="card-header" style="flex-wrap:wrap;gap:8px">
         <span class="card-title">Shot Heatmap vs Event Average (Half Court)</span>
-        <span style="font-size:12px;color:var(--text-muted)">${d.playerShots.filter(s => s.made).length}/${d.playerShots.length} FG (${((d.playerShots.filter(s => s.made).length / d.playerShots.length) * 100).toFixed(1)}%)</span>
+        <span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:#94a3b8">${d.playerShots.filter(s => s.made).length}/${d.playerShots.length} FG (${((d.playerShots.filter(s => s.made).length / d.playerShots.length) * 100).toFixed(1)}%)</span>
       </div>
       ${buildHexHeatmapMarkup({
     shots: d.playerShots,
@@ -242,24 +506,28 @@ function renderDetailTab(d) {
     </div>` : ''}
 
     <div class="card">
-      <div class="card-header"><span class="card-title">Box Score Per Game</span></div>
-      <div class="tbl-wrap">
-        <table class="bs-tbl">
-          <thead>
-            <tr>
-              <th style="text-align:left;white-space:nowrap">Game</th>
-              <th class="col-name" style="white-space:nowrap">Opponent</th>
-              <th class="col-name" style="white-space:nowrap">Competition</th>
-              ${hasRole ? '<th style="white-space:nowrap">Role</th>' : ''}
-              <th class="sep" style="white-space:nowrap">MIN</th><th style="white-space:nowrap">PTS</th>
-              <th class="sep" style="white-space:nowrap">FG</th><th style="white-space:nowrap">2P</th><th style="white-space:nowrap">3P</th><th style="white-space:nowrap">FT</th>
-              <th class="sep" style="white-space:nowrap">REB</th><th style="white-space:nowrap">AST</th><th style="white-space:nowrap">TO</th><th style="white-space:nowrap">STL</th><th style="white-space:nowrap">BLK</th>
-              ${hasPlusMinus ? '<th class="sep" style="white-space:nowrap">+/-</th>' : ''}
-              <th class="sep" style="white-space:nowrap">EFF</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${(() => {
+      <div class="card-header">
+        <span class="card-title">Box Score Per Game</span>
+        <span style="font-size:11px;color:#94a3b8">${gameRows.length} ${gameRows.length === 1 ? 'game' : 'games'}</span>
+      </div>
+      <div class="ys-pr-table-shell">
+        <div class="tbl-wrap">
+          <table class="bs-tbl">
+            <thead>
+              <tr>
+                <th style="text-align:left;white-space:nowrap">Game</th>
+                <th class="col-name" style="white-space:nowrap">Opponent</th>
+                <th class="col-name" style="white-space:nowrap">Competition</th>
+                ${hasRole ? '<th style="white-space:nowrap">Role</th>' : ''}
+                <th class="sep" style="white-space:nowrap">MIN</th><th style="white-space:nowrap">PTS</th>
+                <th class="sep" style="white-space:nowrap">FG</th><th style="white-space:nowrap">2P</th><th style="white-space:nowrap">3P</th><th style="white-space:nowrap">FT</th>
+                <th class="sep" style="white-space:nowrap">REB</th><th style="white-space:nowrap">AST</th><th style="white-space:nowrap">TO</th><th style="white-space:nowrap">STL</th><th style="white-space:nowrap">BLK</th>
+                ${hasPlusMinus ? '<th class="sep" style="white-space:nowrap">+/-</th>' : ''}
+                <th class="sep" style="white-space:nowrap">EFF</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(() => {
       // Group consecutive games with the same competition name so competition renders once per group
       const compSpans = new Array(gameRows.length).fill(0);
       let i = 0;
@@ -273,54 +541,72 @@ function renderDetailTab(d) {
       return gameRows.map((g, idx) => {
         const span = compSpans[idx];
         const isGroupStart = idx > 0 && span > 0;
-        const rowStyle = isGroupStart ? 'border-top:1px solid var(--border)' : '';
+        const rowStyle = isGroupStart ? 'border-top:1px solid #334155' : '';
         const missing = value => g.hasBoxScore ? value : '—';
         return `
-                  <tr style="${rowStyle}" title="${g.hasBoxScore ? '' : 'Box score data is unavailable for this player in this game'}">
-                    <td style="text-align:left;font-weight:700;white-space:nowrap">${escapeHtml(g.gameLabel)}</td>
-                    <td class="col-name" style="white-space:nowrap">${escapeHtml(g.opponent)}</td>
-                    ${span > 0 ? `<td class="col-name" rowspan="${span}" style="vertical-align:middle;white-space:nowrap;color:var(--text-secondary);font-weight:600;border-left:1px solid var(--border);border-right:1px solid var(--border)">${escapeHtml(g.competition || '—')}</td>` : ''}
-                    ${hasRole ? `<td style="white-space:nowrap">${g.role ? escapeHtml(g.role) : '—'}</td>` : ''}
-                    <td class="td-num sep" style="white-space:nowrap">${missing(g.minutes != null ? fmtMinutesAvg(g.minutes, 1) : '—')}</td>
-                    <td class="td-num" style="font-weight:700;white-space:nowrap">${missing(g.pts)}</td>
-                    <td class="td-num sep" style="white-space:nowrap">${missing(`${g.fgm}-${g.fga}`)}</td>
-                    <td class="td-num" style="white-space:nowrap">${missing(`${g.pm2}-${g.pa2}`)}</td>
-                    <td class="td-num" style="white-space:nowrap">${missing(`${g.pm3}-${g.pa3}`)}</td>
-                    <td class="td-num" style="white-space:nowrap">${missing(`${g.ftm}-${g.fta}`)}</td>
-                    <td class="td-num sep" style="white-space:nowrap">${missing(g.trb)}</td>
-                    <td class="td-num" style="white-space:nowrap">${missing(g.ast)}</td>
-                    <td class="td-num" style="white-space:nowrap">${missing(g.tov)}</td>
-                    <td class="td-num" style="white-space:nowrap">${missing(g.stl)}</td>
-                    <td class="td-num" style="white-space:nowrap">${missing(g.blk)}</td>
-                    ${hasPlusMinus ? `<td class="td-num sep" style="white-space:nowrap">${g.plusMinus != null ? (g.plusMinus > 0 ? `+${g.plusMinus}` : g.plusMinus) : '—'}</td>` : ''}
-                    <td class="td-num sep" style="font-weight:700;white-space:nowrap;color:${g.eff >= 0 ? 'var(--accent-success-text)' : 'var(--accent-danger-text)'}">${missing(g.eff)}</td>
-                  </tr>`;
+                    <tr style="${rowStyle}" title="${g.hasBoxScore ? '' : 'Box score data is unavailable for this player in this game'}">
+                      <td style="text-align:left;font-weight:700;color:#cbd5e1;white-space:nowrap">${escapeHtml(g.gameLabel)}</td>
+                      <td class="col-name" style="font-weight:600;color:#f8fafc;white-space:nowrap">${escapeHtml(g.opponent)}</td>
+                      ${span > 0 ? `<td class="col-name" rowspan="${span}" style="vertical-align:middle;white-space:nowrap;color:#94a3b8;font-weight:600;border-left:1px solid #1e293b;border-right:1px solid #1e293b">${escapeHtml(g.competition || '—')}</td>` : ''}
+                      ${hasRole ? `<td style="white-space:nowrap;color:#94a3b8">${g.role ? escapeHtml(g.role) : '—'}</td>` : ''}
+                      <td class="td-num sep" style="white-space:nowrap;color:#94a3b8">${missing(g.minutes != null ? fmtMinutesAvg(g.minutes, 1) : '—')}</td>
+                      <td class="td-num" style="font-weight:800;color:#ffffff;white-space:nowrap">${missing(g.pts)}</td>
+                      <td class="td-num sep" style="white-space:nowrap">${missing(`${g.fgm}-${g.fga}`)}</td>
+                      <td class="td-num" style="white-space:nowrap">${missing(`${g.pm2}-${g.pa2}`)}</td>
+                      <td class="td-num" style="white-space:nowrap">${missing(`${g.pm3}-${g.pa3}`)}</td>
+                      <td class="td-num" style="white-space:nowrap">${missing(`${g.ftm}-${g.fta}`)}</td>
+                      <td class="td-num sep" style="font-weight:700;color:#f8fafc;white-space:nowrap">${missing(g.trb)}</td>
+                      <td class="td-num" style="white-space:nowrap">${missing(g.ast)}</td>
+                      <td class="td-num" style="color:#fb7185;white-space:nowrap">${missing(g.tov)}</td>
+                      <td class="td-num" style="white-space:nowrap">${missing(g.stl)}</td>
+                      <td class="td-num" style="white-space:nowrap">${missing(g.blk)}</td>
+                      ${hasPlusMinus ? `<td class="td-num sep" style="white-space:nowrap">${g.plusMinus != null ? (g.plusMinus > 0 ? `+${g.plusMinus}` : g.plusMinus) : '—'}</td>` : ''}
+                      <td class="td-num sep" style="font-weight:800;white-space:nowrap;color:${g.eff >= 0 ? '#34d399' : '#fb7185'}">${missing(g.eff)}</td>
+                    </tr>`;
       }).join('');
     })()}
-          </tbody>
-          <tfoot style="background:var(--bg-elevated);font-weight:700">
-            <tr>
-              <td colspan="${hasRole ? 4 : 3}" style="text-align:left;white-space:nowrap">TOTAL</td>
-              <td class="td-num sep" style="white-space:nowrap">${player.minTotal}</td>
-              <td class="td-num" style="white-space:nowrap">${stats.pts}</td>
-              <td class="td-num sep" style="white-space:nowrap">${stats.fgm}-${stats.fga}</td>
-              <td class="td-num" style="white-space:nowrap">${stats.pm2}-${stats.pa2}</td>
-              <td class="td-num" style="white-space:nowrap">${stats.pm3}-${stats.pa3}</td>
-              <td class="td-num" style="white-space:nowrap">${stats.ftm}-${stats.fta}</td>
-              <td class="td-num sep" style="white-space:nowrap">${stats.trb}</td>
-              <td class="td-num" style="white-space:nowrap">${stats.ast}</td>
-              <td class="td-num" style="white-space:nowrap">${stats.tov}</td>
-              <td class="td-num" style="white-space:nowrap">${stats.stl}</td>
-              <td class="td-num" style="white-space:nowrap">${stats.blk}</td>
-              ${hasPlusMinus ? '<td class="td-num sep" style="white-space:nowrap">—</td>' : ''}
-              <td class="td-num sep" style="white-space:nowrap">${stats.eff}</td>
-            </tr>
-          </tfoot>
-        </table>
+            </tbody>
+            <tfoot>
+              <tr class="ys-row-total">
+                <td colspan="${hasRole ? 4 : 3}" class="col-name" style="white-space:nowrap">TOTAL (${player.gp} GP)</td>
+                <td class="td-num sep" style="white-space:nowrap">${player.minTotal}</td>
+                <td class="td-num" style="white-space:nowrap">${stats.pts}</td>
+                <td class="td-num sep" style="white-space:nowrap">${stats.fgm}-${stats.fga}</td>
+                <td class="td-num" style="white-space:nowrap">${stats.pm2}-${stats.pa2}</td>
+                <td class="td-num" style="white-space:nowrap">${stats.pm3}-${stats.pa3}</td>
+                <td class="td-num" style="white-space:nowrap">${stats.ftm}-${stats.fta}</td>
+                <td class="td-num sep" style="white-space:nowrap">${stats.trb}</td>
+                <td class="td-num" style="white-space:nowrap">${stats.ast}</td>
+                <td class="td-num" style="white-space:nowrap">${stats.tov}</td>
+                <td class="td-num" style="white-space:nowrap">${stats.stl}</td>
+                <td class="td-num" style="white-space:nowrap">${stats.blk}</td>
+                ${hasPlusMinus ? '<td class="td-num sep" style="white-space:nowrap">—</td>' : ''}
+                <td class="td-num sep" style="white-space:nowrap">${stats.eff}</td>
+              </tr>
+              <tr class="ys-row-avg">
+                <td colspan="${hasRole ? 4 : 3}" class="col-name" style="white-space:nowrap">PER GAME AVG</td>
+                <td class="td-num sep" style="white-space:nowrap">${player.minPerGame}</td>
+                <td class="td-num" style="white-space:nowrap">${fmt1(stats.ppg)}</td>
+                <td class="td-num sep" style="color:#60a5fa;white-space:nowrap">${fmtPct(stats.fgPctVal)}</td>
+                <td class="td-num" style="white-space:nowrap">${fmtPct(stats.p2PctVal)}</td>
+                <td class="td-num" style="white-space:nowrap">${fmtPct(stats.p3PctVal)}</td>
+                <td class="td-num" style="white-space:nowrap">${fmtPct(stats.ftPctVal)}</td>
+                <td class="td-num sep" style="white-space:nowrap">${fmt1(stats.rpg)}</td>
+                <td class="td-num" style="white-space:nowrap">${fmt1(stats.apg)}</td>
+                <td class="td-num" style="white-space:nowrap">${fmt1(stats.tovPg)}</td>
+                <td class="td-num" style="white-space:nowrap">${fmt1(stats.spg)}</td>
+                <td class="td-num" style="white-space:nowrap">${(stats.blk / gpDiv).toFixed(1)}</td>
+                ${hasPlusMinus ? '<td class="td-num sep" style="white-space:nowrap">—</td>' : ''}
+                <td class="td-num sep" style="color:#34d399;white-space:nowrap">${fmt1(stats.effPg)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
       </div>
     </div>`;
 }
 
+// Tab 2: Team Contribution (Points share, team rank tiles, share bars, roster comparison, team journey)
 function renderTeamContributionTab(d) {
   const { player, stats, share, teamRanks, teamPool, gameRows } = d;
   const rankTiles = [
@@ -351,9 +637,9 @@ function renderTeamContributionTab(d) {
   return `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px">
       <div class="card" style="display:flex;flex-direction:column;justify-content:center">
-        <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em">Team Points Share</div>
-        <div style="font-size:44px;font-weight:900;color:var(--accent-primary-text);line-height:1.1;margin:8px 0">${share.pts.toFixed(1)}%</div>
-        <div style="font-size:12px;color:var(--text-secondary)">
+        <div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em">Team Points Share</div>
+        <div style="font-family:'JetBrains Mono', monospace;font-size:44px;font-weight:900;color:#60a5fa;line-height:1.1;margin:8px 0">${share.pts.toFixed(1)}%</div>
+        <div style="font-size:12px;color:#cbd5e1">
           <strong>${stats.pts}</strong> points of team total · Ranked <strong>#${teamRanks.ppg}</strong> of ${teamPool.length} roster players.
         </div>
       </div>
@@ -363,9 +649,9 @@ function renderTeamContributionTab(d) {
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
           ${rankTiles.map(([label, rk]) => {
     const top = rk <= 3;
-    return `<div style="background:${top ? 'rgba(59,130,246,0.18)' : 'var(--bg-elevated)'};border:1px solid ${top ? 'var(--accent-primary)' : 'var(--border)'};border-radius:8px;padding:10px 6px;text-align:center">
-              <div style="font-size:20px;font-weight:900;color:${top ? 'var(--accent-primary-text)' : 'var(--text-primary)'}">#${rk}</div>
-              <div style="font-size:10px;color:var(--text-muted);margin-top:2px">${label}</div>
+    return `<div style="background:${top ? 'rgba(59,130,246,0.18)' : '#131c31'};border:1px solid ${top ? 'rgba(59,130,246,0.55)' : '#1e293b'};border-radius:10px;padding:10px 6px;text-align:center">
+              <div style="font-family:'JetBrains Mono', monospace;font-size:20px;font-weight:900;color:${top ? '#60a5fa' : '#f8fafc'}">#${rk}</div>
+              <div style="font-size:10px;font-weight:700;color:#94a3b8;margin-top:2px">${label}</div>
             </div>`;
   }).join('')}
         </div>
@@ -374,36 +660,44 @@ function renderTeamContributionTab(d) {
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px">
       <div class="card">
-        <div class="card-header"><span class="card-title">Share of Team Total</span></div>
+        <div class="card-header">
+          <span class="card-title">Share of Team Total</span>
+          <span style="font-size:10.5px;color:#94a3b8">| Equal share (${share.equalShare.toFixed(1)}%)</span>
+        </div>
         <div style="display:flex;flex-direction:column;gap:9px">
           ${shareBars.map(([label, val]) => `
             <div style="display:grid;grid-template-columns:95px 1fr 48px;align-items:center;gap:8px;font-size:12px">
-              <span style="color:var(--text-secondary)">${label}</span>
-              <div style="position:relative;height:12px;background:var(--bg-elevated);border-radius:4px;overflow:hidden">
-                <div style="width:${Math.min(100, (val / maxBar) * 100).toFixed(1)}%;height:100%;background:var(--accent-primary);border-radius:4px"></div>
-                <div style="position:absolute;top:0;bottom:0;left:${Math.min(98, (share.equalShare / maxBar) * 100).toFixed(1)}%;width:1.5px;background:rgba(255,255,255,0.6)"></div>
+              <span style="color:#cbd5e1">${label}</span>
+              <div style="position:relative;height:12px;background:#131c31;border:1px solid #1e293b;border-radius:4px;overflow:hidden">
+                <div style="width:${Math.min(100, (val / maxBar) * 100).toFixed(1)}%;height:100%;background:#3b82f6;border-radius:3px"></div>
+                <div style="position:absolute;top:0;bottom:0;left:${Math.min(98, (share.equalShare / maxBar) * 100).toFixed(1)}%;width:1.5px;background:rgba(255,255,255,0.7)"></div>
               </div>
-              <span style="text-align:right;font-weight:700;font-variant-numeric:tabular-nums">${val.toFixed(1)}%</span>
+              <span style="text-align:right;font-family:'JetBrains Mono', monospace;font-weight:700;color:#f8fafc;font-variant-numeric:tabular-nums">${val.toFixed(1)}%</span>
             </div>
           `).join('')}
         </div>
       </div>
 
       <div class="card">
-        <div class="card-header"><span class="card-title">Points &amp; Rebounds Per Game — ${escapeHtml(player.team)} Roster</span></div>
+        <div class="card-header">
+          <span class="card-title">PTS &amp; REB / G — ${escapeHtml(player.team)}</span>
+          <span style="font-size:10.5px;color:#94a3b8">
+            <span style="color:#60a5fa">■</span> PTS &nbsp;<span style="color:#fbbf24">■</span> REB
+          </span>
+        </div>
         <div style="display:flex;flex-direction:column;gap:7px;max-height:290px;overflow-y:auto">
           ${rosterByPpg.map(rp => {
     const isMe = rp.name.toLowerCase() === player.name.toLowerCase();
-    return `<div style="display:grid;grid-template-columns:120px 1fr 36px 1fr 34px;align-items:center;gap:6px;font-size:11.5px;${isMe ? 'font-weight:800;color:var(--accent-primary-text)' : 'color:var(--text-secondary)'}">
+    return `<div style="display:grid;grid-template-columns:120px 1fr 36px 1fr 34px;align-items:center;gap:6px;font-size:11.5px;${isMe ? 'font-weight:800;color:#60a5fa' : 'color:#cbd5e1'}">
               <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(rp.name)}</span>
-              <div style="height:8px;background:var(--bg-elevated);border-radius:3px;overflow:hidden">
-                <div style="width:${((rp.ppg / maxRosterPpg) * 100).toFixed(1)}%;height:100%;background:${isMe ? 'var(--accent-primary)' : 'rgba(148,163,184,0.65)'}"></div>
+              <div style="height:8px;background:#131c31;border-radius:3px;overflow:hidden">
+                <div style="width:${((rp.ppg / maxRosterPpg) * 100).toFixed(1)}%;height:100%;background:${isMe ? '#3b82f6' : 'rgba(148,163,184,0.65)'}"></div>
               </div>
-              <span style="text-align:right;font-variant-numeric:tabular-nums">${rp.ppg.toFixed(1)}</span>
-              <div style="height:8px;background:var(--bg-elevated);border-radius:3px;overflow:hidden">
-                <div style="width:${((rp.rpg / maxRosterRpg) * 100).toFixed(1)}%;height:100%;background:${isMe ? 'var(--accent-warning)' : 'rgba(148,163,184,0.45)'}"></div>
+              <span style="text-align:right;font-family:'JetBrains Mono', monospace;font-variant-numeric:tabular-nums">${rp.ppg.toFixed(1)}</span>
+              <div style="height:8px;background:#131c31;border-radius:3px;overflow:hidden">
+                <div style="width:${((rp.rpg / maxRosterRpg) * 100).toFixed(1)}%;height:100%;background:${isMe ? '#f59e0b' : 'rgba(148,163,184,0.45)'}"></div>
               </div>
-              <span style="text-align:right;font-variant-numeric:tabular-nums">${rp.rpg.toFixed(1)}</span>
+              <span style="text-align:right;font-family:'JetBrains Mono', monospace;font-variant-numeric:tabular-nums">${rp.rpg.toFixed(1)}</span>
             </div>`;
   }).join('')}
         </div>
@@ -414,29 +708,30 @@ function renderTeamContributionTab(d) {
       <div class="card-header"><span class="card-title">Team Journey</span></div>
       <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:6px">
         ${gameRows.map(g => `
-          <div style="min-width:130px;flex:1;background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center">
-            <div style="font-size:10px;color:var(--text-muted);font-weight:700">${escapeHtml(g.gameLabel.toUpperCase())}</div>
-            <div style="width:42px;height:42px;border-radius:50%;background:var(--accent-primary);color:#fff;font-size:16px;font-weight:900;display:flex;align-items:center;justify-content:center;margin:8px auto">${g.pts}</div>
-            <div style="font-size:13px;font-weight:800;color:${g.isWin ? 'var(--accent-success-text)' : g.isWin === false ? 'var(--accent-danger-text)' : 'var(--text-primary)'}">
+          <div style="min-width:130px;flex:1;background:#131c31;border:1px solid #1e293b;border-radius:12px;padding:12px;text-align:center">
+            <div style="font-size:10px;color:#94a3b8;font-weight:700">${escapeHtml(g.gameLabel.toUpperCase())}</div>
+            <div style="width:42px;height:42px;border-radius:50%;background:#3b82f6;color:#fff;font-family:'JetBrains Mono', monospace;font-size:16px;font-weight:900;display:flex;align-items:center;justify-content:center;margin:8px auto">${g.pts}</div>
+            <div style="font-family:'JetBrains Mono', monospace;font-size:13px;font-weight:800;color:${g.isWin ? '#34d399' : g.isWin === false ? '#fb7185' : '#f8fafc'}">
               ${g.isWin ? 'W' : g.isWin === false ? 'L' : ''} ${g.myScore ?? '—'}–${g.oppScore ?? '—'}
             </div>
-            <div style="font-size:11px;color:var(--text-muted);margin-top:2px">vs ${escapeHtml(g.opponent)}</div>
-            <div style="font-size:10px;color:var(--accent-warning);margin-top:4px;font-weight:700">EFF ${g.eff}</div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:2px">vs ${escapeHtml(g.opponent)}</div>
+            <div style="font-family:'JetBrains Mono', monospace;font-size:10px;color:#fbbf24;margin-top:4px;font-weight:700">EFF ${g.eff}</div>
           </div>
         `).join('')}
       </div>
     </div>`;
 }
 
+// Tab 3: Player Rating (OVR card, attribute ratings, badges, roster OVR leaderboard)
 function renderRatingTab(d) {
   const { player, stats, teamRanks, eventRanks, eventSize, teamPool, badges } = d;
   const r = stats.ratings;
   const ovrRoster = [...teamPool].sort((a, b) => b.ratings.ovr - a.ratings.ovr);
   const subRatings = [
-    ['FINISHING', r.finishing, 'var(--accent-primary)'],
-    ['SHOOTING', r.shooting, 'var(--accent-success)'],
-    ['PLAYMAKING', r.playmaking, 'var(--accent-warning)'],
-    ['DEFENSE', r.defense, 'var(--accent-danger)'],
+    ['FINISHING', r.finishing, '#3b82f6'],
+    ['SHOOTING', r.shooting, '#10b981'],
+    ['PLAYMAKING', r.playmaking, '#f59e0b'],
+    ['DEFENSE', r.defense, '#f43f5e'],
   ];
 
   return `
@@ -444,46 +739,46 @@ function renderRatingTab(d) {
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px">
           <div>
-            <div style="font-size:12px;font-weight:700;color:var(--accent-primary-text)">${player.number != null ? `#${player.number}` : 'PLAYER'} · ${escapeHtml(player.position || 'Roster')}</div>
-            <div style="font-size:22px;font-weight:900;color:var(--text-primary);line-height:1.2">${escapeHtml(player.name)}</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:4px">${escapeHtml(player.team)} · ${player.gp}/${player.teamGp} GP · ${player.minTotal} MIN</div>
+            <div style="font-size:12px;font-weight:700;color:#60a5fa">${player.number != null ? `#${player.number}` : 'PLAYER'} · ${escapeHtml(player.position || 'Roster')}</div>
+            <div style="font-size:22px;font-weight:900;color:#f8fafc;line-height:1.2">${escapeHtml(player.name)}</div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:4px">${escapeHtml(player.team)} · ${player.gp}/${player.teamGp} GP · ${player.minTotal} MIN</div>
           </div>
-          <div style="text-align:center;background:var(--bg-elevated);border:2px solid var(--accent-primary);border-radius:14px;padding:10px 14px;min-width:82px">
-            <div style="font-size:10px;font-weight:700;color:var(--text-muted)">OVR</div>
-            <div style="font-size:28px;font-weight:900;color:var(--accent-primary-text);line-height:1">${r.ovr}</div>
-            <div style="font-size:11px;font-weight:700;color:var(--accent-success-text)">${r.ovrGrade}</div>
+          <div style="text-align:center;background:#131c31;border:2px solid #3b82f6;border-radius:14px;padding:10px 14px;min-width:82px">
+            <div style="font-size:10px;font-weight:700;color:#94a3b8">OVR</div>
+            <div style="font-family:'JetBrains Mono', monospace;font-size:28px;font-weight:900;color:#60a5fa;line-height:1">${r.ovr}</div>
+            <div style="font-size:11px;font-weight:800;color:#34d399">${escapeHtml(r.ovrGrade)}</div>
           </div>
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;text-align:center">
-          <div style="background:var(--bg-elevated);padding:8px;border-radius:8px">
-            <div style="font-size:10px;color:var(--text-muted)">OFFENSE</div>
-            <div style="font-size:18px;font-weight:900">${r.offenseGrade}</div>
+          <div style="background:#131c31;border:1px solid #1e293b;padding:8px;border-radius:10px">
+            <div style="font-size:10px;font-weight:700;color:#94a3b8">OFFENSE</div>
+            <div style="font-size:18px;font-weight:900;color:#f8fafc">${escapeHtml(r.offenseGrade)}</div>
           </div>
-          <div style="background:var(--bg-elevated);padding:8px;border-radius:8px">
-            <div style="font-size:10px;color:var(--text-muted)">IMPACT</div>
-            <div style="font-size:18px;font-weight:900">${r.impactGrade}</div>
+          <div style="background:#131c31;border:1px solid #1e293b;padding:8px;border-radius:10px">
+            <div style="font-size:10px;font-weight:700;color:#94a3b8">IMPACT</div>
+            <div style="font-size:18px;font-weight:900;color:#f8fafc">${escapeHtml(r.impactGrade)}</div>
           </div>
-          <div style="background:var(--bg-elevated);padding:8px;border-radius:8px">
-            <div style="font-size:10px;color:var(--text-muted)">DEFENSE</div>
-            <div style="font-size:18px;font-weight:900">${r.defenseGrade}</div>
+          <div style="background:#131c31;border:1px solid #1e293b;padding:8px;border-radius:10px">
+            <div style="font-size:10px;font-weight:700;color:#94a3b8">DEFENSE</div>
+            <div style="font-size:18px;font-weight:900;color:#f8fafc">${escapeHtml(r.defenseGrade)}</div>
           </div>
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;text-align:center">
           ${subRatings.map(([label, val, color]) => `
-            <div style="background:var(--bg-elevated);border-top:3px solid ${color};border-radius:8px;padding:10px 4px">
-              <div style="font-size:22px;font-weight:900">${val}</div>
-              <div style="font-size:9.5px;color:var(--text-muted);font-weight:700">${label}</div>
+            <div style="background:#131c31;border:1px solid #1e293b;border-top:3px solid ${color};border-radius:10px;padding:10px 4px">
+              <div style="font-family:'JetBrains Mono', monospace;font-size:22px;font-weight:900;color:#f8fafc">${val}</div>
+              <div style="font-size:9.5px;color:#94a3b8;font-weight:700">${label}</div>
             </div>
           `).join('')}
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font-size:12px">
-          <div style="background:var(--bg-elevated);padding:8px;border-radius:8px"><div style="color:var(--text-muted);font-size:10px">TEAM RANK</div><strong>#${teamRanks.ovr}</strong></div>
-          <div style="background:var(--bg-elevated);padding:8px;border-radius:8px"><div style="color:var(--text-muted);font-size:10px">EVENT RANK</div><strong>#${eventRanks.ovr}/${eventSize}</strong></div>
-          <div style="background:var(--bg-elevated);padding:8px;border-radius:8px"><div style="color:var(--text-muted);font-size:10px">WIN %</div><strong>${player.winPct}%</strong></div>
-          <div style="background:var(--bg-elevated);padding:8px;border-radius:8px"><div style="color:var(--text-muted);font-size:10px">TOTAL EFF</div><strong>${stats.eff}</strong></div>
+          <div style="background:#131c31;border:1px solid #1e293b;padding:8px;border-radius:10px"><div style="color:#94a3b8;font-size:10px">TEAM RANK</div><strong style="font-family:'JetBrains Mono', monospace;color:#f8fafc">#${teamRanks.ovr}</strong></div>
+          <div style="background:#131c31;border:1px solid #1e293b;padding:8px;border-radius:10px"><div style="color:#94a3b8;font-size:10px">EVENT RANK</div><strong style="font-family:'JetBrains Mono', monospace;color:#f8fafc">#${eventRanks.ovr}/${eventSize}</strong></div>
+          <div style="background:#131c31;border:1px solid #1e293b;padding:8px;border-radius:10px"><div style="color:#94a3b8;font-size:10px">WIN %</div><strong style="font-family:'JetBrains Mono', monospace;color:#f8fafc">${player.winPct}%</strong></div>
+          <div style="background:#131c31;border:1px solid #1e293b;padding:8px;border-radius:10px"><div style="color:#94a3b8;font-size:10px">TOTAL EFF</div><strong style="font-family:'JetBrains Mono', monospace;color:#f8fafc">${stats.eff}</strong></div>
         </div>
       </div>
 
@@ -491,14 +786,14 @@ function renderRatingTab(d) {
         <div class="card-header"><span class="card-title">Badges &amp; Attributes</span></div>
         <div style="display:flex;flex-direction:column;gap:8px">
           ${badges.length ? badges.map(b => `
-            <div style="display:flex;gap:10px;align-items:flex-start;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;padding:10px">
-              <div style="width:28px;height:28px;border-radius:6px;background:var(--accent-primary);color:#fff;font-weight:900;font-size:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0">${b.code}</div>
+            <div style="display:flex;gap:10px;align-items:flex-start;background:#131c31;border:1px solid #1e293b;border-radius:10px;padding:10px">
+              <div style="width:28px;height:28px;border-radius:7px;background:#3b82f6;color:#fff;font-family:'JetBrains Mono', monospace;font-weight:900;font-size:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0">${escapeHtml(b.code)}</div>
               <div>
-                <div style="font-size:12px;font-weight:800;color:var(--text-primary)">${b.title}</div>
-                <div style="font-size:11.5px;color:var(--text-secondary)">${b.detail}</div>
+                <div style="font-size:12px;font-weight:800;color:#f8fafc">${escapeHtml(b.title)}</div>
+                <div style="font-size:11.5px;color:#94a3b8">${escapeHtml(b.detail)}</div>
               </div>
             </div>
-          `).join('') : '<div style="color:var(--text-muted);font-size:12px">No special badges earned in this scope yet.</div>'}
+          `).join('') : '<div style="color:#64748b;font-size:12px">No special badges earned in this scope yet.</div>'}
         </div>
       </div>
     </div>
@@ -508,19 +803,20 @@ function renderRatingTab(d) {
       <div style="display:flex;flex-direction:column;gap:6px">
         ${ovrRoster.map((rp, idx) => {
     const isMe = rp.name.toLowerCase() === player.name.toLowerCase();
-    return `<div style="display:grid;grid-template-columns:28px 1fr minmax(90px,220px) 36px;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;font-size:12.5px;${isMe ? 'background:rgba(59,130,246,0.14);font-weight:800;color:var(--accent-primary-text)' : 'background:var(--bg-elevated);color:var(--text-secondary)'}">
-            <span style="font-weight:700">#${idx + 1}</span>
+    return `<div style="display:grid;grid-template-columns:28px 1fr minmax(90px,220px) 36px;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;font-size:12.5px;${isMe ? 'background:rgba(59,130,246,0.16);border:1px solid rgba(59,130,246,0.4);font-weight:800;color:#60a5fa' : 'background:#131c31;border:1px solid #1e293b;color:#cbd5e1'}">
+            <span style="font-family:'JetBrains Mono', monospace;font-weight:700">#${idx + 1}</span>
             <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(rp.name)}</span>
             <div style="height:8px;background:rgba(255,255,255,0.06);border-radius:4px;overflow:hidden">
-              <div style="width:${rp.ratings.ovr}%;height:100%;background:${isMe ? 'var(--accent-primary)' : 'rgba(148,163,184,0.65)'}"></div>
+              <div style="width:${rp.ratings.ovr}%;height:100%;background:${isMe ? '#3b82f6' : 'rgba(148,163,184,0.65)'}"></div>
             </div>
-            <span style="text-align:right;font-weight:700;font-variant-numeric:tabular-nums">${rp.ratings.ovr}</span>
+            <span style="text-align:right;font-family:'JetBrains Mono', monospace;font-weight:700;font-variant-numeric:tabular-nums">${rp.ratings.ovr}</span>
           </div>`;
   }).join('')}
       </div>
     </div>`;
 }
 
+// Tab 4: Recap & Insights (Skill radar + automated scouting verdict + 4 key insight cards)
 function renderRecapTab(d) {
   const { stats, insights } = d;
   return `
@@ -529,9 +825,10 @@ function renderRecapTab(d) {
         <div class="card-header"><span class="card-title">Skill Profile</span></div>
         ${renderRadarSvg(stats.percentiles)}
       </div>
-      <div class="card" style="display:flex;flex-direction:column;justify-content:center;background:linear-gradient(135deg,var(--bg-surface),var(--bg-elevated))">
-        <div style="font-size:28px;font-weight:900;line-height:1.15;color:var(--text-primary);margin-bottom:12px">${escapeHtml(insights.verdictTitle)}</div>
-        <div style="font-size:13px;color:var(--text-secondary);line-height:1.6">${escapeHtml(insights.verdictDesc)}</div>
+      <div class="card" style="display:flex;flex-direction:column;justify-content:center;background:linear-gradient(145deg,#0b1120 0%,#131c31 100%)">
+        <div style="font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#60a5fa;margin-bottom:6px">SCOUTING VERDICT</div>
+        <div style="font-size:26px;font-weight:900;line-height:1.18;color:#f8fafc;margin-bottom:12px">${escapeHtml(insights.verdictTitle)}</div>
+        <div style="font-size:13px;color:#cbd5e1;line-height:1.6">${escapeHtml(insights.verdictDesc)}</div>
       </div>
     </div>
 
@@ -539,20 +836,20 @@ function renderRecapTab(d) {
       <div class="card-header"><span class="card-title">4 Key Insights</span></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px">
         ${insights.cards.map(c => `
-          <div style="background:var(--bg-elevated);border:1px solid var(--border);border-radius:10px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px">
+          <div style="background:#131c31;border:1px solid #1e293b;border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px">
             <div>
               <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-                <span style="font-size:20px;font-weight:900;color:var(--accent-primary-text)">${c.num}</span>
+                <span style="font-family:'JetBrains Mono', monospace;font-size:20px;font-weight:900;color:#60a5fa">${escapeHtml(c.num)}</span>
                 <div>
-                  <div style="font-size:10px;font-weight:700;color:var(--text-muted)">${c.tag}</div>
-                  <div style="font-size:13px;font-weight:800;color:var(--text-primary)">${escapeHtml(c.title)}</div>
+                  <div style="font-size:10px;font-weight:700;color:#94a3b8">${escapeHtml(c.tag)}</div>
+                  <div style="font-size:13px;font-weight:800;color:#f8fafc">${escapeHtml(c.title)}</div>
                 </div>
               </div>
-              <div style="font-size:12px;color:var(--text-secondary);line-height:1.5">${escapeHtml(c.desc)}</div>
+              <div style="font-size:12px;color:#cbd5e1;line-height:1.5">${escapeHtml(c.desc)}</div>
             </div>
-            <div style="border-top:1px solid var(--border);padding-top:8px;display:flex;align-items:baseline;gap:8px">
-              <span style="font-size:22px;font-weight:900;color:var(--accent-primary-text)">${c.metric}</span>
-              <span style="font-size:10px;font-weight:700;color:var(--text-muted)">${c.unit}</span>
+            <div style="border-top:1px solid #1e293b;padding-top:8px;display:flex;align-items:baseline;gap:8px">
+              <span style="font-family:'JetBrains Mono', monospace;font-size:22px;font-weight:900;color:#60a5fa">${escapeHtml(c.metric)}</span>
+              <span style="font-size:10px;font-weight:700;color:#94a3b8">${escapeHtml(c.unit)}</span>
             </div>
           </div>
         `).join('')}
@@ -561,6 +858,504 @@ function renderRecapTab(d) {
 }
 
 let _autoPickPlayer = false;
+let _latestPlayerReport = null;
+
+const _PR_CARD_FORMAT_KEY = 'ys_pr_card_format';
+
+function _getSelectedCardFormat() {
+  if (state.prCardFormat === 'scouting-16x9' || state.prCardFormat === 'pro-4x5') {
+    return state.prCardFormat;
+  }
+  try {
+    const saved = localStorage.getItem(_PR_CARD_FORMAT_KEY);
+    if (saved === 'scouting-16x9' || saved === 'pro-4x5') {
+      state.prCardFormat = saved;
+      return saved;
+    }
+  } catch (_) { }
+  state.prCardFormat = 'pro-4x5';
+  return 'pro-4x5';
+}
+
+function changePlayerCardFormat(fmt) {
+  state.prCardFormat = fmt === 'scouting-16x9' ? 'scouting-16x9' : 'pro-4x5';
+  try {
+    localStorage.setItem(_PR_CARD_FORMAT_KEY, state.prCardFormat);
+  } catch (_) { }
+  const modal = document.getElementById('ys-pr-card-preview-modal');
+  if (modal) openPlayerCardPreviewModal();
+}
+
+// Standalone SVG radar with explicit colors for reliable JPG rasterization
+function _buildCardRadarSvg(percentiles = {}) {
+  const axes = [
+    { key: 'scoring', label: 'SCORING' },
+    { key: 'efficiency', label: 'EFF' },
+    { key: 'threePoint', label: '3PT' },
+    { key: 'rebound', label: 'REB' },
+    { key: 'playmaking', label: 'PLY' },
+    { key: 'defense', label: 'DEF' },
+    { key: 'impact', label: 'IMPACT' },
+  ];
+  const cx = 190;
+  const cy = 165;
+  const maxR = 108;
+  const n = axes.length;
+  const pt = (i, r) => {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  };
+  const rings = [0.25, 0.5, 0.75, 1].map(f => {
+    const pts = axes.map((_, i) => pt(i, maxR * f).map(v => v.toFixed(1)).join(',')).join(' ');
+    return `<polygon points="${pts}" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="1.2"/>`;
+  }).join('');
+  const spokes = axes.map((_, i) => {
+    const [x, y] = pt(i, maxR);
+    return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.1)" stroke-width="1.2"/>`;
+  }).join('');
+  const polyPts = axes.map((ax, i) => {
+    const v = Math.max(8, percentiles[ax.key] ?? 50);
+    return pt(i, (v / 100) * maxR).map(nVal => nVal.toFixed(1)).join(',');
+  }).join(' ');
+  const labels = axes.map((ax, i) => {
+    const [x, y] = pt(i, maxR + 27);
+    const val = Math.round(percentiles[ax.key] ?? 50);
+    return `
+      <text x="${x.toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11" font-weight="800">${ax.label}</text>
+      <text x="${x.toFixed(1)}" y="${(y + 12).toFixed(1)}" text-anchor="middle" fill="#60a5fa" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="800">${val}</text>
+    `;
+  }).join('');
+
+  return `
+    <svg width="380" height="330" viewBox="0 0 380 330" style="display:block;margin:0 auto">
+      ${rings}
+      ${spokes}
+      <polygon points="${polyPts}" fill="rgba(59,130,246,0.3)" stroke="#3b82f6" stroke-width="2.6"/>
+      ${labels}
+    </svg>`;
+}
+
+// Mini half-court shot map (or shooting zones fallback) for Option 3 Scouting One-Pager
+function _buildCardMiniCourtHtml(d) {
+  const shots = d.playerShots || [];
+  const { stats } = d;
+  if (shots.length) {
+    const made = shots.filter(s => s.made).length;
+    const fgPct = ((made / shots.length) * 100).toFixed(1);
+    const dots = shots.map(s => {
+      let nx = Number(s.x ?? s.left ?? 50);
+      let ny = Number(s.y ?? s.top ?? 50);
+      if (nx <= 1 && ny <= 1) {
+        nx *= 100;
+        ny *= 100;
+      }
+      // Map full-court horizontal coordinates onto half-court (0..100%)
+      const halfX = nx > 50 ? (100 - nx) * 2 : nx * 2;
+      const cx = Math.max(14, Math.min(446, 10 + (ny / 100) * 440));
+      const cy = Math.max(14, Math.min(226, 10 + (halfX / 100) * 220));
+      const fill = s.made ? '#10b981' : '#f43f5e';
+      return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5.5" fill="${fill}" fill-opacity="0.9" stroke="#0b1120" stroke-width="1.2"/>`;
+    }).join('');
+
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8">HALF-COURT SHOT MAP</span>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:800;color:#34d399">${made}/${shots.length} FG (${fgPct}%)</span>
+      </div>
+      <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:10px">
+        <svg width="460" height="240" viewBox="0 0 460 240" style="width:100%;height:auto;display:block">
+          <rect x="6" y="6" width="448" height="228" rx="8" fill="#0b1120" stroke="#334155" stroke-width="1.6"/>
+          <rect x="164" y="6" width="132" height="98" fill="rgba(59,130,246,0.1)" stroke="#334155" stroke-width="1.4"/>
+          <circle cx="230" cy="104" r="38" fill="none" stroke="#334155" stroke-width="1.4"/>
+          <path d="M 48 6 L 48 72 A 182 182 0 0 0 412 72 L 412 6" fill="none" stroke="#475569" stroke-width="1.5"/>
+          <circle cx="230" cy="34" r="7" fill="none" stroke="#f59e0b" stroke-width="2"/>
+          <line x1="208" y1="22" x2="252" y2="22" stroke="#94a3b8" stroke-width="2.5"/>
+          ${dots}
+        </svg>
+        <div style="display:flex;justify-content:center;gap:16px;margin-top:6px;font-size:11px;font-weight:700;color:#94a3b8">
+          <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-right:5px"></span>MADE (${made})</span>
+          <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f43f5e;margin-right:5px"></span>MISSED (${shots.length - made})</span>
+        </div>
+      </div>`;
+  }
+
+  const splits = [
+    { label: 'FIELD GOAL (FG%)', made: stats.fgm, att: stats.fga, pct: stats.fgPctVal, color: '#3b82f6' },
+    { label: '2-POINT (2PT%)', made: stats.pm2, att: stats.pa2, pct: stats.p2PctVal, color: '#60a5fa' },
+    { label: '3-POINT (3PT%)', made: stats.pm3, att: stats.pa3, pct: stats.p3PctVal, color: '#f59e0b' },
+    { label: 'FREE THROW (FT%)', made: stats.ftm, att: stats.fta, pct: stats.ftPctVal, color: '#10b981' },
+  ];
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <span style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8">SHOOTING EFFICIENCY SPLITS</span>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:800;color:#e2e8f0">${stats.fgm}/${stats.fga} FG</span>
+    </div>
+    <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px;display:flex;flex-direction:column;gap:11px">
+      ${splits.map(sp => {
+    const w = sp.pct == null ? 0 : Math.max(0, Math.min(100, sp.pct));
+    return `<div>
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+            <span style="font-weight:700;color:#cbd5e1">${sp.label}</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-weight:800;color:#ffffff">${sp.made}/${sp.att} · ${fmtPct(sp.pct)}</span>
+          </div>
+          <div style="height:8px;border-radius:999px;background:#0b1120;overflow:hidden">
+            <div style="width:${w.toFixed(1)}%;height:100%;background:${sp.color};border-radius:999px"></div>
+          </div>
+        </div>`;
+  }).join('')}
+    </div>`;
+}
+
+// Option 1: Pro Trading Card (4:5 IG Feed — 1080 x 1350 px)
+function _buildProTradingCardHtml(d) {
+  const { player, stats, share, teamRanks, badges, gameRows } = d;
+  const r = stats.ratings;
+  const scopeLabel = [state.prCompetition, state.prYear].filter(Boolean).join(' · ') || 'SEASON PERFORMANCE';
+  const jerseyTxt = player.number != null ? `#${player.number}` : 'PLAYER';
+  const watermarkTxt = player.number != null ? `${player.number}` : 'YS';
+  const recentGames = gameRows.slice(-5);
+
+  const shootingBars = [
+    { label: 'FG%', made: stats.fgm, att: stats.fga, pct: stats.fgPctVal, color: '#3b82f6' },
+    { label: '2P%', made: stats.pm2, att: stats.pa2, pct: stats.p2PctVal, color: '#60a5fa' },
+    { label: '3P%', made: stats.pm3, att: stats.pa3, pct: stats.p3PctVal, color: '#f59e0b' },
+    { label: 'FT%', made: stats.ftm, att: stats.fta, pct: stats.ftPctVal, color: '#10b981' },
+  ];
+
+  const subRatings = [
+    { label: 'FIN', val: r.finishing, color: '#60a5fa' },
+    { label: 'SHT', val: r.shooting, color: '#34d399' },
+    { label: 'PLY', val: r.playmaking, color: '#fbbf24' },
+    { label: 'DEF', val: r.defense, color: '#fb7185' },
+  ];
+
+  return `
+  <div style="width:1080px;height:1350px;box-sizing:border-box;padding:54px;background-color:#0b1120;background-image:radial-gradient(circle at 88% 10%, rgba(59,130,246,0.22), transparent 46%),linear-gradient(to right, rgba(255,255,255,0.025) 1px, transparent 1px),linear-gradient(to bottom, rgba(255,255,255,0.025) 1px, transparent 1px);background-size:100% 100%, 36px 36px, 36px 36px;color:#f8fafc;font-family:'Inter',system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;border:2px solid #1e293b">
+    <div style="position:absolute;right:-16px;top:95px;font-family:'JetBrains Mono',monospace;font-size:340px;font-weight:900;line-height:1;color:rgba(255,255,255,0.032);pointer-events:none;user-select:none">${escapeHtml(watermarkTxt)}</div>
+
+    <!-- Header & OVR Shield -->
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px;position:relative;z-index:2">
+      <div style="min-width:0;flex:1">
+        <div style="display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:9px;background:rgba(59,130,246,0.18);border:1px solid rgba(59,130,246,0.45)">
+          <span style="width:8px;height:8px;border-radius:50%;background:#3b82f6"></span>
+          <span style="font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#60a5fa">${escapeHtml(scopeLabel)}</span>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:12px;margin-top:22px">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:800;padding:4px 12px;border-radius:8px;background:#131c31;border:1px solid #334155;color:#e2e8f0">${escapeHtml(jerseyTxt)}</span>
+          <span style="font-size:15px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8">${escapeHtml(player.position || 'ROSTER')}</span>
+        </div>
+
+        <div style="font-size:46px;font-weight:900;letter-spacing:-0.02em;line-height:1.12;color:#ffffff;margin-top:10px;text-transform:uppercase;word-break:break-word">${escapeHtml(player.name)}</div>
+        <div style="font-size:18px;font-weight:700;color:#cbd5e1;margin-top:8px">
+          ${escapeHtml(player.team)} <span style="color:#64748b;font-weight:500">· ${player.gp}/${player.teamGp} GP · ${escapeHtml(player.minPerGame)} MIN/G</span>
+        </div>
+      </div>
+
+      <div style="flex-shrink:0;width:146px;padding:18px 14px;border-radius:24px;background:#131c31;border:3px solid #3b82f6;text-align:center;box-shadow:0 16px 35px rgba(0,0,0,0.55)">
+        <div style="font-size:13px;font-weight:800;letter-spacing:.14em;color:#94a3b8">OVR</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:64px;font-weight:900;line-height:1;color:#60a5fa;margin:6px 0">${r.ovr}</div>
+        <div style="font-size:14px;font-weight:800;letter-spacing:.06em;color:#34d399">${escapeHtml(r.ovrGrade)}</div>
+      </div>
+    </div>
+
+    <!-- Primary 4 KPI Strip -->
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;position:relative;z-index:2">
+      <div style="border-radius:18px;background:#131c31;border:1px solid #1e293b;padding:22px 14px;text-align:center">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:42px;font-weight:900;line-height:1;color:#60a5fa">${fmt1(stats.ppg)}</div>
+        <div style="font-size:13px;font-weight:800;letter-spacing:.08em;color:#94a3b8;margin-top:8px">PTS / G</div>
+      </div>
+      <div style="border-radius:18px;background:#131c31;border:1px solid #1e293b;padding:22px 14px;text-align:center">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:42px;font-weight:900;line-height:1;color:#ffffff">${fmt1(stats.rpg)}</div>
+        <div style="font-size:13px;font-weight:800;letter-spacing:.08em;color:#94a3b8;margin-top:8px">REB / G</div>
+      </div>
+      <div style="border-radius:18px;background:#131c31;border:1px solid #1e293b;padding:22px 14px;text-align:center">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:42px;font-weight:900;line-height:1;color:#ffffff">${fmt1(stats.apg)}</div>
+        <div style="font-size:13px;font-weight:800;letter-spacing:.08em;color:#94a3b8;margin-top:8px">AST / G</div>
+      </div>
+      <div style="border-radius:18px;background:#131c31;border:1px solid #1e293b;padding:22px 14px;text-align:center">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:42px;font-weight:900;line-height:1;color:${(stats.effPg ?? 0) >= 0 ? '#34d399' : '#fb7185'}">${fmt1(stats.effPg)}</div>
+        <div style="font-size:13px;font-weight:800;letter-spacing:.08em;color:#94a3b8;margin-top:8px">EFF / G</div>
+      </div>
+    </div>
+
+    <!-- Shooting Splits + Attribute Profile -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;position:relative;z-index:2">
+      <div style="border-radius:20px;background:#131c31;border:1px solid #1e293b;padding:24px;display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+        <div style="font-size:13px;font-weight:800;letter-spacing:.08em;color:#94a3b8">SHOOTING SPLITS</div>
+        ${shootingBars.map(sb => {
+    const w = sb.pct == null ? 0 : Math.max(0, Math.min(100, sb.pct));
+    return `<div>
+            <div style="display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:15px;margin-bottom:6px">
+              <span style="color:#cbd5e1;font-weight:700">${sb.label} <span style="color:#64748b;font-size:13px">(${sb.made}/${sb.att})</span></span>
+              <span style="font-weight:800;color:#ffffff">${fmtPct(sb.pct)}</span>
+            </div>
+            <div style="height:10px;border-radius:999px;background:#0b1120;overflow:hidden">
+              <div style="width:${w.toFixed(1)}%;height:100%;background:${sb.color};border-radius:999px"></div>
+            </div>
+          </div>`;
+  }).join('')}
+      </div>
+
+      <div style="border-radius:20px;background:#131c31;border:1px solid #1e293b;padding:24px;display:flex;flex-direction:column;justify-content:space-between">
+        <div style="font-size:13px;font-weight:800;letter-spacing:.08em;color:#94a3b8">RATING PROFILE</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0">
+          ${subRatings.map(sr => `
+            <div style="border-radius:14px;background:#0b1120;border:1px solid #1e293b;padding:14px 16px;display:flex;align-items:center;justify-content:space-between">
+              <span style="font-size:14px;font-weight:800;letter-spacing:.06em;color:#94a3b8">${sr.label}</span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:28px;font-weight:900;color:${sr.color}">${sr.val}</span>
+            </div>
+          `).join('')}
+        </div>
+        <div style="border-top:1px solid #1e293b;padding-top:14px;display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:14px;color:#94a3b8">
+          <span>TEAM RANK: <strong style="color:#ffffff">#${teamRanks.ppg}</strong></span>
+          <span>PTS SHARE: <strong style="color:#60a5fa">${share.pts.toFixed(1)}%</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent Game Log Strip -->
+    ${recentGames.length ? `
+    <div style="border-radius:20px;background:#131c31;border:1px solid #1e293b;padding:20px 24px;position:relative;z-index:2">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <span style="font-size:13px;font-weight:800;letter-spacing:.08em;color:#94a3b8">GAME LOG SNAPSHOT</span>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:13px;color:#64748b">STL ${fmt1(stats.spg)} · BLK ${(stats.blk / Math.max(1, player.gp)).toFixed(1)} · eFG% ${fmtPct(stats.efgPctVal)}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(${recentGames.length},1fr);gap:10px">
+        ${recentGames.map(g => {
+    const shortOpp = g.opponent.length > 12 ? `${g.opponent.slice(0, 11)}…` : g.opponent;
+    return `<div style="border-radius:12px;background:#0b1120;border:1px solid #1e293b;padding:12px 10px;text-align:center">
+            <div style="font-size:11px;font-weight:800;color:#60a5fa">${escapeHtml(g.gameLabel)}</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:900;color:#ffffff;margin:4px 0">${g.hasBoxScore ? `${g.pts} PTS` : '—'}</div>
+            <div style="font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">vs ${escapeHtml(shortOpp)}</div>
+          </div>`;
+  }).join('')}
+      </div>
+    </div>` : ''}
+
+    <!-- Footer Badges & Branding -->
+    <div style="border-top:1px solid #1e293b;padding-top:22px;display:flex;align-items:center;justify-content:space-between;gap:16px;position:relative;z-index:2">
+      <div style="display:flex;flex-wrap:wrap;gap:10px">
+        ${badges.length
+      ? badges.slice(0, 3).map(b => `<span style="padding:8px 14px;border-radius:10px;background:#131c31;border:1px solid #334155;font-size:13px;font-weight:800;color:#e2e8f0">★ ${escapeHtml(b.title.toUpperCase())}</span>`).join('')
+      : `<span style="padding:8px 14px;border-radius:10px;background:#131c31;border:1px solid #334155;font-size:13px;font-weight:800;color:#cbd5e1">VERIFIED MATCH STATS</span>`}
+      </div>
+      <div style="text-align:right;flex-shrink:0">
+        <div style="font-size:16px;font-weight:900;letter-spacing:.08em;color:#ffffff">YOUR STATS</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#64748b">statsyour.vercel.app</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// Option 3: Scouting One-Pager (16:9 Landscape — 1600 x 900 px)
+function _buildScoutingOnePagerHtml(d) {
+  const { player, stats, share, teamRanks, eventRanks, eventSize, badges, insights, scoringSources } = d;
+  const r = stats.ratings;
+  const scopeLabel = [state.prCompetition, state.prYear].filter(Boolean).join(' · ') || 'SCOUTING PROFILE';
+  const jerseyTxt = player.number != null ? `#${player.number}` : 'PLAYER';
+
+  return `
+  <div style="width:1600px;height:900px;box-sizing:border-box;padding:44px 48px;background-color:#0b1120;background-image:radial-gradient(circle at 90% 8%, rgba(59,130,246,0.2), transparent 45%),linear-gradient(to right, rgba(255,255,255,0.022) 1px, transparent 1px),linear-gradient(to bottom, rgba(255,255,255,0.022) 1px, transparent 1px);background-size:100% 100%, 32px 32px, 32px 32px;color:#f8fafc;font-family:'Inter',system-ui,-apple-system,sans-serif;display:grid;grid-template-columns:1fr 1.06fr 1fr;gap:34px;border:2px solid #1e293b">
+
+    <!-- COLUMN 1: Identity, OVR, 3 Pillar Grades & Scouting Verdict -->
+    <div style="display:flex;flex-direction:column;justify-content:space-between;border-right:1px solid #1e293b;padding-right:34px;min-width:0">
+      <div>
+        <div style="display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:8px;background:rgba(59,130,246,0.18);border:1px solid rgba(59,130,246,0.45);font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#60a5fa">
+          ${escapeHtml(scopeLabel)}
+        </div>
+
+        <div style="display:flex;align-items:center;gap:18px;margin-top:22px">
+          <div style="width:94px;height:94px;border-radius:20px;background:#131c31;border:2.5px solid #3b82f6;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0">
+            <span style="font-size:11px;font-weight:800;letter-spacing:.1em;color:#94a3b8">OVR</span>
+            <span style="font-family:'JetBrains Mono',monospace;font-size:40px;font-weight:900;line-height:1;color:#60a5fa;margin:2px 0">${r.ovr}</span>
+            <span style="font-size:11px;font-weight:800;color:#34d399">${escapeHtml(r.ovrGrade)}</span>
+          </div>
+          <div style="min-width:0">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:800;color:#60a5fa">${escapeHtml(jerseyTxt)} · ${escapeHtml(player.position || 'ROSTER')}</div>
+            <div style="font-size:28px;font-weight:900;line-height:1.15;color:#ffffff;margin-top:4px;word-break:break-word">${escapeHtml(player.name)}</div>
+            <div style="font-size:14px;color:#94a3b8;margin-top:4px">${escapeHtml(player.team)} · ${player.gp}/${player.teamGp} GP</div>
+          </div>
+        </div>
+
+        <!-- 3 Pillar Grades -->
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:24px;text-align:center">
+          <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px 8px">
+            <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:#94a3b8">OFFENSE</div>
+            <div style="font-size:26px;font-weight:900;color:#ffffff;margin-top:4px">${escapeHtml(r.offenseGrade)}</div>
+          </div>
+          <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px 8px">
+            <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:#94a3b8">IMPACT</div>
+            <div style="font-size:26px;font-weight:900;color:#34d399;margin-top:4px">${escapeHtml(r.impactGrade)}</div>
+          </div>
+          <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px 8px">
+            <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:#94a3b8">DEFENSE</div>
+            <div style="font-size:26px;font-weight:900;color:#fbbf24;margin-top:4px">${escapeHtml(r.defenseGrade)}</div>
+          </div>
+        </div>
+
+        <!-- Scouting Verdict -->
+        <div style="margin-top:22px;border-radius:16px;background:#131c31;border:1px solid #1e293b;padding:20px">
+          <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#60a5fa;margin-bottom:6px">SCOUTING VERDICT</div>
+          <div style="font-size:19px;font-weight:900;line-height:1.25;color:#ffffff">${escapeHtml(insights.verdictTitle)}</div>
+          <div style="font-size:13.5px;color:#cbd5e1;line-height:1.55;margin-top:8px">${escapeHtml(insights.verdictDesc)}</div>
+        </div>
+      </div>
+
+      <div style="border-top:1px solid #1e293b;padding-top:16px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
+        <span style="font-weight:900;letter-spacing:.08em;color:#ffffff">YOUR STATS</span>
+        <span style="font-family:'JetBrains Mono',monospace;color:#94a3b8">TEAM #${teamRanks.ovr} · EVENT #${eventRanks.ovr}/${eventSize}</span>
+      </div>
+    </div>
+
+    <!-- COLUMN 2: 7-Axis Skill Percentile Radar & Advanced Efficiency -->
+    <div style="display:flex;flex-direction:column;justify-content:space-between;border-right:1px solid #1e293b;padding-right:34px;min-width:0">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <span style="font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#cbd5e1">SKILL PERCENTILE RADAR</span>
+          <span style="font-size:12px;color:#64748b">vs Event Pool</span>
+        </div>
+        <div style="border-radius:18px;background:#131c31;border:1px solid #1e293b;padding:18px 10px">
+          ${_buildCardRadarSvg(stats.percentiles)}
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin-bottom:10px">ADVANCED EFFICIENCY &amp; ROLE SHARE</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center">
+          <div style="border-radius:12px;background:#131c31;border:1px solid #1e293b;padding:14px 8px">
+            <div style="font-size:11px;font-weight:700;color:#94a3b8">eFG%</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:900;color:#ffffff;margin-top:4px">${fmtPct(stats.efgPctVal)}</div>
+          </div>
+          <div style="border-radius:12px;background:#131c31;border:1px solid #1e293b;padding:14px 8px">
+            <div style="font-size:11px;font-weight:700;color:#94a3b8">TS%</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:900;color:#ffffff;margin-top:4px">${fmtPct(stats.tsPctVal)}</div>
+          </div>
+          <div style="border-radius:12px;background:#131c31;border:1px solid #1e293b;padding:14px 8px">
+            <div style="font-size:11px;font-weight:700;color:#94a3b8">PPP</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:900;color:#34d399;margin-top:4px">${stats.pppVal != null ? stats.pppVal.toFixed(2) : '—'}</div>
+          </div>
+          <div style="border-radius:12px;background:#131c31;border:1px solid #1e293b;padding:14px 8px">
+            <div style="font-size:11px;font-weight:700;color:#94a3b8">PTS SHARE</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:900;color:#60a5fa;margin-top:4px">${share.pts.toFixed(1)}%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLUMN 3: Per-Game Averages, Shot Profile & Badges -->
+    <div style="display:flex;flex-direction:column;justify-content:space-between;min-width:0">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <span style="font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#cbd5e1">PER GAME AVERAGES</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#94a3b8">${escapeHtml(player.minPerGame)} MIN/G</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center;margin-bottom:20px">
+          <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px 6px">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:900;color:#60a5fa">${fmt1(stats.ppg)}</div>
+            <div style="font-size:11px;font-weight:800;color:#94a3b8;margin-top:4px">PTS</div>
+          </div>
+          <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px 6px">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:900;color:#ffffff">${fmt1(stats.rpg)}</div>
+            <div style="font-size:11px;font-weight:800;color:#94a3b8;margin-top:4px">REB</div>
+          </div>
+          <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px 6px">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:900;color:#ffffff">${fmt1(stats.apg)}</div>
+            <div style="font-size:11px;font-weight:800;color:#94a3b8;margin-top:4px">AST</div>
+          </div>
+          <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px 6px">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:900;color:#34d399">${fmt1(stats.effPg)}</div>
+            <div style="font-size:11px;font-weight:800;color:#94a3b8;margin-top:4px">EFF</div>
+          </div>
+        </div>
+
+        ${_buildCardMiniCourtHtml(d)}
+
+        <!-- Scoring Breakdown Bar -->
+        <div style="margin-top:16px;border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px">
+          <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:#94a3b8;margin-bottom:8px">
+            <span>SCORING MIX</span>
+            <span style="font-family:'JetBrains Mono',monospace;color:#cbd5e1">2P ${Math.round(scoringSources.pct2)}% · 3P ${Math.round(scoringSources.pct3)}% · FT ${Math.round(scoringSources.pctFt)}%</span>
+          </div>
+          <div style="height:10px;border-radius:999px;overflow:hidden;display:flex;background:#0b1120">
+            <div style="width:${scoringSources.pct2.toFixed(1)}%;background:#3b82f6"></div>
+            <div style="width:${scoringSources.pct3.toFixed(1)}%;background:#f59e0b"></div>
+            <div style="width:${scoringSources.pctFt.toFixed(1)}%;background:#cbd5e1"></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">
+        ${badges.length
+      ? badges.slice(0, 3).map(b => `<span style="padding:6px 12px;border-radius:9px;background:#131c31;border:1px solid #334155;font-size:11.5px;font-weight:800;color:#e2e8f0">★ ${escapeHtml(b.title.toUpperCase())}</span>`).join('')
+      : `<span style="padding:6px 12px;border-radius:9px;background:#131c31;border:1px solid #334155;font-size:11.5px;font-weight:800;color:#94a3b8">WIN RATE ${player.winPct}% · ${stats.eff} TOTAL EFF</span>`}
+      </div>
+    </div>
+  </div>`;
+}
+
+function closePlayerCardPreviewModal() {
+  document.getElementById('ys-pr-card-preview-modal')?.remove();
+}
+
+function openPlayerCardPreviewModal() {
+  if (!_latestPlayerReport) return;
+  closePlayerCardPreviewModal();
+  const fmt = _getSelectedCardFormat();
+  const isLandscape = fmt === 'scouting-16x9';
+  const cardW = isLandscape ? 1600 : 1080;
+  const cardH = isLandscape ? 900 : 1350;
+  const maxStageW = Math.min(window.innerWidth - 72, 900);
+  const maxStageH = Math.min(window.innerHeight - 170, 620);
+  const scale = Math.min(maxStageW / cardW, maxStageH / cardH, 1);
+  const scaledW = Math.round(cardW * scale);
+  const scaledH = Math.round(cardH * scale);
+  const cardMarkup = isLandscape
+    ? _buildScoutingOnePagerHtml(_latestPlayerReport)
+    : _buildProTradingCardHtml(_latestPlayerReport);
+
+  const modal = document.createElement('div');
+  modal.id = 'ys-pr-card-preview-modal';
+  modal.className = 'ys-pr-card-modal-backdrop';
+  modal.onclick = (e) => {
+    if (e.target === modal) closePlayerCardPreviewModal();
+  };
+  modal.innerHTML = `
+    <div class="ys-pr-card-modal">
+      <div class="ys-pr-card-modal-head">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span style="font-size:13px;font-weight:800;color:#f8fafc">Player Card Export Preview</span>
+          <div style="display:inline-flex;gap:4px;padding:3px;border-radius:10px;background:#131c31;border:1px solid #1e293b">
+            <button type="button" class="btn btn-sm ${!isLandscape ? 'btn-primary' : 'btn-secondary'}" onclick="changePlayerCardFormat('pro-4x5')">🃏 Pro Card (4:5)</button>
+            <button type="button" class="btn btn-sm ${isLandscape ? 'btn-primary' : 'btn-secondary'}" onclick="changePlayerCardFormat('scouting-16x9')">📋 Scouting Sheet (16:9)</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button type="button" class="btn btn-primary btn-sm" onclick="exportPlayerReportJpg('${fmt}')">⬇ Download JPG</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="closePlayerCardPreviewModal()">✕</button>
+        </div>
+      </div>
+      <div class="ys-pr-card-stage">
+        <div style="width:${scaledW}px;height:${scaledH}px;position:relative;overflow:hidden;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,0.65)">
+          <div style="width:${cardW}px;height:${cardH}px;transform:scale(${scale.toFixed(4)});transform-origin:top left">
+            ${cardMarkup}
+          </div>
+        </div>
+      </div>
+    </div>`;
+  document.body.append(modal);
+}
+
+async function resetPlayerReportFilters() {
+  state.prYear = '';
+  state.prCompetition = '';
+  state.prLevel = '';
+  state.prAgeGroup = '';
+  state.prGender = '';
+  state.prTeam = '';
+  state.prPlayer = '';
+  await renderPlayerReportPage();
+}
 
 async function changePlayerReportFilter(type, value) {
   if (type === 'year') state.prYear = value;
@@ -577,30 +1372,49 @@ async function changePlayerReportFilter(type, value) {
     state.prPlayer = '';
     _autoPickPlayer = Boolean(state.prTeam);
   }
-  if (type === 'player') {
-    state.prPlayer = decodeURIComponent(value);
-    _autoPickPlayer = false;
-  }
+  if (type === 'player') state.prPlayer = decodeURIComponent(value);
   await renderPlayerReportPage();
 }
 
-function changePlayerReportTab(tab) {
+async function changePlayerReportTab(tab) {
   state.prTab = tab;
-  renderPlayerReportPage();
+  await renderPlayerReportPage();
 }
 
-async function exportPlayerReportJpg() {
-  const el = document.getElementById('pr-export-root');
-  if (!el) return;
+async function exportPlayerReportJpg(formatOverride) {
+  if (!_latestPlayerReport) return;
+  const fmt = formatOverride || _getSelectedCardFormat();
+  const isLandscape = fmt === 'scouting-16x9';
+  const cardW = isLandscape ? 1600 : 1080;
+  const cardH = isLandscape ? 900 : 1350;
+
+  const host = document.createElement('div');
+  host.style.cssText = `position:fixed;left:-12000px;top:0;width:${cardW}px;height:${cardH}px;z-index:-1;pointer-events:none;background:#0b1120;`;
+  host.innerHTML = isLandscape
+    ? _buildScoutingOnePagerHtml(_latestPlayerReport)
+    : _buildProTradingCardHtml(_latestPlayerReport);
+  document.body.append(host);
+
   try {
-    const scope = [state.prYear, state.prCompetition, state.prTeam, state.prTab].filter(Boolean).join('_');
-    await downloadElementAsJpg(el, state.prPlayer || 'player_report', scope);
-    toast('JPG downloaded!', 'success');
+    if (document.fonts?.ready) {
+      await Promise.race([
+        document.fonts.ready,
+        new Promise(resolve => setTimeout(resolve, 350)),
+      ]);
+    }
+    const targetEl = host.firstElementChild || host;
+    const tag = isLandscape ? 'scouting_16x9' : 'card_4x5';
+    const scope = [state.prYear, state.prCompetition, state.prTeam, tag].filter(Boolean).join('_');
+    await downloadElementAsJpg(targetEl, state.prPlayer || 'player_report', scope);
+    toast(`${isLandscape ? 'Scouting Sheet (16:9)' : 'Pro Card (4:5)'} JPG downloaded!`, 'success');
   } catch (err) {
     console.error('[PlayerReport] JPG export error:', err);
     toast('Failed to generate JPG', 'error');
+  } finally {
+    host.remove();
   }
 }
+
 let _cachedMatchShots = null;
 let _cachedMatchShotsAt = 0;
 const MATCH_SHOTS_CACHE_TTL_MS = 60_000;
@@ -695,11 +1509,16 @@ export async function renderPlayerReportPage() {
   }
   _autoPickPlayer = false;
 
+  const hasActiveFilter = Boolean(
+    state.prYear || state.prCompetition || state.prLevel || state.prAgeGroup || state.prGender || state.prTeam || state.prPlayer,
+  );
+  const selectedCardFmt = _getSelectedCardFormat();
+
   const filterColumnsClass = state.prLevel === 'Club'
     ? 'ys-pr-hero-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7'
     : 'ys-pr-hero-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6';
   const filterBar = `
-    <section class="ys-pr-hero rounded-2xl border border-slate-800 bg-gradient-to-br from-[#0b1120] via-[#0e1629] to-[#090e1c] shadow-xl">
+    <section class="ys-pr-hero rounded-2xl border border-slate-800 shadow-xl">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div class="flex flex-wrap items-center gap-2">
@@ -709,7 +1528,18 @@ export async function renderPlayerReportPage() {
           <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Player Performance</h1>
           <div class="text-xs text-slate-400" style="margin-top:4px">Filter by season, competition, team &amp; player</div>
         </div>
-        ${state.prTeam && state.prPlayer ? `<button type="button" class="btn btn-primary btn-sm" onclick="exportPlayerReportJpg()">Download JPG</button>` : ''}
+        <div class="flex flex-wrap items-center gap-2">
+          ${hasActiveFilter ? `<button type="button" class="btn btn-secondary btn-sm" onclick="resetPlayerReportFilters()">↺ Reset Filters</button>` : ''}
+          ${state.prTeam && state.prPlayer ? `
+            <div class="ys-pr-export-group">
+              <select class="ys-pr-format-select" aria-label="Player Card Format" onchange="changePlayerCardFormat(this.value)">
+                <option value="pro-4x5" ${selectedCardFmt === 'pro-4x5' ? 'selected' : ''}>🃏 Pro Card (4:5 IG)</option>
+                <option value="scouting-16x9" ${selectedCardFmt === 'scouting-16x9' ? 'selected' : ''}>📋 Scouting Sheet (16:9)</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="openPlayerCardPreviewModal()">👁 Preview</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="exportPlayerReportJpg()">Download JPG</button>
+            </div>` : ''}
+        </div>
       </div>
 
       <div class="${filterColumnsClass} ys-shared-filter-grid border-t border-slate-800/80">
@@ -759,7 +1589,7 @@ export async function renderPlayerReportPage() {
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Player</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Player</span>
           <select class="form-select w-full" onchange="changePlayerReportFilter('player', this.value)" ${!teamPlayers.length ? 'disabled' : ''}>
             <option value="">— Select Player —</option>
             ${teamPlayers.map(p => `<option value="${encodeURIComponent(p.name)}" ${state.prPlayer.toLowerCase() === p.name.toLowerCase() ? 'selected' : ''}>${p.number != null ? `#${p.number} ` : ''}${escapeHtml(p.name)}</option>`).join('')}
@@ -769,6 +1599,7 @@ export async function renderPlayerReportPage() {
     </section>`;
 
   if (!state.prTeam || !state.prPlayer) {
+    _latestPlayerReport = null;
     content.innerHTML = `<div class="ys-pr-page">${filterBar}
       <section class="ys-pr-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center">
         <div class="empty-state-icon">📋</div>
@@ -789,10 +1620,12 @@ export async function renderPlayerReportPage() {
   });
 
   if (!report) {
+    _latestPlayerReport = null;
     content.innerHTML = `<div class="ys-pr-page">${filterBar}<section class="ys-pr-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center"><div class="empty-state-title">No player data found for the selected filters</div></section></div>`;
     return;
   }
 
+  const scopedMatchIds = new Set(scoped.map(m => String(m.id || '')).filter(Boolean));
   const scopedGsIds = new Set(
     scoped.map(m => {
       const gs = gsMap[m.id];
@@ -802,7 +1635,9 @@ export async function renderPlayerReportPage() {
       return hit ? hit[1] : '';
     }).filter(Boolean),
   );
-  const eventShots = matchShots.filter(s => scopedGsIds.has(String(s.gs_match_id || '')));
+  const eventShots = matchShots.filter(s =>
+    scopedGsIds.has(String(s.gs_match_id || '')) || scopedMatchIds.has(String(s.match_id || s.matchId || '')),
+  );
   const normName = str => String(str || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const targetTeam = normName(state.prTeam);
   const targetPlayer = normName(report.player.name);
@@ -815,12 +1650,13 @@ export async function renderPlayerReportPage() {
     if (targetNo && s.player_number != null && String(s.player_number).trim() === targetNo) return true;
     return normName(s.player_name) === targetPlayer;
   });
+  _latestPlayerReport = report;
 
   const tabs = [
-    ['detail', 'Performance Detail'],
-    ['team', 'Team Contribution'],
-    ['rating', 'Player Rating'],
-    ['recap', 'Recap & Insights'],
+    ['detail', '📊 Performance Detail'],
+    ['team', '🤝 Team Contribution'],
+    ['rating', '⭐ Player Rating'],
+    ['recap', '🧠 Recap & Insights'],
   ];
   const activeTab = tabs.some(([id]) => id === state.prTab) ? state.prTab : 'detail';
 
@@ -830,20 +1666,26 @@ export async function renderPlayerReportPage() {
   else if (activeTab === 'rating') body = renderRatingTab(report);
   else body = renderRecapTab(report);
 
+  const ovrVal = report.stats?.ratings?.ovr;
+
   content.innerHTML = `<div class="ys-pr-page">${filterBar}
     <div id="pr-export-root">
-      <div class="card" style="margin-bottom:14px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-        <div>
-          <div style="font-size:18px;font-weight:900;color:var(--text-primary)">
-            ${report.player.number != null ? `#${report.player.number} ` : ''}${escapeHtml(report.player.name)}
-          </div>
-          <div style="font-size:12px;color:var(--text-muted)">
-            ${escapeHtml(report.player.team)}${state.prCompetition ? ` · ${escapeHtml(state.prCompetition)}` : ''}${state.prYear ? ` · ${escapeHtml(state.prYear)}` : ''} · ${report.player.gp} GP
+      <div class="ys-pr-player-card">
+        <div style="display:flex;align-items:center;gap:12px;min-width:0">
+          <div class="ys-pr-jersey-badge">${report.player.number != null ? `#${report.player.number}` : 'PL'}</div>
+          <div style="min-width:0">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span style="font-size:19px;font-weight:900;color:#f8fafc;line-height:1.2">${escapeHtml(report.player.name)}</span>
+              ${ovrVal != null ? `<span class="ys-pr-ovr-pill">OVR ${ovrVal}</span>` : ''}
+            </div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:3px">
+              <strong style="color:#cbd5e1">${escapeHtml(report.player.team)}</strong>${state.prCompetition ? ` · ${escapeHtml(state.prCompetition)}` : ''}${state.prYear ? ` · ${escapeHtml(state.prYear)}` : ''} · ${report.player.gp} GP
+            </div>
           </div>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap" data-export-ignore="true">
+        <div class="ys-pr-tabs" role="tablist" data-export-ignore="true">
           ${tabs.map(([id, label]) => `
-            <button type="button" class="btn btn-sm ${activeTab === id ? 'btn-primary' : 'btn-secondary'}" onclick="changePlayerReportTab('${id}')">${label}</button>
+            <button type="button" class="ys-pr-tab-btn ${activeTab === id ? 'active' : ''}" onclick="changePlayerReportTab('${id}')">${label}</button>
           `).join('')}
         </div>
       </div>
@@ -852,8 +1694,12 @@ export async function renderPlayerReportPage() {
 }
 
 Object.assign(window, {
+  resetPlayerReportFilters,
   changePlayerReportFilter,
   changePlayerReportTab,
+  changePlayerCardFormat,
+  openPlayerCardPreviewModal,
+  closePlayerCardPreviewModal,
   exportPlayerReportJpg,
   renderPlayerReportPage,
 });
