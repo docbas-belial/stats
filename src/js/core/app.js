@@ -10,12 +10,8 @@ import {
   getMem,
   getSetting,
   setSetting,
-  txGetAll,
-  txPut,
-  uuid,
-  now,
 } from './db.js';
-import { buildNav, initHistory, navigate, parseLocationHash, toast, updateStatusBar } from './ui.js';
+import { buildNav, initHistory, navigate, parseLocationHash, updateStatusBar } from './ui.js';
 import { autoMergeObviousDuplicates } from '../services/merge.js';
 
 const AUTO_SYNC_INTERVAL_MS = 30 * 60 * 1000;
@@ -102,7 +98,6 @@ export async function initApp() {
     await navigate(initialRoute.pageId, { historyMode: 'replace' });
     await updateStatusBar();
 
-    if (!hadData && safeToInit) await maybeSeedDemo();
     if (typeof autoMergeObviousDuplicates === 'function') {
       autoMergeObviousDuplicates().catch(e => console.warn('[BSM] Auto-merge skipped:', e));
     }
@@ -140,28 +135,6 @@ export async function initApp() {
       await navigate(initialRoute.pageId, { historyMode: 'replace' });
     }, 800);
   }
-}
-
-// Seed demo data for first run
-export async function maybeSeedDemo() {
-  const players = await txGetAll('players');
-  if (players.length > 0) return;
-
-  const seasonId = uuid();
-  await txPut('seasons', { id: seasonId, name: '2024/2025', start_year: 2024, end_year: 2025, is_current: true, created_at: now(), updated_at: now() });
-
-  const samplePlayers = [
-    { name: 'Alex Santoso', number: 5, position: 'PG' },
-    { name: 'Budi Hartono', number: 10, position: 'SG' },
-    { name: 'Candra Wijaya', number: 7, position: 'SF' },
-    { name: 'Doni Pratama', number: 15, position: 'PF' },
-    { name: 'Eko Susanto', number: 32, position: 'C' },
-  ];
-  for (const sp of samplePlayers) {
-    await txPut('players', { id: uuid(), ...sp, status: 'active', created_at: now(), updated_at: now() });
-  }
-
-  toast('Welcome to Basketball Stats Manager! Sample players added.', 'success');
 }
 
 // ---- Listen for online/offline ----

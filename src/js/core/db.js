@@ -458,31 +458,27 @@ async function _pullAll({ silent = false, includeHeavy = false } = {}) {
     const localHas = STORE_NAMES.some(s => Object.keys(_mem[s]).length > 0);
     let changed = false;
 
-    if (firstSync && serverEmpty && localHas) {
-      // Supabase masih kosong tapi browser ini punya data → unggah data lokal
-      for (const s of STORE_NAMES) {
-        const rows = Object.values(_mem[s]);
-        for (let i = 0; i < rows.length; i += 500) {
-          _outbox.push({ op: 'upsert', store: s, rows: rows.slice(i, i + 500).map(_clone) });
-        }
-      }
-    } else {
-      if (firstSync && localHas) {
-        try { localStorage.setItem('bsm_pre_sync', JSON.stringify(_mem)); } catch (e) { }
-      }
-      const fresh = {};
-      for (const s of STORE_NAMES) fresh[s] = { ..._mem[s] };
-      for (const { store: s, rows } of succeeded) {
-        const k = keyOf(s);
-        fresh[s] = {};
-        for (const r of rows) fresh[s][r[k]] = r;
-      }
-      // perubahan lokal yang belum terkirim tetap menang
+    if (firstSync && localHas && !serverEmpty) {
+      try { localStorage.setItem('bsm_pre_sync', JSON.stringify(_mem)); } catch (e) { }
+    }
+    if (firstSync && serverEmpty) {
+      // An empty cloud on first sync is authoritative; discard stale local writes.
+      _outbox = [];
+    }
+    const fresh = {};
+    for (const s of STORE_NAMES) fresh[s] = { ..._mem[s] };
+    for (const { store: s, rows } of succeeded) {
+      const k = keyOf(s);
+      fresh[s] = {};
+      for (const r of rows) fresh[s][r[k]] = r;
+    }
+    // Pending local changes remain only when they are not stale data from an empty first sync.
+    if (!(firstSync && serverEmpty)) {
       for (const o of _outbox) _applyToMem(fresh, o);
-      for (const s of STORE_NAMES) {
-        if (_sig(fresh[s]) !== _sig(_mem[s])) changed = true;
-        _mem[s] = fresh[s];
-      }
+    }
+    for (const s of STORE_NAMES) {
+      if (_sig(fresh[s]) !== _sig(_mem[s])) changed = true;
+      _mem[s] = fresh[s];
     }
     try { localStorage.setItem(SYNC_FLAG, '1'); } catch (e) { }
     _persistNow();
