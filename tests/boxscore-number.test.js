@@ -79,7 +79,7 @@ describe('boxscore per-match jersey number (setPlayerNumber)', () => {
 
   it('rejects duplicate number within the same match roster', async () => {
     await window.setPlayerNumber('p3', '7');
-    expect(toasts.some(t => t.type === 'error' && t.msg.includes('sudah dipakai Budi'))).toBe(true);
+    expect(toasts.some(t => t.type === 'error' && t.msg.includes('Number 7 is already assigned to Budi'))).toBe(true);
     expect(rosters.find(r => r.id === 'r2').number).toBe(11);
   });
 
