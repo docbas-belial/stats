@@ -674,6 +674,9 @@ async function renderReports() {
           gender: prefill.gender || '',
           team: prefill.team || '',
         };
+        if (prefill.section && vrcSections.includes(prefill.section)) {
+          _vrcSection = prefill.section;
+        }
         _reportsSubtab = 'visual';
       }
     }
