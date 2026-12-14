@@ -1,9 +1,10 @@
-import { loadMatchMetaMap, filterMatchesByScope, aggregateTeamMatches } from '../../core/match-utils.js';
+import { loadMatchMetaMap, filterMatchesByScope, aggregateTeamMatches, dedupeMatchesBySourceId } from '../../core/match-utils.js';
 import { isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
 import { escapeHtml } from '../../core/ui.js';
 import { buildTeamLineupData } from '../../services/team-lineup.js';
 
 const TA_FILTER_STORAGE_KEY = 'ys_ta_filters_v1';
+const encodeParam = val => encodeURIComponent(String(val ?? '')).replace(/'/g, '%27');
 let _taTab = 'metrics'; // 'metrics' | 'lineup'
 
 function ensureTeamAnalyticsStyles() {
@@ -74,9 +75,9 @@ function _restoreTeamAnalyticsFiltersIfNeeded() {
   }
 }
 
-function changeTeamAnalyticsTab(tab) {
+async function changeTeamAnalyticsTab(tab) {
   _taTab = tab === 'lineup' ? 'lineup' : 'metrics';
-  renderAnalytics();
+  await renderAnalytics();
 }
 
 // ============================================================
@@ -115,6 +116,7 @@ function exportActiveTeamAnalytics() {
       year: state.taYear || '',
       competition: state.taCompetition || '',
       level: state.taLevel || '',
+      ageGroup: state.taAgeGroup || '',
       gender: state.taGender || '',
       team: state.taTeam || '',
       section: 'Team Analytics',
@@ -137,26 +139,29 @@ async function renderAnalytics() {
     txGetAll('player_match_stats'),
     getSetting('team_name', 'My Team'),
   ]);
-  const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived');
+  const rawCompleted = matches.filter(m => m.status === 'completed' || m.status === 'archived');
 
-  if (!completed.length) {
+  if (!rawCompleted.length) {
     content.innerHTML = `<div class="ys-ta-page"><section class="ys-ta-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center"><div style="font-size:28px;margin-bottom:8px">📈</div><h2 class="text-base font-extrabold text-white" style="margin:0">No Completed Matches</h2><div class="text-xs text-slate-400" style="margin-top:4px">Record or sync completed matches first to unlock team analytics.</div></section></div>`;
     return;
   }
 
-  const { gsMap, metaByMatch } = await loadMatchMetaMap(completed, getSetting);
+  const { gsMap, metaByMatch } = await loadMatchMetaMap(rawCompleted, getSetting);
+  const completed = dedupeMatchesBySourceId(rawCompleted, gsMap, metaByMatch);
 
-  // List of competitions & years from all completed matches
+  // List of years & cascading competitions from deduplicated completed matches
+  const years = [...new Set(Object.values(metaByMatch).map(m => m.year).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+  if (state.taYear && !years.includes(state.taYear)) state.taYear = '';
+
   const compSet = new Set();
   for (const m of completed) {
+    if (state.taYear && (metaByMatch[m.id]?.year || '') !== state.taYear) continue;
     const competition = metaByMatch[m.id]?.competition || m.competition;
     if (competition) compSet.add(competition);
   }
   const comps = [...compSet].sort((a, b) => a.localeCompare(b));
-  const years = [...new Set(Object.values(metaByMatch).map(m => m.year).filter(Boolean))].sort((a, b) => b.localeCompare(a));
 
   if (state.taCompetition && !compSet.has(state.taCompetition)) state.taCompetition = '';
-  if (state.taYear && !years.includes(state.taYear)) state.taYear = '';
 
   // Scope matches before building available Team options
   const scoped = filterMatchesByScope(completed, metaByMatch, {
@@ -297,9 +302,9 @@ async function renderAnalytics() {
     {
       label: 'FTR',
       title: 'Free Throw Rate (FTA / FGA)',
-      teamVal: adv.ftRate !== 'N/A' ? `${adv.ftRate}` : 'N/A',
-      oppVal: advOpp.ftRate !== 'N/A' ? `${advOpp.ftRate}` : 'N/A',
-      pct: clampBar(Number(adv.ftRate || 0) * 160),
+      teamVal: adv.ftRate !== 'N/A' && Number.isFinite(Number(adv.ftRate)) ? `${Number(adv.ftRate).toFixed(1)}%` : 'N/A',
+      oppVal: advOpp.ftRate !== 'N/A' && Number.isFinite(Number(advOpp.ftRate)) ? `${Number(advOpp.ftRate).toFixed(1)}%` : 'N/A',
+      pct: clampBar(Number(adv.ftRate || 0) * 1.6),
       better: Number(adv.ftRate) >= Number(advOpp.ftRate),
     },
   ];
@@ -356,7 +361,7 @@ async function renderAnalytics() {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
           <select class="form-select w-full" onchange="changeTeamAnalyticsFilter('comp', this.value)">
             <option value="">All Competitions</option>
-            ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${state.taCompetition === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+            ${comps.map(c => `<option value="${encodeParam(c)}" ${state.taCompetition === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
           </select>
         </label>
 
@@ -392,7 +397,7 @@ async function renderAnalytics() {
           <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Team</span>
           <select class="form-select w-full" onchange="changeTeamAnalyticsFilter('team', this.value)">
             <option value="" ${!selectedTeam ? 'selected' : ''}>Select Team…</option>
-            ${teams.map(t => `<option value="${encodeURIComponent(t)}" ${selectedTeam === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
+            ${teams.map(t => `<option value="${encodeParam(t)}" ${selectedTeam === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
           </select>
         </label>
       </div>
@@ -410,7 +415,7 @@ async function renderAnalytics() {
         ${quickPickTeams.length ? `
           <div class="flex flex-wrap items-center justify-center gap-2.5" style="margin-top:20px">
             ${quickPickTeams.map(([tm, count]) => `
-              <div role="button" tabindex="0" onclick="changeTeamAnalyticsFilter('team', '${encodeURIComponent(tm)}')" onkeydown="if(event.key==='Enter'||event.key===' ')changeTeamAnalyticsFilter('team', '${encodeURIComponent(tm)}')" class="ys-ta-quick inline-flex items-center gap-2 rounded-xl bg-[#131c31] hover:bg-blue-600/20 border border-slate-700 hover:border-blue-500/50 text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer">
+              <div role="button" tabindex="0" onclick="changeTeamAnalyticsFilter('team', '${encodeParam(tm)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();changeTeamAnalyticsFilter('team', '${encodeParam(tm)}');}" class="ys-ta-quick inline-flex items-center gap-2 rounded-xl bg-[#131c31] hover:bg-blue-600/20 border border-slate-700 hover:border-blue-500/50 text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer">
                 <span>${escapeHtml(tm)}</span>
                 <span class="rounded bg-slate-800 text-[10px] font-mono text-slate-400" style="padding:2px 6px">${count} GP</span>
               </div>
@@ -427,8 +432,8 @@ async function renderAnalytics() {
       <!-- Mode Subtabs -->
       <div class="flex items-center justify-between flex-wrap gap-3">
         <div class="inline-flex rounded-xl bg-[#0b1120] border border-slate-800" style="padding:4px;gap:4px">
-          <div role="button" tabindex="0" class="ys-ta-pill rounded-lg text-xs font-semibold transition cursor-pointer ${_taTab === 'metrics' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changeTeamAnalyticsTab('metrics')">Team Metrics</div>
-          <div role="button" tabindex="0" class="ys-ta-pill rounded-lg text-xs font-semibold transition cursor-pointer ${_taTab === 'lineup' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changeTeamAnalyticsTab('lineup')">Lineup &amp; Best 5</div>
+          <div role="button" tabindex="0" class="ys-ta-pill rounded-lg text-xs font-semibold transition cursor-pointer ${_taTab === 'metrics' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changeTeamAnalyticsTab('metrics')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();changeTeamAnalyticsTab('metrics');}">Team Metrics</div>
+          <div role="button" tabindex="0" class="ys-ta-pill rounded-lg text-xs font-semibold transition cursor-pointer ${_taTab === 'lineup' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changeTeamAnalyticsTab('lineup')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();changeTeamAnalyticsTab('lineup');}">Lineup &amp; Best 5</div>
         </div>
         <span class="text-xs font-mono text-slate-400">Scope: <strong class="text-slate-200">${gp} ${gp === 1 ? 'Game' : 'Games'}</strong></span>
       </div>
@@ -520,6 +525,16 @@ async function renderAnalytics() {
                     </tr>
                   `).join('')}
                 </tbody>
+                <tfoot class="border-t border-slate-700 bg-slate-900/60">
+                  <tr>
+                    <td class="text-left font-bold text-slate-200" style="text-align:left">Total Scoring (All FG + FT)</td>
+                    <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${ts.fgm} / ${ts.fga} FG</td>
+                    <td class="text-center font-mono tabular-nums font-bold text-blue-300" style="text-align:center">${pctStr(ts.fgm, ts.fga)}</td>
+                    <td class="text-center font-mono tabular-nums font-extrabold text-white" style="text-align:center">${totalPts}</td>
+                    <td class="text-center font-mono tabular-nums font-bold text-emerald-400" style="text-align:center">${(totalPts / safeGp).toFixed(1)} PPG</td>
+                    <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${totalPts ? '100.0%' : '0.0%'}</td>
+                  </tr>
+                </tfoot>
               </table>
             </div>
           </div>
@@ -580,10 +595,14 @@ async function renderAnalytics() {
         const m = v.m;
         const diff = (v.myScore ?? 0) - (v.oppScore ?? 0);
         const win = diff > 0;
+        const compLabel = metaByMatch[m.id]?.competition || m.competition;
         return `
                       <tr class="hover:bg-blue-950/35 transition cursor-pointer" onclick="openBoxScore('${m.id}')">
                         <td class="text-left font-mono text-slate-400 whitespace-nowrap" style="text-align:left">${m.date?.split('T')[0] || '—'}</td>
-                        <td class="text-left font-semibold text-white" style="text-align:left">vs ${escapeHtml(v.oppLabel)}</td>
+                        <td class="text-left font-semibold text-white" style="text-align:left">
+                          <div>vs ${escapeHtml(v.oppLabel)}</div>
+                          ${!state.taCompetition && compLabel ? `<div class="text-[11px] font-normal text-slate-400">${escapeHtml(compLabel)}</div>` : ''}
+                        </td>
                         <td class="text-center font-mono tabular-nums font-bold text-white" style="text-align:center">${v.myScore ?? '—'}</td>
                         <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${v.oppScore ?? '—'}</td>
                         <td class="text-center font-mono tabular-nums font-bold ${diff > 0 ? 'text-emerald-400' : 'text-rose-400'}" style="text-align:center">${diff > 0 ? `+${diff}` : diff}</td>
@@ -614,8 +633,9 @@ function renderTop5Column(title, list, scoreKey, accentColor, subFn) {
         ${list.map((p, idx) => {
     const val = p[scoreKey] ?? 0;
     const pct = Math.max(8, Math.min(100, (Math.max(0, val) / maxVal) * 100));
+    const clickAttr = p.id ? `style="cursor:pointer" onclick="if(typeof showPlayerStats==='function')showPlayerStats('${escapeHtml(String(p.id))}')"` : '';
     return `
-            <div>
+            <div ${clickAttr}>
               <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px">
                 <div style="min-width:0;display:flex;align-items:baseline;gap:6px">
                   <span class="font-mono" style="font-size:12px;font-weight:900;color:${accentColor}">${idx + 1}.</span>
@@ -746,7 +766,7 @@ function renderTeamLineupSection(data, teamName) {
           <div class="ys-ta-sec-head"><span class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Main Defense Lineup</span></div>
           <div style="display:flex;flex-direction:column;gap:8px">
             ${data.mainDefense.map(p => `
-              <div class="ys-ta-lineup-row rounded-xl bg-[#131c31] border border-slate-800 flex items-center justify-between text-xs">
+              <div class="ys-ta-lineup-row rounded-xl bg-[#131c31] border border-slate-800 flex items-center justify-between text-xs ${p.id ? 'cursor-pointer hover:border-blue-500/50 transition' : ''}" ${p.id ? `onclick="if(typeof showPlayerStats==='function')showPlayerStats('${escapeHtml(String(p.id))}')"` : ''}>
                 <span class="text-white font-semibold"><strong class="font-mono text-slate-400">${p.number != null ? `#${p.number} ` : ''}</strong>${escapeHtml(p.name)}</span>
                 <span class="font-mono text-[11px] text-emerald-400 font-bold">${escapeHtml(p.position || '—')} · ${p.defScore}</span>
               </div>`).join('')}
@@ -756,7 +776,7 @@ function renderTeamLineupSection(data, teamName) {
           <div class="ys-ta-sec-head"><span class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Main Offense Lineup</span></div>
           <div style="display:flex;flex-direction:column;gap:8px">
             ${data.mainOffense.map(p => `
-              <div class="ys-ta-lineup-row rounded-xl bg-[#131c31] border border-slate-800 flex items-center justify-between text-xs">
+              <div class="ys-ta-lineup-row rounded-xl bg-[#131c31] border border-slate-800 flex items-center justify-between text-xs ${p.id ? 'cursor-pointer hover:border-blue-500/50 transition' : ''}" ${p.id ? `onclick="if(typeof showPlayerStats==='function')showPlayerStats('${escapeHtml(String(p.id))}')"` : ''}>
                 <span class="text-white font-semibold"><strong class="font-mono text-slate-400">${p.number != null ? `#${p.number} ` : ''}</strong>${escapeHtml(p.name)}</span>
                 <span class="font-mono text-[11px] text-blue-400 font-bold">${escapeHtml(p.position || '—')} · ${p.offScore}</span>
               </div>`).join('')}
