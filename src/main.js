@@ -1,4 +1,5 @@
 import './css/base.css';
+import './css/tailwind.css';
 import './css/layout.css';
 import './css/buttons.css';
 import './css/cards.css';

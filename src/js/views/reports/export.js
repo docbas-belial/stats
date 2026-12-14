@@ -661,6 +661,25 @@ async function renderReports() {
   ensureReportStyles();
   const content = document.getElementById('content');
   if (!_vrcData) await loadVisualReportData();
+  try {
+    const prefillRaw = sessionStorage.getItem('ys_vrc_prefill_v1');
+    if (prefillRaw) {
+      sessionStorage.removeItem('ys_vrc_prefill_v1');
+      const prefill = JSON.parse(prefillRaw);
+      if (prefill && typeof prefill === 'object') {
+        _vrcFilters = {
+          year: prefill.year || '',
+          competition: prefill.competition || '',
+          level: prefill.level || '',
+          gender: prefill.gender || '',
+          team: prefill.team || '',
+        };
+        _reportsSubtab = 'visual';
+      }
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
   const [seasons] = await Promise.all([txGetAll('seasons')]);
   const data = _vrcData;
   const backup = `<div class="grid-2"><div class="card"><div class="card-header"><span class="card-title">Backup &amp; Data Export</span></div><div style="display:flex;flex-direction:column;gap:8px"><button class="btn btn-secondary" onclick="exportAllJSON()">📦 Full Database Export (JSON)<span style="font-size:11px;color:var(--text-muted);margin-left:4px">0 events, ${data.allMatches.length} matches</span></button><button class="btn btn-secondary" onclick="exportPlayersCSV()">📊 Players CSV</button><button class="btn btn-secondary" onclick="exportMatchesCSV()">📊 Matches CSV</button><button class="btn btn-secondary" onclick="exportEventsCSV()">📊 Events CSV</button><button class="btn btn-secondary" onclick="exportSeasonStatsCSV()">📊 Season Player Stats CSV</button></div></div><div class="card"><div class="card-header"><span class="card-title">Database Summary</span></div><div style="display:flex;flex-direction:column;gap:8px;font-size:13px"><div>Matches <b>${data.allMatches.length}</b></div><div>Players <b>${data.players.length}</b></div><div>Game Events <b>0</b></div><div>Seasons <b>${seasons.length}</b></div></div></div></div>`;
