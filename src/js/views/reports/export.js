@@ -1,6 +1,7 @@
 import { aggregatePlayerStats } from '../../core/match-utils.js';
 import { loadMatchMetaMap, filterMatchesByScope, aggregateTeamMatches, rowsForMatch, resolvePmsTeam, pmsRowsByMatch } from '../../core/match-utils.js';
 import { renderReportStage, exportReportStage, ensureReportStyles } from '../../services/tab-export.js';
+import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 
 let _reportsSubtab = 'visual';
 let _vrcSection = 'Team Overview';
@@ -757,6 +758,7 @@ async function renderReports() {
   } catch {
     // Ignore storage errors in restricted environments
   }
+  _vrcFilters.team = syncActiveTeam('');
   const [seasons] = await Promise.all([txGetAll('seasons')]);
   const data = _vrcData;
   const backup = `<div class="grid-2"><div class="card"><div class="card-header"><span class="card-title">Backup &amp; Data Export</span></div><div style="display:flex;flex-direction:column;gap:8px"><button class="btn btn-secondary" onclick="exportAllJSON()">📦 Full Database Export (JSON)<span style="font-size:11px;color:var(--text-muted);margin-left:4px">0 events, ${data.allMatches.length} matches</span></button><button class="btn btn-secondary" onclick="exportPlayersCSV()">📊 Players CSV</button><button class="btn btn-secondary" onclick="exportMatchesCSV()">📊 Matches CSV</button><button class="btn btn-secondary" onclick="exportEventsCSV()">📊 Events CSV</button><button class="btn btn-secondary" onclick="exportSeasonStatsCSV()">📊 Season Player Stats CSV</button></div></div><div class="card"><div class="card-header"><span class="card-title">Database Summary</span></div><div style="display:flex;flex-direction:column;gap:8px;font-size:13px"><div>Matches <b>${data.allMatches.length}</b></div><div>Players <b>${data.players.length}</b></div><div>Game Events <b>0</b></div><div>Seasons <b>${seasons.length}</b></div></div></div></div>`;
@@ -784,7 +786,12 @@ function handleVrcChange(event) {
   if (!field) return;
   const order = ['year', 'competition', 'level', 'gender', 'team'];
   const index = order.indexOf(field);
-  _vrcFilters[field] = event.target.value;
+  if (field === 'team') {
+    const team = setActiveTeam(event.target.value);
+    _vrcFilters = { year: '', competition: '', level: '', ageGroup: '', gender: '', team };
+  } else {
+    _vrcFilters[field] = event.target.value;
+  }
   for (const next of order.slice(index + 1)) _vrcFilters[next] = '';
   renderReports();
 }

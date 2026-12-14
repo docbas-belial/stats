@@ -1,4 +1,6 @@
 import { aggregateTeamMatches, aggregatePlayerStats, loadMatchMetaMap, dedupeMatchesBySourceId } from '../../core/match-utils.js';
+import { getFacetedFilterOptions } from '../../core/filter-options.js';
+import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 
 // ============================================================
 // TEAM OVERVIEW / DASHBOARD (#team)
@@ -54,7 +56,7 @@ async function changeDashboardFilter(type, value) {
   }
   if (type === 'ageGroup') state.dashAgeGroup = value;
   if (type === 'year') state.dashYear = value;
-  if (type === 'team') state.dashTeam = decodeURIComponent(value);
+  if (type === 'team') state.dashTeam = setActiveTeam(decodeURIComponent(value));
   if (type === 'gender') state.dashGender = value;
   _persistDashboardFilters();
   await renderDashboard();
@@ -66,6 +68,7 @@ async function clearDashboardFilters() {
   state.dashAgeGroup = '';
   state.dashYear = '';
   state.dashTeam = '';
+  setActiveTeam('');
   state.dashGender = '';
   _persistDashboardFilters();
   await renderDashboard();
@@ -88,6 +91,7 @@ function _formatSigned(val) {
 async function renderDashboard() {
   const content = document.getElementById('content');
   _restoreDashboardFiltersIfNeeded();
+  syncActiveTeam('dashTeam');
 
   const [matches, players, rosters, pmsList] = await Promise.all([
     txGetAll('matches'),
@@ -106,6 +110,16 @@ async function renderDashboard() {
   const ageGroupByMatch = Object.fromEntries(uniqueCompleted.map(m => [m.id, metaByMatch[m.id]?.ageGroup || _inferMatchAgeGroup(m, gsByMatch[m.id])]));
   const yearByMatch = Object.fromEntries(uniqueCompleted.map(m => [m.id, metaByMatch[m.id]?.year || (m.date || '').slice(0, 4) || '']));
 
+  const filterRows = uniqueCompleted.flatMap(m => {
+    const competition = metaByMatch[m.id]?.competition || m.competition || '';
+    const base = { year: yearByMatch[m.id], competition, level: levelByMatch[m.id], gender: genderByMatch[m.id] };
+    return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
+  });
+  const filterOptions = getFacetedFilterOptions(filterRows, {
+    year: state.dashYear, competition: state.dashCompetition, level: state.dashLevel,
+    gender: state.dashGender, team: state.dashTeam,
+  });
+
   // Collect all available years & competitions from completed matches
   const compSet = new Set();
   const yearSet = new Set();
@@ -114,8 +128,8 @@ async function renderDashboard() {
     if (competition) compSet.add(competition);
     if (yearByMatch[m.id]) yearSet.add(yearByMatch[m.id]);
   }
-  const allYears = [...yearSet].sort((a, b) => b.localeCompare(a));
-  if (state.dashYear && !yearSet.has(state.dashYear)) state.dashYear = '';
+  const allYears = filterOptions.year.sort((a, b) => b.localeCompare(a));
+  if (state.dashYear && !allYears.includes(state.dashYear)) state.dashYear = '';
 
   // Cascading scope: Year -> Competition -> Level -> Age Group -> Gender -> Team
   let scoped = uniqueCompleted;
@@ -128,8 +142,8 @@ async function renderDashboard() {
     const competition = metaByMatch[m.id]?.competition || m.competition;
     if (competition) scopedCompSet.add(competition);
   }
-  const availableCompetitions = [...(scopedCompSet.size ? scopedCompSet : compSet)].sort((a, b) => a.localeCompare(b));
-  if (state.dashCompetition && !scopedCompSet.has(state.dashCompetition)) {
+  const availableCompetitions = filterOptions.competition.sort((a, b) => a.localeCompare(b));
+  if (state.dashCompetition && !availableCompetitions.includes(state.dashCompetition)) {
     state.dashCompetition = '';
   }
 
@@ -152,7 +166,7 @@ async function renderDashboard() {
     if (m.home_team) teamMatchCounts.set(m.home_team, (teamMatchCounts.get(m.home_team) || 0) + 1);
     if (m.opponent) teamMatchCounts.set(m.opponent, (teamMatchCounts.get(m.opponent) || 0) + 1);
   }
-  const availableTeams = [...teamMatchCounts.keys()].sort((a, b) => a.localeCompare(b));
+  const availableTeams = filterOptions.team.sort((a, b) => a.localeCompare(b));
   const quickPickTeams = [...teamMatchCounts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 6);
@@ -163,6 +177,8 @@ async function renderDashboard() {
     state.dashTeam = '';
   }
   const selectedTeam = state.dashTeam;
+  const availableLevels = filterOptions.level;
+  const availableGenders = filterOptions.gender;
 
   const filtered = selectedTeam
     ? scoped.filter(m => m.home_team === selectedTeam || m.opponent === selectedTeam)
@@ -407,7 +423,7 @@ async function renderDashboard() {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
           <select class="form-select w-full" id="dash-level-filter" onchange="changeDashboardFilter('level', this.value)">
             <option value="">All Levels</option>
-            ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.dashLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+            ${availableLevels.map(lv => `<option value="${lv}" ${state.dashLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
         </label>
 
@@ -425,9 +441,7 @@ async function renderDashboard() {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
           <select class="form-select w-full" id="dash-gender-filter" onchange="changeDashboardFilter('gender', this.value)">
             <option value="">All Genders</option>
-            <option value="Putra" ${state.dashGender === 'Putra' ? 'selected' : ''}>Men</option>
-            <option value="Putri" ${state.dashGender === 'Putri' ? 'selected' : ''}>Women</option>
-            ${isMixGenderAllowed(state.dashLevel) ? `<option value="MIX" ${state.dashGender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
+            ${availableGenders.map(g => `<option value="${safeHtml(g)}" ${state.dashGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : safeHtml(g)}</option>`).join('')}
           </select>
         </label>
 

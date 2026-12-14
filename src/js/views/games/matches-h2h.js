@@ -6,6 +6,7 @@ import {
   fmtPctStr,
 } from '../../core/match-utils.js';
 import { isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
+import { getFacetedFilterOptions } from '../../core/filter-options.js';
 
 const _h2h = {
   mode: 'teams',
@@ -398,8 +399,16 @@ function _renderPlayerComparison(ctx, scoped) {
 
 export function renderHeadToHeadTab(ctx) {
   const { completed, metaByMatch } = ctx;
-  const years = [...new Set(Object.values(metaByMatch).map(m => m.year).filter(Boolean))].sort((a, b) => b.localeCompare(a));
-  const comps = [...new Set(completed.map(m => m.competition).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const rows = completed.flatMap(m => {
+    const meta = metaByMatch[m.id] || {};
+    const base = { year: meta.year || '', competition: meta.competition || m.competition || '', level: meta.level || m.level || '', gender: meta.gender || '' };
+    return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
+  });
+  const filterOptions = getFacetedFilterOptions(rows, { year: _h2h.year, competition: _h2h.comp, level: _h2h.level, gender: _h2h.gender });
+  const years = filterOptions.year.sort((a, b) => b.localeCompare(a));
+  const comps = filterOptions.competition.sort((a, b) => a.localeCompare(b));
+  const levels = filterOptions.level;
+  const genders = filterOptions.gender;
 
   if (_h2h.year && !years.includes(_h2h.year)) _h2h.year = '';
   if (_h2h.comp && !comps.includes(_h2h.comp)) _h2h.comp = '';
@@ -450,7 +459,7 @@ export function renderHeadToHeadTab(ctx) {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
           <select class="form-select w-full" onchange="setH2hField('level', this.value)">
             <option value="">All Levels</option>
-            ${BSM_LEVELS.map(lv => `<option value="${_esc(lv)}" ${_h2h.level === lv ? 'selected' : ''}>${_esc(lv)}</option>`).join('')}
+            ${levels.map(lv => `<option value="${_esc(lv)}" ${_h2h.level === lv ? 'selected' : ''}>${_esc(lv)}</option>`).join('')}
           </select>
         </label>
         ${_h2h.level === 'Club' ? `
@@ -465,9 +474,7 @@ export function renderHeadToHeadTab(ctx) {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
           <select class="form-select w-full" onchange="setH2hField('gender', this.value)">
             <option value="">All Genders</option>
-            <option value="Putra" ${_h2h.gender === 'Putra' ? 'selected' : ''}>Men</option>
-            <option value="Putri" ${_h2h.gender === 'Putri' ? 'selected' : ''}>Women</option>
-            ${isMixGenderAllowed(_h2h.level) ? `<option value="MIX" ${_h2h.gender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
+            ${genders.map(g => `<option value="${_esc(g)}" ${_h2h.gender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : _esc(g)}</option>`).join('')}
           </select>
         </label>
       </div>

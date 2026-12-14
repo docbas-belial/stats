@@ -1,5 +1,7 @@
 import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
 import { loadMatchMetaMap, extractMatchYear, normalizeGender } from '../../core/match-utils.js';
+import { getFacetedFilterOptions } from '../../core/filter-options.js';
+import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 
 // ============================================================
 // SHOOTING CHART (Multi-Match / Competition / Team / Player)
@@ -204,6 +206,7 @@ function setGlobalShotChartViewMode(mode) {
 
 async function renderShotChartPage() {
   ensureShotChartStyles();
+  const activeTeam = syncActiveTeam('');
   const content = document.getElementById('content');
   content.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
 
@@ -462,7 +465,7 @@ async function renderShotChartPage() {
   }
 
   // Build team options from teamSet
-  const teamOptions = teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('');
+  const teamOptions = teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${activeTeam === t ? 'selected' : ''}>${t}</option>`).join('');
 
   content.innerHTML = `
   <div class="ys-sc-page">
@@ -523,7 +526,7 @@ async function renderShotChartPage() {
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Team</span>
-          <select class="form-select w-full" id="gsc-team" onchange="onGlobalShotChartScopeChange()">
+          <select class="form-select w-full" id="gsc-team" onchange="onGlobalShotChartTeamChange(this.value)">
             <option value="">All Teams</option>
             ${teamOptions}
           </select>
@@ -650,6 +653,22 @@ function onGlobalShotChartScopeChange() {
   const matchSel = document.getElementById('gsc-match');
   const playerSel = document.getElementById('gsc-player');
 
+  const facetRows = allShots.map(s => ({ year: s.year || '', competition: s.competition || '', level: s.level || '', gender: s.gender || '', team: s.teamName || '' }));
+  const facetOptions = getFacetedFilterOptions(facetRows, { year: yearF, competition: compF, level: levelF, gender: genderF, team: teamF });
+  const syncFacet = (id, field, selected, label, display = value => value) => {
+    const select = document.getElementById(id);
+    if (!select) return;
+    const values = facetOptions[field].sort((a, b) => a.localeCompare(b));
+    const active = values.includes(selected) ? selected : '';
+    select.innerHTML = `<option value="">${label}</option>` + values.map(value => `<option value="${String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" ${active === value ? 'selected' : ''}>${display(value)}</option>`).join('');
+    if (selected && active !== selected) select.value = '';
+  };
+  syncFacet('gsc-year', 'year', yearF, 'All Years');
+  syncFacet('gsc-comp', 'competition', compF, 'All Competitions');
+  syncFacet('gsc-level', 'level', levelF, 'All Levels');
+  syncFacet('gsc-gender', 'gender', genderF, 'All Genders', value => value === 'Putra' ? 'Men' : value === 'Putri' ? 'Women' : value);
+  syncFacet('gsc-team', 'team', teamF, 'All Teams');
+
   let scopedNoTeam = allShots;
   if (compF) scopedNoTeam = scopedNoTeam.filter(s => s.competition === compF);
   if (levelF) scopedNoTeam = scopedNoTeam.filter(s => s.level === levelF);
@@ -697,7 +716,13 @@ function onGlobalShotChartScopeChange() {
   filterGlobalShotChart();
 }
 
+function onGlobalShotChartTeamChange(team) {
+  setActiveTeam(team);
+  onGlobalShotChartScopeChange();
+}
+
 function resetGlobalShotChartFilters() {
+  setActiveTeam('');
   const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
   setVal('gsc-comp', '');
   setVal('gsc-level', '');
@@ -824,6 +849,7 @@ Object.assign(window, {
   setGlobalShotChartViewMode,
   onGlobalShotChartLevelChange,
   onGlobalShotChartScopeChange,
+  onGlobalShotChartTeamChange,
   resetGlobalShotChartFilters,
   filterGlobalShotChart,
 });

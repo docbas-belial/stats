@@ -6,6 +6,7 @@ import {
   filterMatchesByScope,
 } from '../../core/match-utils.js';
 import { isMixGenderAllowed } from '../../config/constants.js';
+import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { renderHeadToHeadTab } from './matches-h2h.js';
 import { renderLeaderboardTab } from './matches-leaderboard.js';
 
@@ -309,6 +310,32 @@ async function filterMatches() {
 
   const allMatches = window._allMatches || [];
   const metaMap = window._matchMeta || {};
+
+  const facetRows = allMatches.flatMap(m => {
+    const meta = metaMap[m.id] || {};
+    const base = { year: meta.year || extractMatchYear(m) || '', competition: meta.competition || m.competition || '', level: meta.level || m.level || '', gender: meta.gender || '' };
+    return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
+  });
+  const selectedComp = comp.startsWith('__comp__') ? comp.slice(8) : '';
+  const facets = getFacetedFilterOptions(facetRows, { year, competition: selectedComp, level, gender, team });
+  let changedFacet = false;
+  const syncSelect = (id, values, selected, encode = value => value) => {
+    const select = document.getElementById(id);
+    if (!select) return;
+    const available = values.includes(selected) || !selected;
+    if (selected && !available) { select.value = ''; changedFacet = true; }
+    const current = selected && available ? selected : '';
+    const options = [...select.options].filter(option => option.value === '' || !option.value.startsWith('__comp__'));
+    const placeholder = options.find(option => option.value === '')?.outerHTML || '<option value="">All</option>';
+    const fixed = id === 'match-comp-filter' ? ['regular', 'friendly', 'playoff', 'tournament'].map(value => `<option value="${value}" ${comp === value ? 'selected' : ''}>${value[0].toUpperCase()}${value.slice(1)}</option>`).join('') : '';
+    const optionsHtml = values.map(value => `<option value="${encode(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" ${current === value ? 'selected' : ''}>${String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</option>`).join('');
+    select.innerHTML = placeholder + optionsHtml + fixed;
+  };
+  syncSelect('match-year-filter', facets.year, year);
+  syncSelect('match-comp-filter', facets.competition, selectedComp, value => `__comp__${value}`);
+  syncSelect('match-level-filter', facets.level, level);
+  syncSelect('match-gender-filter', facets.gender, gender);
+  if (changedFacet) return filterMatches();
 
   // Cascade Team options based on Year, Competition, Level, Age, and Gender
   if (teamEl) {

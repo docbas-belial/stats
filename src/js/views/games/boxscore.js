@@ -1,6 +1,8 @@
 import * as dbMod from '../../core/db.js';
 import { getMatchFilterMetadata } from '../../core/db.js';
 import { loadMatchMetaMap } from '../../core/match-utils.js';
+import { getFacetedFilterOptions } from '../../core/filter-options.js';
+import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 
 // ============================================================
 // BOX SCORE
@@ -1262,6 +1264,7 @@ async function resetBoxScoreFilters() {
   state.bsAgeGroup = '';
   state.bsGender = '';
   state.bsTeam = '';
+  setActiveTeam('');
   _clearSavedBoxScoreFilters();
   await renderBoxScore();
 }
@@ -1276,13 +1279,14 @@ async function changeBoxScoreFilter(type, value) {
   }
   if (type === 'ageGroup') state.bsAgeGroup = value;
   if (type === 'gender') state.bsGender = value;
-  if (type === 'team') state.bsTeam = value;
+  if (type === 'team') state.bsTeam = setActiveTeam(value);
   _saveBoxScoreFilters();
   await renderBoxScore();
 }
 
 // Tampilan awal Box Score: filter lengkap + daftar pertandingan setelah memilih tim
 async function renderBoxScoreList(allMatches) {
+  syncActiveTeam('bsTeam');
   ensureBoxScoreStyles();
   const savedFilters = _loadSavedBoxScoreFilters();
   if (savedFilters && !state.bsTeam && !state.bsCompetition && !state.bsYear && !state.bsLevel && !state.bsGender) {
@@ -1299,6 +1303,16 @@ async function renderBoxScoreList(allMatches) {
   const ageByMatch = Object.fromEntries(allMatches.map(m => [m.id, metaByMatch[m.id]?.ageGroup || m.ageGroup || '']));
   const yearByMatch = Object.fromEntries(allMatches.map(m => [m.id, metaByMatch[m.id]?.year || '']));
 
+  const filterRows = allMatches.flatMap(m => {
+    const competition = metaByMatch[m.id]?.competition || m.competition || '';
+    const base = { year: yearByMatch[m.id], competition, level: levelByMatch[m.id], gender: genderByMatch[m.id] };
+    return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
+  });
+  const filterOptions = getFacetedFilterOptions(filterRows, {
+    year: state.bsYear, competition: state.bsCompetition, level: state.bsLevel,
+    gender: state.bsGender, team: state.bsTeam,
+  });
+
   const compSet = new Set();
   const yearSet = new Set();
   for (const m of allMatches) {
@@ -1306,8 +1320,8 @@ async function renderBoxScoreList(allMatches) {
     if (competition) compSet.add(competition);
     if (yearByMatch[m.id]) yearSet.add(yearByMatch[m.id]);
   }
-  const comps = [...compSet].sort((a, b) => a.localeCompare(b));
-  const years = [...yearSet].sort((a, b) => b.localeCompare(a));
+  const comps = filterOptions.competition.sort((a, b) => a.localeCompare(b));
+  const years = filterOptions.year.sort((a, b) => b.localeCompare(a));
 
   if (state.bsYear && !yearSet.has(state.bsYear)) state.bsYear = '';
   if (state.bsCompetition && !compSet.has(state.bsCompetition)) state.bsCompetition = '';
@@ -1319,12 +1333,14 @@ async function renderBoxScoreList(allMatches) {
   if (state.bsLevel === 'Club' && state.bsAgeGroup) scoped = scoped.filter(m => ageByMatch[m.id] === state.bsAgeGroup);
   if (state.bsGender) scoped = scoped.filter(m => genderByMatch[m.id] === state.bsGender);
 
-  const teamSet = new Set();
+  const teamSet = new Set(filterOptions.team);
   for (const m of scoped) {
     if (m.home_team) teamSet.add(m.home_team);
     if (m.opponent) teamSet.add(m.opponent);
   }
   const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
+  const availableLevels = filterOptions.level;
+  const availableGenders = filterOptions.gender;
   if (state.bsTeam && !teamSet.has(state.bsTeam)) state.bsTeam = '';
 
   const list = state.bsTeam
@@ -1409,7 +1425,7 @@ async function renderBoxScoreList(allMatches) {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
           <select class="form-select w-full" onchange="changeBoxScoreFilter('level', this.value)">
           <option value="">All Levels</option>
-          ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.bsLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+          ${availableLevels.map(lv => `<option value="${lv}" ${state.bsLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
         </label>
         ${state.bsLevel === 'Club' ? `
@@ -1425,9 +1441,7 @@ async function renderBoxScoreList(allMatches) {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
           <select class="form-select w-full" onchange="changeBoxScoreFilter('gender', this.value)">
           <option value="">All Genders</option>
-          <option value="Putra" ${state.bsGender === 'Putra' ? 'selected' : ''}>Men</option>
-          <option value="Putri" ${state.bsGender === 'Putri' ? 'selected' : ''}>Women</option>
-          ${isMixGenderAllowed(state.bsLevel) ? `<option value="MIX" ${state.bsGender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
+          ${availableGenders.map(g => `<option value="${_escHtml(g)}" ${state.bsGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : _escHtml(g)}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">

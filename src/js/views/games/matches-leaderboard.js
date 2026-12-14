@@ -4,6 +4,7 @@ import {
   fmtPctStr,
 } from '../../core/match-utils.js';
 import { isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
+import { getFacetedFilterOptions } from '../../core/filter-options.js';
 
 const _lb = {
   year: '',
@@ -74,8 +75,16 @@ function _esc(s) {
 
 export function renderLeaderboardTab(ctx) {
   const { completed, metaByMatch } = ctx;
-  const years = [...new Set(Object.values(metaByMatch).map(m => m.year).filter(Boolean))].sort((a, b) => b.localeCompare(a));
-  const comps = [...new Set(completed.map(m => m.competition).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const rows = completed.flatMap(m => {
+    const meta = metaByMatch[m.id] || {};
+    const base = { year: meta.year || '', competition: meta.competition || m.competition || '', level: meta.level || m.level || '', gender: meta.gender || '' };
+    return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
+  });
+  const filterOptions = getFacetedFilterOptions(rows, { year: _lb.year, competition: _lb.comp, level: _lb.level, gender: _lb.gender });
+  const years = filterOptions.year.sort((a, b) => b.localeCompare(a));
+  const comps = filterOptions.competition.sort((a, b) => a.localeCompare(b));
+  const levels = filterOptions.level;
+  const genders = filterOptions.gender;
 
   if (_lb.year && !years.includes(_lb.year)) _lb.year = '';
   if (_lb.comp && !comps.includes(_lb.comp)) _lb.comp = '';
@@ -145,7 +154,7 @@ export function renderLeaderboardTab(ctx) {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
           <select class="form-select w-full" onchange="setLeaderboardField('level', this.value)">
           <option value="">All Levels</option>
-          ${BSM_LEVELS.map(lv => `<option value="${_esc(lv)}" ${_lb.level === lv ? 'selected' : ''}>${_esc(lv)}</option>`).join('')}
+          ${levels.map(lv => `<option value="${_esc(lv)}" ${_lb.level === lv ? 'selected' : ''}>${_esc(lv)}</option>`).join('')}
           </select>
         </label>
         ${_lb.level === 'Club' ? `
@@ -160,9 +169,7 @@ export function renderLeaderboardTab(ctx) {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
           <select class="form-select w-full" onchange="setLeaderboardField('gender', this.value)">
           <option value="">All Genders</option>
-          <option value="Putra" ${_lb.gender === 'Putra' ? 'selected' : ''}>Men</option>
-          <option value="Putri" ${_lb.gender === 'Putri' ? 'selected' : ''}>Women</option>
-          ${isMixGenderAllowed(_lb.level) ? `<option value="MIX" ${_lb.gender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
+          ${genders.map(g => `<option value="${_esc(g)}" ${_lb.gender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : _esc(g)}</option>`).join('')}
           </select>
         </label>
       </div>

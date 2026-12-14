@@ -8,6 +8,8 @@ import {
   normalizeMatchLevel,
   resolvePmsTeam,
 } from '../../core/match-utils.js';
+import { getFacetedFilterOptions } from '../../core/filter-options.js';
+import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 
 // ============================================================
 // TEAMS (#team — Team Profile, Competitions, Top 3 Performance)
@@ -90,7 +92,7 @@ function _restoreTeamsFiltersIfNeeded() {
 }
 
 async function changeTeamsFilter(type, value) {
-  if (type === 'team') state.teamsTeam = decodeURIComponent(value);
+  if (type === 'team') state.teamsTeam = setActiveTeam(decodeURIComponent(value));
   if (type === 'comp') state.teamsComp = decodeURIComponent(value);
   if (type === 'level') {
     state.teamsLevel = value;
@@ -106,6 +108,7 @@ async function changeTeamsFilter(type, value) {
 
 async function clearTeamsFilters() {
   state.teamsTeam = '';
+  setActiveTeam('');
   state.teamsComp = '';
   state.teamsLevel = '';
   state.teamsAgeGroup = '';
@@ -167,6 +170,7 @@ async function renderTeams() {
   ensureTeamsStyles();
   const content = document.getElementById('content');
   _restoreTeamsFiltersIfNeeded();
+  syncActiveTeam('teamsTeam');
 
   const [matches, players, rosters, pmsList, competitionMetadata] = await Promise.all([
     txGetAll('matches'),
@@ -194,6 +198,19 @@ async function renderTeams() {
   const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived');
   const { gsMap: gsByMatch, metaByMatch } = await loadMatchMetaMap(completed, getSetting);
   const uniqueCompleted = dedupeMatchesBySourceId(completed, gsByMatch, metaByMatch);
+  const filterRows = uniqueCompleted.flatMap(m => {
+    const gs = gsByMatch[m.id];
+    const compMeta = getMatchCompetition(m, gs);
+    const competition = metaByMatch[m.id]?.competition || compMeta?.name || m.competition || '';
+    const base = {
+      year: metaByMatch[m.id]?.year || (m.date || '').slice(0, 4) || '',
+      competition,
+      level: metaByMatch[m.id]?.level || getTeamMatchLevel(m, gs, compMeta) || '',
+      gender: normalizeGender(metaByMatch[m.id]?.gender || getTeamMatchGender(m, gs, compMeta) || ''),
+    };
+    return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
+  });
+  const filterOptions = getFacetedFilterOptions(filterRows, { year: state.teamsYear, competition: state.teamsComp, level: state.teamsLevel, gender: normalizeGender(state.teamsGender), team: state.teamsTeam });
 
   const yearByMatch = {};
   const levelByMatch = {};
@@ -227,9 +244,11 @@ async function renderTeams() {
     if (m.opponent) teamMatchCounts.set(m.opponent, (teamMatchCounts.get(m.opponent) || 0) + 1);
   }
 
-  const allComps = [...compSet].sort((a, b) => a.localeCompare(b));
-  const allYears = [...yearSet].sort((a, b) => b.localeCompare(a));
-  const allTeams = [...teamMatchCounts.keys()].sort((a, b) => a.localeCompare(b));
+  const allComps = filterOptions.competition.sort((a, b) => a.localeCompare(b));
+  const allYears = filterOptions.year.sort((a, b) => b.localeCompare(a));
+  const allTeams = filterOptions.team.sort((a, b) => a.localeCompare(b));
+  const availableLevels = filterOptions.level;
+  const availableGenders = filterOptions.gender;
   const quickPickTeams = [...teamMatchCounts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 6);
@@ -322,7 +341,7 @@ async function renderTeams() {
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
         <select class="form-select w-full" id="teams-level-filter" onchange="changeTeamsFilter('level', this.value)">
           <option value="">All Levels</option>
-          ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.teamsLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+          ${availableLevels.map(lv => `<option value="${lv}" ${state.teamsLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
         </select>
       </label>
 
@@ -340,8 +359,7 @@ async function renderTeams() {
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
         <select class="form-select w-full" id="teams-gender-filter" onchange="changeTeamsFilter('gender', this.value)">
           <option value="">All Genders</option>
-          <option value="Putra" ${state.teamsGender === 'Putra' ? 'selected' : ''}>Men</option>
-          <option value="Putri" ${state.teamsGender === 'Putri' ? 'selected' : ''}>Women</option>
+          ${availableGenders.map(g => `<option value="${g}" ${state.teamsGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : g}</option>`).join('')}
           ${isMixGenderAllowed(state.teamsLevel) ? `<option value="MIX" ${state.teamsGender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
         </select>
       </label>

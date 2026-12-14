@@ -2,6 +2,8 @@ import { loadMatchMetaMap, filterMatchesByScope, aggregateTeamMatches, dedupeMat
 import { isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
 import { escapeHtml } from '../../core/ui.js';
 import { buildTeamLineupData } from '../../services/team-lineup.js';
+import { getFacetedFilterOptions } from '../../core/filter-options.js';
+import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 
 const TA_FILTER_STORAGE_KEY = 'ys_ta_filters_v1';
 const encodeParam = val => encodeURIComponent(String(val ?? '')).replace(/'/g, '%27');
@@ -92,7 +94,7 @@ async function changeTeamAnalyticsFilter(type, value) {
   }
   if (type === 'ageGroup') state.taAgeGroup = value;
   if (type === 'year') state.taYear = value;
-  if (type === 'team') state.taTeam = decodeURIComponent(value);
+  if (type === 'team') state.taTeam = setActiveTeam(decodeURIComponent(value));
   if (type === 'gender') state.taGender = value;
   _persistTeamAnalyticsFilters();
   await renderAnalytics();
@@ -104,6 +106,7 @@ async function clearTeamAnalyticsFilters() {
   state.taAgeGroup = '';
   state.taYear = '';
   state.taTeam = '';
+  setActiveTeam('');
   state.taGender = '';
   _persistTeamAnalyticsFilters();
   await renderAnalytics();
@@ -131,6 +134,7 @@ async function renderAnalytics() {
   ensureTeamAnalyticsStyles();
   const content = document.getElementById('content');
   _restoreTeamAnalyticsFiltersIfNeeded();
+  syncActiveTeam('taTeam');
 
   const [matches, players, rosters, pmsList, defaultTeamName] = await Promise.all([
     txGetAll('matches'),
@@ -148,18 +152,18 @@ async function renderAnalytics() {
 
   const { gsMap, metaByMatch } = await loadMatchMetaMap(rawCompleted, getSetting);
   const completed = dedupeMatchesBySourceId(rawCompleted, gsMap, metaByMatch);
+  const filterRows = completed.flatMap(m => {
+    const meta = metaByMatch[m.id] || {};
+    const base = { year: meta.year || '', competition: meta.competition || m.competition || '', level: meta.level || m.level || '', gender: meta.gender || '' };
+    return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
+  });
+  const filterOptions = getFacetedFilterOptions(filterRows, { year: state.taYear, competition: state.taCompetition, level: state.taLevel, gender: state.taGender, team: state.taTeam });
 
   // List of years & cascading competitions from deduplicated completed matches
-  const years = [...new Set(Object.values(metaByMatch).map(m => m.year).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+  const years = filterOptions.year.sort((a, b) => b.localeCompare(a));
   if (state.taYear && !years.includes(state.taYear)) state.taYear = '';
 
-  const compSet = new Set();
-  for (const m of completed) {
-    if (state.taYear && (metaByMatch[m.id]?.year || '') !== state.taYear) continue;
-    const competition = metaByMatch[m.id]?.competition || m.competition;
-    if (competition) compSet.add(competition);
-  }
-  const comps = [...compSet].sort((a, b) => a.localeCompare(b));
+  const comps = filterOptions.competition.sort((a, b) => a.localeCompare(b));
 
   if (state.taCompetition && !compSet.has(state.taCompetition)) state.taCompetition = '';
 
@@ -177,7 +181,9 @@ async function renderAnalytics() {
     if (m.home_team) teamMatchCounts.set(m.home_team, (teamMatchCounts.get(m.home_team) || 0) + 1);
     if (m.opponent) teamMatchCounts.set(m.opponent, (teamMatchCounts.get(m.opponent) || 0) + 1);
   }
-  const teams = [...teamMatchCounts.keys()].sort((a, b) => a.localeCompare(b));
+  const teams = filterOptions.team.sort((a, b) => a.localeCompare(b));
+  const availableLevels = filterOptions.level;
+  const availableGenders = filterOptions.gender;
   const quickPickTeams = [...teamMatchCounts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 6);
@@ -369,7 +375,7 @@ async function renderAnalytics() {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
           <select class="form-select w-full" onchange="changeTeamAnalyticsFilter('level', this.value)">
             <option value="">All Levels</option>
-            ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.taLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+            ${availableLevels.map(lv => `<option value="${lv}" ${state.taLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
         </label>
 
@@ -387,9 +393,7 @@ async function renderAnalytics() {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
           <select class="form-select w-full" onchange="changeTeamAnalyticsFilter('gender', this.value)">
             <option value="">All Genders</option>
-            <option value="Putra" ${state.taGender === 'Putra' ? 'selected' : ''}>Men</option>
-            <option value="Putri" ${state.taGender === 'Putri' ? 'selected' : ''}>Women</option>
-            ${isMixGenderAllowed(state.taLevel) ? `<option value="MIX" ${state.taGender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
+            ${availableGenders.map(g => `<option value="${g}" ${state.taGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : g}</option>`).join('')}
           </select>
         </label>
 

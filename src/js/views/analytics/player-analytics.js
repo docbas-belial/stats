@@ -11,6 +11,8 @@ import {
   fmtPctStr,
 } from '../../core/match-utils.js';
 import { isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
+import { getFacetedFilterOptions } from '../../core/filter-options.js';
+import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 import { openPlayerReport, closeModal } from '../../core/ui.js';
 
 // ============================================================
@@ -179,7 +181,7 @@ async function changePlayerAnalyticsFilter(type, value) {
   }
   if (type === 'ageGroup') state.paAgeGroup = value;
   if (type === 'gender') state.paGender = value;
-  if (type === 'team') state.paTeam = safeDecode(value);
+  if (type === 'team') state.paTeam = setActiveTeam(safeDecode(value));
   _persistPlayerAnalyticsFilters();
   await renderPlayerAnalytics();
 }
@@ -191,6 +193,7 @@ async function clearPlayerAnalyticsFilters() {
   state.paAgeGroup = '';
   state.paGender = '';
   state.paTeam = '';
+  setActiveTeam('');
   _persistPlayerAnalyticsFilters();
   await renderPlayerAnalytics();
 }
@@ -310,6 +313,7 @@ function showPlayerAnalyticsFibaModal(idx) {
 async function renderPlayerAnalytics() {
   ensurePlayerAnalyticsStyles();
   _restorePlayerAnalyticsFiltersIfNeeded();
+  syncActiveTeam('paTeam');
 
   const content = document.getElementById('content');
   const [players, matches, rosters, pmsList] = await Promise.all([
@@ -335,24 +339,19 @@ async function renderPlayerAnalytics() {
 
   const { gsMap, metaByMatch } = await loadMatchMetaMap(rawDone, getSetting);
   const done = dedupeMatchesBySourceId(rawDone, gsMap, metaByMatch);
+  const filterRows = done.flatMap(m => {
+    const meta = metaByMatch[m.id] || {};
+    const base = { year: meta.year || '', competition: meta.competition || m.competition || '', level: meta.level || m.level || '', gender: meta.gender || '' };
+    return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
+  });
+  const filterOptions = getFacetedFilterOptions(filterRows, { year: state.paYear, competition: state.paCompetition, level: state.paLevel, gender: state.paGender, team: state.paTeam });
   const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
 
   // Build available years & cascading competitions
-  const yearSet = new Set();
-  for (const m of done) {
-    const yr = metaByMatch[m.id]?.year;
-    if (yr) yearSet.add(yr);
-  }
-  const years = [...yearSet].sort((a, b) => b.localeCompare(a));
-  if (state.paYear && !yearSet.has(state.paYear)) state.paYear = '';
+  const years = filterOptions.year.sort((a, b) => b.localeCompare(a));
+  if (state.paYear && !years.includes(state.paYear)) state.paYear = '';
 
-  const compSet = new Set();
-  for (const m of done) {
-    if (state.paYear && (metaByMatch[m.id]?.year || '') !== state.paYear) continue;
-    const name = metaByMatch[m.id]?.competition || m.competition;
-    if (name) compSet.add(name);
-  }
-  const comps = [...compSet].sort((a, b) => a.localeCompare(b));
+  const comps = filterOptions.competition.sort((a, b) => a.localeCompare(b));
   if (state.paCompetition && !compSet.has(state.paCompetition)) state.paCompetition = '';
 
   const scoped = filterMatchesByScope(done, metaByMatch, {
@@ -368,7 +367,9 @@ async function renderPlayerAnalytics() {
     if (m.home_team) teamMatchCounts.set(m.home_team, (teamMatchCounts.get(m.home_team) || 0) + 1);
     if (m.opponent) teamMatchCounts.set(m.opponent, (teamMatchCounts.get(m.opponent) || 0) + 1);
   }
-  const compTeams = [...teamMatchCounts.keys()].sort((a, b) => a.localeCompare(b));
+  const compTeams = filterOptions.team.sort((a, b) => a.localeCompare(b));
+  const availableLevels = filterOptions.level;
+  const availableGenders = filterOptions.gender;
   const quickPickTeams = [...teamMatchCounts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 6);
@@ -463,7 +464,7 @@ async function renderPlayerAnalytics() {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
           <select class="form-select w-full" onchange="changePlayerAnalyticsFilter('level', this.value)">
             <option value="">All Levels</option>
-            ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.paLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+            ${availableLevels.map(lv => `<option value="${lv}" ${state.paLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
         </label>
 
@@ -481,9 +482,7 @@ async function renderPlayerAnalytics() {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
           <select class="form-select w-full" onchange="changePlayerAnalyticsFilter('gender', this.value)">
             <option value="">All Genders</option>
-            <option value="Putra" ${state.paGender === 'Putra' ? 'selected' : ''}>Men</option>
-            <option value="Putri" ${state.paGender === 'Putri' ? 'selected' : ''}>Women</option>
-            ${isMixGenderAllowed(state.paLevel) ? `<option value="MIX" ${state.paGender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
+            ${availableGenders.map(g => `<option value="${g}" ${state.paGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : g}</option>`).join('')}
           </select>
         </label>
 

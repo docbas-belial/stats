@@ -14,6 +14,8 @@ import {
   normalizeBoxRow,
   resolvePmsTeam,
 } from '../../core/match-utils.js';
+import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
+import { getFacetedFilterOptions } from '../../core/filter-options.js';
 
 // ============================================================
 // PLAYERS (Multi-Team & Career Averages)
@@ -472,6 +474,7 @@ async function clearPlayersFilters() {
   state.playersAgeGroup = '';
   state.playersGender = '';
   state.playersTeam = '';
+  setActiveTeam('');
 
   const searchEl = document.getElementById('player-search');
   const yearEl = document.getElementById('player-year-filter');
@@ -504,30 +507,6 @@ async function quickPickPlayersTeam(encodedTeam) {
     return;
   }
 
-  const data = window._playerDirCache || await _buildPlayerDirectoryData();
-  const levels = new Set();
-  const genders = new Set();
-  for (const p of data.players) {
-    for (const e of (data.careerByPid[p.id]?.entries || [])) {
-      if (e.team !== teamName) continue;
-      if (state.playersYear && e.year !== state.playersYear) continue;
-      if (state.playersComp && e.competition !== state.playersComp) continue;
-      if (e.level) levels.add(e.level);
-      if (e.gender) genders.add(e.gender);
-    }
-  }
-
-  const levelEl = document.getElementById('player-level-filter');
-  const genderEl = document.getElementById('player-gender-filter');
-  if (levelEl && !levelEl.value && levels.size >= 1) {
-    levelEl.value = [...levels][0];
-  }
-  if (genderEl && !genderEl.value && genders.size >= 1) {
-    const pickedLevel = levelEl?.value || '';
-    const candidateGender = [...genders][0];
-    genderEl.value = normalizeGenderForLevel(pickedLevel, candidateGender) || candidateGender;
-  }
-
   teamEl.value = teamName;
   await filterPlayers();
 }
@@ -535,6 +514,7 @@ async function quickPickPlayersTeam(encodedTeam) {
 async function renderPlayers() {
   ensurePlayersStyles();
   _restorePlayersFiltersIfNeeded();
+  syncActiveTeam('playersTeam');
 
   const content = document.getElementById('content');
   const actionsEl = document.getElementById('topbar-actions');
@@ -1061,9 +1041,9 @@ function _aggregateScopedEntries(entries, { year = '', comp = '', level = '', ag
 async function filterPlayers() {
   const searchRaw = document.getElementById('player-search')?.value || '';
   const search = searchRaw.toLowerCase();
-  const year = document.getElementById('player-year-filter')?.value || '';
-  const comp = document.getElementById('player-comp-filter')?.value || '';
-  const level = document.getElementById('player-level-filter')?.value || '';
+  let year = document.getElementById('player-year-filter')?.value || '';
+  let comp = document.getElementById('player-comp-filter')?.value || '';
+  let level = document.getElementById('player-level-filter')?.value || '';
   const ageEl = document.getElementById('player-age-filter');
   const ageWrap = document.getElementById('player-age-filter-wrap');
   let ageGroup = level === 'Club' ? (ageEl?.value || '') : '';
@@ -1087,12 +1067,43 @@ async function filterPlayers() {
       if (wasMix) genderEl.value = '';
     }
   }
-  const gender = genderEl?.value || '';
+  let gender = genderEl?.value || '';
   const teamEl = document.getElementById('player-team-filter');
   let team = teamEl?.value || '';
+  if (team !== state.playersTeam) {
+    year = '';
+    comp = '';
+    level = '';
+    ageGroup = '';
+    gender = '';
+    if (document.getElementById('player-year-filter')) document.getElementById('player-year-filter').value = '';
+    if (document.getElementById('player-comp-filter')) document.getElementById('player-comp-filter').value = '';
+    if (document.getElementById('player-level-filter')) document.getElementById('player-level-filter').value = '';
+    if (ageEl) ageEl.value = '';
+    if (genderEl) genderEl.value = '';
+  }
 
   const data = window._playerDirCache || await _buildPlayerDirectoryData();
   const careerByPid = data.careerByPid;
+
+  const facetRows = data.players.flatMap(p => (careerByPid[p.id]?.entries || []).map(e => ({
+    year: e.year || '', competition: e.competition || '', level: e.level || '', gender: e.gender || '', team: e.team || '',
+  })));
+  const facetOptions = getFacetedFilterOptions(facetRows, { year, competition: comp, level, gender, team: team === '__no_match__' ? '' : team });
+  let staleFacet = false;
+  const refreshFacet = (id, field, selected, label) => {
+    const select = document.getElementById(id);
+    if (!select) return;
+    const values = facetOptions[field].sort((a, b) => a.localeCompare(b));
+    const active = values.includes(selected) ? selected : '';
+    if (selected && !active) { select.value = ''; staleFacet = true; }
+    select.innerHTML = `<option value="">${label}</option>` + values.map(value => `<option value="${String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" ${active === value ? 'selected' : ''}>${value === 'Putra' ? 'Men' : value === 'Putri' ? 'Women' : safeHtml(value)}</option>`).join('');
+  };
+  refreshFacet('player-year-filter', 'year', year, 'All Years');
+  refreshFacet('player-comp-filter', 'competition', comp, 'All Competitions');
+  refreshFacet('player-level-filter', 'level', level, 'All Levels');
+  refreshFacet('player-gender-filter', 'gender', gender, 'All Genders');
+  if (staleFacet) return filterPlayers();
 
   // Cascade Team options based on selected Year, Competition, Level, Age Group, and Gender
   const teamPlayerCounts = new Map();
@@ -1118,7 +1129,7 @@ async function filterPlayers() {
   }
 
   if (teamEl) {
-    const scopedTeams = [...scopedTeamsSet].sort((a, b) => a.localeCompare(b));
+    const scopedTeams = facetOptions.team.sort((a, b) => a.localeCompare(b));
     if (team && team !== '__no_match__' && !scopedTeamsSet.has(team)) team = '';
     teamEl.innerHTML = `<option value="">— Select Team —</option>` +
       `<option value="__no_match__" ${team === '__no_match__' ? 'selected' : ''}>Not Yet Playing (New Roster)</option>` +
@@ -1132,7 +1143,9 @@ async function filterPlayers() {
   state.playersLevel = level;
   state.playersAgeGroup = ageGroup;
   state.playersGender = gender;
-  state.playersTeam = team;
+  if (team === '__no_match__') state.playersTeam = '';
+  else if (team !== state.playersTeam) state.playersTeam = setActiveTeam(team);
+  else state.playersTeam = syncActiveTeam('playersTeam');
   _persistPlayersFilters();
   _updatePlayersHeroMeta();
 
@@ -1157,7 +1170,7 @@ async function filterPlayers() {
     return;
   }
 
-  if (level && gender && team) {
+  if (team) {
     const scopedStatsByPid = {};
     const players = [];
     for (const p of data.players) {
@@ -1216,9 +1229,9 @@ async function filterPlayers() {
       <div class="w-12 h-12 rounded-2xl bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center" style="margin:0 auto 12px">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 000 18M12 3a14 14 0 010 18"/></svg>
       </div>
-      <h2 class="text-base sm:text-lg font-extrabold text-white" style="margin:0">Select Level, Gender &amp; Team First</h2>
+      <h2 class="text-base sm:text-lg font-extrabold text-white" style="margin:0">Select a Team to View Players</h2>
       <div class="text-xs sm:text-sm text-slate-400" style="margin:6px auto 0;max-width:460px">
-        Choose a level, gender, and team from the filter bar above, search by player name, or tap one of the active teams below.
+        Choose a team from the filter bar above, search by player name, or tap one of the active teams below.
       </div>
       ${quickPickTeams.length ? `
         <div class="flex flex-wrap items-center justify-center gap-2.5" style="margin-top:20px">
