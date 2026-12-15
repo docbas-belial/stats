@@ -516,20 +516,6 @@
   .compact-stat-val { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .compact-stat-key { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
 
-  .tab-bar { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; overflow-x: auto; }
-  .tab {
-    padding: 9px 16px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-muted);
-    cursor: pointer;
-    border-bottom: 2px solid transparent;
-    transition: color 0.15s ease, border-color 0.15s ease;
-    white-space: nowrap;
-  }
-  .tab.active { color: var(--accent-primary-text); border-bottom-color: var(--accent-primary); font-weight: 600; }
-  .tab:hover { color: var(--text-primary); }
-
   .input-search {
     min-height: 38px;
     background: var(--bg-elevated);

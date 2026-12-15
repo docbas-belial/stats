@@ -192,9 +192,9 @@ async function showManualStatsModal(matchId) {
 
   // Tabs
   const tabContent = `
-    <div class="tab-bar mb-0">
-      <div class="tab active inline-flex items-center gap-1.5" id="tab-home" onclick="switchStatsTab('home')">${iconHome(14)} Home Team</div>
-      <div class="tab inline-flex items-center gap-1.5" id="tab-opp" onclick="switchStatsTab('opp')">${iconZap(14)} ${match.opponent} (Opponent)</div>
+    <div class="flex gap-1 border-b border-border-subtle mb-0 overflow-x-auto" role="tablist">
+      <button type="button" class="inline-flex items-center gap-1.5 cursor-pointer border-b-2 px-4 py-2.5 text-[13px] whitespace-nowrap transition-colors border-brand font-semibold text-brand-light" id="tab-home" role="tab" aria-selected="true" onclick="switchStatsTab('home')">${iconHome(14)} Home Team</button>
+      <button type="button" class="inline-flex items-center gap-1.5 cursor-pointer border-b-2 px-4 py-2.5 text-[13px] whitespace-nowrap transition-colors border-transparent font-medium text-slate-400 hover:text-slate-100" id="tab-opp" role="tab" aria-selected="false" onclick="switchStatsTab('opp')">${iconZap(14)} ${match.opponent} (Opponent)</button>
     </div>
 
     <!-- HOME PLAYERS TAB -->
@@ -257,8 +257,17 @@ async function showManualStatsModal(matchId) {
 function switchStatsTab(tab) {
   document.getElementById('ms-tab-home').classList.toggle('hidden', tab !== 'home');
   document.getElementById('ms-tab-opp').classList.toggle('hidden', tab !== 'opp');
-  document.getElementById('tab-home').classList.toggle('active', tab === 'home');
-  document.getElementById('tab-opp').classList.toggle('active', tab === 'opp');
+  for (const key of ['home', 'opp']) {
+    const btn = document.getElementById(`tab-${key}`);
+    const isActive = tab === key;
+    btn.setAttribute('aria-selected', String(isActive));
+    btn.classList.toggle('border-brand', isActive);
+    btn.classList.toggle('font-semibold', isActive);
+    btn.classList.toggle('text-brand-light', isActive);
+    btn.classList.toggle('border-transparent', !isActive);
+    btn.classList.toggle('font-medium', !isActive);
+    btn.classList.toggle('text-slate-400', !isActive);
+  }
 }
 
 function onOppInputChange() {

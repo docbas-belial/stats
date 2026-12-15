@@ -108,9 +108,9 @@ function _gamesTabBarHtml(activeTab) {
     ['h2h', 'Head-to-Head'],
     ['leaderboard', 'Competition Leaderboard'],
   ];
-  return `<div class="tab-bar" role="tablist">
+  return `<div class="flex gap-1 border-b border-border-subtle mb-5 overflow-x-auto" role="tablist">
     ${tabs.map(([id, label]) => `
-      <div class="tab ${activeTab === id ? 'active' : ''}" role="tab" aria-selected="${activeTab === id}" onclick="switchGamesTab('${id}')">${label}</div>
+      <button type="button" class="cursor-pointer border-b-2 px-4 py-2.5 text-[13px] whitespace-nowrap transition-colors ${activeTab === id ? 'border-brand font-semibold text-brand-light' : 'border-transparent font-medium text-slate-400 hover:text-slate-100'}" role="tab" aria-selected="${activeTab === id}" onclick="switchGamesTab('${id}')">${label}</button>
     `).join('')}
   </div>`;
 }
