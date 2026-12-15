@@ -8,6 +8,16 @@ import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '
 import { buildHexHeatmapMarkup, buildHalfCourtSvgMarkup, extractShotHalfCourtPoint } from '../../services/shot-heatmap.js';
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
+import {
+  iconReset,
+  iconCard,
+  iconStats,
+  iconDownload,
+  iconX,
+  iconUsers,
+  iconTrophy,
+  iconTarget,
+} from '../../core/icons.js';
 
 const fmt1 = v => (v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(1));
 const fmtPct = v => (v == null || Number.isNaN(v) ? '—' : `${Math.round(v)}%`);
@@ -1398,30 +1408,30 @@ function openPlayerCardPreviewModal() {
 
   const modal = document.createElement('div');
   modal.id = 'ys-pr-card-preview-modal';
-  modal.className = 'ys-pr-card-modal-backdrop';
+  modal.className = 'fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4';
   modal.onclick = (e) => {
     if (e.target === modal) closePlayerCardPreviewModal();
   };
   modal.innerHTML = `
-    <div class="ys-pr-card-modal">
-      <div class="ys-pr-card-modal-head">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <span style="font-size:13px;font-weight:800;color:#f8fafc">Player Card Export Preview</span>
-          <div style="display:inline-flex;gap:4px;padding:3px;border-radius:10px;background:#131c31;border:1px solid #1e293b">
-            <button type="button" class="btn btn-sm ${!isLandscape ? 'btn-primary' : 'btn-secondary'}" onclick="changePlayerCardFormat('pro-4x5')">🃏 Pro Card (4:5)</button>
-            <button type="button" class="btn btn-sm ${isLandscape ? 'btn-primary' : 'btn-secondary'}" onclick="changePlayerCardFormat('scouting-16x9')">📋 Scouting Sheet (16:9)</button>
+    <div class="w-full max-w-[980px] max-h-[92vh] flex flex-col rounded-2xl border border-border-subtle bg-surface shadow-2xl overflow-hidden">
+      <div class="px-4 py-3.5 border-b border-border-subtle flex items-center justify-between gap-2.5 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-[13px] font-extrabold text-slate-50">Player Card Export Preview</span>
+          <div class="inline-flex gap-1 p-1 rounded-xl bg-elevated border border-border-subtle">
+            <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${!isLandscape ? 'bg-brand text-white' : 'text-slate-300 hover:bg-card hover:text-white'}" onclick="changePlayerCardFormat('pro-4x5')">${iconCard(14)} Pro Card (4:5)</button>
+            <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${isLandscape ? 'bg-brand text-white' : 'text-slate-300 hover:bg-card hover:text-white'}" onclick="changePlayerCardFormat('scouting-16x9')">${iconStats(14)} Scouting Sheet (16:9)</button>
           </div>
-          <div style="display:inline-flex;gap:4px;padding:3px;border-radius:10px;background:#131c31;border:1px solid #1e293b">
-            <button type="button" class="btn btn-sm ${_playerCardCourtMode === 'dots' ? 'btn-primary' : 'btn-secondary'}" onclick="changePlayerCardCourtMode('dots')">Dots</button>
-            <button type="button" class="btn btn-sm ${_playerCardCourtMode === 'heatmap' ? 'btn-primary' : 'btn-secondary'}" onclick="changePlayerCardCourtMode('heatmap')">Heatmap + %</button>
+          <div class="inline-flex gap-1 p-1 rounded-xl bg-elevated border border-border-subtle">
+            <button type="button" class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${_playerCardCourtMode === 'dots' ? 'bg-brand text-white' : 'text-slate-300 hover:bg-card hover:text-white'}" onclick="changePlayerCardCourtMode('dots')">Dots</button>
+            <button type="button" class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${_playerCardCourtMode === 'heatmap' ? 'bg-brand text-white' : 'text-slate-300 hover:bg-card hover:text-white'}" onclick="changePlayerCardCourtMode('heatmap')">Heatmap + %</button>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px">
-          <button type="button" class="btn btn-primary btn-sm" onclick="exportPlayerReportJpg('${fmt}')">⬇ Download JPG</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="closePlayerCardPreviewModal()">✕</button>
+        <div class="flex items-center gap-2">
+          <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-brand hover:bg-blue-500 text-white transition-colors" onclick="exportPlayerReportJpg('${fmt}')">${iconDownload(14)} Download JPG</button>
+          <button type="button" class="inline-flex items-center justify-center p-1.5 rounded-lg bg-elevated hover:bg-card border border-border-subtle text-slate-300 hover:text-white transition-colors" aria-label="Close preview" onclick="closePlayerCardPreviewModal()">${iconX(14)}</button>
         </div>
       </div>
-      <div class="ys-pr-card-stage">
+      <div class="flex-1 overflow-auto p-5 flex items-start justify-center bg-[#060a14]">
         <div style="width:${scaledW}px;height:${scaledH}px;position:relative;overflow:hidden;border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,0.65)">
           <div style="width:${cardW}px;height:${cardH}px;transform:scale(${scale.toFixed(4)});transform-origin:top left">
             ${cardMarkup}
@@ -1531,7 +1541,7 @@ export async function renderPlayerReportPage() {
 
   const done = matches.filter(m => m.status === 'completed' || m.status === 'archived');
   if (!done.length) {
-    content.innerHTML = `<div class="ys-pr-page"><section class="ys-pr-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center"><div class="empty-state-icon">📋</div><div class="empty-state-title">No completed matches yet</div></section></div>`;
+    content.innerHTML = `<div class="flex flex-col gap-4"><section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center"><div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-elevated border border-border-subtle text-brand-light mb-3">${iconStats(24)}</div><div class="text-base font-bold text-slate-100">No completed matches yet</div></section></div>`;
     return;
   }
 
@@ -1597,51 +1607,52 @@ export async function renderPlayerReportPage() {
   const selectedCardFmt = _getSelectedCardFormat();
 
   const filterColumnsClass = state.prLevel === 'Club'
-    ? 'ys-pr-hero-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7'
-    : 'ys-pr-hero-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6';
+    ? 'mt-4 pt-4 gap-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 border-t border-border-subtle'
+    : 'mt-4 pt-4 gap-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 border-t border-border-subtle';
+  const selectClass = 'h-9 px-3 text-[13px] rounded-[10px] bg-elevated border border-border-subtle text-slate-100 w-full focus:outline-none focus:border-brand disabled:opacity-50';
   const filterBar = `
-    <section class="ys-pr-hero rounded-2xl border border-slate-800 shadow-xl">
+    <section class="p-5 sm:p-6 rounded-2xl border border-border-subtle bg-surface bg-[radial-gradient(circle_at_92%_8%,rgba(59,130,246,0.15),transparent_42%),linear-gradient(165deg,#0b1120_0%,#0e1629_60%,#090e1c_100%)] shadow-xl">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+            <span class="px-2 py-0.5 rounded-md bg-blue-600/20 border border-blue-500/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
             <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">PLAYER REPORT</span>
           </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Player Performance</h1>
-          <div class="text-xs text-slate-400" style="margin-top:4px">Filter by season, competition, team &amp; player</div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1.5 mb-0">Player Performance</h1>
+          <div class="text-xs text-slate-400 mt-1">Filter by season, competition, team &amp; player</div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          ${hasActiveFilter ? `<button type="button" class="btn btn-secondary btn-sm" onclick="resetPlayerReportFilters()">↺ Reset Filters</button>` : ''}
+          ${hasActiveFilter ? `<button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-elevated hover:bg-card border border-border-subtle text-slate-200 transition-colors" onclick="resetPlayerReportFilters()">${iconReset(14)} Reset Filters</button>` : ''}
           ${state.prTeam && state.prPlayer ? `
-            <div class="ys-pr-export-group">
-              <select class="ys-pr-format-select" aria-label="Player Card Format" onchange="changePlayerCardFormat(this.value)">
-                <option value="pro-4x5" ${selectedCardFmt === 'pro-4x5' ? 'selected' : ''}>🃏 Pro Card (4:5 IG)</option>
-                <option value="scouting-16x9" ${selectedCardFmt === 'scouting-16x9' ? 'selected' : ''}>📋 Scouting Sheet (16:9)</option>
+            <div class="inline-flex items-center gap-2 flex-wrap">
+              <select class="h-8 px-2.5 text-xs font-bold rounded-lg bg-elevated border border-border-subtle text-slate-200 focus:outline-none focus:border-brand" aria-label="Player Card Format" onchange="changePlayerCardFormat(this.value)">
+                <option value="pro-4x5" ${selectedCardFmt === 'pro-4x5' ? 'selected' : ''}>Pro Card (4:5 IG)</option>
+                <option value="scouting-16x9" ${selectedCardFmt === 'scouting-16x9' ? 'selected' : ''}>Scouting Sheet (16:9)</option>
               </select>
-              <button type="button" class="btn btn-secondary btn-sm" onclick="openPlayerCardPreviewModal()">👁 Preview</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="exportPlayerReportJpg()">Download JPG</button>
+              <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-elevated hover:bg-card border border-border-subtle text-slate-200 transition-colors" onclick="openPlayerCardPreviewModal()">${iconCard(14)} Preview</button>
+              <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-brand hover:bg-blue-500 text-white transition-colors" onclick="exportPlayerReportJpg()">${iconDownload(14)} Download JPG</button>
             </div>` : ''}
         </div>
       </div>
 
-      <div class="${filterColumnsClass} ys-shared-filter-grid border-t border-slate-800/80">
+      <div class="${filterColumnsClass}">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-          <select class="form-select w-full" onchange="changePlayerReportFilter('year', this.value)">
+          <select class="${selectClass}" onchange="changePlayerReportFilter('year', this.value)">
             <option value="">All Years</option>
             ${years.map(y => `<option value="${y}" ${state.prYear === y ? 'selected' : ''}>${y}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-          <select class="form-select w-full" onchange="changePlayerReportFilter('comp', this.value)">
+          <select class="${selectClass}" onchange="changePlayerReportFilter('comp', this.value)">
             <option value="">All Competitions</option>
             ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${state.prCompetition === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-          <select class="form-select w-full" onchange="changePlayerReportFilter('level', this.value)">
+          <select class="${selectClass}" onchange="changePlayerReportFilter('level', this.value)">
             <option value="">All Levels</option>
             ${availableLevels.map(lv => `<option value="${lv}" ${state.prLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
@@ -1649,28 +1660,28 @@ export async function renderPlayerReportPage() {
         ${state.prLevel === 'Club' ? `
           <label class="flex flex-col gap-1.5">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-            <select class="form-select w-full" onchange="changePlayerReportFilter('ageGroup', this.value)">
+            <select class="${selectClass}" onchange="changePlayerReportFilter('ageGroup', this.value)">
               <option value="">All U8–U18</option>
               ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.prAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
             </select>
           </label>` : ''}
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-          <select class="form-select w-full" onchange="changePlayerReportFilter('gender', this.value)">
+          <select class="${selectClass}" onchange="changePlayerReportFilter('gender', this.value)">
             <option value="">All Genders</option>
             ${availableGenders.map(g => `<option value="${g}" ${state.prGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : g}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Team</span>
-          <select class="form-select w-full" onchange="changePlayerReportFilter('team', this.value)">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Team</span>
+          <select class="${selectClass}" onchange="changePlayerReportFilter('team', this.value)">
             <option value="">— Select Team —</option>
             ${teams.map(t => `<option value="${encodeURIComponent(t)}" ${state.prTeam === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Player</span>
-          <select class="form-select w-full" onchange="changePlayerReportFilter('player', this.value)" ${!teamPlayers.length ? 'disabled' : ''}>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Player</span>
+          <select class="${selectClass}" onchange="changePlayerReportFilter('player', this.value)" ${!teamPlayers.length ? 'disabled' : ''}>
             <option value="">— Select Player —</option>
             ${teamPlayers.map(p => `<option value="${encodeURIComponent(p.name)}" ${state.prPlayer.toLowerCase() === p.name.toLowerCase() ? 'selected' : ''}>${p.number != null ? `#${p.number} ` : ''}${escapeHtml(p.name)}</option>`).join('')}
           </select>
@@ -1680,11 +1691,11 @@ export async function renderPlayerReportPage() {
 
   if (!state.prTeam || !state.prPlayer) {
     _latestPlayerReport = null;
-    content.innerHTML = `<div class="ys-pr-page">${filterBar}
-      <section class="ys-pr-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center">
-        <div class="empty-state-icon">📋</div>
-        <div class="empty-state-title">Select Team &amp; Player</div>
-        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a team and player from the filters above, or click a player name from Player Analytics.</div>
+    content.innerHTML = `<div class="flex flex-col gap-4">${filterBar}
+      <section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-elevated border border-border-subtle text-brand-light mb-3">${iconUsers(24)}</div>
+        <div class="text-base font-bold text-slate-100">Select Team &amp; Player</div>
+        <div class="text-[13px] text-slate-400 mt-1">Choose a team and player from the filters above, or click a player name from Player Analytics.</div>
       </section></div>`;
     return;
   }
@@ -1701,7 +1712,7 @@ export async function renderPlayerReportPage() {
 
   if (!report) {
     _latestPlayerReport = null;
-    content.innerHTML = `<div class="ys-pr-page">${filterBar}<section class="ys-pr-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center"><div class="empty-state-title">No player data found for the selected filters</div></section></div>`;
+    content.innerHTML = `<div class="flex flex-col gap-4">${filterBar}<section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center"><div class="text-base font-bold text-slate-100">No player data found for the selected filters</div></section></div>`;
     return;
   }
 
@@ -1737,10 +1748,10 @@ export async function renderPlayerReportPage() {
   _latestPlayerReport = report;
 
   const tabs = [
-    ['detail', '📊 Performance Detail'],
-    ['team', '🤝 Team Contribution'],
-    ['rating', '⭐ Player Rating'],
-    ['recap', '🧠 Recap & Insights'],
+    ['detail', `${iconStats(14)} Performance Detail`],
+    ['team', `${iconUsers(14)} Team Contribution`],
+    ['rating', `${iconTrophy(14)} Player Rating`],
+    ['recap', `${iconTarget(14)} Recap & Insights`],
   ];
   const activeTab = tabs.some(([id]) => id === state.prTab) ? state.prTab : 'detail';
 
@@ -1752,7 +1763,7 @@ export async function renderPlayerReportPage() {
 
   const ovrVal = report.stats?.ratings?.ovr;
 
-  content.innerHTML = `<div class="ys-pr-page">${filterBar}
+  content.innerHTML = `<div class="flex flex-col gap-4">${filterBar}
     <div id="pr-export-root">
       <div class="ys-pr-player-card">
         <div style="display:flex;align-items:center;gap:12px;min-width:0">
