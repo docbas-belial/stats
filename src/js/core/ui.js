@@ -413,6 +413,11 @@ export async function renderPage(pageId) {
 // ============================================================
 // REUSABLE TAILWIND UI HELPERS
 // ============================================================
+export const UI_FIELD_CLS = 'w-full min-h-[38px] rounded-[7px] border border-border-subtle bg-elevated px-3 py-[7px] text-[13px] text-slate-100 outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-2 focus:ring-brand/25';
+export const UI_LABEL_CLS = 'block text-xs font-semibold text-slate-300 mb-1.5';
+export const UI_FORM_GROUP_CLS = 'mb-3.5';
+export const UI_FORM_ROW_CLS = 'grid grid-cols-1 sm:grid-cols-2 gap-3';
+
 const UI_BUTTON_VARIANTS = {
   primary: 'bg-brand hover:bg-blue-500 text-white border border-transparent',
   secondary: 'bg-elevated hover:bg-slate-800 text-slate-100 border border-border-subtle',

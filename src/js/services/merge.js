@@ -1,3 +1,5 @@
+import { UI_FIELD_CLS, UI_FORM_GROUP_CLS, UI_LABEL_CLS } from '../core/ui.js';
+
 // ============================================================
 // MERGE SERVICE — Team & Player Alias + Deduplikasi
 // ============================================================
@@ -113,16 +115,16 @@ async function showMergeTeamsModal() {
       Merge two team names that belong to the same school/club. All matches, stats, and future syncs will automatically use the target team name.
     </div>
     ${suggHtml}
-    <div class="form-group">
-      <label class="form-label">Source Team (will be merged)</label>
-      <select class="form-select" id="merge-team-src">
+    <div class="${UI_FORM_GROUP_CLS}">
+      <label class="${UI_LABEL_CLS}">Source Team (will be merged)</label>
+      <select class="${UI_FIELD_CLS}" id="merge-team-src">
         <option value="">— Select source team —</option>
         ${opts}
       </select>
     </div>
-    <div class="form-group">
-      <label class="form-label">Target Team (primary name)</label>
-      <select class="form-select" id="merge-team-dst">
+    <div class="${UI_FORM_GROUP_CLS}">
+      <label class="${UI_LABEL_CLS}">Target Team (primary name)</label>
+      <select class="${UI_FIELD_CLS}" id="merge-team-dst">
         <option value="">— Select target team —</option>
         ${opts}
       </select>
@@ -226,16 +228,16 @@ async function showMergePlayersModal() {
       Merge two player records that represent the same person. All match stats and events will be moved to the target player, and future syncs will use the target name.
     </div>
     ${suggHtml}
-    <div class="form-group">
-      <label class="form-label">Source Player (will be removed)</label>
-      <select class="form-select" id="merge-player-src">
+    <div class="${UI_FORM_GROUP_CLS}">
+      <label class="${UI_LABEL_CLS}">Source Player (will be removed)</label>
+      <select class="${UI_FIELD_CLS}" id="merge-player-src">
         <option value="">— Select source player —</option>
         ${opts}
       </select>
     </div>
-    <div class="form-group">
-      <label class="form-label">Target Player (will be kept)</label>
-      <select class="form-select" id="merge-player-dst">
+    <div class="${UI_FORM_GROUP_CLS}">
+      <label class="${UI_LABEL_CLS}">Target Player (will be kept)</label>
+      <select class="${UI_FIELD_CLS}" id="merge-player-dst">
         <option value="">— Select target player —</option>
         ${opts}
       </select>

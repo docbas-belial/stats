@@ -12,7 +12,7 @@ import {
   extractShotHalfCourtPoint,
 } from '../../services/shot-heatmap.js';
 import { iconCourt, iconFilter, iconSwap } from '../../core/icons.js';
-import { uiBadge, uiEmptyState } from '../../core/ui.js';
+import { UI_FIELD_CLS, UI_LABEL_CLS, uiBadge, uiEmptyState } from '../../core/ui.js';
 
 const _CATEGORY_KEYS = new Set(['regular', 'friendly', 'playoff', 'tournament']);
 
@@ -244,8 +244,8 @@ function _renderTeamComparison(ctx, scoped) {
     <section class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
       <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div>
-          <label class="form-label">Team A</label>
-          <select class="form-select w-full" onchange="setH2hField('teamA', this.value)">
+          <label class="${UI_LABEL_CLS}">Team A</label>
+          <select class="${UI_FIELD_CLS}" onchange="setH2hField('teamA', this.value)">
             <option value="">— Select Team A —</option>
             ${teams.map(t => `<option value="${_esc(t)}" ${_h2h.teamA === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
           </select>
@@ -254,8 +254,8 @@ function _renderTeamComparison(ctx, scoped) {
           <button type="button" class="inline-flex h-[34px] w-[34px] cursor-pointer items-center justify-center rounded-full border border-border-subtle bg-elevated text-slate-200 transition-colors hover:border-brand hover:bg-brand/20 hover:text-white" title="Swap Team A and Team B" aria-label="Swap Team A and Team B" onclick="swapH2hTeams()">${iconSwap(15)}</button>
         </div>
         <div>
-          <label class="form-label">Team B</label>
-          <select class="form-select w-full" onchange="setH2hField('teamB', this.value)">
+          <label class="${UI_LABEL_CLS}">Team B</label>
+          <select class="${UI_FIELD_CLS}" onchange="setH2hField('teamB', this.value)">
             <option value="">— Select Team B —</option>
             ${teams.map(t => `<option value="${_esc(t)}" ${_h2h.teamB === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
           </select>
@@ -567,26 +567,26 @@ function _renderPlayerComparison(ctx, scoped) {
     <section class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
       <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div>
-          <label class="form-label">Team A</label>
-          <select class="form-select mb-2 w-full" onchange="setH2hField('playerTeamA', this.value)">
+          <label class="${UI_LABEL_CLS}">Team A</label>
+          <select class="${UI_FIELD_CLS} mb-2" onchange="setH2hField('playerTeamA', this.value)">
             <option value="">All Teams</option>
             ${teams.map(t => `<option value="${_esc(t)}" ${_h2h.playerTeamA === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
           </select>
-          <label class="form-label mb-1">Player A</label>
-          <select class="form-select w-full" onchange="setH2hField('playerA', this.value)">
+          <label class="${UI_LABEL_CLS} !mb-1">Player A</label>
+          <select class="${UI_FIELD_CLS}" onchange="setH2hField('playerA', this.value)">
             <option value="">— Select Player A —</option>
             ${playersA.map(p => `<option value="${_esc(p.key)}" ${_h2h.playerA === p.key ? 'selected' : ''}>${_esc(optLabel(p))}</option>`).join('')}
           </select>
         </div>
         <div class="flex flex-row items-center justify-center gap-1 py-0 text-[13px] font-extrabold text-slate-400 sm:flex-col sm:pb-2.5">VS</div>
         <div>
-          <label class="form-label">Team B</label>
-          <select class="form-select mb-2 w-full" onchange="setH2hField('playerTeamB', this.value)">
+          <label class="${UI_LABEL_CLS}">Team B</label>
+          <select class="${UI_FIELD_CLS} mb-2" onchange="setH2hField('playerTeamB', this.value)">
             <option value="">All Teams</option>
             ${teams.map(t => `<option value="${_esc(t)}" ${_h2h.playerTeamB === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
           </select>
-          <label class="form-label mb-1">Player B</label>
-          <select class="form-select w-full" onchange="setH2hField('playerB', this.value)">
+          <label class="${UI_LABEL_CLS} !mb-1">Player B</label>
+          <select class="${UI_FIELD_CLS}" onchange="setH2hField('playerB', this.value)">
             <option value="">— Select Player B —</option>
             ${playersB.map(p => `<option value="${_esc(p.key)}" ${_h2h.playerB === p.key ? 'selected' : ''}>${_esc(optLabel(p))}</option>`).join('')}
           </select>

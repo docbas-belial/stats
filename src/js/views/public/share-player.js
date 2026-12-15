@@ -1,4 +1,4 @@
-import { escapeHtml, toast, uiButton } from '../../core/ui.js';
+import { UI_FIELD_CLS, escapeHtml, toast, uiButton } from '../../core/ui.js';
 import {
   renderPlayerStatsBodyHtml,
   downloadElementAsJpg,
@@ -62,15 +62,15 @@ export async function renderSharedPlayerReport(token) {
         </div>
 
         <div class="flex items-center gap-2 mb-3.5 flex-wrap">
-          <select class="form-select w-auto min-w-[105px] text-[13px]" id="share-year-sel">
+          <select class="${UI_FIELD_CLS} !w-auto min-w-[105px]" id="share-year-sel">
             <option value="">All Years</option>
             ${pYears.map(y => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join('')}
           </select>
-          <select class="form-select w-auto min-w-[170px] text-[13px]" id="share-comp-sel">
+          <select class="${UI_FIELD_CLS} !w-auto min-w-[170px]" id="share-comp-sel">
             <option value="">All Competitions</option>
             ${pComps.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
           </select>
-          <select class="form-select w-auto min-w-[160px] text-[13px]" id="share-team-sel">
+          <select class="${UI_FIELD_CLS} !w-auto min-w-[160px]" id="share-team-sel">
             <option value="">All Teams</option>
             ${pTeams.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}
           </select>

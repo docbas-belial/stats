@@ -1,5 +1,5 @@
 import { iconCalendar, iconPlus, iconTrash } from '../../core/icons.js';
-import { uiButton } from '../../core/ui.js';
+import { UI_FIELD_CLS, UI_FORM_GROUP_CLS, UI_FORM_ROW_CLS, UI_LABEL_CLS, uiButton } from '../../core/ui.js';
 
 // ============================================================
 // SEASONS
@@ -56,19 +56,19 @@ async function renderSeasons() {
 async function showSeasonModal(id = null) {
   let s = id ? await txGet('seasons', id) : null;
   showModal(`${id ? 'Edit' : 'Add'} Season`, `
-    <div class="form-group"><label class="form-label">Season Name *</label>
-      <input class="form-input" id="s-name" value="${s?.name||''}" placeholder="e.g. 2024/2025"></div>
-    <div class="form-row">
-      <div class="form-group"><label class="form-label">Start Year</label>
-        <input class="form-input" id="s-start" type="number" value="${s?.start_year||new Date().getFullYear()}"></div>
-      <div class="form-group"><label class="form-label">End Year</label>
-        <input class="form-input" id="s-end" type="number" value="${s?.end_year||''}"></div>
+    <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Season Name *</label>
+      <input class="${UI_FIELD_CLS}" id="s-name" value="${s?.name||''}" placeholder="e.g. 2024/2025"></div>
+    <div class="${UI_FORM_ROW_CLS}">
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Start Year</label>
+        <input class="${UI_FIELD_CLS}" id="s-start" type="number" value="${s?.start_year||new Date().getFullYear()}"></div>
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">End Year</label>
+        <input class="${UI_FIELD_CLS}" id="s-end" type="number" value="${s?.end_year||''}"></div>
     </div>
-    <div class="form-group"><label class="form-label">Description</label>
-      <input class="form-input" id="s-desc" value="${s?.description||''}" placeholder="Optional"></div>
-    <div class="form-group flex items-center gap-2">
+    <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Description</label>
+      <input class="${UI_FIELD_CLS}" id="s-desc" value="${s?.description||''}" placeholder="Optional"></div>
+    <div class="${UI_FORM_GROUP_CLS} flex items-center gap-2">
       <input type="checkbox" id="s-current" ${s?.is_current?'checked':''}>
-      <label class="form-label m-0" for="s-current">Mark as current season</label>
+      <label class="${UI_LABEL_CLS} !mb-0" for="s-current">Mark as current season</label>
     </div>
   `, async () => {
     const name = document.getElementById('s-name').value.trim();

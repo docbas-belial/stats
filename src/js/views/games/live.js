@@ -118,7 +118,7 @@ async function renderLive() {
       
       <div class="card">
         <div class="card-header"><span class="card-title">Record Event — Home Team</span>
-          <select class="form-select w-[120px] text-xs px-2 py-1" id="event-team-select" onchange="updateEventTeam()">
+          <select class="w-[120px] rounded-[7px] border border-border-subtle bg-elevated px-2 py-1 text-xs text-slate-100 outline-none focus:border-brand focus:ring-2 focus:ring-brand/25" id="event-team-select" onchange="updateEventTeam()">
             <option value="home">${teamName}</option>
             <option value="away">${match.opponent}</option>
           </select>

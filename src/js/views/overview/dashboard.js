@@ -2,7 +2,7 @@ import { aggregateTeamMatches, aggregatePlayerStats, loadMatchMetaMap, dedupeMat
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 import { iconDownload, iconEdit, iconPlus, iconReset, iconUsers } from '../../core/icons.js';
-import { uiButton } from '../../core/ui.js';
+import { UI_FIELD_CLS, uiButton } from '../../core/ui.js';
 
 // ============================================================
 // TEAM OVERVIEW / DASHBOARD (#team)
@@ -385,7 +385,7 @@ async function renderDashboard() {
       <div class="${filterColumnsClass} ys-shared-filter-grid mt-4 pt-4 border-t border-border-subtle/80">
         <label class="flex flex-col gap-1">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-          <select class="form-select w-full" id="dash-year-filter" onchange="changeDashboardFilter('year', this.value)">
+          <select class="${UI_FIELD_CLS}" id="dash-year-filter" onchange="changeDashboardFilter('year', this.value)">
             <option value="">All Years</option>
             ${allYears.map(y => `<option value="${y}" ${state.dashYear === y ? 'selected' : ''}>${y}</option>`).join('')}
           </select>
@@ -393,7 +393,7 @@ async function renderDashboard() {
 
         <label class="flex flex-col gap-1">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-          <select class="form-select w-full" id="dash-comp-filter" onchange="changeDashboardFilter('competition', this.value)">
+          <select class="${UI_FIELD_CLS}" id="dash-comp-filter" onchange="changeDashboardFilter('competition', this.value)">
             <option value="">All Competitions</option>
             ${availableCompetitions.map(c => `<option value="${encodeURIComponent(c)}" ${state.dashCompetition === c ? 'selected' : ''}>${safeHtml(c)}</option>`).join('')}
           </select>
@@ -401,7 +401,7 @@ async function renderDashboard() {
 
         <label class="flex flex-col gap-1">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-          <select class="form-select w-full" id="dash-level-filter" onchange="changeDashboardFilter('level', this.value)">
+          <select class="${UI_FIELD_CLS}" id="dash-level-filter" onchange="changeDashboardFilter('level', this.value)">
             <option value="">All Levels</option>
             ${availableLevels.map(lv => `<option value="${lv}" ${state.dashLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
@@ -410,7 +410,7 @@ async function renderDashboard() {
         ${state.dashLevel === 'Club' ? `
           <label class="flex flex-col gap-1">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-            <select class="form-select w-full" id="dash-age-filter" onchange="changeDashboardFilter('ageGroup', this.value)">
+            <select class="${UI_FIELD_CLS}" id="dash-age-filter" onchange="changeDashboardFilter('ageGroup', this.value)">
               <option value="">All U8–U18</option>
               ${BSM_CLUB_AGES.map(age => `<option value="${age}" ${state.dashAgeGroup === age ? 'selected' : ''}>${age}</option>`).join('')}
             </select>
@@ -419,7 +419,7 @@ async function renderDashboard() {
 
         <label class="flex flex-col gap-1">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-          <select class="form-select w-full" id="dash-gender-filter" onchange="changeDashboardFilter('gender', this.value)">
+          <select class="${UI_FIELD_CLS}" id="dash-gender-filter" onchange="changeDashboardFilter('gender', this.value)">
             <option value="">All Genders</option>
             ${availableGenders.map(g => `<option value="${safeHtml(g)}" ${state.dashGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : safeHtml(g)}</option>`).join('')}
           </select>
@@ -427,7 +427,7 @@ async function renderDashboard() {
 
         <label class="flex flex-col gap-1">
           <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Team</span>
-          <select class="form-select w-full" id="dash-team-filter" onchange="changeDashboardFilter('team', this.value)">
+          <select class="${UI_FIELD_CLS}" id="dash-team-filter" onchange="changeDashboardFilter('team', this.value)">
             <option value="" ${!selectedTeam ? 'selected' : ''}>Select Team…</option>
             ${availableTeams.map(tm => `<option value="${encodeURIComponent(tm)}" ${selectedTeam === tm ? 'selected' : ''}>${safeHtml(tm)}</option>`).join('')}
           </select>

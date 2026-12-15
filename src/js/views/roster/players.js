@@ -16,7 +16,7 @@ import {
 } from '../../core/match-utils.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
-import { openPlayerReport, uiButton } from '../../core/ui.js';
+import { UI_FIELD_CLS, UI_FORM_GROUP_CLS, UI_FORM_ROW_CLS, UI_LABEL_CLS, openPlayerReport, uiButton } from '../../core/ui.js';
 import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../../services/player-report-cards.js';
 import { buildHalfCourtSvgMarkup, buildHexHeatmapMarkup, computeShotZones, extractShotHalfCourtPoint } from '../../services/shot-heatmap.js';
 import { iconAlert, iconCard, iconCheck, iconLink, iconPlus, iconX } from '../../core/icons.js';
@@ -507,7 +507,7 @@ async function renderPlayers() {
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="player-year-filter" onchange="filterPlayers()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="player-year-filter" onchange="filterPlayers()">
             <option value="">All Years</option>
             ${allYears.map(y => `<option value="${escAttr(y)}" ${state.playersYear === y ? 'selected' : ''}>${safeHtml(y)}</option>`).join('')}
           </select>
@@ -515,7 +515,7 @@ async function renderPlayers() {
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="player-comp-filter" onchange="filterPlayers()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="player-comp-filter" onchange="filterPlayers()">
             <option value="">All Competitions</option>
             ${allComps.map(c => `<option value="${escAttr(c)}" ${state.playersComp === c ? 'selected' : ''}>${safeHtml(c)}</option>`).join('')}
           </select>
@@ -523,7 +523,7 @@ async function renderPlayers() {
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="player-level-filter" onchange="filterPlayers()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="player-level-filter" onchange="filterPlayers()">
             <option value="">All Levels</option>
             ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.playersLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
@@ -531,7 +531,7 @@ async function renderPlayers() {
 
         <label id="player-age-filter-wrap" class="flex flex-col gap-1.5" style="${state.playersLevel === 'Club' ? '' : 'display:none'}">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="player-age-filter" onchange="filterPlayers()" style="${state.playersLevel === 'Club' ? '' : 'display:none'}">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="player-age-filter" onchange="filterPlayers()" style="${state.playersLevel === 'Club' ? '' : 'display:none'}">
             <option value="">U8–U18</option>
             ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.playersAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
           </select>
@@ -539,7 +539,7 @@ async function renderPlayers() {
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="player-gender-filter" onchange="filterPlayers()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="player-gender-filter" onchange="filterPlayers()">
             <option value="">All Genders</option>
             <option value="Putra" ${state.playersGender === 'Putra' ? 'selected' : ''}>Men</option>
             <option value="Putri" ${state.playersGender === 'Putri' ? 'selected' : ''}>Women</option>
@@ -549,7 +549,7 @@ async function renderPlayers() {
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Team</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="player-team-filter" onchange="filterPlayers()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="player-team-filter" onchange="filterPlayers()">
             <option value="">— Select Team —</option>
             <option value="__no_match__" ${state.playersTeam === '__no_match__' ? 'selected' : ''}>Not Yet Playing (New Roster)</option>
             ${allTeams.map(t => `<option value="${escAttr(t)}" ${state.playersTeam === t ? 'selected' : ''}>${safeHtml(t)}</option>`).join('')}
@@ -1197,44 +1197,44 @@ async function showPlayerModal(id = null) {
   if (id) player = await txGet('players', id);
   const positions = ['PG', 'SG', 'SF', 'PF', 'C'];
   showModal(`${id ? 'Edit' : 'Add'} Player`, `
-    <div class="form-group"><label class="form-label">Full Name *</label>
-      <input class="form-input" id="p-name" value="${player?.name || ''}" placeholder="Full player name"></div>
-    <div class="form-row">
-      <div class="form-group"><label class="form-label">Position</label>
-        <select class="form-select" id="p-pos">
+    <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Full Name *</label>
+      <input class="${UI_FIELD_CLS}" id="p-name" value="${player?.name || ''}" placeholder="Full player name"></div>
+    <div class="${UI_FORM_ROW_CLS}">
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Position</label>
+        <select class="${UI_FIELD_CLS}" id="p-pos">
           <option value="">Select…</option>
           ${positions.map(pos => `<option value="${pos}" ${player?.position === pos ? 'selected' : ''}>${pos}</option>`).join('')}
         </select></div>
-      <div class="form-group"><label class="form-label">Height (cm)</label>
-        <input class="form-input" id="p-height" value="${player?.height || ''}" placeholder="e.g. 185"></div>
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Height (cm)</label>
+        <input class="${UI_FIELD_CLS}" id="p-height" value="${player?.height || ''}" placeholder="e.g. 185"></div>
     </div>
-    <div class="form-row">
-      <div class="form-group"><label class="form-label">Date of Birth</label>
-        <input class="form-input" id="p-dob" type="date" value="${player?.dob || ''}"></div>
-      <div class="form-group"><label class="form-label">Dominant Hand</label>
-        <select class="form-select" id="p-hand">
+    <div class="${UI_FORM_ROW_CLS}">
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Date of Birth</label>
+        <input class="${UI_FIELD_CLS}" id="p-dob" type="date" value="${player?.dob || ''}"></div>
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Dominant Hand</label>
+        <select class="${UI_FIELD_CLS}" id="p-hand">
           <option value="">Select…</option>
           <option value="Right" ${player?.dominant_hand === 'Right' ? 'selected' : ''}>Right</option>
           <option value="Left"  ${player?.dominant_hand === 'Left' ? 'selected' : ''}>Left</option>
           <option value="Both"  ${player?.dominant_hand === 'Both' ? 'selected' : ''}>Both</option>
         </select></div>
     </div>
-    <div class="form-row">
-      <div class="form-group"><label class="form-label">Gender</label>
-        <select class="form-select" id="p-gender">
+    <div class="${UI_FORM_ROW_CLS}">
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Gender</label>
+        <select class="${UI_FIELD_CLS}" id="p-gender">
           <option value="">Select…</option>
           <option value="Putra" ${player?.gender === 'Putra' ? 'selected' : ''}>Putra</option>
           <option value="Putri" ${player?.gender === 'Putri' ? 'selected' : ''}>Putri</option>
           ${isMixGenderAllowed(player?.level) ? `<option value="MIX" ${player?.gender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
         </select></div>
-      <div class="form-group"><label class="form-label">Level</label>
-        <select class="form-select" id="p-level" onchange="syncPlayerFormMixGenderOption(this.value)">
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Level</label>
+        <select class="${UI_FIELD_CLS}" id="p-level" onchange="syncPlayerFormMixGenderOption(this.value)">
           <option value="">Select…</option>
           ${BSM_LEVELS.map(lv => `<option value="${lv}" ${player?.level === lv ? 'selected' : ''}>${lv}</option>`).join('')}
         </select></div>
     </div>
-    <div class="form-group"><label class="form-label">Coach Notes</label>
-      <textarea class="form-textarea" id="p-notes" placeholder="Optional notes…">${player?.notes || ''}</textarea></div>
+    <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Coach Notes</label>
+      <textarea class="${UI_FIELD_CLS} min-h-[84px] resize-y" id="p-notes" placeholder="Optional notes…">${player?.notes || ''}</textarea></div>
   `, async () => {
     const name = document.getElementById('p-name').value.trim();
     if (!name) { toast('Player name is required', 'error'); return false; }
@@ -1335,21 +1335,21 @@ function _renderSharePanelHtml(cfg) {
         <div>
           <div class="text-[11px] text-slate-400 mb-1">Direct Link</div>
           <div class="flex gap-1.5">
-            <input id="share-url-input" class="form-input text-xs px-2.5 py-1.5" readonly value="${escapeHtml(shareUrl)}">
+            <input id="share-url-input" class="${UI_FIELD_CLS} text-xs !px-2.5 !py-1.5 !min-h-0" readonly value="${escapeHtml(shareUrl)}">
             ${uiButton({ label: 'Copy', variant: 'secondary', size: 'sm', onclick: "copyShareField('share-url-input','Direct Link')" })}
           </div>
         </div>
         <div>
           <div class="text-[11px] text-slate-400 mb-1">Embed &lt;iframe&gt; for Website</div>
           <div class="flex gap-1.5">
-            <input id="share-iframe-input" class="form-input text-xs px-2.5 py-1.5" readonly value="${escapeHtml(iframeCode)}">
+            <input id="share-iframe-input" class="${UI_FIELD_CLS} text-xs !px-2.5 !py-1.5 !min-h-0" readonly value="${escapeHtml(iframeCode)}">
             ${uiButton({ label: 'Copy', variant: 'secondary', size: 'sm', onclick: "copyShareField('share-iframe-input','Embed Code')" })}
           </div>
         </div>
         <div>
           <div class="text-[11px] text-slate-400 mb-1">JSON API URL (Auto-update)</div>
           <div class="flex gap-1.5">
-            <input id="share-api-input" class="form-input text-xs px-2.5 py-1.5" readonly value="${escapeHtml(apiUrl)}">
+            <input id="share-api-input" class="${UI_FIELD_CLS} text-xs !px-2.5 !py-1.5 !min-h-0" readonly value="${escapeHtml(apiUrl)}">
             ${uiButton({ label: 'Copy', variant: 'secondary', size: 'sm', onclick: "copyShareField('share-api-input','API URL')" })}
           </div>
         </div>
@@ -1679,15 +1679,15 @@ async function showPlayerStats(id) {
           <button type="button" class="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-slate-400 transition-colors hover:bg-elevated hover:text-slate-100" data-export-ignore="true" onclick="closeModal()" aria-label="Close modal">${iconX(16)}</button>
         </div>
         <div class="flex items-center gap-2 mb-3.5 flex-wrap">
-          <select class="form-select w-auto min-w-[105px] text-[13px]" id="stats-year-sel" onchange="refreshPlayerStatsView()">
+          <select class="${UI_FIELD_CLS} !w-auto min-w-[105px]" id="stats-year-sel" onchange="refreshPlayerStatsView()">
             <option value="">All Years</option>
             ${pYears.map(y => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join('')}
           </select>
-          <select class="form-select w-auto min-w-[170px] text-[13px]" id="stats-comp-sel" onchange="refreshPlayerStatsView()">
+          <select class="${UI_FIELD_CLS} !w-auto min-w-[170px]" id="stats-comp-sel" onchange="refreshPlayerStatsView()">
             <option value="">All Competitions</option>
             ${pComps.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
           </select>
-          <select class="form-select w-auto min-w-[160px] text-[13px]" id="stats-team-sel" onchange="refreshPlayerStatsView()">
+          <select class="${UI_FIELD_CLS} !w-auto min-w-[160px]" id="stats-team-sel" onchange="refreshPlayerStatsView()">
             <option value="">All Teams</option>
             ${pTeams.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}
           </select>

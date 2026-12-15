@@ -2,7 +2,7 @@
 // MANUAL STATS INPUT  (Home + Opponent tabs, with MIN column)
 // ============================================================
 
-import { uiButton } from '../../core/ui.js';
+import { UI_FIELD_CLS, uiButton } from '../../core/ui.js';
 
 import {
   iconAlert,
@@ -368,7 +368,7 @@ async function addPlayerToManualStats() {
   const unlisted = allPlayers.filter(p => !listedIds.includes(p.id));
   if (!unlisted.length) { toast('All players are already listed', 'info'); return; }
   const opts = unlisted.map(p => `<option value="${p.id}">#${p.number ?? '?'} ${p.name} (${p.status})</option>`).join('');
-  const html = `<select id="add-player-sel" class="form-select">${opts}</select>`;
+  const html = `<select id="add-player-sel" class="${UI_FIELD_CLS}">${opts}</select>`;
   const root2 = document.createElement('div');
   root2.id = 'mini-modal-overlay';
   root2.className = 'fixed inset-0 bg-black/60 flex items-center justify-center z-[2000]';

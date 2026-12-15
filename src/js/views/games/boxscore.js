@@ -10,7 +10,7 @@ import {
   iconStats,
   iconTarget,
 } from '../../core/icons.js';
-import { uiBadge, uiButton } from '../../core/ui.js';
+import { UI_FIELD_CLS, uiBadge, uiButton } from '../../core/ui.js';
 
 // ============================================================
 // BOX SCORE
@@ -781,21 +781,21 @@ function _renderMatchShotChart(gsData, homeName, awayName) {
     </div>
 
     <div class="mb-3.5 flex flex-wrap items-center gap-2">
-      <select class="form-select w-auto min-w-[150px] text-xs" id="sc-filter-team" onchange="_filterMatchShotChart()">
+      <select class="${UI_FIELD_CLS} !w-auto min-w-[150px] text-xs" id="sc-filter-team" onchange="_filterMatchShotChart()">
         <option value="all">All Teams</option>
         <option value="home">${_escHtml(homeName)}</option>
         <option value="away">${_escHtml(awayName)}</option>
       </select>
-      <select class="form-select w-auto min-w-[120px] text-xs" id="sc-filter-period" onchange="_filterMatchShotChart()">
+      <select class="${UI_FIELD_CLS} !w-auto min-w-[120px] text-xs" id="sc-filter-period" onchange="_filterMatchShotChart()">
         <option value="all">All Quarters</option>
         ${periods.map(p => `<option value="${p}">${p <= 4 ? 'Q' + p : 'OT' + (p - 4)}</option>`).join('')}
       </select>
-      <select class="form-select w-auto min-w-[120px] text-xs" id="sc-filter-result" onchange="_filterMatchShotChart()">
+      <select class="${UI_FIELD_CLS} !w-auto min-w-[120px] text-xs" id="sc-filter-result" onchange="_filterMatchShotChart()">
         <option value="all">Made &amp; Missed</option>
         <option value="made">Made Only</option>
         <option value="missed">Missed Only</option>
       </select>
-      <select class="form-select w-auto min-w-[170px] text-xs" id="sc-filter-player" onchange="_filterMatchShotChart()">
+      <select class="${UI_FIELD_CLS} !w-auto min-w-[170px] text-xs" id="sc-filter-player" onchange="_filterMatchShotChart()">
         <option value="all">All Players</option>
         ${players.map(pl => `<option value="${_escHtml(pl)}">${_escHtml(pl)}</option>`).join('')}
       </select>
@@ -1103,21 +1103,21 @@ async function renderBoxScoreList(allMatches) {
         <div class="${filterColumnsClass}">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changeBoxScoreFilter('year', this.value)">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changeBoxScoreFilter('year', this.value)">
           <option value="">All Years</option>
           ${years.map(y => `<option value="${y}" ${state.bsYear === y ? 'selected' : ''}>${y}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changeBoxScoreFilter('comp', this.value)">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changeBoxScoreFilter('comp', this.value)">
           <option value="">All Competitions</option>
           ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${state.bsCompetition === c ? 'selected' : ''}>${_escHtml(c)}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changeBoxScoreFilter('level', this.value)">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changeBoxScoreFilter('level', this.value)">
           <option value="">All Levels</option>
           ${availableLevels.map(lv => `<option value="${lv}" ${state.bsLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
@@ -1125,7 +1125,7 @@ async function renderBoxScoreList(allMatches) {
         ${state.bsLevel === 'Club' ? `
           <label class="flex flex-col gap-1.5">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-            <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changeBoxScoreFilter('ageGroup', this.value)">
+            <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changeBoxScoreFilter('ageGroup', this.value)">
             <option value="">U8–U18</option>
             ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.bsAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
             </select>
@@ -1133,14 +1133,14 @@ async function renderBoxScoreList(allMatches) {
         ` : ''}
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changeBoxScoreFilter('gender', this.value)">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changeBoxScoreFilter('gender', this.value)">
           <option value="">All Genders</option>
           ${availableGenders.map(g => `<option value="${_escHtml(g)}" ${state.bsGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : _escHtml(g)}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Team</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changeBoxScoreFilter('team', this.value)">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changeBoxScoreFilter('team', this.value)">
           <option value="" ${!state.bsTeam ? 'selected' : ''}>— Select Team —</option>
           ${teams.map(t => `<option value="${_escHtml(t)}" ${state.bsTeam === t ? 'selected' : ''}>${_escHtml(t)}</option>`).join('')}
           </select>

@@ -13,7 +13,7 @@ import {
 import { isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
-import { uiButton } from '../../core/ui.js';
+import { UI_FIELD_CLS, uiButton } from '../../core/ui.js';
 import { openPlayerReport, closeModal } from '../../core/ui.js';
 import { iconDownload, iconReset, iconUsers, iconX } from '../../core/icons.js';
 
@@ -383,7 +383,7 @@ async function renderPlayerAnalytics() {
       <div class="${filterColumnsClass} ys-shared-filter-grid border-t border-subtle/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changePlayerAnalyticsFilter('year', this.value)">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changePlayerAnalyticsFilter('year', this.value)">
             <option value="">All Years</option>
             ${years.map(y => `<option value="${y}" ${state.paYear === y ? 'selected' : ''}>${y}</option>`).join('')}
           </select>
@@ -391,7 +391,7 @@ async function renderPlayerAnalytics() {
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changePlayerAnalyticsFilter('comp', this.value)">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changePlayerAnalyticsFilter('comp', this.value)">
             <option value="">All Competitions</option>
             ${comps.map(c => `<option value="${encodeParam(c)}" ${state.paCompetition === c ? 'selected' : ''}>${safeHtml(c)}</option>`).join('')}
           </select>
@@ -399,7 +399,7 @@ async function renderPlayerAnalytics() {
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changePlayerAnalyticsFilter('level', this.value)">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changePlayerAnalyticsFilter('level', this.value)">
             <option value="">All Levels</option>
             ${availableLevels.map(lv => `<option value="${lv}" ${state.paLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
@@ -408,7 +408,7 @@ async function renderPlayerAnalytics() {
         ${state.paLevel === 'Club' ? `
           <label class="flex flex-col gap-1.5">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-            <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changePlayerAnalyticsFilter('ageGroup', this.value)">
+            <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changePlayerAnalyticsFilter('ageGroup', this.value)">
               <option value="">U8–U18</option>
               ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.paAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
             </select>
@@ -417,7 +417,7 @@ async function renderPlayerAnalytics() {
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changePlayerAnalyticsFilter('gender', this.value)">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changePlayerAnalyticsFilter('gender', this.value)">
             <option value="">All Genders</option>
             ${availableGenders.map(g => `<option value="${g}" ${state.paGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : g}</option>`).join('')}
           </select>
@@ -425,7 +425,7 @@ async function renderPlayerAnalytics() {
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Team</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changePlayerAnalyticsFilter('team', this.value)">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changePlayerAnalyticsFilter('team', this.value)">
             <option value="" ${!state.paTeam ? 'selected' : ''}>Select Team…</option>
             ${compTeams.map(t => `<option value="${encodeParam(t)}" ${state.paTeam === t ? 'selected' : ''}>${safeHtml(t)}</option>`).join('')}
           </select>

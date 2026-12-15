@@ -11,7 +11,7 @@ import {
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 import { iconDownload, iconX } from '../../core/icons.js';
-import { uiButton } from '../../core/ui.js';
+import { UI_FIELD_CLS, uiButton } from '../../core/ui.js';
 
 // ============================================================
 // TEAMS (#team — Team Profile, Competitions, Top 3 Performance)
@@ -284,7 +284,7 @@ async function renderTeams() {
     <div class="mt-4 pt-4 gap-3 ${filterColumnsClass} ys-shared-filter-grid border-t border-border-subtle/80">
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-        <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="teams-year-filter" onchange="changeTeamsFilter('year', this.value)">
+        <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="teams-year-filter" onchange="changeTeamsFilter('year', this.value)">
           <option value="">All Years</option>
           ${allYears.map(y => `<option value="${y}" ${state.teamsYear === y ? 'selected' : ''}>${y}</option>`).join('')}
         </select>
@@ -292,7 +292,7 @@ async function renderTeams() {
 
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-        <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="teams-comp-filter" onchange="changeTeamsFilter('comp', this.value)">
+        <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="teams-comp-filter" onchange="changeTeamsFilter('comp', this.value)">
           <option value="">All Competitions</option>
           ${allComps.map(c => `<option value="${encodeURIComponent(c)}" ${state.teamsComp === c ? 'selected' : ''}>${safeHtml(c)}</option>`).join('')}
         </select>
@@ -300,7 +300,7 @@ async function renderTeams() {
 
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-        <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="teams-level-filter" onchange="changeTeamsFilter('level', this.value)">
+        <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="teams-level-filter" onchange="changeTeamsFilter('level', this.value)">
           <option value="">All Levels</option>
           ${availableLevels.map(lv => `<option value="${lv}" ${state.teamsLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
         </select>
@@ -309,7 +309,7 @@ async function renderTeams() {
       ${state.teamsLevel === 'Club' ? `
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="teams-age-filter" onchange="changeTeamsFilter('ageGroup', this.value)">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="teams-age-filter" onchange="changeTeamsFilter('ageGroup', this.value)">
             <option value="">All U8–U18</option>
             ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.teamsAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
           </select>
@@ -318,7 +318,7 @@ async function renderTeams() {
 
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-        <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="teams-gender-filter" onchange="changeTeamsFilter('gender', this.value)">
+        <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="teams-gender-filter" onchange="changeTeamsFilter('gender', this.value)">
           <option value="">All Genders</option>
           ${availableGenders.map(g => `<option value="${g}" ${state.teamsGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : g}</option>`).join('')}
           ${isMixGenderAllowed(state.teamsLevel) ? `<option value="MIX" ${state.teamsGender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
@@ -327,7 +327,7 @@ async function renderTeams() {
 
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Team</span>
-        <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="teams-team-filter" onchange="changeTeamsFilter('team', this.value)">
+        <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="teams-team-filter" onchange="changeTeamsFilter('team', this.value)">
           <option value="" ${!selectedTeam ? 'selected' : ''}>Select Team…</option>
           ${allTeams.map(tm => `<option value="${encodeURIComponent(tm)}" ${selectedTeam === tm ? 'selected' : ''}>${safeHtml(tm)}</option>`).join('')}
         </select>

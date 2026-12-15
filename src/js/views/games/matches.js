@@ -18,7 +18,7 @@ import {
 } from '../../core/icons.js';
 import { renderHeadToHeadTab } from './matches-h2h.js';
 import { renderLeaderboardTab } from './matches-leaderboard.js';
-import { uiBadge, uiButton, uiEmptyState } from '../../core/ui.js';
+import { UI_FIELD_CLS, UI_FORM_GROUP_CLS, UI_FORM_ROW_CLS, UI_LABEL_CLS, uiBadge, uiButton, uiEmptyState } from '../../core/ui.js';
 
 // ============================================================
 // MATCHES
@@ -163,14 +163,14 @@ function _renderSharedScopeBar(allMatches, metaByMatch) {
       <div class="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] items-end gap-x-3 gap-y-2.5 border-t border-border-subtle/70 pt-2.5">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-          <select class="form-select h-9 w-full rounded-[10px] px-3 text-[13px]" id="games-scope-year" onchange="setGamesScopeField('year', this.value)">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="games-scope-year" onchange="setGamesScopeField('year', this.value)">
             <option value="">All Years</option>
             ${years.map(y => `<option value="${_esc(y)}" ${scope.year === y ? 'selected' : ''}>${_esc(y)}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-          <select class="form-select h-9 w-full rounded-[10px] px-3 text-[13px]" id="games-scope-comp" onchange="setGamesScopeField('competition', this.value)">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="games-scope-comp" onchange="setGamesScopeField('competition', this.value)">
             <option value="">All Competitions</option>
             ${comps.map(c => `<option value="${_esc(c)}" ${scope.competition === c ? 'selected' : ''}>${_esc(c)}</option>`).join('')}
             <option value="regular" ${scope.competition === 'regular' ? 'selected' : ''}>Regular Season</option>
@@ -181,7 +181,7 @@ function _renderSharedScopeBar(allMatches, metaByMatch) {
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-          <select class="form-select h-9 w-full rounded-[10px] px-3 text-[13px]" id="games-scope-level" onchange="setGamesScopeField('level', this.value)">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="games-scope-level" onchange="setGamesScopeField('level', this.value)">
             <option value="">All Levels</option>
             ${levels.map(lv => `<option value="${_esc(lv)}" ${scope.level === lv ? 'selected' : ''}>${_esc(lv)}</option>`).join('')}
           </select>
@@ -189,7 +189,7 @@ function _renderSharedScopeBar(allMatches, metaByMatch) {
         ${scope.level === 'Club' ? `
           <label class="flex flex-col gap-1.5">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-            <select class="form-select h-9 w-full rounded-[10px] px-3 text-[13px]" id="games-scope-age" onchange="setGamesScopeField('ageGroup', this.value)">
+            <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="games-scope-age" onchange="setGamesScopeField('ageGroup', this.value)">
               <option value="">All U8–U18</option>
               ${BSM_CLUB_AGES.map(a => `<option value="${_esc(a)}" ${scope.ageGroup === a ? 'selected' : ''}>${_esc(a)}</option>`).join('')}
             </select>
@@ -297,18 +297,18 @@ function _renderMatchesTabShell(allMatches, metaByMatch) {
       <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Search</span>
-          <input class="form-input h-9 w-full rounded-[10px] px-3 text-[13px]" id="match-search" value="${_esc(_matchUi.search)}" placeholder="Team or competition…" oninput="filterMatches()">
+          <input class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="match-search" value="${_esc(_matchUi.search)}" placeholder="Team or competition…" oninput="filterMatches()">
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Team</span>
-          <select class="form-select h-9 w-full rounded-[10px] px-3 text-[13px]" id="match-team-filter" onchange="filterMatches()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="match-team-filter" onchange="filterMatches()">
             <option value="">All Teams</option>
             ${teams.map(t => `<option value="${_esc(t)}" ${_matchUi.team === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status</span>
-          <select class="form-select h-9 w-full rounded-[10px] px-3 text-[13px]" id="match-status-filter" onchange="filterMatches()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="match-status-filter" onchange="filterMatches()">
             <option value="all" ${_matchUi.status === 'all' ? 'selected' : ''}>All Statuses</option>
             <option value="scheduled" ${_matchUi.status === 'scheduled' ? 'selected' : ''}>Scheduled</option>
             <option value="live" ${_matchUi.status === 'live' ? 'selected' : ''}>Live</option>
@@ -594,50 +594,50 @@ async function showNewMatchModal(id = null) {
   const seasons = await txGetAll('seasons');
   const currentSeason = seasons.find(s => s.is_current);
   showModal(`${id ? 'Edit' : 'Schedule'} Match`, `
-    <div class="form-row">
-      <div class="form-group"><label class="form-label">Date & Time</label>
-        <input class="form-input" id="m-date" type="datetime-local" value="${m?.date?.slice(0, 16) || new Date().toISOString().slice(0, 16)}"></div>
-      <div class="form-group"><label class="form-label">Opponent *</label>
-        <input class="form-input" id="m-opp" value="${m?.opponent || ''}" placeholder="Opponent team name"></div>
+    <div class="${UI_FORM_ROW_CLS}">
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Date & Time</label>
+        <input class="${UI_FIELD_CLS}" id="m-date" type="datetime-local" value="${m?.date?.slice(0, 16) || new Date().toISOString().slice(0, 16)}"></div>
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Opponent *</label>
+        <input class="${UI_FIELD_CLS}" id="m-opp" value="${m?.opponent || ''}" placeholder="Opponent team name"></div>
     </div>
-    <div class="form-row">
-      <div class="form-group"><label class="form-label">Competition</label>
-        <input class="form-input" id="m-comp" value="${m?.competition || ''}" placeholder="e.g. NBL, Friendly"></div>
-      <div class="form-group"><label class="form-label">Season</label>
-        <select class="form-select" id="m-season">
+    <div class="${UI_FORM_ROW_CLS}">
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Competition</label>
+        <input class="${UI_FIELD_CLS}" id="m-comp" value="${m?.competition || ''}" placeholder="e.g. NBL, Friendly"></div>
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Season</label>
+        <select class="${UI_FIELD_CLS}" id="m-season">
           <option value="">No season</option>
           ${seasons.map(s => `<option value="${s.id}" ${(m?.season_id === s.id || (id == null && currentSeason?.id === s.id)) ? 'selected' : ''}>${s.name}</option>`).join('')}
         </select></div>
     </div>
-    <div class="form-row">
-      <div class="form-group"><label class="form-label">Venue</label>
-        <input class="form-input" id="m-venue" value="${m?.venue || ''}" placeholder="Gym / arena name"></div>
-      <div class="form-group"><label class="form-label">Category</label>
-        <select class="form-select" id="m-cat">
+    <div class="${UI_FORM_ROW_CLS}">
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Venue</label>
+        <input class="${UI_FIELD_CLS}" id="m-venue" value="${m?.venue || ''}" placeholder="Gym / arena name"></div>
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Category</label>
+        <select class="${UI_FIELD_CLS}" id="m-cat">
           <option value="regular" ${m?.category === 'regular' ? 'selected' : ''}>Regular Season</option>
           <option value="friendly" ${m?.category === 'friendly' ? 'selected' : ''}>Friendly</option>
           <option value="playoff" ${m?.category === 'playoff' ? 'selected' : ''}>Playoff</option>
           <option value="tournament" ${m?.category === 'tournament' ? 'selected' : ''}>Tournament</option>
         </select></div>
     </div>
-    <div class="form-row">
-      <div class="form-group"><label class="form-label">Quarter Duration (min)</label>
-        <input class="form-input" id="m-qdur" type="number" value="${m?.quarter_duration || 10}" min="5" max="15"></div>
-      <div class="form-group"><label class="form-label">Status</label>
-        <select class="form-select" id="m-status">
+    <div class="${UI_FORM_ROW_CLS}">
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Quarter Duration (min)</label>
+        <input class="${UI_FIELD_CLS}" id="m-qdur" type="number" value="${m?.quarter_duration || 10}" min="5" max="15"></div>
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Status</label>
+        <select class="${UI_FIELD_CLS}" id="m-status">
           <option value="scheduled" ${m?.status === 'scheduled' || !m ? 'selected' : ''}>Scheduled</option>
           <option value="completed" ${m?.status === 'completed' ? 'selected' : ''}>Completed</option>
         </select></div>
     </div>
     ${m?.status === 'completed' || m?.status === 'live' ? `
-    <div class="form-row">
-      <div class="form-group"><label class="form-label">Home Score (Us)</label>
-        <input class="form-input" id="m-hscore" type="number" value="${m?.home_score ?? ''}"></div>
-      <div class="form-group"><label class="form-label">Away Score (Opp)</label>
-        <input class="form-input" id="m-ascore" type="number" value="${m?.away_score ?? ''}"></div>
+    <div class="${UI_FORM_ROW_CLS}">
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Home Score (Us)</label>
+        <input class="${UI_FIELD_CLS}" id="m-hscore" type="number" value="${m?.home_score ?? ''}"></div>
+      <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Away Score (Opp)</label>
+        <input class="${UI_FIELD_CLS}" id="m-ascore" type="number" value="${m?.away_score ?? ''}"></div>
     </div>` : ''}
-    <div class="form-group"><label class="form-label">Notes</label>
-      <textarea class="form-textarea" id="m-notes">${m?.notes || ''}</textarea></div>
+    <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Notes</label>
+      <textarea class="${UI_FIELD_CLS} min-h-[84px] resize-y" id="m-notes">${m?.notes || ''}</textarea></div>
   `, async () => {
     const opponent = document.getElementById('m-opp').value.trim();
     if (!opponent) { toast('Opponent name required', 'error'); return false; }

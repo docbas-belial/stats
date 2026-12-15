@@ -3,7 +3,7 @@ import { loadMatchMetaMap, extractMatchYear, normalizeGender } from '../../core/
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 import { iconReset, iconTarget } from '../../core/icons.js';
-import { uiBadge, uiButton } from '../../core/ui.js';
+import { UI_FIELD_CLS, uiBadge, uiButton } from '../../core/ui.js';
 
 // ============================================================
 // SHOOTING CHART (Multi-Match / Competition / Team / Player)
@@ -484,35 +484,35 @@ async function renderShotChartPage() {
       <div class="mt-4 pt-4 gap-2.5 sm:gap-3 ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 border-t border-subtle/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="gsc-year" onchange="onGlobalShotChartScopeChange()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-year" onchange="onGlobalShotChartScopeChange()">
             <option value="">All Years</option>
             ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="gsc-comp" onchange="onGlobalShotChartScopeChange()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-comp" onchange="onGlobalShotChartScopeChange()">
             <option value="">All Competitions</option>
             ${compOptions.join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="gsc-level" onchange="onGlobalShotChartLevelChange()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-level" onchange="onGlobalShotChartLevelChange()">
             <option value="">All Levels</option>
             ${BSM_LEVELS.map(lv => `<option value="${lv}">${lv}</option>`).join('')}
           </select>
         </label>
         <label id="gsc-age-filter-wrap" class="flex flex-col gap-1.5" style="display:none">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="gsc-age" onchange="onGlobalShotChartScopeChange()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-age" onchange="onGlobalShotChartScopeChange()">
             <option value="">All U8–U18</option>
             ${BSM_CLUB_AGES.map(a => `<option value="${a}">${a}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="gsc-gender" onchange="onGlobalShotChartScopeChange()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-gender" onchange="onGlobalShotChartScopeChange()">
             <option value="">All Genders</option>
             <option value="Putra">Men</option>
             <option value="Putri">Women</option>
@@ -520,7 +520,7 @@ async function renderShotChartPage() {
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Team</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="gsc-team" onchange="onGlobalShotChartTeamChange(this.value)">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-team" onchange="onGlobalShotChartTeamChange(this.value)">
             <option value="">All Teams</option>
             ${teamOptions}
           </select>
@@ -530,20 +530,20 @@ async function renderShotChartPage() {
       <div class="mt-3 gap-2.5 sm:gap-3 ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Match</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="gsc-match" onchange="onGlobalShotChartScopeChange()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-match" onchange="onGlobalShotChartScopeChange()">
             <option value="">All Matches</option>
             ${matchLabels.map(m => `<option value="${m.id.replace(/"/g, '&quot;')}">${m.label}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Player</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="gsc-player" onchange="filterGlobalShotChart()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-player" onchange="filterGlobalShotChart()">
             <option value="">All Players</option>
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Period</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="gsc-period" onchange="filterGlobalShotChart()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-period" onchange="filterGlobalShotChart()">
             <option value="">All Quarters</option>
             <option value="1">Q1</option>
             <option value="2">Q2</option>
@@ -554,7 +554,7 @@ async function renderShotChartPage() {
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Result</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="gsc-result" onchange="filterGlobalShotChart()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-result" onchange="filterGlobalShotChart()">
             <option value="">Made &amp; Missed</option>
             <option value="made">Made Only</option>
             <option value="missed">Missed Only</option>

@@ -19,7 +19,7 @@ import {
   iconSync,
   iconTrophy,
 } from '../../core/icons.js';
-import { uiBadge } from '../../core/ui.js';
+import { UI_FIELD_CLS, uiBadge } from '../../core/ui.js';
 
 // ============================================================
 // COMPETITIONS — Ongoing sync, FIBA standings & tournament leaders
@@ -290,21 +290,21 @@ function _renderFilterBar(years, competitions, filters, ongoingCount, matchCount
     <div class="${filterColumnsClass}">
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-        <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="setCompetitionFilter('year', this.value)" aria-label="Year">
+        <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="setCompetitionFilter('year', this.value)" aria-label="Year">
         <option value="">All Years</option>
         ${years.map(y => `<option value="${_esc(y)}" ${filters.year === y ? 'selected' : ''}>${_esc(y)}</option>`).join('')}
         </select>
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-        <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="setCompetitionFilter('competition', this.value)" aria-label="Competition">
+        <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="setCompetitionFilter('competition', this.value)" aria-label="Competition">
         <option value="">All Competitions</option>
         ${competitions.map(c => `<option value="${_esc(c)}" ${filters.competition === c ? 'selected' : ''}>${_esc(c)}</option>`).join('')}
         </select>
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-        <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="setCompetitionFilter('level', this.value)" aria-label="Level">
+        <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="setCompetitionFilter('level', this.value)" aria-label="Level">
         <option value="">All Levels</option>
         ${BSM_LEVELS.map(lv => `<option value="${_esc(lv)}" ${filters.level === lv ? 'selected' : ''}>${_esc(lv)}</option>`).join('')}
         </select>
@@ -312,14 +312,14 @@ function _renderFilterBar(years, competitions, filters, ongoingCount, matchCount
       ${options.showAgeGroup ? `
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="setCompetitionFilter('ageGroup', this.value)" aria-label="Age Group">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="setCompetitionFilter('ageGroup', this.value)" aria-label="Age Group">
           <option value="">All U8–U18</option>
           ${BSM_CLUB_AGES.map(age => `<option value="${_esc(age)}" ${filters.ageGroup === age ? 'selected' : ''}>${_esc(age)}</option>`).join('')}
           </select>
         </label>` : ''}
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-        <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="setCompetitionFilter('gender', this.value)" aria-label="Gender">
+        <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="setCompetitionFilter('gender', this.value)" aria-label="Gender">
         <option value="">All Genders</option>
         <option value="Putra" ${filters.gender === 'Putra' ? 'selected' : ''}>Men</option>
         <option value="Putri" ${filters.gender === 'Putri' ? 'selected' : ''}>Women</option>
@@ -523,7 +523,7 @@ function _renderLeaders(playersAgg) {
       <span class="inline-flex items-center gap-2 text-sm font-extrabold text-white">${iconFlame(16)} Top Performances</span>
       <div class="flex items-center gap-2">
         <label class="text-xs text-slate-400">Min. games</label>
-        <select class="form-select w-auto min-w-[90px] h-8 px-2.5 text-xs rounded-lg" onchange="setCompetitionMinGp(this.value)" aria-label="Minimum games played">
+        <select class="${UI_FIELD_CLS} !w-auto min-w-[90px] !min-h-0 h-8 !px-2.5 text-xs rounded-lg" onchange="setCompetitionMinGp(this.value)" aria-label="Minimum games played">
           ${gpOptions.map(n => `<option value="${n}" ${n === minGp ? 'selected' : ''}>${n} GP</option>`).join('')}
         </select>
       </div>
