@@ -62,20 +62,32 @@ describe('player-report service', () => {
     expect(year2026.s.pts).toBe(6);
   });
 
-  it('renders FIBA defense metrics (Stocks, Personal Fouls under REBOUNDING & DEFENSE, and Per-40 Min)', () => {
+  it('renders calibrated summary strips (SHOT SELECTION, PER-40 MIN, PLAYMAKING & ROLE) and clean labels', () => {
     const entries = [
       {
         m: { id: 'm1', date: '2026-02-10', competition: 'DBL Jogja' },
         team: 'SMA A',
-        row: { pts: 12, fgm: 5, fga: 10, drb: 4, trb: 5, stl: 2, blk: 1, pf: 3, minutes: 20 },
+        row: { pts: 12, fgm: 5, fga: 10, pa2: 6, pa3: 4, fta: 2, drb: 4, trb: 5, ast: 4, tov: 2, stl: 2, blk: 1, pf: 3, minutes: 20 },
       },
     ];
-    const html = renderPlayerStatsBodyHtml(entries);
-    expect(html).toContain('Stocks (STL + BLK)');
-    expect(html).toContain('Per-40 Min (FIBA)');
+    const html = renderPlayerStatsBodyHtml(entries, '', '', '', { atRimFreq: 40, usgPctVal: 24.5 });
+    expect(html).toContain('Stocks');
+    expect(html).not.toContain('Stocks (STL + BLK)');
+    expect(html).toContain('PER-40 MIN');
+    expect(html).not.toContain('Per-40 Min (FIBA)');
+    expect(html).toContain('SHOT SELECTION');
+    expect(html).toContain('3PAr');
+    expect(html).toContain('FTr');
+    expect(html).toContain('At-Rim');
+    expect(html).toContain('40%');
     expect(html).toContain('DRB/40');
     expect(html).toContain('STL/40');
     expect(html).toContain('BLK/40');
+    expect(html).toContain('PLAYMAKING &amp; ROLE');
+    expect(html).toContain('AST/40');
+    expect(html).toContain('AST/TO');
+    expect(html).toContain('USG%');
+    expect(html).toContain('24.5%');
     // Personal Fouls appears before PLAYMAKING
     expect(html.indexOf('Personal Fouls')).toBeLessThan(html.indexOf('PLAYMAKING'));
   });

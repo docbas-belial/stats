@@ -108,11 +108,27 @@ export function computePlayerScopeStats(entries, compFilter = '', teamFilter = '
   };
 }
 
-export function renderPlayerStatsBodyHtml(entries, compFilter = '', teamFilter = '', yearFilter = '') {
+export function renderPlayerStatsBodyHtml(entries, compFilter = '', teamFilter = '', yearFilter = '', opts = {}) {
   const {
     gp, s, avg, pct, eff, effAvg, efgPct, tsPct, compCount, minPerGame, minTotal,
     minsSum, stocks, drbPer40, stlPer40, blkPer40,
   } = computePlayerScopeStats(entries, compFilter, teamFilter, yearFilter);
+
+  const threePar = s.fga > 0 ? (s.pa3 / s.fga).toFixed(2) : '—';
+  const ftr = s.fga > 0 ? (s.fta / s.fga).toFixed(2) : '—';
+  const atRimVal = opts.atRimFreq != null ? opts.atRimFreq : (s.fga > 0 ? (s.pa2 / s.fga) * 100 : null);
+  const atRimStr = atRimVal != null ? `${Math.round(atRimVal)}%` : '—';
+  const astPer40 = minsSum > 0 ? (s.ast / minsSum * 40).toFixed(1) : '—';
+  const astTo = gp > 0 ? (s.ast / Math.max(1, s.tov)).toFixed(2) : '—';
+  const usgStr = opts.usgPctVal != null ? `${Number(opts.usgPctVal).toFixed(1)}%` : '—';
+
+  const summaryCell = (label, value, accent = 'var(--text-primary)') => `
+    <td style="text-align:center;padding:8px 6px;font-variant-numeric:tabular-nums">
+      <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;line-height:1.2">${label}</div>
+      <div style="font-size:13px;font-weight:800;color:${accent};margin-top:2px">${value}</div>
+    </td>`;
+  const stripLabelStyle = 'text-align:left;padding:8px 12px;font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em';
+  const numCellStyle = 'text-align:center;font-variant-numeric:tabular-nums';
 
   return `
     <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--border);border-radius:8px;overflow:hidden;margin-bottom:14px">
@@ -168,38 +184,53 @@ export function renderPlayerStatsBodyHtml(entries, compFilter = '', teamFilter =
       </div>
     </div>
 
-    <div class="tbl-wrap"><table>
-      <thead><tr><th>Statistics</th><th style="text-align:right">Per Game</th><th style="text-align:right">Total</th><th style="text-align:right">%</th></tr></thead>
+    <div class="tbl-wrap"><table style="table-layout:fixed;width:100%">
+      <colgroup>
+        <col style="width:50%">
+        <col style="width:16.666%">
+        <col style="width:16.666%">
+        <col style="width:16.667%">
+      </colgroup>
+      <thead><tr><th style="text-align:left">Statistics</th><th style="text-align:center">Per Game</th><th style="text-align:center">Total</th><th style="text-align:center">%</th></tr></thead>
       <tbody>
-        <tr><td style="color:var(--text-muted);font-size:11px;padding:6px 12px" colspan="4">SHOOTING</td></tr>
-        <tr><td>Field Goals</td><td class="td-num">${avg(s.fgm)}/${avg(s.fga)}</td><td class="td-num">${s.fgm}/${s.fga}</td><td class="td-num">${pct(s.fgm, s.fga)}</td></tr>
-        <tr><td>2-Point</td><td class="td-num">${avg(s.pm2)}/${avg(s.pa2)}</td><td class="td-num">${s.pm2}/${s.pa2}</td><td class="td-num">${pct(s.pm2, s.pa2)}</td></tr>
-        <tr><td>3-Point</td><td class="td-num">${avg(s.pm3)}/${avg(s.pa3)}</td><td class="td-num">${s.pm3}/${s.pa3}</td><td class="td-num">${pct(s.pm3, s.pa3)}</td></tr>
-        <tr><td>Free Throw</td><td class="td-num">${avg(s.ftm)}/${avg(s.fta)}</td><td class="td-num">${s.ftm}/${s.fta}</td><td class="td-num">${pct(s.ftm, s.fta)}</td></tr>
-        <tr><td style="color:var(--text-muted);font-size:11px;padding:6px 12px" colspan="4">REBOUNDING &amp; DEFENSE</td></tr>
-        <tr><td>Off Rebound</td><td class="td-num">${avg(s.orb)}</td><td class="td-num">${s.orb}</td><td class="td-num">—</td></tr>
-        <tr><td>Def Rebound</td><td class="td-num">${avg(s.drb)}</td><td class="td-num">${s.drb}</td><td class="td-num">—</td></tr>
-        <tr><td>Total Rebound</td><td class="td-num">${avg(s.trb)}</td><td class="td-num">${s.trb}</td><td class="td-num">—</td></tr>
-        <tr><td>Steals</td><td class="td-num">${avg(s.stl)}</td><td class="td-num">${s.stl}</td><td class="td-num">—</td></tr>
-        <tr><td>Blocks</td><td class="td-num">${avg(s.blk)}</td><td class="td-num">${s.blk}</td><td class="td-num">—</td></tr>
-        <tr><td>Stocks (STL + BLK)</td><td class="td-num" style="font-weight:600;color:var(--accent-primary)">${avg(stocks)}</td><td class="td-num">${stocks}</td><td class="td-num">—</td></tr>
-        <tr><td>Personal Fouls</td><td class="td-num" style="color:var(--accent-warning)">${avg(s.pf)}</td><td class="td-num">${s.pf}</td><td class="td-num">—</td></tr>
+        <tr><td style="color:var(--text-muted);font-size:11px;padding:6px 12px;text-align:left" colspan="4">SHOOTING</td></tr>
+        <tr><td>Field Goals</td><td style="${numCellStyle}">${avg(s.fgm)}/${avg(s.fga)}</td><td style="${numCellStyle}">${s.fgm}/${s.fga}</td><td style="${numCellStyle}">${pct(s.fgm, s.fga)}</td></tr>
+        <tr><td>2-Point</td><td style="${numCellStyle}">${avg(s.pm2)}/${avg(s.pa2)}</td><td style="${numCellStyle}">${s.pm2}/${s.pa2}</td><td style="${numCellStyle}">${pct(s.pm2, s.pa2)}</td></tr>
+        <tr><td>3-Point</td><td style="${numCellStyle}">${avg(s.pm3)}/${avg(s.pa3)}</td><td style="${numCellStyle}">${s.pm3}/${s.pa3}</td><td style="${numCellStyle}">${pct(s.pm3, s.pa3)}</td></tr>
+        <tr><td>Free Throw</td><td style="${numCellStyle}">${avg(s.ftm)}/${avg(s.fta)}</td><td style="${numCellStyle}">${s.ftm}/${s.fta}</td><td style="${numCellStyle}">${pct(s.ftm, s.fta)}</td></tr>
+        <tr style="background:rgba(59,130,246,.06)">
+          <td style="${stripLabelStyle}">SHOT SELECTION</td>
+          ${summaryCell('3PAr', threePar)}
+          ${summaryCell('FTr', ftr)}
+          ${summaryCell('At-Rim', atRimStr, 'var(--accent-primary)')}
+        </tr>
+        <tr><td style="color:var(--text-muted);font-size:11px;padding:6px 12px;text-align:left" colspan="4">REBOUNDING &amp; DEFENSE</td></tr>
+        <tr><td>Off Rebound</td><td style="${numCellStyle}">${avg(s.orb)}</td><td style="${numCellStyle}">${s.orb}</td><td style="${numCellStyle}">—</td></tr>
+        <tr><td>Def Rebound</td><td style="${numCellStyle}">${avg(s.drb)}</td><td style="${numCellStyle}">${s.drb}</td><td style="${numCellStyle}">—</td></tr>
+        <tr><td>Total Rebound</td><td style="${numCellStyle}">${avg(s.trb)}</td><td style="${numCellStyle}">${s.trb}</td><td style="${numCellStyle}">—</td></tr>
+        <tr><td>Steals</td><td style="${numCellStyle}">${avg(s.stl)}</td><td style="${numCellStyle}">${s.stl}</td><td style="${numCellStyle}">—</td></tr>
+        <tr><td>Blocks</td><td style="${numCellStyle}">${avg(s.blk)}</td><td style="${numCellStyle}">${s.blk}</td><td style="${numCellStyle}">—</td></tr>
+        <tr><td>Stocks</td><td style="${numCellStyle};font-weight:600;color:var(--accent-primary)">${avg(stocks)}</td><td style="${numCellStyle}">${stocks}</td><td style="${numCellStyle}">—</td></tr>
+        <tr><td>Personal Fouls</td><td style="${numCellStyle};color:var(--accent-warning)">${avg(s.pf)}</td><td style="${numCellStyle}">${s.pf}</td><td style="${numCellStyle}">—</td></tr>
         ${minsSum > 0 ? `
-        <tr><td colspan="4" style="padding:8px 12px;background:rgba(16,185,129,.06)">
-          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12px">
-            <span style="font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em">Per-40 Min (FIBA)</span>
-            <div style="display:flex;gap:14px;font-variant-numeric:tabular-nums">
-              <span><span style="color:var(--text-muted)">DRB/40</span> <strong>${drbPer40}</strong></span>
-              <span><span style="color:var(--text-muted)">STL/40</span> <strong>${stlPer40}</strong></span>
-              <span><span style="color:var(--text-muted)">BLK/40</span> <strong>${blkPer40}</strong></span>
-            </div>
-          </div>
-        </td></tr>` : ''}
-        <tr><td style="color:var(--text-muted);font-size:11px;padding:6px 12px" colspan="4">PLAYMAKING</td></tr>
-        <tr><td>Assists</td><td class="td-num">${avg(s.ast)}</td><td class="td-num">${s.ast}</td><td class="td-num">—</td></tr>
-        <tr><td>Turnovers</td><td class="td-num" style="color:var(--accent-danger)">${avg(s.tov)}</td><td class="td-num">${s.tov}</td><td class="td-num">—</td></tr>
+        <tr style="background:rgba(16,185,129,.06)">
+          <td style="${stripLabelStyle}">PER-40 MIN</td>
+          ${summaryCell('DRB/40', drbPer40)}
+          ${summaryCell('STL/40', stlPer40)}
+          ${summaryCell('BLK/40', blkPer40)}
+        </tr>` : ''}
+        <tr><td style="color:var(--text-muted);font-size:11px;padding:6px 12px;text-align:left" colspan="4">PLAYMAKING</td></tr>
+        <tr><td>Assists</td><td style="${numCellStyle}">${avg(s.ast)}</td><td style="${numCellStyle}">${s.ast}</td><td style="${numCellStyle}">—</td></tr>
+        <tr><td>Turnovers</td><td style="${numCellStyle};color:var(--accent-danger)">${avg(s.tov)}</td><td style="${numCellStyle}">${s.tov}</td><td style="${numCellStyle}">—</td></tr>
+        <tr style="background:rgba(168,85,247,.06)">
+          <td style="${stripLabelStyle}">PLAYMAKING &amp; ROLE</td>
+          ${summaryCell('AST/40', astPer40)}
+          ${summaryCell('AST/TO', astTo)}
+          ${summaryCell('USG%', usgStr, 'var(--accent-secondary)')}
+        </tr>
       </tbody>
     </table></div>
+    ${opts.shotLocationHtml || ''}
     <div style="font-size:11px;color:var(--text-muted);margin-top:8px">GP: ${gp} ${gp === 1 ? 'game' : 'games'} · Avg = total ÷ GP</div>`;
 }
 

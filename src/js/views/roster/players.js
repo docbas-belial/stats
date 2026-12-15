@@ -16,6 +16,9 @@ import {
 } from '../../core/match-utils.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
+import { openPlayerReport } from '../../core/ui.js';
+import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../../services/player-report-cards.js';
+import { buildHalfCourtSvgMarkup, buildHexHeatmapMarkup, computeShotZones, extractShotHalfCourtPoint } from '../../services/shot-heatmap.js';
 
 // ============================================================
 // PLAYERS (Multi-Team & Career Averages)
@@ -1517,12 +1520,186 @@ async function downloadPlayerStatsJpg() {
   }
 }
 
+let _cachedModalShots = null;
+let _cachedModalShotsAt = 0;
+let _statsModalCourtMode = 'dots'; // 'dots' | 'heatmap'
+
+async function _loadModalMatchShotsCached() {
+  const now = Date.now();
+  if (_cachedModalShots && now - _cachedModalShotsAt < 60_000) return _cachedModalShots;
+  const rows = await txGetAll('match_shots').catch(() => []);
+  _cachedModalShots = rows;
+  _cachedModalShotsAt = now;
+  return rows;
+}
+
+function _computeModalScoutingContext({
+  player, playerMatchEntries, completed, gsMap, players, rosters, pmsMap, matchShots,
+  compFilter = '', teamFilter = '', yearFilter = '',
+}) {
+  let scopedMatches = completed || [];
+  if (yearFilter) scopedMatches = scopedMatches.filter(m => extractMatchYear(m) === yearFilter);
+  if (compFilter) scopedMatches = scopedMatches.filter(m => m.competition === compFilter);
+
+  let filteredEntries = playerMatchEntries;
+  if (compFilter) filteredEntries = filteredEntries.filter(x => x.m.competition === compFilter);
+  if (teamFilter) filteredEntries = filteredEntries.filter(x => x.team === teamFilter);
+  if (yearFilter) filteredEntries = filteredEntries.filter(x => extractMatchYear(x.m) === yearFilter);
+
+  let targetTeam = teamFilter;
+  if (!targetTeam && filteredEntries.length) {
+    const counts = new Map();
+    for (const e of filteredEntries) {
+      if (e.team) counts.set(e.team, (counts.get(e.team) || 0) + 1);
+    }
+    targetTeam = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  }
+
+  const normName = str => String(str || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const scopedMatchIds = new Set(scopedMatches.map(m => String(m.id || '')).filter(Boolean));
+  const scopedGsIds = new Set(
+    scopedMatches.map(m => {
+      const gs = gsMap[m.id];
+      const raw = m?.gs_match_id ?? m?.external_id ?? gs?.gsMatchId ?? gs?.matchId ?? '';
+      if (raw !== '' && raw != null) return String(raw).trim();
+      const hit = String(m?.id || '').match(/(\d{5,})$/);
+      return hit ? hit[1] : '';
+    }).filter(Boolean),
+  );
+  const eventShots = (matchShots || []).filter(s =>
+    scopedGsIds.has(String(s.gs_match_id || '')) || scopedMatchIds.has(String(s.match_id || s.matchId || '')),
+  );
+  const tTeamNorm = normName(targetTeam);
+  const tPlayerNorm = normName(player.name);
+  const tNo = player.number != null ? String(player.number).trim() : '';
+  const playerShots = eventShots.filter(s => {
+    const st = normName(s.team_name);
+    if (st && tTeamNorm && st !== tTeamNorm && !st.includes(tTeamNorm) && !tTeamNorm.includes(st)) return false;
+    if (tNo && s.player_number != null && String(s.player_number).trim() === tNo) return true;
+    return normName(s.player_name) === tPlayerNorm;
+  });
+
+  const report = targetTeam ? buildPlayerReportData({
+    scopedMatches,
+    teamName: targetTeam,
+    playerName: player.name,
+    gsMap,
+    players,
+    rosters,
+    pmsMap,
+  }) : null;
+
+  let ovr = null;
+  let archetype = '';
+  let usgPctVal = null;
+  let atRimFreq = null;
+
+  if (report?.stats) {
+    if (report.stats.hybrid) {
+      report.stats.hybrid.atRimFreq = computeAtRimFreq(playerShots, report.stats.pa2, report.stats.fga);
+      atRimFreq = report.stats.hybrid.atRimFreq;
+      usgPctVal = report.stats.hybrid.usgPctVal ?? null;
+    }
+    archetype = derivePlayerArchetype(report.stats);
+    ovr = report.stats.ratings?.ovr ?? null;
+  } else {
+    atRimFreq = computeAtRimFreq(playerShots, 0, 0);
+  }
+
+  return { ovr, archetype, usgPctVal, atRimFreq, playerShots, eventShots, targetTeam };
+}
+
+function _buildModalShotLocationHtml({ playerShots = [], eventShots = [], courtMode = 'dots' } = {}) {
+  const pts = playerShots.map(extractShotHalfCourtPoint).filter(p => p && !p.isFt);
+  const made = pts.filter(p => p.made).length;
+  const total = pts.length;
+  const isHeatmap = courtMode === 'heatmap';
+
+  const zones = computeShotZones(pts);
+  const byId = Object.fromEntries(zones.map(z => [z.id, z]));
+  const sumBucket = (ids) => {
+    let att = 0; let m = 0;
+    for (const id of ids) {
+      const z = byId[id];
+      if (!z) continue;
+      att += z.att;
+      m += z.made;
+    }
+    const share = total > 0 ? (att / total) * 100 : 0;
+    const fg = att > 0 ? (m / att) * 100 : null;
+    return { att, made: m, share, fg };
+  };
+  const buckets = [
+    { label: 'Restricted Paint', color: '#3b82f6', ...sumBucket(['restricted_paint']) },
+    { label: 'Mid-Range', color: '#f59e0b', ...sumBucket(['left_midrange', 'right_midrange', 'left_elbow', 'right_elbow']) },
+    { label: '3-Point Arc', color: '#10b981', ...sumBucket(['left_corner_3', 'right_corner_3', 'right_wing_3', 'top_key_3', 'left_wing_3']) },
+  ];
+
+  let courtMarkup = '';
+  if (!total) {
+    courtMarkup = `<div style="padding:24px 12px;text-align:center;color:var(--text-muted);font-size:12px">No shot coordinates available for the selected filters.</div>`;
+  } else if (isHeatmap) {
+    courtMarkup = buildHexHeatmapMarkup({
+      shots: playerShots,
+      baselineShots: eventShots,
+      infoElementId: 'stats-modal-heatmap-info',
+      maxWidth: '100%',
+      showZonePct: true,
+      showInfoText: false,
+    });
+  } else {
+    const dots = pts.map(p => {
+      const fill = p.made ? '#10b981' : '#f43f5e';
+      return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="26" fill="${fill}" fill-opacity="0.92" stroke="#0b1120" stroke-width="6"/>`;
+    }).join('');
+    courtMarkup = `
+      <div style="width:100%;max-width:300px;margin:0 auto;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#131c2e">
+        ${buildHalfCourtSvgMarkup({ shotDotsMarkup: dots, svgStyle: 'width:100%;height:auto;display:block' })}
+      </div>
+      <div style="display:flex;justify-content:center;gap:14px;margin-top:6px;font-size:11px;font-weight:700;color:var(--text-muted)">
+        <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-right:5px"></span>MADE (${made})</span>
+        <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f43f5e;margin-right:5px"></span>MISSED (${total - made})</span>
+      </div>`;
+  }
+
+  return `
+    <div style="margin-top:14px;padding:12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+        <span style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)">SHOT LOCATION</span>
+        <div style="display:inline-flex;gap:4px;padding:3px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border)" data-export-ignore="true">
+          <button type="button" class="btn btn-sm ${!isHeatmap ? 'btn-primary' : 'btn-secondary'}" style="padding:3px 9px;font-size:11px" onclick="setStatsModalCourtMode('dots')">Dots</button>
+          <button type="button" class="btn btn-sm ${isHeatmap ? 'btn-primary' : 'btn-secondary'}" style="padding:3px 9px;font-size:11px" onclick="setStatsModalCourtMode('heatmap')">Heatmap + %</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:center">
+        <div>${courtMarkup}</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${buckets.map(b => `
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:11px;margin-bottom:4px">
+                <span style="font-weight:700;color:var(--text-primary)">${b.label}</span>
+                <span style="font-variant-numeric:tabular-nums;color:var(--text-muted)">
+                  <strong style="color:var(--text-primary)">${Math.round(b.share)}%</strong>${b.att > 0 ? ` · ${b.made}/${b.att} (${Math.round(b.fg)}%)` : ''}
+                </span>
+              </div>
+              <div style="height:6px;border-radius:999px;background:var(--bg-surface);overflow:hidden">
+                <div style="width:${Math.max(0, Math.min(100, b.share)).toFixed(1)}%;height:100%;background:${b.color};border-radius:999px"></div>
+              </div>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+}
+
 async function showPlayerStats(id) {
-  const data = window._playerDirCache || await _buildPlayerDirectoryData();
+  const [data, matchShots] = await Promise.all([
+    Promise.resolve(window._playerDirCache || _buildPlayerDirectoryData()),
+    _loadModalMatchShotsCached(),
+  ]);
   const player = data.players.find(p => p.id === id) || await txGet('players', id);
   if (!player) return;
 
-  const { completed, gsMap, rosters, pmsMap } = data;
+  const { completed, gsMap, rosters, pmsMap, players } = data;
   const playerMatchEntries = buildPlayerMatchEntries({
     player, completed, gsMap, rosters, pmsMap,
   });
@@ -1531,11 +1708,43 @@ async function showPlayerStats(id) {
   const pTeams = [...new Set(playerMatchEntries.map(x => x.team).filter(Boolean))].sort();
   const pYears = [...new Set(playerMatchEntries.map(x => extractMatchYear(x.m)).filter(Boolean))].sort((a, b) => b.localeCompare(a));
 
-  function renderStatsForScope(compFilter, teamFilter, yearFilter = '') {
-    return renderPlayerStatsBodyHtml(playerMatchEntries, compFilter, teamFilter, yearFilter);
+  function buildScouting(compFilter, teamFilter, yearFilter) {
+    return _computeModalScoutingContext({
+      player, playerMatchEntries, completed, gsMap, players, rosters, pmsMap, matchShots,
+      compFilter, teamFilter, yearFilter,
+    });
   }
 
-  const initContent = renderStatsForScope('', '', '');
+  function renderHeaderBadgesHtml(scouting) {
+    const parts = [];
+    if (scouting.ovr != null) {
+      parts.push(`<span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);color:#34d399;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;font-weight:800">OVR ${scouting.ovr}</span>`);
+    }
+    if (scouting.archetype) {
+      parts.push(`<span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:rgba(59,130,246,0.16);border:1px solid rgba(96,165,250,0.4);color:#93c5fd;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase">${escapeHtml(scouting.archetype)}</span>`);
+    }
+    return parts.join('');
+  }
+
+  function renderStatsForScope(compFilter, teamFilter, yearFilter = '') {
+    const scouting = buildScouting(compFilter, teamFilter, yearFilter);
+    const shotLocationHtml = _buildModalShotLocationHtml({
+      playerShots: scouting.playerShots,
+      eventShots: scouting.eventShots,
+      courtMode: _statsModalCourtMode,
+    });
+    return {
+      bodyHtml: renderPlayerStatsBodyHtml(playerMatchEntries, compFilter, teamFilter, yearFilter, {
+        atRimFreq: scouting.atRimFreq,
+        usgPctVal: scouting.usgPctVal,
+        shotLocationHtml,
+      }),
+      badgesHtml: renderHeaderBadgesHtml(scouting),
+      scouting,
+    };
+  }
+
+  const initView = renderStatsForScope('', '', '');
 
   const root = document.getElementById('modal-root');
   root.innerHTML = `
@@ -1544,7 +1753,10 @@ async function showPlayerStats(id) {
       <div id="stats-export-card" style="background:var(--bg-surface);border-radius:10px;padding:4px">
         <div class="modal-header">
           <div>
-            <div class="modal-title">${escapeHtml(player.name)} — Stats</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <div class="modal-title">${escapeHtml(player.name)} — Stats</div>
+              <span id="stats-header-scouting-badges" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap">${initView.badgesHtml}</span>
+            </div>
             <div style="font-size:11px;color:var(--text-muted)">${escapeHtml([player.position || '', pTeams.length ? pTeams.join(', ') : ''].filter(Boolean).join(' · '))}</div>
           </div>
           <button class="modal-close" data-export-ignore="true" onclick="closeModal()">✕</button>
@@ -1563,7 +1775,7 @@ async function showPlayerStats(id) {
             ${pTeams.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}
           </select>
         </div>
-        <div id="stats-modal-body">${initContent}</div>
+        <div id="stats-modal-body">${initView.bodyHtml}</div>
       </div>
 
       <div id="player-share-panel" style="display:none;margin-top:12px;padding:12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border)"></div>
@@ -1574,6 +1786,7 @@ async function showPlayerStats(id) {
           <button class="btn btn-danger btn-sm" onclick="closeModal();deletePlayer('${player.id}')">Delete</button>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" id="stats-scouting-card-btn" class="btn btn-secondary btn-sm" onclick="openScoutingCardFromModal()">Scouting Card</button>
           <button type="button" id="stats-download-jpg-btn" class="btn btn-secondary btn-sm" onclick="downloadPlayerStatsJpg()">Download JPG</button>
           <button type="button" class="btn btn-primary btn-sm" onclick="togglePlayerSharePanel()">Share ke Website</button>
           <button class="btn btn-secondary btn-sm" onclick="closeModal()">Close</button>
@@ -1582,7 +1795,7 @@ async function showPlayerStats(id) {
     </div>
   </div>`;
 
-  window._statsCtx = { renderStatsForScope, player };
+  window._statsCtx = { renderStatsForScope, player, targetTeam: initView.scouting.targetTeam };
 }
 
 function refreshPlayerStatsView() {
@@ -1591,7 +1804,38 @@ function refreshPlayerStatsView() {
   const yearSel = document.getElementById('stats-year-sel')?.value || '';
   const ctx = window._statsCtx;
   if (!ctx) return;
-  document.getElementById('stats-modal-body').innerHTML = ctx.renderStatsForScope(compSel, teamSel, yearSel);
+  const view = ctx.renderStatsForScope(compSel, teamSel, yearSel);
+  ctx.targetTeam = view.scouting.targetTeam;
+  const bodyEl = document.getElementById('stats-modal-body');
+  if (bodyEl) bodyEl.innerHTML = view.bodyHtml;
+  const badgesEl = document.getElementById('stats-header-scouting-badges');
+  if (badgesEl) badgesEl.innerHTML = view.badgesHtml;
+}
+
+function setStatsModalCourtMode(mode) {
+  _statsModalCourtMode = mode === 'heatmap' ? 'heatmap' : 'dots';
+  refreshPlayerStatsView();
+}
+
+async function openScoutingCardFromModal() {
+  const ctx = window._statsCtx;
+  if (!ctx?.player) return;
+  const year = document.getElementById('stats-year-sel')?.value || '';
+  const competition = document.getElementById('stats-comp-sel')?.value || '';
+  const teamSel = document.getElementById('stats-team-sel')?.value || '';
+  const team = teamSel || ctx.targetTeam || '';
+  closeModal();
+  if (team) setActiveTeam(team);
+  await openPlayerReport({
+    year,
+    competition,
+    team,
+    playerName: ctx.player.name,
+    tab: 'rating',
+  });
+  if (typeof window.openPlayerCardPreviewModal === 'function') {
+    window.openPlayerCardPreviewModal();
+  }
 }
 
 Object.assign(window, {
@@ -1613,6 +1857,8 @@ Object.assign(window, {
   deletePlayer,
   showPlayerStats,
   refreshPlayerStatsView,
+  setStatsModalCourtMode,
+  openScoutingCardFromModal,
   togglePlayerSharePanel,
   togglePlayerShareEnabled,
   copyShareField,
