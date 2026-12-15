@@ -3,6 +3,7 @@ import { loadMatchMetaMap, extractMatchYear, normalizeGender } from '../../core/
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 import { iconReset, iconTarget } from '../../core/icons.js';
+import { uiBadge } from '../../core/ui.js';
 
 // ============================================================
 // SHOOTING CHART (Multi-Match / Competition / Team / Player)
@@ -785,10 +786,10 @@ function filterGlobalShotChart() {
   const fgPct = filtered.length ? ((madeCount / filtered.length) * 100).toFixed(1) + '%' : '—';
   if (badges) {
     badges.innerHTML = `
-      <span class="badge badge-blue">Total: ${filtered.length}</span>
-      <span class="badge badge-green">Made: ${madeCount}</span>
-      <span class="badge badge-red">Missed: ${filtered.length - madeCount}</span>
-      <span class="badge badge-gray">FG%: ${fgPct}</span>`;
+      ${uiBadge(`Total: ${filtered.length}`, { tone: 'brand' })}
+      ${uiBadge(`Made: ${madeCount}`, { tone: 'success' })}
+      ${uiBadge(`Missed: ${filtered.length - madeCount}`, { tone: 'danger' })}
+      ${uiBadge(`FG%: ${fgPct}`, { tone: 'neutral' })}`;
   }
 
   if (_shotChartViewMode === 'dots') {

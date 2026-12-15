@@ -10,6 +10,7 @@ import {
   iconStats,
   iconTarget,
 } from '../../core/icons.js';
+import { uiBadge } from '../../core/ui.js';
 
 // ============================================================
 // BOX SCORE
@@ -690,7 +691,7 @@ async function renderBoxScore() {
     <div class="flex flex-wrap items-center gap-2">
       <span class="rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase px-2 py-0.5">YOUR STATS</span>
       <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">MATCH BOX SCORE</span>
-      ${match.status === 'live' ? '<span class="badge badge-red">LIVE</span>' : ''}
+      ${match.status === 'live' ? uiBadge('LIVE', { tone: 'danger' }) : ''}
     </div>
     <h1 class="mt-1.5 text-2xl sm:text-3xl font-extrabold text-white tracking-tight">${_escHtml(homeDisplay)} vs ${_escHtml(match.opponent)}</h1>
     <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
@@ -857,10 +858,10 @@ function _filterMatchShotChart() {
   const fgPct = filtered.length ? ((madeCount / filtered.length) * 100).toFixed(1) + '%' : '—';
   if (badges) {
     badges.innerHTML = `
-      <span class="badge badge-blue">Total: ${filtered.length}</span>
-      <span class="badge badge-green">Made: ${madeCount}</span>
-      <span class="badge badge-red">Missed: ${filtered.length - madeCount}</span>
-      <span class="badge badge-gray">FG%: ${fgPct}</span>`;
+      ${uiBadge(`Total: ${filtered.length}`, { tone: 'brand' })}
+      ${uiBadge(`Made: ${madeCount}`, { tone: 'success' })}
+      ${uiBadge(`Missed: ${filtered.length - madeCount}`, { tone: 'danger' })}
+      ${uiBadge(`FG%: ${fgPct}`, { tone: 'neutral' })}`;
   }
 
   layer.innerHTML = filtered.map(s => {
@@ -1071,7 +1072,7 @@ async function renderBoxScoreList(allMatches) {
         <span>${m.date ? m.date.split('T')[0] : '—'}${m.venue ? ' · ' + _escHtml(m.venue) : ''}</span>
         <span class="inline-flex items-center gap-1.5">
           ${resBadge}
-          ${m.status === 'live' ? '<span class="badge badge-red">LIVE</span>' : (m.competition ? `<span class="text-slate-300 font-semibold">${_escHtml(m.competition)}</span>` : '')}
+          ${m.status === 'live' ? uiBadge('LIVE', { tone: 'danger' }) : (m.competition ? `<span class="text-slate-300 font-semibold">${_escHtml(m.competition)}</span>` : '')}
         </span>
       </div>
       <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 mt-2">

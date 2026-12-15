@@ -2,6 +2,7 @@
 // LIVE GAME TRACKER
 // ============================================================
 import { iconCourt, iconReset, iconSwap, iconX } from '../../core/icons.js';
+import { uiBadge } from '../../core/ui.js';
 
 async function renderLive() {
   const content = document.getElementById('content');
@@ -87,7 +88,7 @@ async function renderLive() {
       ${match.status==='live'?`<div class="flex gap-1.5 justify-center">
         <button class="btn btn-secondary btn-sm" onclick="advancePeriod()">Next Q</button>
         <button class="btn btn-danger btn-sm" onclick="endGame()">End Game</button>
-      </div>`:'<span class="badge badge-gray">Completed</span>'}
+      </div>`:uiBadge('Completed', { tone: 'neutral' })}
     </div>
     <div class="text-center">
       <div class="text-xs font-semibold text-rose-400 uppercase tracking-wider mb-1">${match.opponent}</div>
@@ -165,7 +166,7 @@ function renderEventRow(e, players) {
     <div class="font-mono text-[11px] text-slate-400 w-[50px] shrink-0 tabular-nums">Q${e.period}</div>
     <div class="${color} font-semibold text-xs w-9 shrink-0">${e.type}</div>
     <div class="flex-1 text-slate-100">${player?player.name:'—'} <span class="text-[10px] text-slate-400">[${e.team}]</span></div>
-    ${e.voided?'<span class="badge badge-red text-[9px]">void</span>':''}
+    ${e.voided?uiBadge('void', { tone: 'danger', className: 'text-[9px]' }):''}
     <button onclick="voidEvent('${e.id}')" class="bg-transparent border-0 text-slate-400 hover:text-rose-400 cursor-pointer p-1 inline-flex items-center" title="Void this event" aria-label="Void event">${iconX(12)}</button>
   </div>`;
 }

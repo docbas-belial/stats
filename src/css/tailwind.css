@@ -414,22 +414,6 @@
     box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
   }
 
-  /* Badges */
-  .badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px 9px;
-    border-radius: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1.2;
-  }
-  .badge-blue { background: rgba(59, 130, 246, 0.16); color: var(--accent-primary-text); }
-  .badge-green { background: rgba(16, 185, 129, 0.16); color: var(--accent-success-text); }
-  .badge-yellow { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
-  .badge-red { background: rgba(239, 68, 68, 0.16); color: var(--accent-danger-text); }
-  .badge-gray { background: rgba(148, 163, 184, 0.16); color: var(--text-secondary); }
-
   /* Modals */
   .modal-overlay {
     position: fixed;

@@ -283,7 +283,7 @@ export function renderLeaderboardTab(ctx) {
         return `
           <div class="stat-tile cursor-pointer tabular-nums transition-transform hover:-translate-y-0.5 ${m.card}" onclick="openLeaderboardPlayer(${idx})">
             <div class="mb-1.5 flex items-center justify-between">
-              <span class="badge ${m.badge}">#${idx + 1} ${cat.label}</span>
+              <span class="inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-full whitespace-nowrap ${m.badge}">#${idx + 1} ${cat.label}</span>
               <span class="text-[11px] text-slate-400">${p.gp} GP</span>
             </div>
             <div class="truncate text-[15px] font-bold text-slate-100">${_esc(p.name)}</div>

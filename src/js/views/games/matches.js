@@ -18,6 +18,7 @@ import {
 } from '../../core/icons.js';
 import { renderHeadToHeadTab } from './matches-h2h.js';
 import { renderLeaderboardTab } from './matches-leaderboard.js';
+import { uiBadge } from '../../core/ui.js';
 
 // ============================================================
 // MATCHES
@@ -155,7 +156,7 @@ function _renderSharedScopeBar(allMatches, metaByMatch) {
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400">FILTER</span>
-          <span class="badge ${hasScope ? 'badge-blue' : 'badge-gray'}" id="games-scope-summary">${_esc(activeBadge)}</span>
+          ${uiBadge(activeBadge, { tone: hasScope ? 'brand' : 'neutral' })}
         </div>
         ${hasScope ? `<button type="button" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="resetGamesScope()">${iconReset(13)}<span>Reset</span></button>` : ''}
       </div>
@@ -470,9 +471,9 @@ function renderMatchesTable(matches, metaByMatch = {}, selectedTeam = '') {
       <td class="${tdCls} td-muted text-xs">${_esc(lvLabel)}</td>
       <td class="${tdCls} whitespace-nowrap">
         <span class="font-bold tabular-nums">${myScore ?? '—'}–${oppScore ?? '—'}</span>
-        ${selectedTeam && m.status === 'completed' ? `<span class="badge ${win ? 'badge-green' : loss ? 'badge-red' : 'badge-gray'} ml-1">${win ? 'W' : loss ? 'L' : 'D'}</span>` : ''}
+        ${selectedTeam && m.status === 'completed' ? uiBadge(win ? 'W' : loss ? 'L' : 'D', { tone: win ? 'success' : loss ? 'danger' : 'neutral', className: 'ml-1' }) : ''}
       </td>
-      <td class="${tdCls}"><span class="badge ${m.status === 'live' ? 'badge-red' : m.status === 'completed' ? 'badge-green' : m.status === 'scheduled' ? 'badge-blue' : 'badge-gray'}">${_esc(m.status)}</span></td>
+      <td class="${tdCls}">${uiBadge(m.status, { tone: m.status === 'live' ? 'danger' : m.status === 'completed' ? 'success' : m.status === 'scheduled' ? 'brand' : 'neutral' })}</td>
       <td class="${tdCls}" onclick="event.stopPropagation()">
         <div class="flex flex-nowrap gap-1 whitespace-nowrap">
           ${m.status === 'scheduled' ? `<button class="btn btn-sm inline-flex min-w-[28px] items-center justify-center border border-red-500/30 bg-red-500/15 px-1.5 text-red-400 hover:bg-red-500/25" onclick="event.stopPropagation();startLiveMatch('${_esc(m.id)}')" title="Start Live Match" aria-label="Start Live Match">${iconPlay(13)}</button>` : ''}

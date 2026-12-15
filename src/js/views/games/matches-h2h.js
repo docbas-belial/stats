@@ -12,6 +12,7 @@ import {
   extractShotHalfCourtPoint,
 } from '../../services/shot-heatmap.js';
 import { iconCourt, iconFilter, iconSwap } from '../../core/icons.js';
+import { uiBadge } from '../../core/ui.js';
 
 const _CATEGORY_KEYS = new Set(['regular', 'friendly', 'playoff', 'tournament']);
 
@@ -160,14 +161,14 @@ function _renderTeamHistoryCard(teamName, views) {
             ${sorted.map(v => {
               const hasScore = v.myScore != null && v.oppScore != null;
               let resLabel = '—';
-              let resClass = 'badge-gray';
+              let resTone = 'neutral';
               if (hasScore) {
                 if (v.myScore > v.oppScore) {
                   resLabel = 'W';
-                  resClass = 'badge-green';
+                  resTone = 'success';
                 } else if (v.myScore < v.oppScore) {
                   resLabel = 'L';
-                  resClass = 'badge-red';
+                  resTone = 'danger';
                 } else {
                   resLabel = 'D';
                 }
@@ -176,7 +177,7 @@ function _renderTeamHistoryCard(teamName, views) {
                 <td class="whitespace-nowrap">${v.m.date ? _esc(v.m.date.split('T')[0]) : '—'}</td>
                 <td>${_esc(v.oppLabel)}</td>
                 <td class="whitespace-nowrap font-bold tabular-nums">${v.myScore ?? '—'}–${v.oppScore ?? '—'}</td>
-                <td class="text-center"><span class="badge ${resClass}">${resLabel}</span></td>
+                <td class="text-center">${uiBadge(resLabel, { tone: resTone })}</td>
               </tr>`;
             }).join('')}
           </tbody>
@@ -316,7 +317,7 @@ function _renderTeamComparison(ctx, scoped) {
               <td class="td-muted">${_esc(m.competition || '—')}</td>
               <td class="font-semibold">${_esc(m.home_team || '—')} vs ${_esc(m.opponent || '—')}</td>
               <td class="font-bold tabular-nums">${hs ?? '—'}–${as ?? '—'}</td>
-              <td><span class="badge ${winner === _h2h.teamA ? 'badge-blue' : winner === _h2h.teamB ? 'badge-green' : 'badge-gray'}">${_esc(winner)}</span></td>
+              <td>${uiBadge(winner, { tone: winner === _h2h.teamA ? 'brand' : winner === _h2h.teamB ? 'success' : 'neutral' })}</td>
             </tr>`;
           }).join('')}
         </tbody>

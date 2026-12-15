@@ -19,6 +19,7 @@ import {
   iconSync,
   iconTrophy,
 } from '../../core/icons.js';
+import { uiBadge } from '../../core/ui.js';
 
 // ============================================================
 // COMPETITIONS — Ongoing sync, FIBA standings & tournament leaders
@@ -356,7 +357,7 @@ function _renderOngoingCards(competitions) {
               ${_esc([comp.level, comp.ageGroup, comp.gender, comp.year].filter(Boolean).join(' · ') || 'No metadata')}
             </div>
           </div>
-          <span class="badge badge-blue shrink-0">Ongoing</span>
+          ${uiBadge('Ongoing', { tone: 'brand', className: 'shrink-0' })}
         </div>
         <div class="mt-3 flex items-baseline justify-between">
           <span class="text-xs text-slate-400">Match progress</span>
@@ -406,7 +407,7 @@ function _renderScheduleSection(competitions) {
             <td class="py-2 px-3 font-semibold text-slate-100">${_esc(m.homeName || 'Home')}</td>
             <td class="py-2 px-3 text-right font-bold font-mono text-white whitespace-nowrap">${m.homeScore ?? '—'} – ${m.awayScore ?? '—'}</td>
             <td class="py-2 px-3 font-semibold text-slate-100">${_esc(m.awayName || 'Away')}</td>
-            <td class="py-2 pl-3"><span class="badge ${m.status === 'completed' ? 'badge-green' : m.status === 'live' ? 'badge-red' : 'badge-blue'}">${_esc(m.status)}</span></td>
+            <td class="py-2 pl-3">${uiBadge(m.status, { tone: m.status === 'completed' ? 'success' : m.status === 'live' ? 'danger' : 'brand' })}</td>
           </tr>`).join('')}
       </tbody>
     </table></div>`;
@@ -416,14 +417,14 @@ function _renderScheduleSection(competitions) {
   <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
     <div class="mb-3 flex items-center justify-between gap-2">
       <span class="inline-flex items-center gap-2 text-sm font-extrabold text-white">${iconCalendar(16)} Upcoming &amp; Live Matches</span>
-      <span class="badge badge-blue">${upcoming.length}</span>
+      ${uiBadge(String(upcoming.length), { tone: 'brand' })}
     </div>
     ${renderRows(upcoming, 'No scheduled matches for this filter.')}
   </div>
   <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
     <div class="mb-3 flex items-center justify-between gap-2">
       <span class="inline-flex items-center gap-2 text-sm font-extrabold text-white">${iconCheck(16)} Recent Results</span>
-      <span class="badge badge-green">${recent.length}</span>
+      ${uiBadge(String(recent.length), { tone: 'success' })}
     </div>
     ${renderRows(recent, 'No completed matches for this filter.')}
   </div>`;
@@ -532,7 +533,7 @@ function _renderLeaders(playersAgg) {
         ${groups.map(group => `
           <div class="rounded-xl border border-border-subtle bg-elevated px-3.5 py-3 min-w-0 overflow-hidden">
             <div class="mb-2 flex items-center justify-between gap-2">
-              <span class="badge badge-blue">${group.label}</span>
+              ${uiBadge(group.label, { tone: 'brand' })}
               <span class="text-[11px] text-slate-400 whitespace-nowrap">${group.title} / game</span>
             </div>
             ${group.rows.length ? group.rows.map((p, idx) => `
