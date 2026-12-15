@@ -21,18 +21,18 @@ let _modalEscHandler = null;
 export function showModal(title, bodyHtml, onConfirm, confirmLabel = 'Save') {
   const root = document.getElementById('modal-root');
   root.innerHTML = `
-  <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
-    <div class="modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
-      <div class="modal-header">
-        <div class="modal-title">${escapeHtml(title)}</div>
-        <button type="button" class="modal-close" onclick="closeModal()" aria-label="Close modal">
+  <div class="modal-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-4 backdrop-blur-xs" onclick="if(event.target===this)closeModal()">
+    <div class="relative w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-border-subtle bg-card p-5 text-slate-100 shadow-2xl" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
+      <div class="mb-4 flex items-center justify-between gap-3 border-b border-border-subtle pb-3">
+        <div class="min-w-0 truncate text-base font-bold text-slate-100">${escapeHtml(title)}</div>
+        <button type="button" class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent bg-transparent text-slate-400 transition-colors hover:bg-elevated hover:text-slate-100" onclick="closeModal()" aria-label="Close modal">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
       </div>
       <div id="modal-body">${bodyHtml}</div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-        ${onConfirm ? `<button type="button" class="btn btn-primary" onclick="window._modalConfirm()">${escapeHtml(confirmLabel)}</button>` : `<button type="button" class="btn btn-secondary" onclick="closeModal()">${escapeHtml(confirmLabel)}</button>`}
+      <div class="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle pt-4">
+        <button type="button" class="inline-flex cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-elevated px-3.5 py-2 text-sm font-medium text-slate-100 transition-colors hover:bg-slate-800" onclick="closeModal()">Cancel</button>
+        ${onConfirm ? `<button type="button" class="inline-flex cursor-pointer items-center justify-center rounded-lg border border-transparent bg-brand px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-500" onclick="window._modalConfirm()">${escapeHtml(confirmLabel)}</button>` : `<button type="button" class="inline-flex cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-elevated px-3.5 py-2 text-sm font-medium text-slate-100 transition-colors hover:bg-slate-800" onclick="closeModal()">${escapeHtml(confirmLabel)}</button>`}
       </div>
     </div>
   </div>`;
@@ -59,25 +59,31 @@ export function closeModal() {
 export function toast(msg, type = 'info') {
   const container = document.getElementById('toast-container');
   const el = document.createElement('div');
-  el.className = `toast toast-${type}`;
+  const toneBorder = type === 'success'
+    ? 'border-emerald-500/40'
+    : type === 'error'
+      ? 'border-red-500/40'
+      : type === 'warning'
+        ? 'border-amber-court/40'
+        : 'border-brand/40';
+  const toneIcon = type === 'success'
+    ? 'text-emerald-400'
+    : type === 'error'
+      ? 'text-red-400'
+      : type === 'warning'
+        ? 'text-amber-court'
+        : 'text-brand-light';
+  el.className = `pointer-events-auto flex items-start gap-2.5 rounded-lg border bg-card px-3.5 py-2.5 text-[13px] font-medium text-slate-100 shadow-xl transition-opacity duration-300 ${toneBorder}`;
   const icons = {
     success: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>',
     error: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg>',
     warning: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
     info: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>',
   };
-  const color = type === 'success'
-    ? 'var(--accent-success-text)'
-    : type === 'error'
-      ? 'var(--accent-danger-text)'
-      : type === 'warning'
-        ? 'var(--accent-warning)'
-        : 'var(--accent-primary-text)';
-  el.innerHTML = `<span style="color:${color};display:inline-flex;align-items:center;margin-top:1px;flex-shrink:0">${icons[type] || icons.info}</span><span>${escapeHtml(msg)}</span>`;
+  el.innerHTML = `<span class="${toneIcon} mt-px inline-flex shrink-0 items-center">${icons[type] || icons.info}</span><span class="min-w-0 leading-snug">${escapeHtml(msg)}</span>`;
   container.appendChild(el);
   setTimeout(() => {
-    el.style.opacity = '0';
-    el.style.transition = 'opacity .3s';
+    el.classList.add('opacity-0');
     setTimeout(() => el.remove(), 300);
   }, 3500);
 }
@@ -94,7 +100,12 @@ export function toggleSidebar(forceOpen) {
   if (!sidebar) return;
   const open = typeof forceOpen === 'boolean' ? forceOpen : !sidebar.classList.contains('open');
   sidebar.classList.toggle('open', open);
-  if (backdrop) backdrop.classList.toggle('open', open);
+  sidebar.classList.toggle('translate-x-0', open);
+  sidebar.classList.toggle('-translate-x-full', !open);
+  if (backdrop) {
+    backdrop.classList.toggle('open', open);
+    backdrop.classList.toggle('hidden', !open);
+  }
   if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(open));
 
   if (open) {
@@ -188,18 +199,21 @@ const LEGACY_ROUTES = {
   history: 'matches', 'game-history': 'matches', backup: 'settings',
 };
 
+const NAV_ACTIVE_CLASSES = ['active', 'bg-brand/15', 'text-brand-light', 'border-brand/30', 'font-semibold'];
+const NAV_INACTIVE_CLASSES = ['border-transparent', 'text-slate-400', 'font-medium', 'hover:bg-elevated', 'hover:text-slate-100', 'active:bg-card'];
+
 export function buildNav() {
   const nav = document.getElementById('nav-menu');
   let lastSection = '';
   nav.innerHTML = PAGES.map(p => {
     let sectionHtml = '';
     if (p.section !== lastSection) {
-      sectionHtml = `<div class="nav-section">${p.section}</div>`;
+      sectionHtml = `<div class="px-2.5 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 first:pt-1">${p.section}</div>`;
       lastSection = p.section;
     }
     const iconSvg = NAV_ICONS[p.id] || '';
-    return `${sectionHtml}<button type="button" class="nav-item" onclick="navigateFromMenu('${p.id}')" data-page="${p.id}">
-      <span class="nav-item-icon">${iconSvg}</span><span>${p.label}</span></button>`;
+    return `${sectionHtml}<button type="button" class="nav-item flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 text-left text-[13px] transition-colors duration-150 md:min-h-[38px] md:px-2.5 md:py-2 ${NAV_INACTIVE_CLASSES.join(' ')}" onclick="navigateFromMenu('${p.id}')" data-page="${p.id}">
+      <span class="inline-flex h-4 w-4 shrink-0 items-center justify-center opacity-90">${iconSvg}</span><span>${p.label}</span></button>`;
   }).join('');
 }
 
@@ -308,12 +322,14 @@ export async function navigate(pageId, options = {}) {
 
   state.currentPage = resolvedPageId;
   document.querySelectorAll('.nav-item').forEach(el => {
-    el.classList.remove('active');
+    el.classList.remove(...NAV_ACTIVE_CLASSES);
+    el.classList.add(...NAV_INACTIVE_CLASSES);
     el.removeAttribute('aria-current');
   });
   const el = document.querySelector(`[data-page="${resolvedPageId}"]`);
   if (el) {
-    el.classList.add('active');
+    el.classList.remove(...NAV_INACTIVE_CLASSES);
+    el.classList.add(...NAV_ACTIVE_CLASSES);
     el.setAttribute('aria-current', 'page');
   }
   const page = PAGES.find(p => p.id === resolvedPageId);

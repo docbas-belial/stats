@@ -11,3 +11,65 @@
   --color-brand-light: #38bdf8;
   --color-amber-court: #f59e0b;
 }
+
+@layer base {
+  #content > * {
+    max-width: 1320px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* Legacy status indicator dots toggled by db.js and ui.js */
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    flex-shrink: 0;
+  }
+  .status-dot.ok { background: var(--accent-success); }
+  .status-dot.warn { background: var(--accent-warning); }
+  .status-dot.err { background: var(--accent-danger); }
+}
+
+/* Minimal responsive helpers retained for unmigrated legacy views */
+@media (max-width: 1024px) {
+  .grid-4 { grid-template-columns: repeat(2, 1fr); }
+  .grid-3 { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .grid-4,
+  .grid-3,
+  .grid-2,
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  .filter-bar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .filter-field {
+    flex: 1 1 100%;
+  }
+
+  .filter-bar .input-search,
+  .filter-bar .form-select {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .btn {
+    min-height: 44px;
+  }
+
+  .btn-sm {
+    min-height: 36px;
+  }
+}
