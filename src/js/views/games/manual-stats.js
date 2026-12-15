@@ -228,11 +228,11 @@ async function showManualStatsModal(matchId) {
 
   const root = document.getElementById('modal-root');
   root.innerHTML = `
-  <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
-    <div class="modal modal-lg max-w-[98vw] w-[1040px]">
-      <div class="modal-header">
-        <div class="modal-title inline-flex items-center gap-2">${iconEdit(16)} Manual Stats Input — vs ${match.opponent}</div>
-        <button class="modal-close inline-flex items-center justify-center" onclick="closeModal()" aria-label="Close">${iconX(14)}</button>
+  <div class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-4 backdrop-blur-xs" onclick="if(event.target===this)closeModal()">
+    <div class="relative w-[1040px] max-w-[98vw] max-h-[88vh] overflow-y-auto rounded-[14px] border border-slate-700 bg-surface p-6 text-slate-100 shadow-2xl" role="dialog" aria-modal="true">
+      <div class="mb-5 flex items-center justify-between gap-3">
+        <div class="inline-flex items-center gap-2 text-base font-bold text-slate-100">${iconEdit(16)} Manual Stats Input — vs ${match.opponent}</div>
+        <button type="button" class="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-slate-400 transition-colors hover:bg-elevated hover:text-slate-100" onclick="closeModal()" aria-label="Close">${iconX(14)}</button>
       </div>
       <div id="modal-body">
         ${warningHtml}
@@ -242,7 +242,7 @@ async function showManualStatsModal(matchId) {
         ${scoreBar}
         ${tabContent}
       </div>
-      <div class="modal-footer">
+      <div class="mt-5 flex items-center justify-end gap-2 border-t border-border-subtle pt-4">
         ${uiButton({ label: 'Cancel', variant: 'secondary', onclick: 'closeModal()' })}
         ${uiButton({ label: '+ Add Player', variant: 'secondary', onclick: 'addPlayerToManualStats()' })}
         ${uiButton({ label: 'Save Stats', icon: iconSave(14), variant: 'primary', onclick: `saveManualStats('${matchId}')` })}
@@ -372,10 +372,10 @@ async function addPlayerToManualStats() {
   const root2 = document.createElement('div');
   root2.id = 'mini-modal-overlay';
   root2.className = 'fixed inset-0 bg-black/60 flex items-center justify-center z-[2000]';
-  root2.innerHTML = `<div class="modal max-w-[360px]">
-    <div class="modal-header"><div class="modal-title">Add Player</div></div>
+  root2.innerHTML = `<div class="relative w-full max-w-[360px] max-h-[88vh] overflow-y-auto rounded-[14px] border border-slate-700 bg-surface p-6 text-slate-100 shadow-2xl" role="dialog" aria-modal="true">
+    <div class="mb-5 flex items-center justify-between gap-3"><div class="text-base font-bold text-slate-100">Add Player</div></div>
     <div class="py-2">${html}</div>
-    <div class="modal-footer">
+    <div class="mt-5 flex items-center justify-end gap-2 border-t border-border-subtle pt-4">
       ${uiButton({ label: 'Cancel', variant: 'secondary', onclick: "document.getElementById('mini-modal-overlay').remove()" })}
       ${uiButton({ label: 'Add', variant: 'primary', onclick: 'confirmAddExtraPlayer()' })}
     </div>

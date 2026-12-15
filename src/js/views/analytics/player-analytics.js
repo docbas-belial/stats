@@ -238,16 +238,16 @@ function showPlayerAnalyticsFibaModal(idx) {
 
   const root = document.getElementById('modal-root');
   root.innerHTML = `
-  <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
-    <div class="modal max-w-[960px] w-[95vw]">
-      <div class="modal-header">
+  <div class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-4 backdrop-blur-xs" onclick="if(event.target===this)closeModal()">
+    <div class="relative w-[95vw] max-w-[960px] max-h-[88vh] overflow-y-auto rounded-[14px] border border-slate-700 bg-surface p-6 text-slate-100 shadow-2xl" role="dialog" aria-modal="true">
+      <div class="mb-5 flex items-center justify-between gap-3">
         <div>
-          <div class="modal-title">${p.number != null && p.number !== '' ? `#${safeHtml(p.number)} ` : ''}${safeHtml(p.name)} — FIBA Box Score</div>
+          <div class="text-base font-bold text-slate-100">${p.number != null && p.number !== '' ? `#${safeHtml(p.number)} ` : ''}${safeHtml(p.name)} — FIBA Box Score</div>
         </div>
-        <button class="modal-close inline-flex items-center justify-center" onclick="closeModal()" aria-label="Close modal">${iconX(16)}</button>
+        <button type="button" class="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-slate-400 transition-colors hover:bg-elevated hover:text-slate-100" onclick="closeModal()" aria-label="Close modal">${iconX(16)}</button>
       </div>
       <div>${bodyHtml}</div>
-      <div class="modal-footer flex justify-between gap-2">
+      <div class="mt-5 flex justify-between gap-2 border-t border-border-subtle pt-4">
         ${uiButton({ label: 'Full Player Report', variant: 'primary', onclick: `openPlayerReportFromAnalytics(${idx})` })}
         ${uiButton({ label: 'Close', variant: 'secondary', onclick: 'closeModal()' })}
       </div>

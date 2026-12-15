@@ -21,7 +21,7 @@ let _modalEscHandler = null;
 export function showModal(title, bodyHtml, onConfirm, confirmLabel = 'Save') {
   const root = document.getElementById('modal-root');
   root.innerHTML = `
-  <div class="modal-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-4 backdrop-blur-xs" onclick="if(event.target===this)closeModal()">
+  <div class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-4 backdrop-blur-xs" onclick="if(event.target===this)closeModal()">
     <div class="relative w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-border-subtle bg-card p-5 text-slate-100 shadow-2xl" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
       <div class="mb-4 flex items-center justify-between gap-3 border-b border-border-subtle pb-3">
         <div class="min-w-0 truncate text-base font-bold text-slate-100">${escapeHtml(title)}</div>

@@ -1665,18 +1665,18 @@ async function showPlayerStats(id) {
 
   const root = document.getElementById('modal-root');
   root.innerHTML = `
-  <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
-    <div class="modal max-w-[640px]">
+  <div class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-4 backdrop-blur-xs" onclick="if(event.target===this)closeModal()">
+    <div class="relative w-full max-w-[640px] max-h-[88vh] overflow-y-auto rounded-[14px] border border-slate-700 bg-surface p-6 text-slate-100 shadow-2xl" role="dialog" aria-modal="true">
       <div id="stats-export-card" class="bg-surface rounded-[10px] p-1">
-        <div class="modal-header">
+        <div class="mb-5 flex items-center justify-between gap-3">
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <div class="modal-title">${escapeHtml(player.name)} — Stats</div>
+              <div class="text-base font-bold text-slate-100">${escapeHtml(player.name)} — Stats</div>
               <span id="stats-header-scouting-badges" class="inline-flex items-center gap-1.5 flex-wrap">${initView.badgesHtml}</span>
             </div>
             <div class="text-[11px] text-slate-400">${escapeHtml([player.position || '', pTeams.length ? pTeams.join(', ') : ''].filter(Boolean).join(' · '))}</div>
           </div>
-          <button type="button" class="modal-close inline-flex items-center justify-center" data-export-ignore="true" onclick="closeModal()" aria-label="Close modal">${iconX(16)}</button>
+          <button type="button" class="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-slate-400 transition-colors hover:bg-elevated hover:text-slate-100" data-export-ignore="true" onclick="closeModal()" aria-label="Close modal">${iconX(16)}</button>
         </div>
         <div class="flex items-center gap-2 mb-3.5 flex-wrap">
           <select class="form-select w-auto min-w-[105px] text-[13px]" id="stats-year-sel" onchange="refreshPlayerStatsView()">
@@ -1697,7 +1697,7 @@ async function showPlayerStats(id) {
 
       <div id="player-share-panel" class="mt-3 p-3 rounded-[10px] bg-elevated border border-border-subtle" style="display:none"></div>
 
-      <div class="modal-footer justify-between flex-wrap gap-2">
+      <div class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-4">
         <div class="flex gap-1.5 flex-wrap">
           ${uiButton({ label: 'Edit', variant: 'secondary', size: 'sm', onclick: `closeModal();showPlayerModal('${player.id}')` })}
           ${uiButton({ label: 'Delete', variant: 'danger', size: 'sm', onclick: `closeModal();deletePlayer('${player.id}')` })}
