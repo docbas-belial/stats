@@ -9,7 +9,7 @@ function ensureShareContainer() {
   if (!root) {
     root = document.createElement('div');
     root.id = 'share-root';
-    root.style.cssText = 'min-height:100vh;background:var(--bg-base);padding:20px 14px;display:flex;justify-content:center;align-items:flex-start';
+    root.className = 'min-h-screen bg-surface px-3.5 py-5 flex justify-center items-start';
     document.body.appendChild(root);
   }
   return root;
@@ -18,7 +18,7 @@ function ensureShareContainer() {
 export async function renderSharedPlayerReport(token) {
   const root = ensureShareContainer();
   root.innerHTML = `
-    <div style="width:100%;max-width:640px;background:var(--bg-surface);border:1px solid var(--border);border-radius:14px;padding:28px;text-align:center;color:var(--text-muted)">
+    <div class="w-full max-w-[640px] bg-card border border-subtle rounded-[14px] p-7 text-center text-slate-400">
       Loading player report…
     </div>`;
 
@@ -52,27 +52,27 @@ export async function renderSharedPlayerReport(token) {
     ].filter(Boolean);
 
     root.innerHTML = `
-      <div id="share-report-card" style="width:100%;max-width:640px;background:var(--bg-surface);border:1px solid var(--border);border-radius:14px;padding:22px;box-shadow:0 16px 40px rgba(0,0,0,.35)">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px">
+      <div id="share-report-card" class="w-full max-w-[640px] bg-card border border-subtle rounded-[14px] p-5.5 shadow-[0_16px_40px_rgba(0,0,0,0.35)]">
+        <div class="flex justify-between items-start gap-3 mb-3.5">
           <div>
-            <div style="font-size:18px;font-weight:800;color:var(--text-primary);line-height:1.25">${escapeHtml(player.name)} — Stats</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:3px">${escapeHtml(subtitleParts.join(' · '))}</div>
+            <div class="text-lg font-extrabold text-white leading-tight">${escapeHtml(player.name)} — Stats</div>
+            <div class="text-xs text-slate-400 mt-0.5">${escapeHtml(subtitleParts.join(' · '))}</div>
           </div>
-          <button type="button" id="share-download-jpg-btn" data-export-ignore="true" class="btn btn-secondary btn-sm" style="white-space:nowrap;flex-shrink:0">
+          <button type="button" id="share-download-jpg-btn" data-export-ignore="true" class="btn btn-secondary btn-sm whitespace-nowrap shrink-0">
             Download JPG
           </button>
         </div>
 
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
-          <select class="form-select" id="share-year-sel" style="width:auto;min-width:105px;font-size:13px">
+        <div class="flex items-center gap-2 mb-3.5 flex-wrap">
+          <select class="form-select w-auto min-w-[105px] text-[13px]" id="share-year-sel">
             <option value="">All Years</option>
             ${pYears.map(y => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join('')}
           </select>
-          <select class="form-select" id="share-comp-sel" style="width:auto;min-width:170px;font-size:13px">
+          <select class="form-select w-auto min-w-[170px] text-[13px]" id="share-comp-sel">
             <option value="">All Competitions</option>
             ${pComps.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
           </select>
-          <select class="form-select" id="share-team-sel" style="width:auto;min-width:160px;font-size:13px">
+          <select class="form-select w-auto min-w-[160px] text-[13px]" id="share-team-sel">
             <option value="">All Teams</option>
             ${pTeams.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}
           </select>
@@ -80,7 +80,7 @@ export async function renderSharedPlayerReport(token) {
 
         <div id="share-stats-body">${renderPlayerStatsBodyHtml(entries, '', '', '')}</div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:10px;border-top:1px solid var(--border);font-size:11px;color:var(--text-muted)">
+        <div class="flex justify-between items-center mt-3.5 pt-2.5 border-t border-subtle text-[11px] text-slate-400">
           <span>Powered by Your Stats</span>
           <span>Live Player Report</span>
         </div>
@@ -125,9 +125,9 @@ export async function renderSharedPlayerReport(token) {
     });
   } catch (err) {
     root.innerHTML = `
-      <div style="width:100%;max-width:480px;background:var(--bg-surface);border:1px solid var(--border);border-radius:14px;padding:28px;text-align:center">
-        <div style="font-size:16px;font-weight:700;color:var(--text-primary);margin-bottom:6px">Player Report Not Available</div>
-        <div style="font-size:13px;color:var(--text-muted)">${escapeHtml(err.message || 'This share link may be disabled or invalid.')}</div>
+      <div class="w-full max-w-[480px] bg-card border border-subtle rounded-[14px] p-7 text-center">
+        <div class="text-base font-bold text-white mb-1.5">Player Report Not Available</div>
+        <div class="text-[13px] text-slate-400">${escapeHtml(err.message || 'This share link may be disabled or invalid.')}</div>
       </div>`;
   }
 }

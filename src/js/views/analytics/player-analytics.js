@@ -14,6 +14,7 @@ import { isMixGenderAllowed, normalizeGenderForLevel } from '../../config/consta
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 import { openPlayerReport, closeModal } from '../../core/ui.js';
+import { iconDownload, iconReset, iconUsers, iconX } from '../../core/icons.js';
 
 // ============================================================
 // PLAYER ANALYTICS (Multi-Team Advanced Efficiency & Splits)
@@ -39,63 +40,6 @@ function safeDecode(val) {
   } catch {
     return str;
   }
-}
-
-function ensurePlayerAnalyticsStyles() {
-  if (document.getElementById('ys-pa-css')) return;
-  const style = document.createElement('style');
-  style.id = 'ys-pa-css';
-  style.textContent = `
-    .ys-pa-page { display: flex; flex-direction: column; gap: 16px; }
-    .ys-pa-hero { padding: 22px 24px; }
-    .ys-pa-hero-filters { margin-top: 16px; padding-top: 16px; gap: 12px; }
-    .ys-pa-hero-filters select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
-    .ys-pa-section { padding: 20px 22px; }
-    .ys-pa-sec-head { margin-bottom: 14px; }
-    .ys-pa-kpi-grid { gap: 14px; }
-    .ys-pa-tile { padding: 15px 18px; }
-    .ys-pa-tile-val { margin-top: 6px; line-height: 1.15; }
-    .ys-pa-tile-sub { margin-top: 6px; }
-    .ys-pa-empty { padding: 44px 24px; }
-    .ys-pa-quick { padding: 8px 14px; }
-    .ys-pa-pill { padding: 6px 12px; }
-    .ys-pa-table th {
-      padding: 9px 8px !important; font-size: 10.5px !important; white-space: nowrap;
-      cursor: pointer; user-select: none; transition: color 0.15s ease, background 0.15s ease;
-    }
-    .ys-pa-table th:hover { color: #ffffff; background: rgba(30, 41, 59, 0.9); }
-    .ys-pa-table td { padding: 9px 8px !important; font-size: 12.5px !important; white-space: nowrap; }
-    .ys-pa-table th.text-left,
-    .ys-pa-table td.text-left { text-align: left !important; }
-    .ys-pa-table th.text-center,
-    .ys-pa-table td.text-center { text-align: center !important; }
-    .ys-pa-sticky-col {
-      position: sticky; left: 0; z-index: 2;
-      background: #131c31;
-      border-right: 1px solid #1e293b;
-    }
-    .ys-pa-table thead .ys-pa-sticky-col {
-      background: #0f172a; z-index: 3;
-    }
-    .ys-pa-table tbody tr:hover .ys-pa-sticky-col {
-      background: #172544;
-    }
-    .ys-pa-table tfoot .ys-pa-sticky-col {
-      background: #0f172a;
-    }
-    .ys-pa-avatar {
-      width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
-      display: inline-flex; align-items: center; justify-content: center;
-      font-size: 11px; font-weight: 800; letter-spacing: 0.03em;
-      background: rgba(37, 99, 235, 0.18); border: 1px solid rgba(59, 130, 246, 0.35);
-      color: #93c5fd;
-    }
-    @media (max-width: 640px) {
-      .ys-pa-hero, .ys-pa-section { padding: 16px; }
-      .ys-pa-hero-filters { gap: 10px; }
-    }
-  `;
-  document.head.append(style);
 }
 
 function _persistPlayerAnalyticsFilters() {
@@ -215,11 +159,11 @@ function showPlayerAnalyticsFibaModal(idx) {
   const minAvg = fmtMinutesAvg(s.minsSum, s.minsGp);
 
   const bodyHtml = `
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
-      ${ctx.team ? `<strong>${safeHtml(ctx.team)}</strong> · ` : ''}${gp} ${gp === 1 ? 'game' : 'games'}${ctx.scopeLabel ? ` · ${safeHtml(ctx.scopeLabel)}` : ''}
+    <div class="text-xs text-slate-400 mb-3">
+      ${ctx.team ? `<strong class="text-slate-200">${safeHtml(ctx.team)}</strong> · ` : ''}${gp} ${gp === 1 ? 'game' : 'games'}${ctx.scopeLabel ? ` · ${safeHtml(ctx.scopeLabel)}` : ''}
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:1px;background:var(--border);border-radius:10px;overflow:hidden;margin-bottom:14px">
+    <div class="grid grid-cols-3 sm:grid-cols-6 gap-px bg-subtle rounded-[10px] overflow-hidden mb-3.5 border border-subtle">
       ${[
       ['MIN', minAvg],
       ['PTS', avg(s.pts)],
@@ -228,13 +172,13 @@ function showPlayerAnalyticsFibaModal(idx) {
       ['STL', avg(s.stl)],
       ['EFF', gp > 0 ? (eff / gp).toFixed(1) : '—'],
     ].map(([k, v]) => `
-        <div style="background:var(--bg-elevated);padding:10px 6px;text-align:center">
-          <div style="font-size:16px;font-weight:800;color:var(--accent-primary);font-variant-numeric:tabular-nums">${v}</div>
-          <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px">${k}</div>
+        <div class="bg-elevated px-1.5 py-2.5 text-center">
+          <div class="text-base font-extrabold text-brand-light font-mono tabular-nums">${v}</div>
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider mt-0.5">${k}</div>
         </div>`).join('')}
     </div>
 
-    <div class="tbl-wrap" style="margin-bottom:12px">
+    <div class="tbl-wrap mb-3">
       <table class="bs-tbl">
         <thead>
           <tr>
@@ -252,57 +196,57 @@ function showPlayerAnalyticsFibaModal(idx) {
         </thead>
         <tbody>
           <tr>
-            <td style="font-weight:700;white-space:nowrap">Total (${gp} GP)</td>
-            <td class="td-num" style="font-variant-numeric:tabular-nums">${minTotal}</td>
-            <td class="td-num" style="font-weight:700;color:var(--text-primary)">${s.pts}</td>
-            <td class="td-num">${s.fgm}/${s.fga}</td><td class="td-num">${pct(s.fgm, s.fga)}</td>
-            <td class="td-num">${s.pm2}/${s.pa2}</td><td class="td-num">${pct(s.pm2, s.pa2)}</td>
-            <td class="td-num">${s.pm3}/${s.pa3}</td><td class="td-num">${pct(s.pm3, s.pa3)}</td>
-            <td class="td-num">${s.ftm}/${s.fta}</td><td class="td-num">${pct(s.ftm, s.fta)}</td>
-            <td class="td-num">${s.orb}</td><td class="td-num">${s.drb}</td><td class="td-num" style="font-weight:600">${s.trb}</td>
-            <td class="td-num">${s.ast}</td>
-            <td class="td-num" style="color:var(--accent-danger)">${s.tov}</td>
-            <td class="td-num">${s.stl}</td><td class="td-num">${s.blk}</td>
-            <td class="td-num" style="color:var(--accent-warning)">${s.pf}</td>
-            <td class="td-num" style="font-weight:700;color:${eff >= 0 ? 'var(--accent-success)' : 'var(--accent-danger)'}">${eff}</td>
+            <td class="font-bold whitespace-nowrap">Total (${gp} GP)</td>
+            <td class="td-num tabular-nums">${minTotal}</td>
+            <td class="td-num tabular-nums font-bold text-white">${s.pts}</td>
+            <td class="td-num tabular-nums">${s.fgm}/${s.fga}</td><td class="td-num tabular-nums">${pct(s.fgm, s.fga)}</td>
+            <td class="td-num tabular-nums">${s.pm2}/${s.pa2}</td><td class="td-num tabular-nums">${pct(s.pm2, s.pa2)}</td>
+            <td class="td-num tabular-nums">${s.pm3}/${s.pa3}</td><td class="td-num tabular-nums">${pct(s.pm3, s.pa3)}</td>
+            <td class="td-num tabular-nums">${s.ftm}/${s.fta}</td><td class="td-num tabular-nums">${pct(s.ftm, s.fta)}</td>
+            <td class="td-num tabular-nums">${s.orb}</td><td class="td-num tabular-nums">${s.drb}</td><td class="td-num tabular-nums font-semibold">${s.trb}</td>
+            <td class="td-num tabular-nums">${s.ast}</td>
+            <td class="td-num tabular-nums text-rose-400">${s.tov}</td>
+            <td class="td-num tabular-nums">${s.stl}</td><td class="td-num tabular-nums">${s.blk}</td>
+            <td class="td-num tabular-nums text-amber-court">${s.pf}</td>
+            <td class="td-num tabular-nums font-bold ${eff >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${eff}</td>
           </tr>
           <tr>
-            <td style="font-weight:600;white-space:nowrap;color:var(--text-muted)">Per Game</td>
-            <td class="td-num" style="font-variant-numeric:tabular-nums">${minAvg}</td>
-            <td class="td-num" style="font-weight:700">${avg(s.pts)}</td>
-            <td class="td-num">${avg(s.fgm)}/${avg(s.fga)}</td><td class="td-num">${pct(s.fgm, s.fga)}</td>
-            <td class="td-num">${avg(s.pm2)}/${avg(s.pa2)}</td><td class="td-num">${pct(s.pm2, s.pa2)}</td>
-            <td class="td-num">${avg(s.pm3)}/${avg(s.pa3)}</td><td class="td-num">${pct(s.pm3, s.pa3)}</td>
-            <td class="td-num">${avg(s.ftm)}/${avg(s.fta)}</td><td class="td-num">${pct(s.ftm, s.fta)}</td>
-            <td class="td-num">${avg(s.orb)}</td><td class="td-num">${avg(s.drb)}</td><td class="td-num">${avg(s.trb)}</td>
-            <td class="td-num">${avg(s.ast)}</td>
-            <td class="td-num">${avg(s.tov)}</td>
-            <td class="td-num">${avg(s.stl)}</td><td class="td-num">${avg(s.blk)}</td>
-            <td class="td-num">${avg(s.pf)}</td>
-            <td class="td-num" style="font-weight:700">${gp > 0 ? (eff / gp).toFixed(1) : '—'}</td>
+            <td class="font-semibold whitespace-nowrap text-slate-400">Per Game</td>
+            <td class="td-num tabular-nums">${minAvg}</td>
+            <td class="td-num tabular-nums font-bold">${avg(s.pts)}</td>
+            <td class="td-num tabular-nums">${avg(s.fgm)}/${avg(s.fga)}</td><td class="td-num tabular-nums">${pct(s.fgm, s.fga)}</td>
+            <td class="td-num tabular-nums">${avg(s.pm2)}/${avg(s.pa2)}</td><td class="td-num tabular-nums">${pct(s.pm2, s.pa2)}</td>
+            <td class="td-num tabular-nums">${avg(s.pm3)}/${avg(s.pa3)}</td><td class="td-num tabular-nums">${pct(s.pm3, s.pa3)}</td>
+            <td class="td-num tabular-nums">${avg(s.ftm)}/${avg(s.fta)}</td><td class="td-num tabular-nums">${pct(s.ftm, s.fta)}</td>
+            <td class="td-num tabular-nums">${avg(s.orb)}</td><td class="td-num tabular-nums">${avg(s.drb)}</td><td class="td-num tabular-nums">${avg(s.trb)}</td>
+            <td class="td-num tabular-nums">${avg(s.ast)}</td>
+            <td class="td-num tabular-nums">${avg(s.tov)}</td>
+            <td class="td-num tabular-nums">${avg(s.stl)}</td><td class="td-num tabular-nums">${avg(s.blk)}</td>
+            <td class="td-num tabular-nums">${avg(s.pf)}</td>
+            <td class="td-num tabular-nums font-bold">${gp > 0 ? (eff / gp).toFixed(1) : '—'}</td>
           </tr>
         </tbody>
       </table>
     </div>
 
-    <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-muted)">
-      <span><strong>eFG%:</strong> ${efg}</span>
-      <span><strong>TS%:</strong> ${ts}</span>
-      <span><strong>PPP:</strong> ${ppp}</span>
+    <div class="flex gap-4 flex-wrap text-xs text-slate-400 tabular-nums">
+      <span><strong class="text-slate-200">eFG%:</strong> ${efg}</span>
+      <span><strong class="text-slate-200">TS%:</strong> ${ts}</span>
+      <span><strong class="text-slate-200">PPP:</strong> ${ppp}</span>
     </div>`;
 
   const root = document.getElementById('modal-root');
   root.innerHTML = `
   <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
-    <div class="modal" style="max-width:960px;width:95vw">
+    <div class="modal max-w-[960px] w-[95vw]">
       <div class="modal-header">
         <div>
           <div class="modal-title">${p.number != null && p.number !== '' ? `#${safeHtml(p.number)} ` : ''}${safeHtml(p.name)} — FIBA Box Score</div>
         </div>
-        <button class="modal-close" onclick="closeModal()">✕</button>
+        <button class="modal-close inline-flex items-center justify-center" onclick="closeModal()" aria-label="Close modal">${iconX(16)}</button>
       </div>
       <div>${bodyHtml}</div>
-      <div class="modal-footer" style="display:flex;justify-content:space-between;gap:8px">
+      <div class="modal-footer flex justify-between gap-2">
         <button type="button" class="btn btn-primary" onclick="openPlayerReportFromAnalytics(${idx})">Full Player Report</button>
         <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
       </div>
@@ -311,7 +255,6 @@ function showPlayerAnalyticsFibaModal(idx) {
 }
 
 async function renderPlayerAnalytics() {
-  ensurePlayerAnalyticsStyles();
   _restorePlayerAnalyticsFiltersIfNeeded();
   syncActiveTeam('paTeam');
 
@@ -325,13 +268,13 @@ async function renderPlayerAnalytics() {
   const rawDone = matches.filter(m => m.status === 'completed' || m.status === 'archived');
 
   if (!rawDone.length) {
-    content.innerHTML = `<div class="ys-pa-page">
-      <section class="ys-pa-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center">
-        <div class="w-12 h-12 rounded-2xl bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center" style="margin:0 auto 12px">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+    content.innerHTML = `<div class="flex flex-col gap-4">
+      <section class="px-6 py-11 rounded-2xl border border-subtle bg-surface text-center">
+        <div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">
+          ${iconUsers(24)}
         </div>
-        <h2 class="text-base font-extrabold text-white" style="margin:0">No Completed Matches Yet</h2>
-        <div class="text-xs text-slate-400" style="margin-top:4px">Record or sync completed matches first to unlock player efficiency &amp; shooting analytics.</div>
+        <h2 class="text-base font-extrabold text-white m-0">No Completed Matches Yet</h2>
+        <div class="text-xs text-slate-400 mt-1">Record or sync completed matches first to unlock player efficiency &amp; shooting analytics.</div>
       </section>
     </div>`;
     return;
@@ -404,20 +347,20 @@ async function renderPlayerAnalytics() {
   );
 
   const filterColumnsClass = state.paLevel === 'Club'
-    ? 'ys-pa-hero-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
-    : 'ys-pa-hero-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5';
+    ? 'mt-4 pt-4 gap-2.5 sm:gap-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+    : 'mt-4 pt-4 gap-2.5 sm:gap-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5';
 
   const filterBar = `
-    <section class="ys-pa-hero rounded-2xl border border-slate-800 bg-gradient-to-br from-[#0b1120] via-[#0e1629] to-[#090e1c] shadow-xl">
+    <section class="p-4 sm:px-6 sm:py-5.5 rounded-2xl border border-subtle bg-gradient-to-br from-surface via-[#0e1629] to-[#090e1c] shadow-xl">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+            <span class="px-2 py-0.5 rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
             <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">PLAYER ANALYTICS</span>
-            ${state.paTeam ? `<span class="rounded-full bg-slate-800/90 border border-slate-700 text-slate-300 text-[11px] font-bold font-mono" style="padding:2px 9px">${filteredMatches.length} ${filteredMatches.length === 1 ? 'Match' : 'Matches'}</span>` : ''}
+            ${state.paTeam ? `<span class="px-2.5 py-0.5 rounded-full bg-slate-800/90 border border-slate-700 text-slate-300 text-[11px] font-bold font-mono tabular-nums">${filteredMatches.length} ${filteredMatches.length === 1 ? 'Match' : 'Matches'}</span>` : ''}
           </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">${safeHtml(state.paTeam || 'Player Analytics')}</h1>
-          <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400" style="margin-top:4px">
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1.5 mb-0">${safeHtml(state.paTeam || 'Player Analytics')}</h1>
+          <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-1">
             ${state.paTeam ? `
               <span class="font-semibold text-slate-200">${safeHtml(state.paCompetition || 'All Competitions')}</span>
               <span>•</span>
@@ -432,21 +375,21 @@ async function renderPlayerAnalytics() {
 
         <div class="flex flex-wrap items-center gap-2">
           ${state.paTeam ? `
-            <button type="button" class="btn btn-primary btn-sm gap-1.5" onclick="exportActivePlayerAnalytics()">
-              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/></svg>
+            <button type="button" class="btn btn-primary btn-sm inline-flex items-center gap-1.5" onclick="exportActivePlayerAnalytics()">
+              ${iconDownload(14)}
               <span>Export PNG / PDF</span>
             </button>
           ` : ''}
           ${hasFilters ? `
-            <button type="button" class="btn btn-secondary btn-sm" onclick="clearPlayerAnalyticsFilters()">✕ Reset</button>
+            <button type="button" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="clearPlayerAnalyticsFilters()">${iconReset(14)}<span>Reset</span></button>
           ` : ''}
         </div>
       </div>
 
-      <div class="${filterColumnsClass} ys-shared-filter-grid border-t border-slate-800/80">
+      <div class="${filterColumnsClass} ys-shared-filter-grid border-t border-subtle/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-          <select class="form-select w-full" onchange="changePlayerAnalyticsFilter('year', this.value)">
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changePlayerAnalyticsFilter('year', this.value)">
             <option value="">All Years</option>
             ${years.map(y => `<option value="${y}" ${state.paYear === y ? 'selected' : ''}>${y}</option>`).join('')}
           </select>
@@ -454,7 +397,7 @@ async function renderPlayerAnalytics() {
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-          <select class="form-select w-full" onchange="changePlayerAnalyticsFilter('comp', this.value)">
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changePlayerAnalyticsFilter('comp', this.value)">
             <option value="">All Competitions</option>
             ${comps.map(c => `<option value="${encodeParam(c)}" ${state.paCompetition === c ? 'selected' : ''}>${safeHtml(c)}</option>`).join('')}
           </select>
@@ -462,7 +405,7 @@ async function renderPlayerAnalytics() {
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-          <select class="form-select w-full" onchange="changePlayerAnalyticsFilter('level', this.value)">
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changePlayerAnalyticsFilter('level', this.value)">
             <option value="">All Levels</option>
             ${availableLevels.map(lv => `<option value="${lv}" ${state.paLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
@@ -471,7 +414,7 @@ async function renderPlayerAnalytics() {
         ${state.paLevel === 'Club' ? `
           <label class="flex flex-col gap-1.5">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-            <select class="form-select w-full" onchange="changePlayerAnalyticsFilter('ageGroup', this.value)">
+            <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changePlayerAnalyticsFilter('ageGroup', this.value)">
               <option value="">U8–U18</option>
               ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.paAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
             </select>
@@ -480,15 +423,15 @@ async function renderPlayerAnalytics() {
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-          <select class="form-select w-full" onchange="changePlayerAnalyticsFilter('gender', this.value)">
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changePlayerAnalyticsFilter('gender', this.value)">
             <option value="">All Genders</option>
             ${availableGenders.map(g => `<option value="${g}" ${state.paGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : g}</option>`).join('')}
           </select>
         </label>
 
         <label class="flex flex-col gap-1.5">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Team</span>
-          <select class="form-select w-full" onchange="changePlayerAnalyticsFilter('team', this.value)">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Team</span>
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changePlayerAnalyticsFilter('team', this.value)">
             <option value="" ${!state.paTeam ? 'selected' : ''}>Select Team…</option>
             ${compTeams.map(t => `<option value="${encodeParam(t)}" ${state.paTeam === t ? 'selected' : ''}>${safeHtml(t)}</option>`).join('')}
           </select>
@@ -497,21 +440,21 @@ async function renderPlayerAnalytics() {
     </section>`;
 
   if (!state.paTeam) {
-    content.innerHTML = `<div class="ys-pa-page">${filterBar}
-      <section class="ys-pa-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center">
-        <div class="w-12 h-12 rounded-2xl bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center" style="margin:0 auto 12px">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+    content.innerHTML = `<div class="flex flex-col gap-4">${filterBar}
+      <section class="px-6 py-11 rounded-2xl border border-subtle bg-surface text-center">
+        <div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">
+          ${iconUsers(24)}
         </div>
-        <h2 class="text-base sm:text-lg font-extrabold text-white" style="margin:0">Select a Team First</h2>
-        <div class="text-xs sm:text-sm text-slate-400" style="margin:6px auto 0;max-width:460px">
+        <h2 class="text-base sm:text-lg font-extrabold text-white m-0">Select a Team First</h2>
+        <div class="text-xs sm:text-sm text-slate-400 mt-1.5 mx-auto max-w-[460px]">
           Choose a team from the filter bar above or tap one of the active teams below to inspect advanced shooting efficiency, TS%, PPP &amp; FIBA box scores.
         </div>
         ${quickPickTeams.length ? `
-          <div class="flex flex-wrap items-center justify-center gap-2.5" style="margin-top:20px">
+          <div class="flex flex-wrap items-center justify-center gap-2.5 mt-5">
             ${quickPickTeams.map(([tm, count]) => `
-              <div role="button" tabindex="0" onclick="changePlayerAnalyticsFilter('team', '${encodeParam(tm)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();changePlayerAnalyticsFilter('team', '${encodeParam(tm)}');}" class="ys-pa-quick inline-flex items-center gap-2 rounded-xl bg-[#131c31] hover:bg-blue-600/20 border border-slate-700 hover:border-blue-500/50 text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer">
+              <div role="button" tabindex="0" onclick="changePlayerAnalyticsFilter('team', '${encodeParam(tm)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();changePlayerAnalyticsFilter('team', '${encodeParam(tm)}');}" class="px-3.5 py-2 inline-flex items-center gap-2 rounded-xl bg-elevated hover:bg-brand/20 border border-slate-700 hover:border-brand/50 text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer">
                 <span>${safeHtml(tm)}</span>
-                <span class="rounded bg-slate-800 text-[10px] font-mono text-slate-400" style="padding:2px 6px">${count} GP</span>
+                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-400">${count} GP</span>
               </div>
             `).join('')}
           </div>
@@ -597,29 +540,29 @@ async function renderPlayerAnalytics() {
   const topAst = [...activeRows].sort((a, b) => (b.s.ast / b.s.gp) - (a.s.ast / a.s.gp))[0] || null;
 
   const leaderStripHtml = activeRows.length ? `
-    <section class="ys-pa-kpi-grid grid grid-cols-2 lg:grid-cols-4">
-      <div class="ys-pa-tile rounded-xl bg-[#131c31] border border-slate-800">
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div class="px-4.5 py-4 rounded-xl bg-elevated border border-subtle">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Scoring Leader</div>
-        <div class="ys-pa-tile-val text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-blue-400">${topScorer ? `${(topScorer.s.pts / topScorer.s.gp).toFixed(1)} PPG` : '—'}</div>
-        <div class="ys-pa-tile-sub text-xs text-slate-300 truncate">${topScorer ? `${safeHtml(topScorer.p.name)} · ${topScorer.s.pts} PTS` : '—'}</div>
+        <div class="mt-1.5 leading-tight text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-brand-light">${topScorer ? `${(topScorer.s.pts / topScorer.s.gp).toFixed(1)} PPG` : '—'}</div>
+        <div class="mt-1.5 text-xs text-slate-300 truncate">${topScorer ? `${safeHtml(topScorer.p.name)} · ${topScorer.s.pts} PTS` : '—'}</div>
       </div>
 
-      <div class="ys-pa-tile rounded-xl bg-[#131c31] border border-slate-800">
+      <div class="px-4.5 py-4 rounded-xl bg-elevated border border-subtle">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Efficiency Leader</div>
-        <div class="ys-pa-tile-val text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-emerald-400">${topEff ? `${(topEff.s.eff / topEff.s.gp).toFixed(1)} EFF` : '—'}</div>
-        <div class="ys-pa-tile-sub text-xs text-slate-300 truncate">${topEff ? `${safeHtml(topEff.p.name)} · ${topEff.s.gp} GP` : '—'}</div>
+        <div class="mt-1.5 leading-tight text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-emerald-400">${topEff ? `${(topEff.s.eff / topEff.s.gp).toFixed(1)} EFF` : '—'}</div>
+        <div class="mt-1.5 text-xs text-slate-300 truncate">${topEff ? `${safeHtml(topEff.p.name)} · ${topEff.s.gp} GP` : '—'}</div>
       </div>
 
-      <div class="ys-pa-tile rounded-xl bg-[#131c31] border border-slate-800">
+      <div class="px-4.5 py-4 rounded-xl bg-elevated border border-subtle">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">True Shooting Leader</div>
-        <div class="ys-pa-tile-val text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-cyan-400">${topTs && topTs.s.tsPctVal != null ? `${topTs.s.tsPctVal.toFixed(1)}% TS` : '—'}</div>
-        <div class="ys-pa-tile-sub text-xs text-slate-300 truncate">${topTs ? `${safeHtml(topTs.p.name)}${topTs.s.efgPctVal != null ? ` · eFG ${topTs.s.efgPctVal.toFixed(1)}%` : ''}` : '—'}</div>
+        <div class="mt-1.5 leading-tight text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-cyan-400">${topTs && topTs.s.tsPctVal != null ? `${topTs.s.tsPctVal.toFixed(1)}% TS` : '—'}</div>
+        <div class="mt-1.5 text-xs text-slate-300 truncate">${topTs ? `${safeHtml(topTs.p.name)}${topTs.s.efgPctVal != null ? ` · eFG ${topTs.s.efgPctVal.toFixed(1)}%` : ''}` : '—'}</div>
       </div>
 
-      <div class="ys-pa-tile rounded-xl bg-[#131c31] border border-slate-800">
+      <div class="px-4.5 py-4 rounded-xl bg-elevated border border-subtle">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Glass &amp; Playmaking</div>
-        <div class="ys-pa-tile-val text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-amber-400">${topReb ? `${(topReb.s.trb / topReb.s.gp).toFixed(1)} RPG` : '—'}</div>
-        <div class="ys-pa-tile-sub text-xs text-slate-300 truncate">${topReb ? safeHtml(topReb.p.name) : '—'}${topAst && topAst.s.ast > 0 ? ` · AST: ${safeHtml(topAst.p.name)} (${(topAst.s.ast / topAst.s.gp).toFixed(1)})` : ''}</div>
+        <div class="mt-1.5 leading-tight text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-amber-court">${topReb ? `${(topReb.s.trb / topReb.s.gp).toFixed(1)} RPG` : '—'}</div>
+        <div class="mt-1.5 text-xs text-slate-300 truncate">${topReb ? safeHtml(topReb.p.name) : '—'}${topAst && topAst.s.ast > 0 ? ` · AST: ${safeHtml(topAst.p.name)} (${(topAst.s.ast / topAst.s.gp).toFixed(1)})` : ''}</div>
       </div>
     </section>` : '';
 
@@ -654,11 +597,11 @@ async function renderPlayerAnalytics() {
 
   const sortIndicator = key => (_paSortKey === key ? (_paSortDir === 'asc' ? ' ▲' : ' ▼') : '');
   const thSort = (key, label, align = 'center', title = '', extraClass = '') =>
-    `<th class="text-${align} font-bold uppercase tracking-wider ${extraClass}" style="text-align:${align}" ${title ? `title="${title}"` : ''} onclick="sortPlayerAnalyticsBy('${key}')">${label}${sortIndicator(key)}</th>`;
+    `<th class="px-2 py-2.5 text-[10.5px] whitespace-nowrap cursor-pointer select-none transition-colors hover:text-white hover:bg-slate-800/90 text-${align} font-bold uppercase tracking-wider ${extraClass}" ${title ? `title="${title}"` : ''} onclick="sortPlayerAnalyticsBy('${key}')">${label}${sortIndicator(key)}</th>`;
 
   const headerCols = `
     ${thSort('number', '#', 'center', 'Jersey Number')}
-    ${thSort('name', 'Player', 'left', 'Player Name', 'ys-pa-sticky-col')}
+    ${thSort('name', 'Player', 'left', 'Player Name', 'sticky left-0 z-[3] bg-slate-900 border-r border-subtle')}
     ${thSort('gp', 'GP', 'center', 'Games Played')}
     ${showMinutes ? thSort('min', isTotal ? 'MIN' : 'MIN/G', 'center', isTotal ? 'Total Minutes' : 'Minutes Per Game') : ''}
     ${thSort('ppg', isTotal ? 'PTS' : 'PPG', 'center', isTotal ? 'Total Points' : 'Points Per Game')}
@@ -667,28 +610,29 @@ async function renderPlayerAnalytics() {
     ${showShooting ? `${thSort('efgPct', 'eFG%', 'center', 'Effective Field Goal Percentage')}${thSort('tsPct', 'TS%', 'center', 'True Shooting Percentage')}${thSort('ppp', 'PPP', 'center', 'Points Per Possession')}` : ''}
     ${showAllAround ? `${thSort('eff', 'EFF', 'center', isTotal ? 'Total Efficiency' : 'Efficiency Per Game')}` : ''}`;
 
+  const tdBase = 'px-2 py-2.5 text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums';
   const cells = (s, gpVal) => `
-    <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${gpVal}</td>
-    ${showMinutes ? `<td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${isTotal ? fmtMinutesTotal(s.minsSum, s.minsGp > 0) : fmtMinutesAvg(s.minsSum, s.minsGp)}</td>` : ''}
-    <td class="text-center font-mono tabular-nums font-bold text-blue-400" style="text-align:center">${fmtStat(s.pts, gpVal)}</td>
+    <td class="${tdBase} text-slate-300">${gpVal}</td>
+    ${showMinutes ? `<td class="${tdBase} text-slate-300">${isTotal ? fmtMinutesTotal(s.minsSum, s.minsGp > 0) : fmtMinutesAvg(s.minsSum, s.minsGp)}</td>` : ''}
+    <td class="${tdBase} font-bold text-brand-light">${fmtStat(s.pts, gpVal)}</td>
     ${showShooting ? `
-      <td class="text-center font-mono tabular-nums text-slate-200" style="text-align:center">${fmtPctStr(s.fgm, s.fga)}</td>
-      <td class="text-center font-mono tabular-nums text-slate-200" style="text-align:center">${fmtPctStr(s.pm2, s.pa2)}</td>
-      <td class="text-center font-mono tabular-nums text-slate-200" style="text-align:center">${fmtPctStr(s.pm3, s.pa3)}</td>
-      <td class="text-center font-mono tabular-nums text-slate-200" style="text-align:center">${fmtPctStr(s.ftm, s.fta)}</td>` : ''}
+      <td class="${tdBase} text-slate-200">${fmtPctStr(s.fgm, s.fga)}</td>
+      <td class="${tdBase} text-slate-200">${fmtPctStr(s.pm2, s.pa2)}</td>
+      <td class="${tdBase} text-slate-200">${fmtPctStr(s.pm3, s.pa3)}</td>
+      <td class="${tdBase} text-slate-200">${fmtPctStr(s.ftm, s.fta)}</td>` : ''}
     ${showAllAround ? `
-      <td class="text-center font-mono tabular-nums font-semibold text-slate-200" style="text-align:center">${fmtStat(s.trb, gpVal)}</td>
-      <td class="text-center font-mono tabular-nums text-slate-200" style="text-align:center">${fmtStat(s.ast, gpVal)}</td>
-      <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${fmtStat(s.stl, gpVal)}</td>
-      <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${fmtStat(s.blk, gpVal)}</td>
-      ${isTotal ? `<td class="text-center font-mono tabular-nums text-rose-400" style="text-align:center">${fmtStat(s.tov, gpVal)}</td>` : ''}
-      <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${fmtAstTov(s)}</td>` : ''}
+      <td class="${tdBase} font-semibold text-slate-200">${fmtStat(s.trb, gpVal)}</td>
+      <td class="${tdBase} text-slate-200">${fmtStat(s.ast, gpVal)}</td>
+      <td class="${tdBase} text-slate-300">${fmtStat(s.stl, gpVal)}</td>
+      <td class="${tdBase} text-slate-300">${fmtStat(s.blk, gpVal)}</td>
+      ${isTotal ? `<td class="${tdBase} text-rose-400">${fmtStat(s.tov, gpVal)}</td>` : ''}
+      <td class="${tdBase} text-slate-300">${fmtAstTov(s)}</td>` : ''}
     ${showShooting ? `
-      <td class="text-center font-mono tabular-nums font-semibold text-cyan-400" style="text-align:center">${fmtEfg(s)}</td>
-      <td class="text-center font-mono tabular-nums font-semibold text-cyan-300" style="text-align:center">${fmtTs(s)}</td>
-      <td class="text-center font-mono tabular-nums font-bold text-amber-400" style="text-align:center">${fmtPpp(s)}</td>` : ''}
+      <td class="${tdBase} font-semibold text-cyan-400">${fmtEfg(s)}</td>
+      <td class="${tdBase} font-semibold text-cyan-300">${fmtTs(s)}</td>
+      <td class="${tdBase} font-bold text-amber-court">${fmtPpp(s)}</td>` : ''}
     ${showAllAround ? `
-      <td class="text-center font-mono tabular-nums font-bold ${s.eff >= 0 ? 'text-emerald-400' : 'text-rose-400'}" style="text-align:center">${fmtEffVal(s)}</td>` : ''}`;
+      <td class="${tdBase} font-bold ${s.eff >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtEffVal(s)}</td>` : ''}`;
 
   const scopeParts = [
     state.paYear,
@@ -699,46 +643,46 @@ async function renderPlayerAnalytics() {
   ].filter(Boolean);
   window._paCtx = { rows, team: state.paTeam, scopeLabel: scopeParts.join(' · ') };
 
-  content.innerHTML = `<div class="ys-pa-page">${filterBar}
+  content.innerHTML = `<div class="flex flex-col gap-4">${filterBar}
   ${leaderStripHtml}
-  <section class="ys-pa-section rounded-2xl border border-slate-800 bg-[#0b1120]">
-    <div class="ys-pa-sec-head flex flex-wrap items-center justify-between gap-2">
+  <section class="p-4 sm:px-5.5 sm:py-5 rounded-2xl border border-subtle bg-surface">
+    <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2">
         <span class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Player Efficiency &amp; Splits (${rows.length})</span>
         <span class="text-[11px] text-slate-500 hidden sm:inline">• Click row for FIBA box score · Click column header to sort</span>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <div class="inline-flex rounded-xl bg-[#131c31] border border-slate-800" style="padding:3px;gap:3px">
-          <button type="button" class="ys-pa-pill rounded-lg text-xs font-semibold transition cursor-pointer ${!isTotal ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changePlayerAnalyticsStatMode('average')">Per Game</button>
-          <button type="button" class="ys-pa-pill rounded-lg text-xs font-semibold transition cursor-pointer ${isTotal ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changePlayerAnalyticsStatMode('total')">Total</button>
+        <div class="inline-flex rounded-xl bg-elevated border border-subtle p-1 gap-1">
+          <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${!isTotal ? 'bg-brand text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changePlayerAnalyticsStatMode('average')">Per Game</button>
+          <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${isTotal ? 'bg-brand text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changePlayerAnalyticsStatMode('total')">Total</button>
         </div>
 
-        <div class="inline-flex flex-wrap rounded-xl bg-[#131c31] border border-slate-800" style="padding:3px;gap:3px">
-          <button type="button" class="ys-pa-pill rounded-lg text-xs font-semibold transition cursor-pointer ${mode === 'all' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changePlayerAnalyticsViewMode('all')">All Stats</button>
-          <button type="button" class="ys-pa-pill rounded-lg text-xs font-semibold transition cursor-pointer ${mode === 'shooting' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changePlayerAnalyticsViewMode('shooting')">Shooting &amp; Efficiency</button>
-          <button type="button" class="ys-pa-pill rounded-lg text-xs font-semibold transition cursor-pointer ${mode === 'allaround' ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changePlayerAnalyticsViewMode('allaround')">All-Around &amp; Defense</button>
+        <div class="inline-flex flex-wrap rounded-xl bg-elevated border border-subtle p-1 gap-1">
+          <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${mode === 'all' ? 'bg-brand text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changePlayerAnalyticsViewMode('all')">All Stats</button>
+          <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${mode === 'shooting' ? 'bg-brand text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changePlayerAnalyticsViewMode('shooting')">Shooting &amp; Efficiency</button>
+          <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${mode === 'allaround' ? 'bg-brand text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changePlayerAnalyticsViewMode('allaround')">All-Around &amp; Defense</button>
         </div>
       </div>
     </div>
 
     ${rows.length ? `
-    <div class="rounded-xl overflow-hidden border border-slate-800 bg-[#131c31]">
+    <div class="rounded-xl overflow-hidden border border-subtle bg-elevated">
       <div class="overflow-x-auto">
-        <table class="ys-pa-table w-full text-xs border-collapse">
+        <table class="w-full text-xs border-collapse">
           <thead>
-            <tr class="bg-slate-900/80 text-slate-400 border-b border-slate-800">${headerCols}</tr>
+            <tr class="bg-slate-900/80 text-slate-400 border-b border-subtle">${headerCols}</tr>
           </thead>
-          <tbody class="divide-y divide-slate-800/80">${rows.map(({ p, s }, idx) => {
+          <tbody class="divide-y divide-subtle/80">${rows.map(({ p, s }, idx) => {
     const initials = (p.name || '?').split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase();
     return `
-            <tr class="hover:bg-blue-950/35 transition cursor-pointer" onclick="showPlayerAnalyticsFibaModal(${idx})" title="Click for full FIBA box score">
-              <td class="text-center font-mono tabular-nums text-slate-400" style="text-align:center">${p.number != null && p.number !== '' ? safeHtml(p.number) : '—'}</td>
-              <td class="text-left ys-pa-sticky-col" style="text-align:left">
+            <tr class="group hover:bg-blue-950/35 transition cursor-pointer" onclick="showPlayerAnalyticsFibaModal(${idx})" title="Click for full FIBA box score">
+              <td class="px-2 py-2.5 text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-400">${p.number != null && p.number !== '' ? safeHtml(p.number) : '—'}</td>
+              <td class="px-2 py-2.5 text-[12.5px] whitespace-nowrap text-left sticky left-0 z-[2] bg-elevated group-hover:bg-blue-950/80 border-r border-subtle transition-colors">
                 <div class="flex items-center gap-2.5 min-w-0">
-                  <div class="ys-pa-avatar">${safeHtml(initials)}</div>
+                  <div class="w-[30px] h-[30px] rounded-lg shrink-0 inline-flex items-center justify-center text-[11px] font-extrabold tracking-wider bg-brand/20 border border-brand/35 text-brand-light">${safeHtml(initials)}</div>
                   <div class="flex items-center gap-1.5 min-w-0">
                     <span class="font-semibold text-white truncate">${safeHtml(p.name)}</span>
-                    ${p.position ? `<span class="rounded bg-slate-800 text-[10px] font-mono text-slate-300" style="padding:1px 5px">${safeHtml(p.position)}</span>` : ''}
+                    ${p.position ? `<span class="px-1.5 py-px rounded bg-slate-800 text-[10px] font-mono text-slate-300">${safeHtml(p.position)}</span>` : ''}
                   </div>
                 </div>
               </td>
@@ -748,17 +692,17 @@ async function renderPlayerAnalytics() {
           </tbody>
           <tfoot class="border-t-2 border-slate-700 bg-slate-900/90 font-extrabold text-white">
             <tr>
-              <td class="text-center font-mono text-slate-400">—</td>
-              <td class="text-left ys-pa-sticky-col text-blue-300" style="text-align:left">TEAM TOTAL (${rows.length} PL)</td>
+              <td class="px-2 py-2.5 text-[12.5px] whitespace-nowrap text-center font-mono text-slate-400">—</td>
+              <td class="px-2 py-2.5 text-[12.5px] whitespace-nowrap text-left sticky left-0 z-[2] bg-slate-900 border-r border-subtle text-brand-light">TEAM TOTAL (${rows.length} PL)</td>
               ${cells(tot, filteredMatches.length)}
             </tr>
           </tfoot>
         </table>
       </div>
     </div>` : `
-    <div class="ys-pa-empty text-center">
+    <div class="px-6 py-11 text-center">
       <div class="text-sm font-bold text-white">No player stats found for the selected filters</div>
-      <div class="text-xs text-slate-400" style="margin-top:4px">Try adjusting the year, competition, level, or gender filters above.</div>
+      <div class="text-xs text-slate-400 mt-1">Try adjusting the year, competition, level, or gender filters above.</div>
     </div>`}
   </section></div>`;
 }
