@@ -11,6 +11,14 @@ import {
   aggregatePlayerStats,
 } from '../../core/match-utils.js';
 import { computeScheduleCounts } from '../../services/competition-sync.js';
+import {
+  iconCalendar,
+  iconCheck,
+  iconClock,
+  iconFlame,
+  iconSync,
+  iconTrophy,
+} from '../../core/icons.js';
 
 // ============================================================
 // COMPETITIONS — Ongoing sync, FIBA standings & tournament leaders
@@ -20,26 +28,6 @@ const _runtime = {
   syncingCompId: null,
   syncingAll: false,
 };
-
-function ensureCompetitionsStyles() {
-  if (document.getElementById('ys-comps-page-css')) return;
-  if (!document.head || !document.createElement) return;
-  const style = document.createElement('style');
-  style.id = 'ys-comps-page-css';
-  style.textContent = `
-    .ys-comps-page { display: flex; flex-direction: column; gap: 16px; }
-    .ys-comps-hero { padding: 22px 24px; border: 1px solid #1e293b; border-radius: 16px; background: linear-gradient(135deg, #0b1120, #0e1629 55%, #090e1c); }
-    .ys-comps-filter-grid { margin-top: 16px; padding-top: 16px; gap: 12px; }
-    .ys-comps-filter-grid select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
-    .ys-comps-page > .card, .ys-comps-page .card { background: #0b1120; border-color: #1e293b; border-radius: 16px; }
-    .ys-comps-page .ys-comps-empty { padding: 44px 24px !important; }
-    @media (max-width: 640px) {
-      .ys-comps-hero { padding: 16px; }
-      .ys-comps-filter-grid { gap: 10px; }
-    }
-  `;
-  document.head.append(style);
-}
 
 export const LEADER_CATEGORIES = [
   { id: 'pts', label: 'PTS', title: 'Points', key: 'ppg', fmt: p => p.ppg.toFixed(1) },
@@ -283,39 +271,39 @@ function _scopeMatches(matches, metaByMatch, filters) {
 function _renderFilterBar(years, competitions, filters, ongoingCount, matchCount) {
   const options = getCompetitionFilterOptions(filters.level);
   const filterColumnsClass = options.showAgeGroup
-    ? 'ys-comps-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
-    : 'ys-comps-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4';
+    ? 'mt-4 pt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 border-t border-border-subtle/80'
+    : 'mt-4 pt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3 border-t border-border-subtle/80';
   return `
-  <section class="ys-comps-hero">
+  <section class="p-4 sm:px-6 sm:py-5 border border-border-subtle rounded-2xl bg-gradient-to-br from-surface via-card to-surface">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div>
         <div class="flex flex-wrap items-center gap-2">
-          <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+          <span class="rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase px-2 py-0.5">YOUR STATS</span>
           <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">LIVE COMPETITIONS</span>
         </div>
-        <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Competition Center</h1>
-        <div class="text-xs text-slate-400" style="margin-top:4px">Track schedules, standings and player leaders</div>
+        <h1 class="mt-1.5 text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Competition Center</h1>
+        <div class="mt-1 text-xs text-slate-400">Track schedules, standings and player leaders</div>
       </div>
-      <span class="text-xs text-slate-400">${ongoingCount} ongoing · ${matchCount} matches in scope</span>
+      <span class="text-xs text-slate-400 tabular-nums">${ongoingCount} ongoing · ${matchCount} matches in scope</span>
     </div>
-    <div class="${filterColumnsClass} ys-shared-filter-grid border-t border-slate-800/80">
+    <div class="${filterColumnsClass}">
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-        <select class="form-select w-full" onchange="setCompetitionFilter('year', this.value)" aria-label="Year">
+        <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="setCompetitionFilter('year', this.value)" aria-label="Year">
         <option value="">All Years</option>
         ${years.map(y => `<option value="${_esc(y)}" ${filters.year === y ? 'selected' : ''}>${_esc(y)}</option>`).join('')}
         </select>
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-        <select class="form-select w-full" onchange="setCompetitionFilter('competition', this.value)" aria-label="Competition">
+        <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="setCompetitionFilter('competition', this.value)" aria-label="Competition">
         <option value="">All Competitions</option>
         ${competitions.map(c => `<option value="${_esc(c)}" ${filters.competition === c ? 'selected' : ''}>${_esc(c)}</option>`).join('')}
         </select>
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-        <select class="form-select w-full" onchange="setCompetitionFilter('level', this.value)" aria-label="Level">
+        <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="setCompetitionFilter('level', this.value)" aria-label="Level">
         <option value="">All Levels</option>
         ${BSM_LEVELS.map(lv => `<option value="${_esc(lv)}" ${filters.level === lv ? 'selected' : ''}>${_esc(lv)}</option>`).join('')}
         </select>
@@ -323,14 +311,14 @@ function _renderFilterBar(years, competitions, filters, ongoingCount, matchCount
       ${options.showAgeGroup ? `
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-          <select class="form-select w-full" onchange="setCompetitionFilter('ageGroup', this.value)" aria-label="Age Group">
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="setCompetitionFilter('ageGroup', this.value)" aria-label="Age Group">
           <option value="">All U8–U18</option>
           ${BSM_CLUB_AGES.map(age => `<option value="${_esc(age)}" ${filters.ageGroup === age ? 'selected' : ''}>${_esc(age)}</option>`).join('')}
           </select>
         </label>` : ''}
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-        <select class="form-select w-full" onchange="setCompetitionFilter('gender', this.value)" aria-label="Gender">
+        <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="setCompetitionFilter('gender', this.value)" aria-label="Gender">
         <option value="">All Genders</option>
         <option value="Putra" ${filters.gender === 'Putra' ? 'selected' : ''}>Men</option>
         <option value="Putri" ${filters.gender === 'Putri' ? 'selected' : ''}>Women</option>
@@ -344,14 +332,14 @@ function _renderFilterBar(years, competitions, filters, ongoingCount, matchCount
 function _renderOngoingCards(competitions) {
   if (!competitions.length) {
     return `
-    <div class="card empty-state ys-comps-empty text-center">
-      <div class="empty-state-icon">🏀</div>
-      <div class="empty-state-title">No ongoing competitions</div>
-      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Add a competition from the Sync Competitions page to start tracking its schedule.</div>
+    <div class="rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center flex flex-col items-center justify-center">
+      <div class="mb-2 text-brand-light">${iconTrophy(28)}</div>
+      <div class="text-base font-bold text-slate-100">No ongoing competitions</div>
+      <div class="mt-1 text-[13px] text-slate-400">Add a competition from the Sync Competitions page to start tracking its schedule.</div>
     </div>`;
   }
 
-  return `<div class="grid-3" style="margin-bottom:16px">
+  return `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
     ${competitions.map(comp => {
       const counts = computeScheduleCounts(comp.matches || []);
       const total = counts.total || comp.totalMatches || 0;
@@ -360,28 +348,28 @@ function _renderOngoingCards(competitions) {
       const isSyncing = _runtime.syncingCompId === comp.id;
       const disabled = isSyncing || _runtime.syncingAll || _runtime.syncingCompId != null;
       return `
-      <div class="card" style="padding:14px 16px">
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
-          <div style="min-width:0">
-            <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(comp.name || comp.compId)}</div>
-            <div style="font-size:11px;color:var(--text-muted);margin-top:2px">
+      <div class="rounded-2xl border border-border-subtle bg-surface px-4 py-3.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-slate-100 truncate">${_esc(comp.name || comp.compId)}</div>
+            <div class="mt-0.5 text-[11px] text-slate-400">
               ${_esc([comp.level, comp.ageGroup, comp.gender, comp.year].filter(Boolean).join(' · ') || 'No metadata')}
             </div>
           </div>
-          <span class="badge badge-blue" style="flex-shrink:0">Ongoing</span>
+          <span class="badge badge-blue shrink-0">Ongoing</span>
         </div>
-        <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:baseline">
-          <span style="font-size:12px;color:var(--text-muted)">Match progress</span>
-          <span style="font-size:13px;font-weight:700">${completed}/${total} completed</span>
+        <div class="mt-3 flex items-baseline justify-between">
+          <span class="text-xs text-slate-400">Match progress</span>
+          <span class="text-[13px] font-bold text-slate-100 tabular-nums">${completed}/${total} completed</span>
         </div>
-        <div class="progress-bar" style="height:5px;margin:6px 0 10px">
-          <div class="progress-fill" style="width:${pct}%"></div>
+        <div class="h-1.5 w-full rounded-full bg-elevated overflow-hidden my-2">
+          <div class="h-full rounded-full bg-brand transition-all" style="width:${pct}%"></div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-          <span style="font-size:11px;color:var(--text-muted)">🕒 ${_esc(_formatSynced(comp.lastSyncedAt || comp.lastCheckedAt))}</span>
-          <button type="button" class="btn ${isSyncing ? 'btn-secondary' : 'btn-primary'} btn-sm"
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="inline-flex items-center gap-1 text-[11px] text-slate-400">${iconClock(12)} ${_esc(_formatSynced(comp.lastSyncedAt || comp.lastCheckedAt))}</span>
+          <button type="button" class="btn ${isSyncing ? 'btn-secondary' : 'btn-primary'} btn-sm inline-flex items-center gap-1.5"
             onclick="syncCompetitionNow('${_esc(comp.id)}')" ${disabled ? 'disabled' : ''}>
-            ${isSyncing ? '⏳ Syncing…' : '🔄 Sync Now'}
+            ${isSyncing ? `${iconClock(13)} Syncing…` : `${iconSync(13)} Sync Now`}
           </button>
         </div>
       </div>`;
@@ -406,31 +394,37 @@ function _renderScheduleSection(competitions) {
   recent.sort((a, b) => (_dateValue(b.dateIso) ?? 0) - (_dateValue(a.dateIso) ?? 0));
 
   const renderRows = (rows, emptyText) => {
-    if (!rows.length) return `<div class="text-muted" style="font-size:13px;padding:10px 0">${emptyText}</div>`;
+    if (!rows.length) return `<div class="py-2.5 text-[13px] text-slate-400">${emptyText}</div>`;
     return `
-    <div class="tbl-wrap"><table>
-      <thead><tr><th>Date</th><th>Competition</th><th>Home</th><th>Score</th><th>Away</th><th>Status</th></tr></thead>
+    <div class="tbl-wrap overflow-x-auto"><table class="w-full border-collapse text-xs tabular-nums">
+      <thead><tr class="border-b border-border-subtle text-left text-[10.5px] uppercase tracking-wider text-slate-400"><th class="py-2 pr-3">Date</th><th class="py-2 px-3">Competition</th><th class="py-2 px-3">Home</th><th class="py-2 px-3 text-right">Score</th><th class="py-2 px-3">Away</th><th class="py-2 pl-3">Status</th></tr></thead>
       <tbody>
         ${rows.slice(0, 8).map(m => `
-          <tr>
-            <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">${_esc(_formatMatchDate(m.dateIso))}</td>
-            <td class="td-muted" style="font-size:12px">${_esc(m.compName)}</td>
-            <td style="font-weight:600">${_esc(m.homeName || 'Home')}</td>
-            <td class="td-num" style="font-weight:700">${m.homeScore ?? '—'} – ${m.awayScore ?? '—'}</td>
-            <td style="font-weight:600">${_esc(m.awayName || 'Away')}</td>
-            <td><span class="badge ${m.status === 'completed' ? 'badge-green' : m.status === 'live' ? 'badge-red' : 'badge-blue'}">${_esc(m.status)}</span></td>
+          <tr class="border-b border-border-subtle/60 hover:bg-elevated/40">
+            <td class="py-2 pr-3 text-slate-400 whitespace-nowrap">${_esc(_formatMatchDate(m.dateIso))}</td>
+            <td class="py-2 px-3 text-slate-400">${_esc(m.compName)}</td>
+            <td class="py-2 px-3 font-semibold text-slate-100">${_esc(m.homeName || 'Home')}</td>
+            <td class="py-2 px-3 text-right font-bold font-mono text-white whitespace-nowrap">${m.homeScore ?? '—'} – ${m.awayScore ?? '—'}</td>
+            <td class="py-2 px-3 font-semibold text-slate-100">${_esc(m.awayName || 'Away')}</td>
+            <td class="py-2 pl-3"><span class="badge ${m.status === 'completed' ? 'badge-green' : m.status === 'live' ? 'badge-red' : 'badge-blue'}">${_esc(m.status)}</span></td>
           </tr>`).join('')}
       </tbody>
     </table></div>`;
   };
 
   return `
-  <div class="card" style="margin-bottom:16px">
-    <div class="card-header"><span class="card-title">🗓️ Upcoming & Live Matches</span><span class="badge badge-blue">${upcoming.length}</span></div>
+  <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+    <div class="mb-3 flex items-center justify-between gap-2">
+      <span class="inline-flex items-center gap-2 text-sm font-extrabold text-white">${iconCalendar(16)} Upcoming &amp; Live Matches</span>
+      <span class="badge badge-blue">${upcoming.length}</span>
+    </div>
     ${renderRows(upcoming, 'No scheduled matches for this filter.')}
   </div>
-  <div class="card" style="margin-bottom:16px">
-    <div class="card-header"><span class="card-title">✅ Recent Results</span><span class="badge badge-green">${recent.length}</span></div>
+  <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+    <div class="mb-3 flex items-center justify-between gap-2">
+      <span class="inline-flex items-center gap-2 text-sm font-extrabold text-white">${iconCheck(16)} Recent Results</span>
+      <span class="badge badge-green">${recent.length}</span>
+    </div>
     ${renderRows(recent, 'No completed matches for this filter.')}
   </div>`;
 }
@@ -473,11 +467,13 @@ function _renderStandings(matches, metaByMatch) {
 
   if (!groups.length) {
     return `
-    <div class="card" style="margin-bottom:16px">
-      <div class="card-header"><span class="card-title">🏅 Team Standings</span></div>
-      <div class="empty-state" style="padding:28px 20px;text-align:center">
-        <div class="empty-state-title">No game results yet</div>
-        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Standings appear once a completed match has a score.</div>
+    <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <span class="inline-flex items-center gap-2 text-sm font-extrabold text-white">${iconTrophy(16)} Team Standings</span>
+      </div>
+      <div class="py-7 px-5 text-center">
+        <div class="text-sm font-bold text-slate-200">No game results yet</div>
+        <div class="mt-1 text-[13px] text-slate-400">Standings appear once a completed match has a score.</div>
       </div>
     </div>`;
   }
@@ -485,24 +481,24 @@ function _renderStandings(matches, metaByMatch) {
   const showYear = new Set(groups.map(group => group.year).filter(Boolean)).size > 1;
 
   return groups.map(group => `
-  <div class="card" style="margin-bottom:16px">
-    <div class="card-header">
-      <span class="card-title">🏅 ${_esc(competitionGroupLabel(group))}${showYear && group.year ? ` · ${_esc(group.year)}` : ''}</span>
+  <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+    <div class="mb-3 flex items-center justify-between gap-2">
+      <span class="inline-flex items-center gap-2 text-sm font-extrabold text-white">${iconTrophy(16)} ${_esc(competitionGroupLabel(group))}${showYear && group.year ? ` · ${_esc(group.year)}` : ''}</span>
     </div>
-    <div class="tbl-wrap"><table>
-      <thead><tr><th>Rank</th><th>Team</th><th>GP</th><th>W</th><th>L</th><th>PTS</th><th>PF</th><th>PA</th><th>+/-</th></tr></thead>
+    <div class="tbl-wrap overflow-x-auto"><table class="w-full border-collapse text-xs tabular-nums">
+      <thead><tr class="border-b border-border-subtle text-left text-[10.5px] uppercase tracking-wider text-slate-400"><th class="py-2 pr-2">Rank</th><th class="py-2 px-3">Team</th><th class="py-2 px-2 text-right">GP</th><th class="py-2 px-2 text-right">W</th><th class="py-2 px-2 text-right">L</th><th class="py-2 px-2 text-right">PTS</th><th class="py-2 px-2 text-right">PF</th><th class="py-2 px-2 text-right">PA</th><th class="py-2 pl-2 text-right">+/-</th></tr></thead>
       <tbody>
         ${group.standings.map(row => `
-          <tr>
-            <td style="font-weight:700;color:${row.rank <= 3 ? 'var(--accent-primary)' : 'var(--text-muted)'}">${row.rank}</td>
-            <td style="font-weight:600">${_esc(row.team)}</td>
-            <td class="td-num">${row.gp}</td>
-            <td class="td-num">${row.w}</td>
-            <td class="td-num">${row.l}</td>
-            <td class="td-num" style="font-weight:700">${row.pts}</td>
-            <td class="td-num">${row.pf}</td>
-            <td class="td-num">${row.pa}</td>
-            <td class="td-num" style="font-weight:700;color:${row.diff > 0 ? 'var(--accent-success-text)' : row.diff < 0 ? 'var(--accent-danger-text)' : 'var(--text-muted)'}">${row.diff > 0 ? '+' : ''}${row.diff}</td>
+          <tr class="border-b border-border-subtle/60 hover:bg-elevated/40">
+            <td class="py-2 pr-2 font-bold ${row.rank <= 3 ? 'text-brand-light' : 'text-slate-400'}">${row.rank}</td>
+            <td class="py-2 px-3 font-semibold text-slate-100">${_esc(row.team)}</td>
+            <td class="py-2 px-2 text-right font-mono">${row.gp}</td>
+            <td class="py-2 px-2 text-right font-mono">${row.w}</td>
+            <td class="py-2 px-2 text-right font-mono">${row.l}</td>
+            <td class="py-2 px-2 text-right font-mono font-bold text-white">${row.pts}</td>
+            <td class="py-2 px-2 text-right font-mono">${row.pf}</td>
+            <td class="py-2 px-2 text-right font-mono">${row.pa}</td>
+            <td class="py-2 pl-2 text-right font-mono font-bold ${row.diff > 0 ? 'text-emerald-400' : row.diff < 0 ? 'text-rose-400' : 'text-slate-400'}">${row.diff > 0 ? '+' : ''}${row.diff}</td>
           </tr>`).join('')}
       </tbody>
     </table></div>
@@ -521,39 +517,39 @@ function _renderLeaders(playersAgg) {
   const hasRows = groups.some(group => group.rows.length > 0);
 
   return `
-  <div class="card" style="margin-bottom:16px">
-    <div class="card-header" style="flex-wrap:wrap;gap:10px">
-      <span class="card-title">🔥 Top Performances</span>
-      <div style="display:flex;align-items:center;gap:8px">
-        <label style="font-size:12px;color:var(--text-muted)">Min. games</label>
-        <select class="form-select" style="width:auto;min-width:90px" onchange="setCompetitionMinGp(this.value)" aria-label="Minimum games played">
+  <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+      <span class="inline-flex items-center gap-2 text-sm font-extrabold text-white">${iconFlame(16)} Top Performances</span>
+      <div class="flex items-center gap-2">
+        <label class="text-xs text-slate-400">Min. games</label>
+        <select class="form-select w-auto min-w-[90px] h-8 px-2.5 text-xs rounded-lg" onchange="setCompetitionMinGp(this.value)" aria-label="Minimum games played">
           ${gpOptions.map(n => `<option value="${n}" ${n === minGp ? 'selected' : ''}>${n} GP</option>`).join('')}
         </select>
       </div>
     </div>
     ${hasRows ? `
-      <div class="grid-3">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
         ${groups.map(group => `
-          <div class="stat-tile" style="padding:12px 14px;min-width:0;overflow:hidden">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+          <div class="rounded-xl border border-border-subtle bg-elevated px-3.5 py-3 min-w-0 overflow-hidden">
+            <div class="mb-2 flex items-center justify-between gap-2">
               <span class="badge badge-blue">${group.label}</span>
-              <span style="font-size:11px;color:var(--text-muted);white-space:nowrap">${group.title} / game</span>
+              <span class="text-[11px] text-slate-400 whitespace-nowrap">${group.title} / game</span>
             </div>
             ${group.rows.length ? group.rows.map((p, idx) => `
-              <div style="display:flex;align-items:baseline;gap:8px;padding:4px 0;border-top:${idx === 0 ? 'none' : '1px solid var(--border-subtle, rgba(255,255,255,.08))'}">
-                <span style="width:16px;font-size:11px;color:var(--text-muted);flex-shrink:0">${idx + 1}</span>
-                <span style="flex:1;min-width:0;overflow:hidden">
+              <div class="flex items-baseline gap-2 py-1 ${idx === 0 ? '' : 'border-t border-border-subtle/70'}">
+                <span class="w-4 text-[11px] text-slate-400 shrink-0 tabular-nums">${idx + 1}</span>
+                <span class="flex-1 min-w-0 overflow-hidden">
                   <button type="button" onclick="openCompetitionPlayerReport('${_enc(p.name)}', '${_enc(p.team || '')}')"
-                    style="display:block;max-width:100%;background:none;border:none;padding:0;color:var(--accent-primary-text);font:inherit;font-weight:600;font-size:13px;cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:rgba(96,165,250,.35);text-underline-offset:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(p.name)}</button>
-                  <span style="display:block;font-size:10px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_esc(p.team || '—')} · ${p.gp} GP</span>
+                    class="block max-w-full bg-transparent border-0 p-0 text-brand-light font-semibold text-[13px] cursor-pointer text-left underline decoration-brand-light/35 underline-offset-[3px] truncate hover:text-white">${_esc(p.name)}</button>
+                  <span class="block text-[10px] text-slate-400 truncate">${_esc(p.team || '—')} · ${p.gp} GP</span>
                 </span>
-                <span style="font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;flex-shrink:0">${p.valueText}</span>
-              </div>`).join('') : `<div class="text-muted" style="font-size:12px;padding:6px 0">No qualified players.</div>`}
+                <span class="text-sm font-bold text-white tabular-nums shrink-0 font-mono">${p.valueText}</span>
+              </div>`).join('') : `<div class="py-1.5 text-xs text-slate-400">No qualified players.</div>`}
           </div>`).join('')}
       </div>` : `
-      <div class="empty-state" style="padding:28px 20px;text-align:center">
-        <div class="empty-state-title">No Top Performer data yet</div>
-        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Sync competition box scores or lower the minimum games to see leaders.</div>
+      <div class="py-7 px-5 text-center">
+        <div class="text-sm font-bold text-slate-200">No Top Performer data yet</div>
+        <div class="mt-1 text-[13px] text-slate-400">Sync competition box scores or lower the minimum games to see leaders.</div>
       </div>`}
   </div>`;
 }
@@ -591,9 +587,9 @@ async function syncCompetitionNow(compId) {
     } else if (res?.skipped === 'not_found') {
       toast('Competition not found', 'error');
     } else if (res?.synced > 0) {
-      toast(`✅ ${res.comp?.name || 'Competition'}: ${res.synced} match(es) synced`, 'success');
+      toast(`${res.comp?.name || 'Competition'}: ${res.synced} match(es) synced`, 'success');
     } else if (res?.autoCompleted) {
-      toast(`✅ ${res.comp?.name || 'Competition'} auto-completed`, 'success');
+      toast(`${res.comp?.name || 'Competition'} auto-completed`, 'success');
     } else if ((res?.newScheduleMatches || 0) + (res?.updatedScheduleMatches || 0) > 0) {
       toast(`${res.comp?.name || 'Competition'} schedule updated`, 'success');
     } else {
@@ -628,14 +624,13 @@ async function openCompetitionPlayerReport(encodedName, encodedTeam) {
 }
 
 export async function renderCompetitions() {
-  ensureCompetitionsStyles();
   const content = document.getElementById('content');
   const actions = document.getElementById('topbar-actions');
   if (actions) {
     actions.innerHTML = `
-      <button type="button" class="btn btn-primary" onclick="syncAllOngoingCompetitions()"
+      <button type="button" class="btn btn-primary inline-flex items-center gap-1.5" onclick="syncAllOngoingCompetitions()"
         ${_runtime.syncingAll ? 'disabled' : ''}>
-        ${_runtime.syncingAll ? '⏳ Syncing All…' : '🔄 Sync All Ongoing'}
+        ${_runtime.syncingAll ? `${iconClock(14)} Syncing All…` : `${iconSync(14)} Sync All Ongoing`}
       </button>`;
   }
 
@@ -683,9 +678,9 @@ export async function renderCompetitions() {
     defaultTeamName,
   });
 
-  content.innerHTML = `<div class="ys-comps-page">
+  content.innerHTML = `<div class="flex flex-col gap-4">
     ${_renderFilterBar(years, [...optionNames].sort((a, b) => a.localeCompare(b)), filters, ongoing.length, scoped.length)}
-    <h2 class="text-base font-extrabold text-white" style="margin:0">Ongoing Competitions</h2>
+    <h2 class="m-0 text-base font-extrabold text-white">Ongoing Competitions</h2>
     ${_renderOngoingCards(ongoing)}
     ${_renderScheduleSection(ongoing)}
     ${_renderStandings(completed, metaByMatch)}

@@ -3,6 +3,13 @@ import { getMatchFilterMetadata } from '../../core/db.js';
 import { loadMatchMetaMap } from '../../core/match-utils.js';
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
+import {
+  iconAlert,
+  iconEdit,
+  iconReset,
+  iconStats,
+  iconTarget,
+} from '../../core/icons.js';
 
 // ============================================================
 // BOX SCORE
@@ -44,327 +51,6 @@ function _clearSavedBoxScoreFilters() {
   try {
     sessionStorage.removeItem(_BS_FILTER_STORAGE_KEY);
   } catch (_) { }
-}
-
-function ensureBoxScoreStyles() {
-  if (document.getElementById('ys-bs-page-css')) return;
-  if (!document.head || !document.createElement) return;
-  const style = document.createElement('style');
-  style.id = 'ys-bs-page-css';
-  style.textContent = `
-    .ys-bs-list-page, .ys-bs-detail-page { display: flex; flex-direction: column; gap: 16px; }
-    .ys-bs-hero {
-      padding: 22px 24px;
-      background:
-        radial-gradient(circle at 92% 8%, rgba(59, 130, 246, 0.15), transparent 42%),
-        linear-gradient(165deg, #0b1120 0%, #0e1629 60%, #090e1c 100%);
-    }
-    .ys-bs-filter-grid { margin-top: 16px; padding-top: 16px; gap: 12px; }
-    .ys-bs-filter-grid select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
-    .ys-bs-empty { padding: 44px 24px; }
-    .ys-bs-match-list { display: flex; flex-direction: column; gap: 10px; }
-    .ys-bs-match-card {
-      margin-bottom: 0 !important;
-      cursor: pointer;
-      background: #131c31;
-      border: 1px solid #1e293b;
-      border-radius: 14px;
-      transition: transform .15s ease, border-color .15s ease, background-color .15s ease;
-    }
-    .ys-bs-match-card:hover {
-      border-color: rgba(59, 130, 246, 0.55);
-      background: #162038;
-      transform: translateY(-1px);
-    }
-    .ys-bs-res-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 22px;
-      height: 20px;
-      padding: 0 6px;
-      border-radius: 6px;
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: .04em;
-    }
-    .ys-bs-res-w { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
-    .ys-bs-res-l { background: rgba(244, 63, 94, 0.16); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.35); }
-    .ys-bs-res-d { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
-
-    /* Score Banner */
-    .ys-bs-score {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-      align-items: center;
-      gap: 14px;
-      margin-top: 18px;
-      padding: 18px 20px;
-      border: 1px solid #1e293b;
-      border-radius: 14px;
-      background: #131c31;
-    }
-    .ys-bs-score-side { min-width: 0; text-align: center; }
-    .ys-bs-score-team-wrap {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      max-width: 100%;
-      margin-bottom: 6px;
-    }
-    .ys-bs-score-team {
-      overflow-wrap: anywhere;
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: .04em;
-      text-transform: uppercase;
-    }
-    .ys-bs-win-pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 1px 6px;
-      border-radius: 5px;
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: .05em;
-      background: rgba(16, 185, 129, 0.18);
-      color: #34d399;
-      border: 1px solid rgba(16, 185, 129, 0.35);
-    }
-    .ys-bs-score-value {
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-      font-size: clamp(38px, 6vw, 52px);
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      line-height: 1;
-    }
-    .ys-bs-score-center {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      padding: 6px 12px;
-      border-radius: 10px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid #1e293b;
-    }
-
-    /* Segmented Tabs */
-    .ys-bs-tabs {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px;
-      border-radius: 12px;
-      background: #0b1120;
-      border: 1px solid #1e293b;
-      align-self: flex-start;
-    }
-    .ys-bs-tab-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 7px 14px;
-      border-radius: 9px;
-      font-size: 12.5px;
-      font-weight: 700;
-      color: #94a3b8;
-      background: transparent;
-      border: 1px solid transparent;
-      cursor: pointer;
-      transition: all .15s ease;
-    }
-    .ys-bs-tab-btn:hover { color: #f8fafc; background: rgba(30, 41, 59, 0.55); }
-    .ys-bs-tab-btn.active {
-      color: #93c5fd;
-      background: rgba(37, 99, 235, 0.18);
-      border-color: rgba(59, 130, 246, 0.45);
-    }
-
-    /* Section Cards */
-    .ys-bs-detail-page > #bs-tab-body > .card,
-    .ys-bs-detail-page > #bs-tab-body > .ys-bs-section {
-      margin-bottom: 0 !important;
-      padding: 20px 22px;
-      border: 1px solid #1e293b;
-      border-radius: 16px;
-      background: #0b1120;
-    }
-    .ys-bs-detail-page > .tab-bar { margin-bottom: 0; }
-
-    /* Table Styling (matching Export Preview) */
-    .ys-bs-table-shell {
-      border: 1px solid #1e293b;
-      border-radius: 12px;
-      background: #131c31;
-      overflow: hidden;
-    }
-    .ys-bs-table-shell .tbl-wrap {
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-    .ys-bs-table-shell .bs-tbl {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 11.5px;
-      font-variant-numeric: tabular-nums;
-    }
-    .ys-bs-table-shell .bs-tbl thead tr {
-      background: rgba(15, 23, 42, 0.85);
-      border-bottom: 1px solid #1e293b;
-      color: #94a3b8;
-    }
-    .ys-bs-table-shell .bs-tbl th {
-      padding: 9px 8px;
-      font-size: 10.5px;
-      font-weight: 700;
-      letter-spacing: .04em;
-      text-transform: uppercase;
-      white-space: nowrap;
-      border-right: 1px solid rgba(30, 41, 59, 0.9);
-    }
-    .ys-bs-table-shell .bs-tbl td {
-      padding: 8px;
-      border-right: 1px solid rgba(30, 41, 59, 0.85);
-      border-bottom: 1px solid rgba(30, 41, 59, 0.7);
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-    }
-    .ys-bs-table-shell .bs-tbl th:last-child,
-    .ys-bs-table-shell .bs-tbl td:last-child {
-      border-right: none;
-    }
-    .ys-bs-table-shell .bs-tbl tbody tr:nth-child(even) {
-      background: rgba(15, 23, 42, 0.35);
-    }
-    .ys-bs-table-shell .bs-tbl tbody tr:hover {
-      background: rgba(59, 130, 246, 0.08);
-    }
-    .ys-bs-table-shell .bs-tbl td.col-name,
-    .ys-bs-table-shell .bs-tbl th.col-name {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      text-align: left;
-      padding-left: 12px;
-      padding-right: 12px;
-    }
-
-    /* Sticky # & Player columns on mobile */
-    .ys-bs-table-shell .bs-tbl .sticky-col-no {
-      position: sticky;
-      left: 0;
-      z-index: 2;
-      background: #131c31;
-      min-width: 42px;
-      text-align: center;
-    }
-    .ys-bs-table-shell .bs-tbl .sticky-col-name {
-      position: sticky;
-      left: 42px;
-      z-index: 2;
-      background: #131c31;
-      box-shadow: 4px 0 10px -4px rgba(0, 0, 0, 0.65);
-    }
-    .ys-bs-table-shell .bs-tbl thead .sticky-col-no,
-    .ys-bs-table-shell .bs-tbl thead .sticky-col-name {
-      background: #0f172a;
-      z-index: 3;
-    }
-    .ys-bs-table-shell .bs-tbl tfoot .sticky-col-no,
-    .ys-bs-table-shell .bs-tbl tfoot .sticky-col-name {
-      background: #0f172a;
-    }
-
-    /* Seamless Jersey Number Input */
-    .ys-bs-table-shell .bs-num-input {
-      width: 34px;
-      height: 24px;
-      text-align: center;
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-      font-size: 11px;
-      font-weight: 600;
-      color: #94a3b8;
-      background: transparent;
-      border: 1px solid transparent;
-      border-radius: 6px;
-      padding: 0 2px;
-      transition: all .15s ease;
-    }
-    .ys-bs-table-shell .bs-num-input:hover {
-      border-color: #334155;
-      background: rgba(15, 23, 42, 0.7);
-      color: #f8fafc;
-    }
-    .ys-bs-table-shell .bs-num-input:focus {
-      outline: none;
-      border-color: #3b82f6;
-      background: #0f172a;
-      color: #ffffff;
-    }
-
-    /* Footer Summary Rows */
-    .ys-bs-table-shell .bs-tbl tfoot tr.ys-row-total {
-      background: #0f172a;
-      color: #ffffff;
-      font-weight: 800;
-      border-top: 2px solid #334155;
-    }
-    .ys-bs-table-shell .bs-tbl tfoot tr.ys-row-avg {
-      background: rgba(23, 37, 84, 0.45);
-      color: #dbeafe;
-      font-weight: 700;
-      border-top: 1px solid #1e293b;
-    }
-
-    /* Shot Chart Court */
-    .sc-court-wrap {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 1000 / 536;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1px solid #1e293b;
-      background: #131c2e;
-    }
-    .sc-court-svg {
-      display: block;
-      width: 100%;
-      height: 100%;
-    }
-    #sc-dots-layer {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-    }
-    .sc-dot {
-      position: absolute;
-      width: 11px;
-      height: 11px;
-      border-radius: 9999px;
-      transform: translate(-50%, -50%);
-      pointer-events: auto;
-      cursor: pointer;
-      border: 1.5px solid rgba(15, 23, 42, 0.9);
-      transition: transform .12s ease;
-    }
-    .sc-dot:hover {
-      transform: translate(-50%, -50%) scale(1.45);
-      z-index: 5;
-    }
-    .sc-dot.home.made { background: #10b981; box-shadow: 0 0 6px rgba(16, 185, 129, 0.7); }
-    .sc-dot.home.missed { background: #ef4444; box-shadow: 0 0 6px rgba(239, 68, 68, 0.65); }
-    .sc-dot.away.made { background: #3b82f6; box-shadow: 0 0 6px rgba(59, 130, 246, 0.7); }
-    .sc-dot.away.missed { background: #f59e0b; box-shadow: 0 0 6px rgba(245, 158, 11, 0.65); }
-
-    @media (max-width: 640px) {
-      .ys-bs-hero, .ys-bs-detail-page > #bs-tab-body > .card,
-      .ys-bs-detail-page > #bs-tab-body > .ys-bs-section { padding: 16px; }
-      .ys-bs-filter-grid { gap: 10px; }
-      .ys-bs-score { gap: 8px; padding: 14px 10px; }
-      .ys-bs-score-value { font-size: 36px; }
-    }
-  `;
-  document.head.append(style);
 }
 
 async function _getGsMatchData(matchId) {
@@ -696,7 +382,6 @@ function _sumPlayerBoxes(list) {
 }
 
 async function renderBoxScore() {
-  ensureBoxScoreStyles();
   const content = document.getElementById('content');
   const actionsEl = document.getElementById('topbar-actions');
 
@@ -705,7 +390,7 @@ async function renderBoxScore() {
   completedMatches.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
   if (!completedMatches.length) {
-    content.innerHTML = `<div class="ys-bs-list-page"><section class="ys-bs-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center"><div class="empty-state-icon">📊</div><div class="empty-state-title">No completed matches</div></section></div>`;
+    content.innerHTML = `<div class="flex flex-col gap-4"><section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center flex flex-col items-center justify-center"><div class="mb-2 text-brand-light">${iconStats(28)}</div><div class="text-base font-bold text-slate-100">No completed matches</div></section></div>`;
     return;
   }
 
@@ -718,7 +403,7 @@ async function renderBoxScore() {
 
   actionsEl.innerHTML = `
     <button class="btn btn-secondary btn-sm" onclick="backToBoxScoreList()">← Matches</button>
-    <button class="btn btn-sm" style="background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.3)" onclick="showManualStatsModal('${state.selectedMatchId}')">📝 Edit Stats</button>
+    <button class="btn btn-sm inline-flex items-center gap-1.5 bg-amber-court/15 text-amber-court border border-amber-court/30 hover:bg-amber-court/25" onclick="showManualStatsModal('${state.selectedMatchId}')">${iconEdit(13)} Edit Stats</button>
     <button class="btn btn-secondary btn-sm" onclick="exportBoxScoreCSV()">CSV</button>`;
 
   const [players, roster, gsData, pmStats] = await Promise.all([
@@ -826,27 +511,32 @@ async function renderBoxScore() {
     return String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
   }
   const effOf = s => (s.pts + s.trb + s.ast + s.stl + s.blk) - (s.fga - s.fgm) - (s.fta - s.ftm) - s.tov;
+  const thCls = 'px-2 py-2 text-[10.5px] font-bold tracking-wider uppercase whitespace-nowrap border-r border-border-subtle/90 last:border-r-0';
+  const tdCls = 'p-2 border-r border-border-subtle/85 border-b border-border-subtle/70 font-mono text-right last:border-r-0';
+  const stickyNoCls = 'sticky left-0 z-[2] min-w-[42px] text-center bg-elevated';
+  const stickyNameCls = 'sticky left-[42px] z-[2] bg-elevated shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3 whitespace-nowrap';
+
   const fibaCells = s => `
-    <td class="td-num">${s.fga}</td><td class="td-num">${s.fgm}</td><td class="td-num" style="color:#60a5fa">${pct(s.fgm, s.fga)}</td>
-    <td class="td-num">${s.pm2}</td><td class="td-num">${s.pa2}</td><td class="td-num">${pct(s.pm2, s.pa2)}</td>
-    <td class="td-num">${s.pm3}</td><td class="td-num">${s.pa3}</td><td class="td-num">${pct(s.pm3, s.pa3)}</td>
-    <td class="td-num">${s.fta}</td><td class="td-num">${s.ftm}</td><td class="td-num">${pct(s.ftm, s.fta)}</td>
-    <td class="td-num">${s.orb}</td><td class="td-num">${s.drb}</td><td class="td-num" style="font-weight:700;color:#f8fafc">${s.trb}</td>
-    <td class="td-num">${s.ast}</td>
-    <td class="td-num" style="color:#fb7185">${s.tov}</td>
-    <td class="td-num">${s.stl}</td><td class="td-num">${s.blk}</td>
-    <td class="td-num" style="color:#fbbf24">${s.pf}</td>
-    <td class="td-num" style="font-weight:800;color:${effOf(s) >= 0 ? '#34d399' : '#fb7185'}">${effOf(s)}</td>`;
+    <td class="${tdCls}">${s.fga}</td><td class="${tdCls}">${s.fgm}</td><td class="${tdCls} text-brand-light">${pct(s.fgm, s.fga)}</td>
+    <td class="${tdCls}">${s.pm2}</td><td class="${tdCls}">${s.pa2}</td><td class="${tdCls}">${pct(s.pm2, s.pa2)}</td>
+    <td class="${tdCls}">${s.pm3}</td><td class="${tdCls}">${s.pa3}</td><td class="${tdCls}">${pct(s.pm3, s.pa3)}</td>
+    <td class="${tdCls}">${s.fta}</td><td class="${tdCls}">${s.ftm}</td><td class="${tdCls}">${pct(s.ftm, s.fta)}</td>
+    <td class="${tdCls}">${s.orb}</td><td class="${tdCls}">${s.drb}</td><td class="${tdCls} font-bold text-slate-50">${s.trb}</td>
+    <td class="${tdCls}">${s.ast}</td>
+    <td class="${tdCls} text-rose-400">${s.tov}</td>
+    <td class="${tdCls}">${s.stl}</td><td class="${tdCls}">${s.blk}</td>
+    <td class="${tdCls} text-amber-court">${s.pf}</td>
+    <td class="${tdCls} font-extrabold ${effOf(s) >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${effOf(s)}</td>`;
   const fibaHead = (first) => `
-    <tr>
+    <tr class="bg-surface/90 border-b border-border-subtle text-slate-400">
       ${first}
-      <th>PTS</th>
-      <th>FGA</th><th>FGM</th><th>FG%</th>
-      <th>2PT M</th><th>2PT A</th><th>2PT%</th>
-      <th>3PT M</th><th>3PT A</th><th>3PT%</th>
-      <th>FT A</th><th>FT M</th><th>FT%</th>
-      <th>ORB</th><th>DRB</th><th>REB</th>
-      <th>AST</th><th>TO</th><th>STL</th><th>BLK</th><th>PF</th><th>EFF</th>
+      <th class="${thCls}">PTS</th>
+      <th class="${thCls}">FGA</th><th class="${thCls}">FGM</th><th class="${thCls}">FG%</th>
+      <th class="${thCls}">2PT M</th><th class="${thCls}">2PT A</th><th class="${thCls}">2PT%</th>
+      <th class="${thCls}">3PT M</th><th class="${thCls}">3PT A</th><th class="${thCls}">3PT%</th>
+      <th class="${thCls}">FT A</th><th class="${thCls}">FT M</th><th class="${thCls}">FT%</th>
+      <th class="${thCls}">ORB</th><th class="${thCls}">DRB</th><th class="${thCls}">REB</th>
+      <th class="${thCls}">AST</th><th class="${thCls}">TO</th><th class="${thCls}">STL</th><th class="${thCls}">BLK</th><th class="${thCls}">PF</th><th class="${thCls}">EFF</th>
     </tr>`;
   const g = v => v ?? 0;
   const oppS = {
@@ -868,56 +558,56 @@ async function renderBoxScore() {
   const awayTotalS = _sumPlayerBoxes(awayNormalizedList.map(x => x.s));
 
   const avgCells = (s, div) => `
-    <td class="td-num">${(s.fga / div).toFixed(1)}</td><td class="td-num">${(s.fgm / div).toFixed(1)}</td><td class="td-num" style="color:#60a5fa">${pct(s.fgm, s.fga)}</td>
-    <td class="td-num">${(s.pm2 / div).toFixed(1)}</td><td class="td-num">${(s.pa2 / div).toFixed(1)}</td><td class="td-num">${pct(s.pm2, s.pa2)}</td>
-    <td class="td-num">${(s.pm3 / div).toFixed(1)}</td><td class="td-num">${(s.pa3 / div).toFixed(1)}</td><td class="td-num">${pct(s.pm3, s.pa3)}</td>
-    <td class="td-num">${(s.fta / div).toFixed(1)}</td><td class="td-num">${(s.ftm / div).toFixed(1)}</td><td class="td-num">${pct(s.ftm, s.fta)}</td>
-    <td class="td-num">${(s.orb / div).toFixed(1)}</td><td class="td-num">${(s.drb / div).toFixed(1)}</td><td class="td-num">${(s.trb / div).toFixed(1)}</td>
-    <td class="td-num">${(s.ast / div).toFixed(1)}</td>
-    <td class="td-num">${(s.tov / div).toFixed(1)}</td>
-    <td class="td-num">${(s.stl / div).toFixed(1)}</td><td class="td-num">${(s.blk / div).toFixed(1)}</td>
-    <td class="td-num">${(s.pf / div).toFixed(1)}</td>
-    <td class="td-num" style="color:#34d399">${(effOf(s) / div).toFixed(1)}</td>`;
+    <td class="${tdCls}">${(s.fga / div).toFixed(1)}</td><td class="${tdCls}">${(s.fgm / div).toFixed(1)}</td><td class="${tdCls} text-brand-light">${pct(s.fgm, s.fga)}</td>
+    <td class="${tdCls}">${(s.pm2 / div).toFixed(1)}</td><td class="${tdCls}">${(s.pa2 / div).toFixed(1)}</td><td class="${tdCls}">${pct(s.pm2, s.pa2)}</td>
+    <td class="${tdCls}">${(s.pm3 / div).toFixed(1)}</td><td class="${tdCls}">${(s.pa3 / div).toFixed(1)}</td><td class="${tdCls}">${pct(s.pm3, s.pa3)}</td>
+    <td class="${tdCls}">${(s.fta / div).toFixed(1)}</td><td class="${tdCls}">${(s.ftm / div).toFixed(1)}</td><td class="${tdCls}">${pct(s.ftm, s.fta)}</td>
+    <td class="${tdCls}">${(s.orb / div).toFixed(1)}</td><td class="${tdCls}">${(s.drb / div).toFixed(1)}</td><td class="${tdCls}">${(s.trb / div).toFixed(1)}</td>
+    <td class="${tdCls}">${(s.ast / div).toFixed(1)}</td>
+    <td class="${tdCls}">${(s.tov / div).toFixed(1)}</td>
+    <td class="${tdCls}">${(s.stl / div).toFixed(1)}</td><td class="${tdCls}">${(s.blk / div).toFixed(1)}</td>
+    <td class="${tdCls}">${(s.pf / div).toFixed(1)}</td>
+    <td class="${tdCls} text-emerald-400">${(effOf(s) / div).toFixed(1)}</td>`;
 
   const activeTab = state.bsTab === 'shotchart' ? 'shotchart' : 'boxscore';
 
   const boxScoreTablesHtml = `
   <!-- Home player box score (FIBA layout) -->
-  <div class="card" style="margin-bottom:14px">
-    <div class="card-header">
-      <span class="card-title">${_escHtml(homeDisplay)}</span>
-      <span style="font-size:11px;color:#94a3b8">${playerStats.length} players · sorted by jersey #</span>
+  <div class="mb-3.5 p-4 sm:p-5 border border-border-subtle rounded-2xl bg-surface">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <span class="text-sm font-extrabold text-white">${_escHtml(homeDisplay)}</span>
+      <span class="text-[11px] text-slate-400">${playerStats.length} players · sorted by jersey #</span>
     </div>
-    <div class="ys-bs-table-shell">
-      <div class="tbl-wrap">
-        <table class="bs-tbl">
-          <thead>${fibaHead('<th class="sticky-col-no">#</th><th class="col-name sticky-col-name">Player</th><th>MIN</th>')}</thead>
+    <div class="border border-border-subtle rounded-xl bg-elevated overflow-hidden">
+      <div class="tbl-wrap overflow-x-auto">
+        <table class="w-full border-collapse text-[11.5px] tabular-nums">
+          <thead>${fibaHead(`<th class="${thCls} sticky left-0 z-[3] min-w-[42px] text-center bg-surface">#</th><th class="${thCls} sticky left-[42px] z-[3] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3">Player</th><th class="${thCls}">MIN</th>`)}</thead>
           <tbody>
-            ${playerStats.map(({ p, matchNumber, stats: s, minutes, minsText, editableNumber }) => `<tr>
-              <td class="sticky-col-no">${editableNumber
-      ? `<input class="bs-num-input" type="number" inputmode="numeric" min="0" max="99" step="1"
-                    value="${matchNumber ?? ''}" placeholder="#" title="Input nomor punggung"
+            ${playerStats.map(({ p, matchNumber, stats: s, minutes, minsText, editableNumber }) => `<tr class="even:bg-surface/35 hover:bg-brand/10">
+              <td class="${tdCls} ${stickyNoCls}">${editableNumber
+      ? `<input class="w-[34px] h-6 text-center font-mono text-[11px] font-semibold text-slate-400 bg-transparent border border-transparent rounded-md px-0.5 transition-all hover:border-slate-700 hover:bg-surface/70 hover:text-slate-50 focus:outline-none focus:border-brand focus:bg-surface focus:text-white" type="number" inputmode="numeric" min="0" max="99" step="1"
+                    value="${matchNumber ?? ''}" placeholder="#" title="Enter jersey number"
                     onchange="setPlayerNumber('${p.id}', this.value)">`
-      : `<span style="color:#94a3b8;font-weight:600">${matchNumber ?? '—'}</span>`}</td>
-              <td class="col-name sticky-col-name" style="font-weight:600;color:#f8fafc;white-space:nowrap">${_escHtml(p.name)}</td>
-              <td class="td-num" style="color:#94a3b8">${minsText || minFmt(minutes)}</td>
-              <td class="td-num" style="font-weight:800;color:#ffffff">${s.pts}</td>
+      : `<span class="text-slate-400 font-semibold">${matchNumber ?? '—'}</span>`}</td>
+              <td class="${tdCls} ${stickyNameCls} font-semibold text-slate-50">${_escHtml(p.name)}</td>
+              <td class="${tdCls} text-slate-400">${minsText || minFmt(minutes)}</td>
+              <td class="${tdCls} font-extrabold text-white">${s.pts}</td>
               ${fibaCells(s)}
             </tr>`).join('')}
           </tbody>
           <tfoot>
-            <tr class="ys-row-total">
-              <td class="sticky-col-no"></td>
-              <td class="col-name sticky-col-name">TEAM TOTAL</td>
-              <td class="td-num">—</td>
-              <td class="td-num">${ts.pts}</td>
+            <tr class="bg-surface text-white font-extrabold border-t-2 border-slate-700">
+              <td class="${tdCls} sticky left-0 z-[2] min-w-[42px] text-center bg-surface"></td>
+              <td class="${tdCls} sticky left-[42px] z-[2] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3 whitespace-nowrap">TEAM TOTAL</td>
+              <td class="${tdCls}">—</td>
+              <td class="${tdCls}">${ts.pts}</td>
               ${fibaCells(ts)}
             </tr>
-            <tr class="ys-row-avg">
-              <td class="sticky-col-no"></td>
-              <td class="col-name sticky-col-name">PLAYER AVG (${activeCount})</td>
-              <td class="td-num">—</td>
-              <td class="td-num">${(ts.pts / activeCount).toFixed(1)}</td>
+            <tr class="bg-brand/15 text-blue-100 font-bold border-t border-border-subtle">
+              <td class="${tdCls} sticky left-0 z-[2] min-w-[42px] text-center bg-surface"></td>
+              <td class="${tdCls} sticky left-[42px] z-[2] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3 whitespace-nowrap">PLAYER AVG (${activeCount})</td>
+              <td class="${tdCls}">—</td>
+              <td class="${tdCls}">${(ts.pts / activeCount).toFixed(1)}</td>
               ${avgCells(ts, activeCount)}
             </tr>
           </tfoot>
@@ -928,37 +618,37 @@ async function renderBoxScore() {
 
   ${awayNormalizedList.length ? `
   <!-- Opponent player box score (matching top layout) -->
-  <div class="card" style="margin-bottom:14px">
-    <div class="card-header">
-      <span class="card-title">${_escHtml(match.opponent)}</span>
-      <span style="font-size:11px;color:#94a3b8">${awayNormalizedList.length} players · sorted by jersey #</span>
+  <div class="p-4 sm:p-5 border border-border-subtle rounded-2xl bg-surface">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <span class="text-sm font-extrabold text-white">${_escHtml(match.opponent)}</span>
+      <span class="text-[11px] text-slate-400">${awayNormalizedList.length} players · sorted by jersey #</span>
     </div>
-    <div class="ys-bs-table-shell">
-      <div class="tbl-wrap">
-        <table class="bs-tbl">
-          <thead>${fibaHead('<th class="sticky-col-no">#</th><th class="col-name sticky-col-name">Player</th><th>MIN</th>')}</thead>
+    <div class="border border-border-subtle rounded-xl bg-elevated overflow-hidden">
+      <div class="tbl-wrap overflow-x-auto">
+        <table class="w-full border-collapse text-[11.5px] tabular-nums">
+          <thead>${fibaHead(`<th class="${thCls} sticky left-0 z-[3] min-w-[42px] text-center bg-surface">#</th><th class="${thCls} sticky left-[42px] z-[3] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3">Player</th><th class="${thCls}">MIN</th>`)}</thead>
           <tbody>
-            ${awayNormalizedList.map(({ ap, s }) => `<tr>
-              <td class="td-num sticky-col-no" style="color:#94a3b8;font-weight:600">${ap.number ?? '—'}</td>
-              <td class="col-name sticky-col-name" style="font-weight:600;color:#f8fafc;white-space:nowrap">${_escHtml(ap.name)}</td>
-              <td class="td-num" style="color:#94a3b8">${ap.minsText || minFmt(ap.minutes)}</td>
-              <td class="td-num" style="font-weight:800;color:#ffffff">${s.pts}</td>
+            ${awayNormalizedList.map(({ ap, s }) => `<tr class="even:bg-surface/35 hover:bg-brand/10">
+              <td class="${tdCls} ${stickyNoCls} text-slate-400 font-semibold">${ap.number ?? '—'}</td>
+              <td class="${tdCls} ${stickyNameCls} font-semibold text-slate-50">${_escHtml(ap.name)}</td>
+              <td class="${tdCls} text-slate-400">${ap.minsText || minFmt(ap.minutes)}</td>
+              <td class="${tdCls} font-extrabold text-white">${s.pts}</td>
               ${fibaCells(s)}
             </tr>`).join('')}
           </tbody>
           <tfoot>
-            <tr class="ys-row-total">
-              <td class="sticky-col-no"></td>
-              <td class="col-name sticky-col-name">TEAM TOTAL</td>
-              <td class="td-num">—</td>
-              <td class="td-num">${awayTotalS.pts}</td>
+            <tr class="bg-surface text-white font-extrabold border-t-2 border-slate-700">
+              <td class="${tdCls} sticky left-0 z-[2] min-w-[42px] text-center bg-surface"></td>
+              <td class="${tdCls} sticky left-[42px] z-[2] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3 whitespace-nowrap">TEAM TOTAL</td>
+              <td class="${tdCls}">—</td>
+              <td class="${tdCls}">${awayTotalS.pts}</td>
               ${fibaCells(awayTotalS)}
             </tr>
-            <tr class="ys-row-avg">
-              <td class="sticky-col-no"></td>
-              <td class="col-name sticky-col-name">PLAYER AVG (${awayActiveCount})</td>
-              <td class="td-num">—</td>
-              <td class="td-num">${(awayTotalS.pts / awayActiveCount).toFixed(1)}</td>
+            <tr class="bg-brand/15 text-blue-100 font-bold border-t border-border-subtle">
+              <td class="${tdCls} sticky left-0 z-[2] min-w-[42px] text-center bg-surface"></td>
+              <td class="${tdCls} sticky left-[42px] z-[2] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3 whitespace-nowrap">PLAYER AVG (${awayActiveCount})</td>
+              <td class="${tdCls}">—</td>
+              <td class="${tdCls}">${(awayTotalS.pts / awayActiveCount).toFixed(1)}</td>
               ${avgCells(awayTotalS, awayActiveCount)}
             </tr>
           </tfoot>
@@ -967,27 +657,27 @@ async function renderBoxScore() {
     </div>
   </div>` : `
   <!-- Opponent team stats fallback (when individual player rows are unavailable) -->
-  <div class="card" style="margin-bottom:14px">
-    <div class="card-header">
-      <span class="card-title">⚡ ${_escHtml(match.opponent)} — Team Stats</span>
-      <span style="font-size:11px;color:#94a3b8">${oppStored ? 'Manual input' : 'Belum ada data'}</span>
+  <div class="p-4 sm:p-5 border border-border-subtle rounded-2xl bg-surface">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <span class="text-sm font-extrabold text-white">${_escHtml(match.opponent)} — Team Stats</span>
+      <span class="text-[11px] text-slate-400">${oppStored ? 'Manual input' : 'No data yet'}</span>
     </div>
-    <div class="ys-bs-table-shell">
-      <div class="tbl-wrap">
-        <table class="bs-tbl">
-          <thead>${fibaHead('<th class="col-name">Team</th>')}</thead>
+    <div class="border border-border-subtle rounded-xl bg-elevated overflow-hidden">
+      <div class="tbl-wrap overflow-x-auto">
+        <table class="w-full border-collapse text-[11.5px] tabular-nums">
+          <thead>${fibaHead(`<th class="${thCls} font-sans text-left px-3">Team</th>`)}</thead>
           <tbody>
-            <tr style="color:#fda4af">
-              <td class="col-name" style="font-weight:700;color:#fb7185;white-space:nowrap">${_escHtml(match.opponent)}</td>
-              <td class="td-num" style="font-weight:800;color:#ffffff">${oppS.pts}</td>
+            <tr class="text-rose-300">
+              <td class="${tdCls} font-sans text-left px-3 font-bold text-rose-400 whitespace-nowrap">${_escHtml(match.opponent)}</td>
+              <td class="${tdCls} font-extrabold text-white">${oppS.pts}</td>
               ${fibaCells(oppS)}
             </tr>
           </tbody>
         </table>
       </div>
     </div>
-    ${!oppStored ? `<div style="font-size:11px;color:#94a3b8;margin-top:8px;padding:0 2px">
-      💡 Klik <strong>📝 Edit Stats</strong> → tab <strong>⚡ ${_escHtml(match.opponent)}</strong> untuk input statistik lawan secara manual.
+    ${!oppStored ? `<div class="mt-2 px-0.5 text-[11px] text-slate-400">
+      Click <strong>Edit Stats</strong> → <strong>${_escHtml(match.opponent)}</strong> tab to enter opponent stats manually.
     </div>` : ''}
   </div>`}`;
 
@@ -995,15 +685,15 @@ async function renderBoxScore() {
   const diff = calcHomeScore - calcAwayScore;
 
   content.innerHTML = `
-  <div class="ys-bs-detail-page">
-  <section class="ys-bs-hero rounded-2xl border border-slate-800 shadow-xl">
+  <div class="flex flex-col gap-4">
+  <section class="p-4 sm:px-6 sm:py-5 rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface shadow-xl">
     <div class="flex flex-wrap items-center gap-2">
-      <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+      <span class="rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase px-2 py-0.5">YOUR STATS</span>
       <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">MATCH BOX SCORE</span>
       ${match.status === 'live' ? '<span class="badge badge-red">LIVE</span>' : ''}
     </div>
-    <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">${_escHtml(homeDisplay)} vs ${_escHtml(match.opponent)}</h1>
-    <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400" style="margin-top:6px">
+    <h1 class="mt-1.5 text-2xl sm:text-3xl font-extrabold text-white tracking-tight">${_escHtml(homeDisplay)} vs ${_escHtml(match.opponent)}</h1>
+    <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
       <span class="font-semibold text-slate-200">${_escHtml(match.competition || '—')}</span>
       ${match.category ? `<span>•</span><span>${_escHtml(match.category)}</span>` : ''}
       <span>•</span>
@@ -1012,41 +702,42 @@ async function renderBoxScore() {
     </div>
 
     ${!scoreMatch && match.home_score !== null
-      ? `<div style="margin-top:12px;padding:8px 12px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);color:#fbbf24;font-size:12px">
-          ⚠ Stored score (${match.home_score}) differs from player-stat total (${calcHomeScore}). Player stats are used as the primary source.
+      ? `<div class="mt-3 px-3 py-2 rounded-[10px] bg-amber-court/15 border border-amber-court/35 text-amber-court text-xs flex items-center gap-2">
+          ${iconAlert(14)}
+          <span>Stored score (${match.home_score}) differs from player-stat total (${calcHomeScore}). Player stats are used as the primary source.</span>
         </div>`
       : ''}
 
-    <div class="ys-bs-score">
-      <div class="ys-bs-score-side">
-        <div class="ys-bs-score-team-wrap">
-          <span class="ys-bs-score-team" style="color:${awayWon ? '#94a3b8' : '#60a5fa'}">${_escHtml(homeDisplay)}</span>
-          ${homeWon ? '<span class="ys-bs-win-pill">WIN</span>' : ''}
+    <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-3.5 mt-4 px-2.5 py-3.5 sm:px-5 sm:py-4 border border-border-subtle rounded-[14px] bg-elevated">
+      <div class="min-w-0 text-center">
+        <div class="inline-flex items-center justify-center gap-1.5 max-w-full mb-1.5">
+          <span class="break-words text-xs font-extrabold tracking-wider uppercase ${awayWon ? 'text-slate-400' : 'text-brand-light'}">${_escHtml(homeDisplay)}</span>
+          ${homeWon ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-[10px] font-extrabold tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/35">WIN</span>' : ''}
         </div>
-        <div class="ys-bs-score-value" style="color:${awayWon ? '#94a3b8' : '#ffffff'}">${calcHomeScore}</div>
+        <div class="font-mono text-4xl sm:text-[48px] font-extrabold tabular-nums leading-none ${awayWon ? 'text-slate-400' : 'text-white'}">${calcHomeScore}</div>
       </div>
 
-      <div class="ys-bs-score-center">
-        <span style="color:#94a3b8;font-size:11px;font-weight:800;letter-spacing:.1em">${match.status === 'live' ? 'LIVE' : 'FINAL'}</span>
-        <span style="color:#64748b;font-size:10px;font-family:'JetBrains Mono',monospace">${diff !== 0 ? `${diff > 0 ? '+' : ''}${diff} PTS` : 'VS'}</span>
+      <div class="flex flex-col items-center gap-1 px-3 py-1.5 rounded-[10px] bg-surface/85 border border-border-subtle">
+        <span class="text-slate-400 text-[11px] font-extrabold tracking-widest">${match.status === 'live' ? 'LIVE' : 'FINAL'}</span>
+        <span class="text-slate-500 text-[10px] font-mono tabular-nums">${diff !== 0 ? `${diff > 0 ? '+' : ''}${diff} PTS` : 'VS'}</span>
       </div>
 
-      <div class="ys-bs-score-side">
-        <div class="ys-bs-score-team-wrap">
-          <span class="ys-bs-score-team" style="color:${homeWon ? '#94a3b8' : '#fb7185'}">${_escHtml(match.opponent)}</span>
-          ${awayWon ? '<span class="ys-bs-win-pill">WIN</span>' : ''}
+      <div class="min-w-0 text-center">
+        <div class="inline-flex items-center justify-center gap-1.5 max-w-full mb-1.5">
+          <span class="break-words text-xs font-extrabold tracking-wider uppercase ${homeWon ? 'text-slate-400' : 'text-rose-400'}">${_escHtml(match.opponent)}</span>
+          ${awayWon ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded-[5px] text-[10px] font-extrabold tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/35">WIN</span>' : ''}
         </div>
-        <div class="ys-bs-score-value" style="color:${homeWon ? '#94a3b8' : '#ffffff'}">${calcAwayScore}</div>
+        <div class="font-mono text-4xl sm:text-[48px] font-extrabold tabular-nums leading-none ${homeWon ? 'text-slate-400' : 'text-white'}">${calcAwayScore}</div>
       </div>
     </div>
   </section>
 
-  <div class="ys-bs-tabs" role="tablist">
-    <button type="button" class="ys-bs-tab-btn ${activeTab === 'boxscore' ? 'active' : ''}" onclick="switchBoxScoreTab('boxscore')">
-      📊 Box Score
+  <div class="inline-flex items-center gap-1.5 p-1 rounded-xl bg-surface border border-border-subtle self-start" role="tablist">
+    <button type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[9px] text-[12.5px] font-bold cursor-pointer transition-all border ${activeTab === 'boxscore' ? 'bg-brand/20 text-brand-light border-brand/45' : 'text-slate-400 bg-transparent border-transparent hover:text-slate-50 hover:bg-border-subtle/55'}" onclick="switchBoxScoreTab('boxscore')">
+      ${iconStats(14)} Box Score
     </button>
-    <button type="button" class="ys-bs-tab-btn ${activeTab === 'shotchart' ? 'active' : ''}" onclick="switchBoxScoreTab('shotchart')">
-      🎯 Shot Chart${shotChartData.length ? ` <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;padding:1px 6px;border-radius:999px;background:rgba(59,130,246,0.2);color:#93c5fd">${shotChartData.length}</span>` : ''}
+    <button type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[9px] text-[12.5px] font-bold cursor-pointer transition-all border ${activeTab === 'shotchart' ? 'bg-brand/20 text-brand-light border-brand/45' : 'text-slate-400 bg-transparent border-transparent hover:text-slate-50 hover:bg-border-subtle/55'}" onclick="switchBoxScoreTab('shotchart')">
+      ${iconTarget(14)} Shot Chart${shotChartData.length ? ` <span class="font-mono text-[10.5px] px-1.5 py-0.5 rounded-full bg-brand/20 text-brand-light tabular-nums">${shotChartData.length}</span>` : ''}
     </button>
   </div>
 
@@ -1070,48 +761,48 @@ async function switchBoxScoreTab(tab) {
 function _renderMatchShotChart(gsData, homeName, awayName) {
   const shots = gsData?.shotChart || [];
   if (!shots.length) {
-    return `<div class="card"><div class="empty-state" style="padding:40px 20px">
-      <div class="empty-state-icon">🎯</div>
-      <div class="empty-state-title">No Shooting Chart data</div>
-      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Belum ada data tembakan tersimpan di tab <strong>Shooting Chart</strong> untuk pertandingan ini.</div>
-      <button type="button" class="btn btn-secondary btn-sm" style="margin-top:14px" onclick="renderBoxScore()">↻ Reload Shots</button>
-    </div></div>`;
+    return `<div class="rounded-2xl border border-border-subtle bg-surface px-5 py-10 text-center flex flex-col items-center justify-center">
+      <div class="mb-2 text-brand-light">${iconTarget(28)}</div>
+      <div class="text-base font-bold text-slate-100">No Shooting Chart data</div>
+      <div class="mt-1 text-[13px] text-slate-400">No shot data saved in the <strong>Shooting Chart</strong> tab for this match yet.</div>
+      <button type="button" class="btn btn-secondary btn-sm mt-3.5 inline-flex items-center gap-1.5" onclick="renderBoxScore()">${iconReset(13)} Reload Shots</button>
+    </div>`;
   }
 
   const periods = [...new Set(shots.map(s => s.period))].sort((a, b) => a - b);
   const players = [...new Set(shots.map(s => s.playerName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
   return `
-  <div class="card">
-    <div class="card-header" style="flex-wrap:wrap;gap:10px">
-      <span class="card-title">🎯 Shooting Chart</span>
-      <div id="sc-summary-badges" style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px"></div>
+  <div class="p-4 sm:p-5 rounded-2xl border border-border-subtle bg-surface">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+      <span class="inline-flex items-center gap-2 text-sm font-extrabold text-white">${iconTarget(16)} Shooting Chart</span>
+      <div id="sc-summary-badges" class="flex flex-wrap gap-2 text-xs"></div>
     </div>
 
-    <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
-      <select class="form-select" id="sc-filter-team" onchange="_filterMatchShotChart()" style="width:auto;min-width:150px;font-size:12px">
+    <div class="mb-3.5 flex flex-wrap items-center gap-2">
+      <select class="form-select w-auto min-w-[150px] text-xs" id="sc-filter-team" onchange="_filterMatchShotChart()">
         <option value="all">All Teams</option>
         <option value="home">${_escHtml(homeName)}</option>
         <option value="away">${_escHtml(awayName)}</option>
       </select>
-      <select class="form-select" id="sc-filter-period" onchange="_filterMatchShotChart()" style="width:auto;min-width:120px;font-size:12px">
+      <select class="form-select w-auto min-w-[120px] text-xs" id="sc-filter-period" onchange="_filterMatchShotChart()">
         <option value="all">All Quarters</option>
         ${periods.map(p => `<option value="${p}">${p <= 4 ? 'Q' + p : 'OT' + (p - 4)}</option>`).join('')}
       </select>
-      <select class="form-select" id="sc-filter-result" onchange="_filterMatchShotChart()" style="width:auto;min-width:120px;font-size:12px">
+      <select class="form-select w-auto min-w-[120px] text-xs" id="sc-filter-result" onchange="_filterMatchShotChart()">
         <option value="all">Made &amp; Missed</option>
         <option value="made">Made Only</option>
         <option value="missed">Missed Only</option>
       </select>
-      <select class="form-select" id="sc-filter-player" onchange="_filterMatchShotChart()" style="width:auto;min-width:170px;font-size:12px">
+      <select class="form-select w-auto min-w-[170px] text-xs" id="sc-filter-player" onchange="_filterMatchShotChart()">
         <option value="all">All Players</option>
         ${players.map(pl => `<option value="${_escHtml(pl)}">${_escHtml(pl)}</option>`).join('')}
       </select>
     </div>
 
-    <div class="sc-court-wrap" id="sc-court-container">
+    <div class="relative w-full aspect-[1000/536] rounded-xl overflow-hidden border border-border-subtle bg-elevated" id="sc-court-container">
       <!-- Horizontal Full Basketball Court SVG (28m x 15m) -->
-      <svg class="sc-court-svg" viewBox="0 0 1000 536" preserveAspectRatio="none">
+      <svg class="block w-full h-full" viewBox="0 0 1000 536" preserveAspectRatio="none">
         <rect x="0" y="0" width="1000" height="536" fill="#131c2e" />
         <rect x="10" y="10" width="980" height="516" fill="none" stroke="#334155" stroke-width="2" />
         <line x1="500" y1="10" x2="500" y2="526" stroke="#334155" stroke-width="2" />
@@ -1127,17 +818,17 @@ function _renderMatchShotChart(gsData, homeName, awayName) {
         <circle cx="938" cy="268" r="8" fill="none" stroke="#f59e0b" stroke-width="2.5" />
         <line x1="952" y1="238" x2="952" y2="298" stroke="#94a3b8" stroke-width="3" />
       </svg>
-      <div id="sc-dots-layer"></div>
+      <div id="sc-dots-layer" class="absolute inset-0 pointer-events-none"></div>
     </div>
 
-    <div id="sc-hover-info" style="margin-top:10px;font-size:12px;color:var(--text-secondary);text-align:center;min-height:18px">
-      Arahkan kursor atau klik titik tembakan untuk melihat detail.
+    <div id="sc-hover-info" class="mt-2.5 text-xs text-slate-300 text-center min-h-[18px]">
+      Hover or click a shot marker to view details.
     </div>
-    <div style="display:flex;gap:16px;justify-content:center;margin-top:8px;font-size:11px;color:var(--text-muted);flex-wrap:wrap">
-      <span>🟢 ${_escHtml(homeName)} Made</span>
-      <span>🔴 ${_escHtml(homeName)} Missed</span>
-      <span>🔵 ${_escHtml(awayName)} Made</span>
-      <span>🟠 ${_escHtml(awayName)} Missed</span>
+    <div class="mt-2 flex flex-wrap items-center justify-center gap-4 text-[11px] text-slate-400">
+      <span class="inline-flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>${_escHtml(homeName)} Made</span>
+      <span class="inline-flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full bg-red-500"></span>${_escHtml(homeName)} Missed</span>
+      <span class="inline-flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full bg-blue-500"></span>${_escHtml(awayName)} Made</span>
+      <span class="inline-flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-court"></span>${_escHtml(awayName)} Missed</span>
     </div>
   </div>`;
 }
@@ -1174,7 +865,10 @@ function _filterMatchShotChart() {
 
   layer.innerHTML = filtered.map(s => {
     const label = `Q${s.period} · #${s.playerNo || '?'} ${s.playerName || ''} — ${s.shotDesc} (${s.made ? 'MADE' : 'MISSED'})`;
-    return `<span class="sc-dot ${s.side} ${s.made ? 'made' : 'missed'}"
+    const dotTone = s.side === 'home'
+      ? (s.made ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.7)]' : 'bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.65)]')
+      : (s.made ? 'bg-blue-500 shadow-[0_0_6px_rgba(59,130,246,0.7)]' : 'bg-amber-court shadow-[0_0_6px_rgba(245,158,11,0.65)]');
+    return `<span class="absolute w-[11px] h-[11px] rounded-full -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer border-[1.5px] border-surface/90 transition-transform duration-100 hover:scale-150 hover:z-[5] ${dotTone}"
       style="top:${s.top}%;left:${s.left}%"
       title="${_escHtml(label)}"
       onmouseenter="document.getElementById('sc-hover-info').textContent=this.title"
@@ -1182,7 +876,7 @@ function _filterMatchShotChart() {
   }).join('');
 }
 
-// Input nomor punggung langsung dari Box Score (per pertandingan/roster)
+// Update player jersey number directly from Box Score (per match/roster)
 async function setPlayerNumber(playerId, raw) {
   const player = await txGet('players', playerId);
   if (!player) return;
@@ -1238,7 +932,7 @@ async function setPlayerNumber(playerId, raw) {
     return;
   }
 
-  // Fallback aman jika tidak ada matchId aktif (tanpa cek duplikat global antar tim)
+  // Safe fallback when no matchId is active (without global cross-team duplicate check)
   await txPut('players', { ...player, number: num, updated_at: now() });
   await audit('player', playerId, 'update', { number: num });
   await renderBoxScore();
@@ -1284,10 +978,9 @@ async function changeBoxScoreFilter(type, value) {
   await renderBoxScore();
 }
 
-// Tampilan awal Box Score: filter lengkap + daftar pertandingan setelah memilih tim
+// Initial Box Score view: full filter bar + match list after selecting a team
 async function renderBoxScoreList(allMatches) {
   syncActiveTeam('bsTeam');
-  ensureBoxScoreStyles();
   const savedFilters = _loadSavedBoxScoreFilters();
   if (savedFilters && !state.bsTeam && !state.bsCompetition && !state.bsYear && !state.bsLevel && !state.bsGender) {
     Object.assign(state, savedFilters);
@@ -1368,62 +1061,62 @@ async function renderBoxScoreList(allMatches) {
       resCode = selScore > oppScore ? 'W' : (selScore < oppScore ? 'L' : 'D');
     }
     const resBadge = resCode
-      ? `<span class="ys-bs-res-badge ${resCode === 'W' ? 'ys-bs-res-w' : resCode === 'L' ? 'ys-bs-res-l' : 'ys-bs-res-d'}">${resCode}</span>`
+      ? `<span class="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-md font-mono text-[10px] font-extrabold tracking-wider border ${resCode === 'W' ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/35' : resCode === 'L' ? 'bg-rose-500/15 text-rose-400 border-rose-500/35' : 'bg-slate-400/15 text-slate-300 border-slate-400/30'}">${resCode}</span>`
       : '';
 
     const win = hs != null && as != null ? (hs > as ? 'home' : as > hs ? 'away' : '') : '';
-    const sc = (v, side) => `<span style="${win && win !== side ? 'color:#64748b' : 'color:#ffffff'}">${v ?? '—'}</span>`;
-    return `<div class="card bs-match ys-bs-match-card" style="padding:14px 16px" onclick="openBoxScore('${m.id}')">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#94a3b8">
+    const sc = (v, side) => `<span class="${win && win !== side ? 'text-slate-500' : 'text-white'}">${v ?? '—'}</span>`;
+    return `<div class="cursor-pointer bg-elevated border border-border-subtle rounded-[14px] px-4 py-3.5 transition-all duration-150 hover:border-brand/60 hover:bg-elevated/90 hover:-translate-y-0.5" onclick="openBoxScore('${m.id}')">
+      <div class="flex justify-between items-center gap-2 text-xs text-slate-400">
         <span>${m.date ? m.date.split('T')[0] : '—'}${m.venue ? ' · ' + _escHtml(m.venue) : ''}</span>
-        <span style="display:inline-flex;align-items:center;gap:6px">
+        <span class="inline-flex items-center gap-1.5">
           ${resBadge}
-          ${m.status === 'live' ? '<span class="badge badge-red">LIVE</span>' : (m.competition ? `<span style="color:#cbd5e1;font-weight:600">${_escHtml(m.competition)}</span>` : '')}
+          ${m.status === 'live' ? '<span class="badge badge-red">LIVE</span>' : (m.competition ? `<span class="text-slate-300 font-semibold">${_escHtml(m.competition)}</span>` : '')}
         </span>
       </div>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;margin-top:8px">
-        <div style="text-align:right;font-weight:700;font-size:14px;color:${isHomeSelected ? '#60a5fa' : '#cbd5e1'}">${_escHtml(homeDisplay)}</div>
-        <div style="font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap">${sc(hs, 'home')} <span style="color:#64748b;font-weight:500">–</span> ${sc(as, 'away')}</div>
-        <div style="text-align:left;font-weight:700;font-size:14px;color:${isAwaySelected ? '#fb7185' : '#cbd5e1'}">${_escHtml(m.opponent)}</div>
+      <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 mt-2">
+        <div class="text-right font-bold text-sm ${isHomeSelected ? 'text-brand-light' : 'text-slate-300'}">${_escHtml(homeDisplay)}</div>
+        <div class="font-mono text-2xl font-extrabold tabular-nums whitespace-nowrap">${sc(hs, 'home')} <span class="text-slate-500 font-medium">–</span> ${sc(as, 'away')}</div>
+        <div class="text-left font-bold text-sm ${isAwaySelected ? 'text-rose-400' : 'text-slate-300'}">${_escHtml(m.opponent)}</div>
       </div>
     </div>`;
   }).join('');
 
   const filterColumnsClass = state.bsLevel === 'Club'
-    ? 'ys-bs-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6'
-    : 'ys-bs-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-5';
+    ? 'mt-4 pt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2.5 sm:gap-3 border-t border-border-subtle/80'
+    : 'mt-4 pt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-3 border-t border-border-subtle/80';
   content.innerHTML = `
-    <div class="ys-bs-list-page">
-      <section class="ys-bs-hero rounded-2xl border border-slate-800 shadow-xl">
-        <div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px">
+    <div class="flex flex-col gap-4">
+      <section class="p-4 sm:px-6 sm:py-5 rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface shadow-xl">
+        <div class="flex flex-wrap items-start justify-between gap-2.5">
           <div>
             <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+              <span class="rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase px-2 py-0.5">YOUR STATS</span>
               <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">BOX SCORE</span>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Match Box Score</h1>
-            <div class="text-xs text-slate-400" style="margin-top:4px">${state.bsTeam ? `${_escHtml(state.bsTeam)} · ${list.length} ${list.length === 1 ? 'match' : 'matches'}` : 'Filter matches by season, competition, level, gender &amp; team'}</div>
+            <h1 class="mt-1.5 text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Match Box Score</h1>
+            <div class="mt-1 text-xs text-slate-400">${state.bsTeam ? `${_escHtml(state.bsTeam)} · ${list.length} ${list.length === 1 ? 'match' : 'matches'}` : 'Filter matches by season, competition, level, gender &amp; team'}</div>
           </div>
-          ${hasActiveFilter ? `<button type="button" class="btn btn-secondary btn-sm" onclick="resetBoxScoreFilters()">↺ Reset Filters</button>` : ''}
+          ${hasActiveFilter ? `<button type="button" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="resetBoxScoreFilters()">${iconReset(13)} Reset Filters</button>` : ''}
         </div>
-        <div class="${filterColumnsClass} ys-shared-filter-grid border-t border-slate-800/80">
+        <div class="${filterColumnsClass}">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-          <select class="form-select w-full" onchange="changeBoxScoreFilter('year', this.value)">
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changeBoxScoreFilter('year', this.value)">
           <option value="">All Years</option>
           ${years.map(y => `<option value="${y}" ${state.bsYear === y ? 'selected' : ''}>${y}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-          <select class="form-select w-full" onchange="changeBoxScoreFilter('comp', this.value)">
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changeBoxScoreFilter('comp', this.value)">
           <option value="">All Competitions</option>
           ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${state.bsCompetition === c ? 'selected' : ''}>${_escHtml(c)}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-          <select class="form-select w-full" onchange="changeBoxScoreFilter('level', this.value)">
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changeBoxScoreFilter('level', this.value)">
           <option value="">All Levels</option>
           ${availableLevels.map(lv => `<option value="${lv}" ${state.bsLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
@@ -1431,7 +1124,7 @@ async function renderBoxScoreList(allMatches) {
         ${state.bsLevel === 'Club' ? `
           <label class="flex flex-col gap-1.5">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-            <select class="form-select w-full" onchange="changeBoxScoreFilter('ageGroup', this.value)">
+            <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changeBoxScoreFilter('ageGroup', this.value)">
             <option value="">U8–U18</option>
             ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.bsAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
             </select>
@@ -1439,14 +1132,14 @@ async function renderBoxScoreList(allMatches) {
         ` : ''}
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-          <select class="form-select w-full" onchange="changeBoxScoreFilter('gender', this.value)">
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changeBoxScoreFilter('gender', this.value)">
           <option value="">All Genders</option>
           ${availableGenders.map(g => `<option value="${_escHtml(g)}" ${state.bsGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : _escHtml(g)}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Team</span>
-          <select class="form-select w-full" onchange="changeBoxScoreFilter('team', this.value)">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Team</span>
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" onchange="changeBoxScoreFilter('team', this.value)">
           <option value="" ${!state.bsTeam ? 'selected' : ''}>— Select Team —</option>
           ${teams.map(t => `<option value="${_escHtml(t)}" ${state.bsTeam === t ? 'selected' : ''}>${_escHtml(t)}</option>`).join('')}
           </select>
@@ -1454,14 +1147,14 @@ async function renderBoxScoreList(allMatches) {
       </div>
       </section>
     ${!state.bsTeam ? `
-      <section class="ys-bs-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center">
-        <div class="empty-state-icon">📊</div>
-        <div class="empty-state-title">Select a Team First</div>
-        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a team from the filter above to view match box scores.</div>
+      <section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center flex flex-col items-center justify-center">
+        <div class="mb-2 text-brand-light">${iconStats(28)}</div>
+        <div class="text-base font-bold text-slate-100">Select a Team First</div>
+        <div class="mt-1 text-[13px] text-slate-400">Choose a team from the filter above to view match box scores.</div>
       </section>
     ` : (list.length
-      ? `<div class="ys-bs-match-list">${cards}</div>`
-      : `<section class="ys-bs-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center"><div class="empty-state-title">No matches match the selected filters</div></section>`)}
+      ? `<div class="flex flex-col gap-2.5">${cards}</div>`
+      : `<section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center"><div class="text-base font-bold text-slate-100">No matches match the selected filters</div></section>`)}
   </div>`;
 }
 

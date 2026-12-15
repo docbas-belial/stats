@@ -67,3 +67,33 @@ export function iconFilter(size = 14) {
 export function iconPlay(size = 14) {
   return makeIcon('<polygon points="6 4 20 12 6 20 6 4"/>', size);
 }
+
+/** @param {number} [size=14] */
+export function iconClock(size = 14) {
+  return makeIcon('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', size);
+}
+
+/** @param {number} [size=14] */
+export function iconSync(size = 14) {
+  return makeIcon('<path d="M21 12a9 9 0 00-9-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 009 9 9.75 9.75 0 006.74-2.74L21 16"/><path d="M16 16h5v5"/>', size);
+}
+
+/** @param {number} [size=14] */
+export function iconCheck(size = 14) {
+  return makeIcon('<polyline points="20 6 9 17 4 12"/>', size);
+}
+
+/** @param {number} [size=14] */
+export function iconFlame(size = 14) {
+  return makeIcon('<path d="M8.5 14.5A2.5 2.5 0 0011 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 11-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 002.5 2.5z"/>', size);
+}
+
+/** @param {number} [size=14] */
+export function iconTarget(size = 14) {
+  return makeIcon('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>', size);
+}
+
+/** @param {number} [size=14] */
+export function iconAlert(size = 14) {
+  return makeIcon('<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>', size);
+}
