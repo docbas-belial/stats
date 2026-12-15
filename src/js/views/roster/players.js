@@ -1019,21 +1019,9 @@ async function filterPlayers() {
       if (wasMix) genderEl.value = '';
     }
   }
-  let gender = genderEl?.value || '';
+  const gender = genderEl?.value || '';
   const teamEl = document.getElementById('player-team-filter');
   let team = teamEl?.value || '';
-  if (team !== state.playersTeam) {
-    year = '';
-    comp = '';
-    level = '';
-    ageGroup = '';
-    gender = '';
-    if (document.getElementById('player-year-filter')) document.getElementById('player-year-filter').value = '';
-    if (document.getElementById('player-comp-filter')) document.getElementById('player-comp-filter').value = '';
-    if (document.getElementById('player-level-filter')) document.getElementById('player-level-filter').value = '';
-    if (ageEl) ageEl.value = '';
-    if (genderEl) genderEl.value = '';
-  }
 
   const data = window._playerDirCache || await _buildPlayerDirectoryData();
   const careerByPid = data.careerByPid;
@@ -1081,7 +1069,7 @@ async function filterPlayers() {
   }
 
   if (teamEl) {
-    const scopedTeams = facetOptions.team.sort((a, b) => a.localeCompare(b));
+    const scopedTeams = [...scopedTeamsSet].sort((a, b) => a.localeCompare(b));
     if (team && team !== '__no_match__' && !scopedTeamsSet.has(team)) team = '';
     teamEl.innerHTML = `<option value="">— Select Team —</option>` +
       `<option value="__no_match__" ${team === '__no_match__' ? 'selected' : ''}>Not Yet Playing (New Roster)</option>` +
@@ -1089,15 +1077,15 @@ async function filterPlayers() {
   }
 
   // Persist filter choices in state & sessionStorage
+  if (team === '__no_match__') state.playersTeam = '';
+  else if (team !== state.playersTeam) state.playersTeam = setActiveTeam(team);
+  else state.playersTeam = syncActiveTeam('playersTeam');
   state.playersSearch = searchRaw;
   state.playersYear = year;
   state.playersComp = comp;
   state.playersLevel = level;
   state.playersAgeGroup = ageGroup;
   state.playersGender = gender;
-  if (team === '__no_match__') state.playersTeam = '';
-  else if (team !== state.playersTeam) state.playersTeam = setActiveTeam(team);
-  else state.playersTeam = syncActiveTeam('playersTeam');
   _persistPlayersFilters();
   _updatePlayersHeroMeta();
 
