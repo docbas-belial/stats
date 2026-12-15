@@ -394,7 +394,7 @@ export async function renderPage(pageId) {
   const content = document.getElementById('content');
   const loader = VIEW_LOADERS[pageId];
   if (!loader) {
-    content.innerHTML = '<div class="empty-state"><div class="empty-state-title">Page not found</div></div>';
+    content.innerHTML = uiEmptyState({ title: 'Page not found' });
     return;
   }
   try {

@@ -18,7 +18,7 @@ import {
 } from '../../core/icons.js';
 import { renderHeadToHeadTab } from './matches-h2h.js';
 import { renderLeaderboardTab } from './matches-leaderboard.js';
-import { uiBadge } from '../../core/ui.js';
+import { uiBadge, uiEmptyState } from '../../core/ui.js';
 
 // ============================================================
 // MATCHES
@@ -77,11 +77,11 @@ function _segBtnClass(isActive) {
 }
 
 function _renderScopePromptCard(helperText) {
-  return `<div class="empty-state flex flex-col items-center justify-center gap-2 px-6 py-11 text-center">
-    <div class="mb-1 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-elevated/70 text-slate-400">${iconFilter(24)}</div>
-    <div class="empty-state-title">Select a Competition or Filter Above</div>
-    <div class="text-[13px] text-slate-400">${_esc(helperText)}</div>
-  </div>`;
+  return uiEmptyState({
+    icon: iconFilter(24),
+    title: 'Select a Competition or Filter Above',
+    description: helperText,
+  });
 }
 
 function _hasActiveScope(scope) {
@@ -437,11 +437,11 @@ function _renderSummaryStrip(matches, selectedTeam) {
 
 function renderMatchesTable(matches, metaByMatch = {}, selectedTeam = '') {
   if (!matches.length) {
-    return `<div class="empty-state flex flex-col items-center justify-center gap-2 px-6 py-11 text-center">
-      <div class="mb-1 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-elevated/70 text-slate-400">${iconCalendar(22)}</div>
-      <div class="empty-state-title">No matches found</div>
-      <div class="text-[13px] text-slate-400">Try adjusting filters or add a new match.</div>
-    </div>`;
+    return uiEmptyState({
+      icon: iconCalendar(22),
+      title: 'No matches found',
+      description: 'Try adjusting filters or add a new match.',
+    });
   }
 
   const thCls = 'px-2.5 py-2 text-[11px] sm:px-3.5 sm:py-2.5';

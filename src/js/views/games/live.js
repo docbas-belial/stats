@@ -2,7 +2,7 @@
 // LIVE GAME TRACKER
 // ============================================================
 import { iconCourt, iconReset, iconSwap, iconX } from '../../core/icons.js';
-import { uiBadge } from '../../core/ui.js';
+import { uiBadge, uiEmptyState } from '../../core/ui.js';
 
 async function renderLive() {
   const content = document.getElementById('content');
@@ -17,13 +17,12 @@ async function renderLive() {
   
   if (!state.liveMatch) {
     const scheduled = (await txGetAll('matches','status','scheduled')).sort((a,b)=>new Date(a.date||0)-new Date(b.date||0));
-    content.innerHTML = `<div class="empty-state">
-      <div class="empty-state-icon text-rose-400">${iconCourt(28)}</div>
-      <div class="empty-state-title">No active game</div>
-      <div class="text-slate-400">Start a match from the Matches page, or schedule one first.</div>
-      <button class="btn btn-primary mt-4" onclick="navigate('matches')">Go to Matches</button>
-      ${scheduled.length?`<div class="mt-4 text-[13px] text-slate-300">Upcoming: ${scheduled.map(m=>`<button class="btn btn-secondary btn-sm m-0.5" onclick="startLiveMatch('${m.id}')">${m.opponent} ${m.date?.split('T')[0]||''}</button>`).join('')}</div>`:''}
-    </div>`;
+    content.innerHTML = uiEmptyState({
+      icon: `<span class="text-rose-400">${iconCourt(28)}</span>`,
+      title: 'No active game',
+      description: 'Start a match from the Matches page, or schedule one first.',
+      actionHtml: `<button class="btn btn-primary" onclick="navigate('matches')">Go to Matches</button>${scheduled.length?`<div class="mt-4 text-[13px] text-slate-300">Upcoming: ${scheduled.map(m=>`<button class="btn btn-secondary btn-sm m-0.5" onclick="startLiveMatch('${m.id}')">${m.opponent} ${m.date?.split('T')[0]||''}</button>`).join('')}</div>`:''}`,
+    });
     return;
   }
   

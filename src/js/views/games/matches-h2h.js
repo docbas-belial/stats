@@ -12,7 +12,7 @@ import {
   extractShotHalfCourtPoint,
 } from '../../services/shot-heatmap.js';
 import { iconCourt, iconFilter, iconSwap } from '../../core/icons.js';
-import { uiBadge } from '../../core/ui.js';
+import { uiBadge, uiEmptyState } from '../../core/ui.js';
 
 const _CATEGORY_KEYS = new Set(['regular', 'friendly', 'playoff', 'tournament']);
 
@@ -181,7 +181,7 @@ function _renderTeamHistoryCard(teamName, views) {
               </tr>`;
             }).join('')}
           </tbody>
-        </table></div>` : `<div class="empty-state p-5"><div class="empty-state-title">No matches in scope</div></div>`}
+        </table></div>` : uiEmptyState({ title: 'No matches in scope', className: 'p-5' })}
     </div>`;
 }
 
@@ -264,12 +264,12 @@ function _renderTeamComparison(ctx, scoped) {
     </section>`;
 
   if (!_h2h.teamA || !_h2h.teamB) {
-    return selectorsHtml + `
-      <section class="empty-state flex flex-col items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center">
-        <div class="mb-1 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-elevated/70 text-slate-400">${iconSwap(22)}</div>
-        <div class="empty-state-title">Select Team A &amp; Team B</div>
-        <div class="mt-1 text-[13px] text-slate-400">Choose two teams above to compare Ratings, Four Factors, and Match History.</div>
-      </section>`;
+    return selectorsHtml + uiEmptyState({
+      icon: iconSwap(22),
+      title: 'Select Team A & Team B',
+      description: 'Choose two teams above to compare Ratings, Four Factors, and Match History.',
+      className: 'rounded-2xl border border-border-subtle bg-surface',
+    });
   }
 
   const mA = scoped.filter(m => m.home_team === _h2h.teamA || m.opponent === _h2h.teamA);
@@ -598,12 +598,12 @@ function _renderPlayerComparison(ctx, scoped) {
   const pB = byKey.get(_h2h.playerB);
 
   if (!pA || !pB) {
-    return selectorsHtml + `
-      <section class="empty-state flex flex-col items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center">
-        <div class="mb-1 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-elevated/70 text-slate-400">${iconCourt(22)}</div>
-        <div class="empty-state-title">Select Player A &amp; Player B</div>
-        <div class="mt-1 text-[13px] text-slate-400">${playersAgg.length ? 'Choose any two players in scope (same or different teams) to compare side by side.' : 'No player stats found in the selected filter scope.'}</div>
-      </section>`;
+    return selectorsHtml + uiEmptyState({
+      icon: iconCourt(22),
+      title: 'Select Player A & Player B',
+      description: playersAgg.length ? 'Choose any two players in scope (same or different teams) to compare side by side.' : 'No player stats found in the selected filter scope.',
+      className: 'rounded-2xl border border-border-subtle bg-surface',
+    });
   }
 
   const avg = v => v.toFixed(1);
@@ -647,11 +647,12 @@ function _hasActiveScope() {
 }
 
 function _renderScopePromptCard(helperText) {
-  return `<div class="card empty-state flex flex-col items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center">
-    <div class="mb-1 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-elevated/70 text-slate-400">${iconFilter(24)}</div>
-    <div class="empty-state-title">Select a Competition or Filter Above</div>
-    <div class="text-[13px] text-slate-400">${_esc(helperText)}</div>
-  </div>`;
+  return uiEmptyState({
+    icon: iconFilter(24),
+    title: 'Select a Competition or Filter Above',
+    description: helperText,
+    className: 'rounded-2xl border border-border-subtle bg-surface',
+  });
 }
 
 export function renderHeadToHeadTab(ctx) {

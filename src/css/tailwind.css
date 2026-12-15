@@ -498,21 +498,6 @@
   .toast-info { border-left: 3px solid var(--accent-primary); }
 
   /* Misc & Shared UI */
-  .empty-state { text-align: center; padding: 48px 20px; color: var(--text-muted); }
-  .empty-state-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    border-radius: var(--radius-md);
-    background: var(--bg-elevated);
-    border: 1px solid var(--border);
-    color: var(--text-secondary);
-    margin: 0 auto 14px;
-    font-size: 22px;
-  }
-  .empty-state-title { font-size: 16px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; }
 
   .section-header {
     display: flex;

@@ -5,6 +5,7 @@ import {
   fmtPctStr,
 } from '../../core/match-utils.js';
 import { iconFilter, iconTrophy } from '../../core/icons.js';
+import { uiEmptyState } from '../../core/ui.js';
 
 const _CATEGORY_KEYS = new Set(['regular', 'friendly', 'playoff', 'tournament']);
 
@@ -128,11 +129,12 @@ function _hasActiveScope() {
 }
 
 function _renderScopePromptCard(helperText) {
-  return `<div class="card empty-state flex flex-col items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center">
-    <div class="mb-1 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-elevated/70 text-slate-400">${iconFilter(24)}</div>
-    <div class="empty-state-title">Select a Competition or Filter Above</div>
-    <div class="text-[13px] text-slate-400">${_esc(helperText)}</div>
-  </div>`;
+  return uiEmptyState({
+    icon: iconFilter(24),
+    title: 'Select a Competition or Filter Above',
+    description: helperText,
+    className: 'rounded-2xl border border-border-subtle bg-surface',
+  });
 }
 
 export function renderLeaderboardTab(ctx) {
@@ -222,12 +224,12 @@ export function renderLeaderboardTab(ctx) {
         : applyGpFilter && playersAgg.length
           ? `No players meet the minimum ${minGp} GP qualification in the selected filters.`
           : 'No completed match player stats found for the selected filters.';
-    return controlsBar + `
-      <div class="card empty-state flex flex-col items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center">
-        <div class="mb-1 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-elevated/70 text-amber-court">${iconTrophy(22)}</div>
-        <div class="empty-state-title">No Leaderboard Data</div>
-        <div class="mt-1 text-[13px] text-slate-400">${emptyMsg}</div>
-      </div>`;
+    return controlsBar + uiEmptyState({
+      icon: `<span class="text-amber-court">${iconTrophy(22)}</span>`,
+      title: 'No Leaderboard Data',
+      description: emptyMsg,
+      className: 'rounded-2xl border border-border-subtle bg-surface',
+    });
   }
 
   const fmtEfgCell = p => {
