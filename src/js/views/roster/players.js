@@ -502,7 +502,7 @@ async function renderPlayers() {
       <div id="ys-pl-filters-grid" class="${filterColumnsClass} ys-shared-filter-grid border-t border-border-subtle/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Search</span>
-          <input class="input-search w-full h-9 px-3 text-[13px] rounded-[10px]" id="player-search" placeholder="Name or #…" value="${escAttr(state.playersSearch || '')}" oninput="filterPlayers()">
+          <input class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="player-search" placeholder="Name or #…" value="${escAttr(state.playersSearch || '')}" oninput="filterPlayers()">
         </label>
 
         <label class="flex flex-col gap-1.5">
