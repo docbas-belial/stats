@@ -137,3 +137,13 @@ export function iconLink(size = 14) {
 export function iconUsers(size = 14) {
   return makeIcon('<path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>', size);
 }
+
+/** @param {number} [size=14] */
+export function iconUpload(size = 14) {
+  return makeIcon('<path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>', size);
+}
+
+/** @param {number} [size=14] */
+export function iconCopy(size = 14) {
+  return makeIcon('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>', size);
+}

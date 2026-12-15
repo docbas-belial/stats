@@ -20,6 +20,7 @@ import {
   resolvePlayer,
 } from '../../services/competition-sync.js';
 import { saveMatchShots } from '../../core/db.js';
+import { iconAlert, iconSearch, iconClock, iconSync, iconX, iconCourt, iconSave, iconCheck, iconDownload } from '../../core/icons.js';
 
 const AUTO_SYNC_SETTING_KEY = 'gs_last_auto_sync_at';
 
@@ -88,7 +89,7 @@ async function _fetchGeniusDoc(url, { retries = 2, retryDelayMs = 500, fetchFn =
     try {
       const res = await fetchFn(url, { mode: 'cors' });
       if (!res.ok) {
-        const err = new Error(`HTTP ${res.status} saat mengambil ${url}`);
+        const err = new Error(`HTTP ${res.status} while fetching ${url}`);
         const retryableStatus = res.status === 429 || res.status >= 500;
         if (!retryableStatus) err._nonRetryable = true;
         throw err;
@@ -703,19 +704,19 @@ function _renderSyncFailureBanner(summary) {
   }
   const sourceLabel = summary.source === 'ongoing' ? 'Sync Ongoing' : 'Sync Match';
   return `
-  <div class="card" id="gs-sync-failure-banner" style="margin-bottom:16px;border-left:4px solid var(--accent-danger)">
-    <div class="card-header" style="margin-bottom:8px;gap:10px;flex-wrap:wrap">
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <span class="badge badge-red">⚠️ ${summary.failed} Match Failed</span>
-        <span style="font-size:13px;font-weight:700">${sourceLabel}: ${summary.done} done, ${summary.failed} failed</span>
+  <div class="mb-4 rounded-2xl border border-border-subtle border-l-4 border-l-rose-500 bg-surface p-4 sm:p-5" id="gs-sync-failure-banner">
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-300">${iconAlert(13)}<span>${summary.failed} Match Failed</span></span>
+        <span class="text-[13px] font-bold text-slate-100">${sourceLabel}: ${summary.done} done, ${summary.failed} failed</span>
       </div>
-      <button type="button" class="btn btn-secondary btn-sm" onclick="dismissSyncSummary()">Tutup</button>
+      <button type="button" class="inline-flex min-h-[30px] cursor-pointer items-center rounded-md border border-border-subtle bg-elevated px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:border-slate-600 hover:bg-card" onclick="dismissSyncSummary()">Dismiss</button>
     </div>
-    <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:12px">
+    <ul class="m-0 flex flex-col gap-1 pl-4 text-xs text-slate-300">
       ${summary.failedMatches.map(item => `
         <li>
-          <strong>${_escapeSyncHtml(item.label)}</strong>${item.compName ? ` <span class="text-muted">(${_escapeSyncHtml(item.compName)})</span>` : ''}:
-          <span class="text-danger">${_escapeSyncHtml(item.error)}</span>
+          <strong class="text-slate-100">${_escapeSyncHtml(item.label)}</strong>${item.compName ? ` <span class="text-slate-400">(${_escapeSyncHtml(item.compName)})</span>` : ''}:
+          <span class="text-rose-400">${_escapeSyncHtml(item.error)}</span>
         </li>
       `).join('')}
     </ul>
@@ -727,28 +728,7 @@ function dismissSyncSummary() {
   renderSync();
 }
 
-function ensureSyncPageStyles() {
-  if (document.getElementById('ys-sync-page-css')) return;
-  if (!document.head || !document.createElement) return;
-  const style = document.createElement('style');
-  style.id = 'ys-sync-page-css';
-  style.textContent = `
-    .ys-sync-page { display: flex; flex-direction: column; gap: 16px; }
-    .ys-sync-hero { padding: 22px 24px; border: 1px solid #1e293b; border-radius: 16px; background: linear-gradient(135deg, #0b1120, #0e1629 55%, #090e1c); }
-    .ys-sync-load-grid { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(170px, 220px) auto; align-items: end; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(30, 41, 59, 0.8); }
-    .ys-sync-load-grid input, .ys-sync-load-grid select { height: 36px; }
-    .ys-sync-page .card { background: #0b1120; border-color: #1e293b; border-radius: 16px; }
-    @media (max-width: 720px) {
-      .ys-sync-hero { padding: 16px; }
-      .ys-sync-load-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-      .ys-sync-load-grid > * { width: 100% !important; min-width: 0 !important; }
-    }
-  `;
-  document.head.append(style);
-}
-
 async function renderSync() {
-  ensureSyncPageStyles();
   const content = document.getElementById('content');
   const [savedComps, seasons, matchIndex] = await Promise.all([
     getSetting('gs_competitions', []),
@@ -764,39 +744,39 @@ async function renderSync() {
   const sched = _syncRuntime.fetchedSchedule;
 
   content.innerHTML = `
-  <div class="ys-sync-page">
+  <div class="flex flex-col gap-4">
   ${_renderSyncFailureBanner(_syncRuntime.lastSyncSummary)}
-  <section class="ys-sync-hero">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+  <section class="rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface p-4 sm:px-6 sm:py-5">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <div class="flex flex-wrap items-center gap-2">
-          <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
-          <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">SYNC COMPETITIONS</span>
+          <span class="rounded-md border border-blue-500/40 bg-brand/20 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-brand-light uppercase">YOUR STATS</span>
+          <span class="text-xs font-extrabold tracking-wider text-slate-300 uppercase">SYNC COMPETITIONS</span>
         </div>
-        <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Genius Sports Sync</h1>
-        <div class="text-xs text-slate-400" style="margin-top:4px">Load schedules, select matches and sync stats into Your Stats</div>
+        <h1 class="mt-1.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">Genius Sports Sync</h1>
+        <div class="mt-1 text-xs text-slate-400">Load schedules, select matches and sync stats into Your Stats</div>
       </div>
-      <span class="badge badge-blue">Box Score · Shot Chart</span>
+      <span class="inline-flex w-fit items-center rounded-md border border-blue-500/30 bg-brand/15 px-2.5 py-1 text-xs font-semibold text-brand-light">Box Score · Shot Chart</span>
     </div>
-    <div class="ys-sync-load-grid">
+    <div class="mt-4 grid grid-cols-1 items-end gap-3 border-t border-border-subtle/80 pt-4 md:grid-cols-[minmax(260px,1fr)_minmax(170px,220px)_auto]">
       <label class="flex flex-col gap-1.5">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Genius Sports Competition URL</span>
-        <input class="form-input w-full" id="gs-comp-url" placeholder="https://hosted.dcd.shared.geniussports.com/IBF/en/competition/49607/teams?"
+        <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Genius Sports Competition URL</span>
+        <input class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 placeholder-slate-500 outline-none transition focus:border-brand" id="gs-comp-url" placeholder="https://hosted.dcd.shared.geniussports.com/IBF/en/competition/49607/teams?"
           value="${activeComp ? activeComp.url : ''}">
       </label>
       <label class="flex flex-col gap-1.5">
-        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Assign to Season</span>
-        <select class="form-select w-full" id="gs-comp-season">
+        <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Assign to Season</span>
+        <select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none transition focus:border-brand" id="gs-comp-season">
           <option value="">Auto (Current)</option>
           ${seasons.map(s => `<option value="${s.id}" ${activeComp?.seasonId === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
         </select>
       </label>
-      <button class="btn btn-primary" onclick="loadGeniusCompetition()" ${_syncRuntime.syncing ? 'disabled' : ''}>
-        🔍 Load Competition Schedule
+      <button type="button" class="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[13px] font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50 md:w-auto" onclick="loadGeniusCompetition()" ${_syncRuntime.syncing ? 'disabled' : ''}>
+        ${iconSearch(14)}<span>Load Competition Schedule</span>
       </button>
     </div>
-    <div class="text-xs text-slate-400" style="margin-top:10px">
-      Paste a competition link from <code>hosted.dcd.shared.geniussports.com</code>. Only the selected competition will be fetched.
+    <div class="mt-2.5 text-xs text-slate-400">
+      Paste a competition link from <code class="rounded bg-elevated px-1 py-0.5 text-slate-200">hosted.dcd.shared.geniussports.com</code>. Only the selected competition will be fetched.
     </div>
   </section>
 
@@ -810,20 +790,20 @@ async function renderSync() {
           : comps;
       const isBusy = _syncRuntime.syncing || _syncRuntime.autoSyncing;
       return `
-  <div class="card" style="margin-bottom:16px">
-    <div class="card-header" style="flex-wrap:wrap;gap:10px">
-      <span class="card-title">Saved Competitions (${comps.length})</span>
-      <button class="btn btn-primary btn-sm" onclick="syncOngoingCompetitions()" ${isBusy || ongoingComps.length === 0 ? 'disabled' : ''}>
-        ${_syncRuntime.syncing && _syncRuntime.progressText ? `⏳ ${_syncRuntime.progressText}` : `🔄 Sync Ongoing Competitions (${ongoingComps.length})`}
+  <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+      <span class="text-sm font-bold text-slate-100">Saved Competitions (${comps.length})</span>
+      <button type="button" class="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50" onclick="syncOngoingCompetitions()" ${isBusy || ongoingComps.length === 0 ? 'disabled' : ''}>
+        ${_syncRuntime.syncing && _syncRuntime.progressText ? `${iconClock(13)}<span>${_syncRuntime.progressText}</span>` : `${iconSync(13)}<span>Sync Ongoing Competitions (${ongoingComps.length})</span>`}
       </button>
     </div>
-    <div class="tab-bar" style="margin-bottom:12px">
-      <button type="button" class="tab ${_syncRuntime.compFilter === 'all' ? 'active' : ''}" onclick="setCompFilter('all')">All (${comps.length})</button>
-      <button type="button" class="tab ${_syncRuntime.compFilter === 'ongoing' ? 'active' : ''}" onclick="setCompFilter('ongoing')">Ongoing (${ongoingComps.length})</button>
-      <button type="button" class="tab ${_syncRuntime.compFilter === 'completed' ? 'active' : ''}" onclick="setCompFilter('completed')">Completed (${completedComps.length})</button>
+    <div class="mb-3 flex gap-1 overflow-x-auto border-b border-border-subtle">
+      <button type="button" class="cursor-pointer border-b-2 px-4 py-2 text-[13px] whitespace-nowrap transition-colors ${_syncRuntime.compFilter === 'all' ? 'border-brand font-semibold text-brand-light' : 'border-transparent font-medium text-slate-400 hover:text-slate-100'}" onclick="setCompFilter('all')">All (${comps.length})</button>
+      <button type="button" class="cursor-pointer border-b-2 px-4 py-2 text-[13px] whitespace-nowrap transition-colors ${_syncRuntime.compFilter === 'ongoing' ? 'border-brand font-semibold text-brand-light' : 'border-transparent font-medium text-slate-400 hover:text-slate-100'}" onclick="setCompFilter('ongoing')">Ongoing (${ongoingComps.length})</button>
+      <button type="button" class="cursor-pointer border-b-2 px-4 py-2 text-[13px] whitespace-nowrap transition-colors ${_syncRuntime.compFilter === 'completed' ? 'border-brand font-semibold text-brand-light' : 'border-transparent font-medium text-slate-400 hover:text-slate-100'}" onclick="setCompFilter('completed')">Completed (${completedComps.length})</button>
     </div>
-    ${filteredComps.length === 0 ? `<div class="text-muted" style="font-size:13px;padding:8px 0">No competitions matching this filter.</div>` : `
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
+    ${filteredComps.length === 0 ? `<div class="py-2 text-[13px] text-slate-400">No competitions matching this filter.</div>` : `
+    <div class="flex flex-wrap gap-2">
       ${filteredComps.map(c => {
         const compStatus = c.status || 'ongoing';
         const isCompleted = compStatus === 'completed';
@@ -832,14 +812,13 @@ async function renderSync() {
           ? 'Completed'
           : (hasCounts ? `Ongoing · ${c.completedMatches ?? 0}/${c.totalMatches}` : 'Ongoing');
         const allDone = _isCompAllMatchesDone(c, sched);
+        const isActive = activeComp?.id === c.id;
         return `
-        <div style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--radius-sm);flex-wrap:wrap;
-                    border:1px solid ${activeComp?.id === c.id ? 'var(--accent-primary)' : 'var(--border)'};
-                    background:${activeComp?.id === c.id ? 'rgba(59,130,246,0.12)' : 'var(--bg-elevated)'}">
-          <span style="cursor:pointer;font-size:13px;font-weight:600" onclick="selectSavedCompetition('${c.id}')">${c.name}</span>
-          <span class="badge ${isCompleted ? 'badge-green' : 'badge-blue'}" style="font-size:11px">${badgeText}</span>
-          ${allDone ? `<button type="button" class="btn btn-success btn-sm" style="padding:2px 8px;font-size:11px" onclick="markCompCompleted('${c.id}')" title="All matches finished">All finishes — Mark Completed?</button>` : ''}
-          <button class="btn btn-secondary btn-sm" style="padding:2px 6px;font-size:11px" onclick="deleteSavedCompetition('${c.id}')" title="Remove from list">✕</button>
+        <div class="inline-flex flex-wrap items-center gap-1.5 rounded-lg border px-3 py-1.5 ${isActive ? 'border-blue-500/60 bg-brand/15' : 'border-border-subtle bg-elevated'}">
+          <span class="cursor-pointer text-[13px] font-semibold text-slate-100" onclick="selectSavedCompetition('${c.id}')">${c.name}</span>
+          <span class="inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${isCompleted ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300' : 'border-blue-500/30 bg-brand/15 text-brand-light'}">${badgeText}</span>
+          ${allDone ? `<button type="button" class="cursor-pointer rounded-md border border-emerald-500/40 bg-emerald-600/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-600/30" onclick="markCompCompleted('${c.id}')" title="All matches finished">All finishes — Mark Completed?</button>` : ''}
+          <button type="button" class="inline-flex cursor-pointer items-center justify-center rounded-md border border-border-subtle bg-card px-1.5 py-1 text-[11px] text-slate-300 transition hover:border-slate-600 hover:text-white" onclick="deleteSavedCompetition('${c.id}')" title="Remove from list" aria-label="Remove competition">${iconX(12)}</button>
         </div>`;
       }).join('')}
     </div>`}
@@ -847,13 +826,11 @@ async function renderSync() {
     })() : ''}
 
   ${sched ? _renderFetchedScheduleCard(sched, activeComp, matchIndex || {}) : `
-  <div class="card">
-    <div class="empty-state" style="padding:40px 20px">
-      <div class="empty-state-icon">🏀</div>
-      <div class="empty-state-title">Select or Load a Competition</div>
-      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">
-        Click <strong>Load Competition Schedule</strong> above to view matches and select data to sync.
-      </div>
+  <div class="rounded-2xl border border-border-subtle bg-surface px-5 py-10 text-center">
+    <div class="mx-auto mb-3.5 inline-flex h-12 w-12 items-center justify-center rounded-xl border border-border-subtle bg-elevated text-slate-300">${iconCourt(22)}</div>
+    <div class="mb-1.5 text-base font-semibold text-slate-100">Select or Load a Competition</div>
+    <div class="text-[13px] text-slate-400">
+      Click <strong class="text-slate-200">Load Competition Schedule</strong> above to view matches and select data to sync.
     </div>
   </div>`}
   </div>`;
@@ -873,110 +850,114 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
   const defaultYear = activeComp?.year || (sched.matches?.[0]?.dateIso ? new Date(sched.matches[0].dateIso).getFullYear() : new Date().getFullYear());
   const yearsList = [2027, 2026, 2025, 2024, 2023, 2022];
   return `
-  <div class="card">
-    <div class="card-header" style="flex-wrap:wrap;gap:10px">
-      <div style="flex:1;min-width:260px">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
-          <label for="gs-comp-name-edit" style="font-size:12px;color:var(--text-muted);font-weight:600">Competition Name:</label>
-          <input class="form-input" id="gs-comp-name-edit" value="${(activeComp?.name || sched.compName).replace(/"/g, '&quot;')}"
-            placeholder="e.g. DBL Yogyakarta 2026"
-            style="max-width:240px;padding:5px 10px;font-size:13px;font-weight:700">
-          <select class="form-select" id="gs-comp-year" onchange="setCompMeta('year', this.value)" style="width:auto;min-width:95px;padding:5px 10px;font-size:12px">
+  <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+    <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+      <div class="min-w-[260px] flex-1">
+        <div class="mb-2 flex flex-wrap items-center gap-2">
+          <label for="gs-comp-name-edit" class="text-xs font-semibold text-slate-400">Competition Name:</label>
+          <input class="h-8 w-full max-w-[240px] rounded-lg border border-border-subtle bg-elevated px-2.5 text-[13px] font-bold text-slate-100 placeholder-slate-500 outline-none focus:border-brand" id="gs-comp-name-edit" value="${(activeComp?.name || sched.compName).replace(/"/g, '&quot;')}"
+            placeholder="e.g. DBL Yogyakarta 2026">
+          <select class="h-8 min-w-[95px] rounded-lg border border-border-subtle bg-elevated px-2.5 text-xs text-slate-100 outline-none focus:border-brand" id="gs-comp-year" onchange="setCompMeta('year', this.value)">
             <option value="">Year</option>
             ${yearsList.map(y => `<option value="${y}" ${String(defaultYear) === String(y) ? 'selected' : ''}>${y}</option>`).join('')}
           </select>
-          <select class="form-select" id="gs-comp-level" onchange="setCompMeta('level', this.value)" style="width:auto;min-width:160px;padding:5px 10px;font-size:12px">
+          <select class="h-8 min-w-[160px] rounded-lg border border-border-subtle bg-elevated px-2.5 text-xs text-slate-100 outline-none focus:border-brand" id="gs-comp-level" onchange="setCompMeta('level', this.value)">
             <option value="" ${!activeComp?.level ? 'selected' : ''}>All Levels</option>
             ${BSM_LEVELS.map(lv => `<option value="${lv}" ${activeComp?.level === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
           ${activeComp?.level === 'Club' ? `
-            <select class="form-select" id="gs-comp-age" onchange="setCompMeta('ageGroup', this.value)" style="width:auto;min-width:105px;padding:5px 10px;font-size:12px">
+            <select class="h-8 min-w-[105px] rounded-lg border border-border-subtle bg-elevated px-2.5 text-xs text-slate-100 outline-none focus:border-brand" id="gs-comp-age" onchange="setCompMeta('ageGroup', this.value)">
               <option value="" ${!activeComp?.ageGroup ? 'selected' : ''}>U8–U18</option>
               ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${activeComp?.ageGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
             </select>
           ` : ''}
-          <select class="form-select" id="gs-comp-gender" onchange="setCompGender(this.value)" style="width:auto;min-width:125px;padding:5px 10px;font-size:12px">
+          <select class="h-8 min-w-[125px] rounded-lg border border-border-subtle bg-elevated px-2.5 text-xs text-slate-100 outline-none focus:border-brand" id="gs-comp-gender" onchange="setCompGender(this.value)">
             <option value="" ${!activeComp?.gender ? 'selected' : ''}>All Genders</option>
             <option value="Putra" ${activeComp?.gender === 'Putra' ? 'selected' : ''}>Men</option>
             <option value="Putri" ${activeComp?.gender === 'Putri' ? 'selected' : ''}>Women</option>
             ${isMixGenderAllowed(activeComp?.level) ? `<option value="MIX" ${activeComp?.gender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
           </select>
-          <select class="form-select" id="gs-comp-status" onchange="setCompMeta('status', this.value)" style="width:auto;min-width:120px;padding:5px 10px;font-size:12px" title="Competition Status">
+          <select class="h-8 min-w-[120px] rounded-lg border border-border-subtle bg-elevated px-2.5 text-xs text-slate-100 outline-none focus:border-brand" id="gs-comp-status" onchange="setCompMeta('status', this.value)" title="Competition Status">
             <option value="ongoing" ${(activeComp?.status || 'ongoing') === 'ongoing' ? 'selected' : ''}>Ongoing</option>
             <option value="completed" ${activeComp?.status === 'completed' ? 'selected' : ''}>Completed</option>
           </select>
-          <button class="btn btn-secondary btn-sm" onclick="saveGeniusCompName()">💾 Save</button>
+          <button type="button" class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-border-subtle bg-elevated px-3 text-xs font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="saveGeniusCompName()">${iconSave(13)}<span>Save</span></button>
         </div>
-        <div style="font-size:12px;color:var(--text-muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
           <span>${sched.matches.length} matches found · ${sched.teams.length} teams</span>
           ${_isCompAllMatchesDone(activeComp, sched) ? `
-            <button type="button" class="btn btn-success btn-sm" style="padding:2px 10px;font-size:11px" onclick="markCompCompleted('${activeComp.id}')">
-              ✓ All finishes — Mark Completed?
+            <button type="button" class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-600/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-600/30" onclick="markCompCompleted('${activeComp.id}')">
+              ${iconCheck(12)}<span>All finishes — Mark Completed?</span>
             </button>` : ''}
         </div>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <label style="font-size:12px;color:var(--text-muted);font-weight:600">Focus Team (Optional):</label>
-        <select class="form-select" style="width:auto;min-width:190px;font-size:12px" onchange="setCompMyTeam(this.value)">
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="text-xs font-semibold text-slate-400">Focus Team (Optional):</label>
+        <select class="h-8 min-w-[190px] rounded-lg border border-border-subtle bg-elevated px-2.5 text-xs text-slate-100 outline-none focus:border-brand" onchange="setCompMyTeam(this.value)">
           <option value="">As Scheduled (Multi-Team)</option>
           ${sched.teams.map(t => `<option value="${t.id}" ${myTeamId === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
         </select>
       </div>
     </div>
 
-    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center;justify-content:space-between">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
-        <div class="ys-shared-filter-grid" style="width:min(100%, 420px)">
-          <label><span>Status</span>
-            <select class="form-select" onchange="_syncRuntime.statusFilter=this.value;renderSync()">
+    <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
+      <div class="flex flex-wrap items-end gap-2">
+        <div class="grid w-full max-w-[420px] grid-cols-1 gap-2 sm:grid-cols-2">
+          <label class="flex flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Status</span>
+            <select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none focus:border-brand" onchange="_syncRuntime.statusFilter=this.value;renderSync()">
               <option value="completed" ${_syncRuntime.statusFilter === 'completed' ? 'selected' : ''}>Completed</option>
               <option value="all" ${_syncRuntime.statusFilter === 'all' ? 'selected' : ''}>All Statuses</option>
               <option value="scheduled" ${_syncRuntime.statusFilter === 'scheduled' ? 'selected' : ''}>Scheduled</option>
             </select>
           </label>
-          <label><span>Team</span>
-            <select class="form-select" onchange="_syncRuntime.teamFilter=this.value;renderSync()">
+          <label class="flex flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Team</span>
+            <select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none focus:border-brand" onchange="_syncRuntime.teamFilter=this.value;renderSync()">
               <option value="">All Teams</option>
               ${sched.teams.map(t => `<option value="${t.id}" ${_syncRuntime.teamFilter === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
             </select>
           </label>
         </div>
-        <button class="btn btn-secondary btn-sm" onclick="toggleSelectAllSyncMatches(true)">Select All (${list.length})</button>
-        <button class="btn btn-secondary btn-sm" onclick="toggleSelectAllSyncMatches(false)">Deselect All</button>
+        <button type="button" class="inline-flex h-9 cursor-pointer items-center rounded-lg border border-border-subtle bg-elevated px-3 text-xs font-semibold text-slate-200 transition hover:border-slate-600 hover:bg-card" onclick="toggleSelectAllSyncMatches(true)">Select All (${list.length})</button>
+        <button type="button" class="inline-flex h-9 cursor-pointer items-center rounded-lg border border-border-subtle bg-elevated px-3 text-xs font-semibold text-slate-200 transition hover:border-slate-600 hover:bg-card" onclick="toggleSelectAllSyncMatches(false)">Deselect All</button>
       </div>
-      <button class="btn btn-primary" onclick="executeGeniusSync()" ${_syncRuntime.syncing || _syncRuntime.selectedMatchIds.size === 0 ? 'disabled' : ''}>
-        ${_syncRuntime.syncing ? `⏳ ${_syncRuntime.progressText}` : `⬇️ Sync Selected (${_syncRuntime.selectedMatchIds.size})`}
+      <button type="button" class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-4 text-[13px] font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50" onclick="executeGeniusSync()" ${_syncRuntime.syncing || _syncRuntime.selectedMatchIds.size === 0 ? 'disabled' : ''}>
+        ${_syncRuntime.syncing ? `${iconClock(14)}<span>${_syncRuntime.progressText}</span>` : `${iconDownload(14)}<span>Sync Selected (${_syncRuntime.selectedMatchIds.size})</span>`}
       </button>
     </div>
 
-    ${list.length === 0 ? `<div class="text-muted" style="text-align:center;padding:24px;font-size:13px">No matches match the selected filter.</div>` : `
-    <div class="tbl-wrap">
-      <table>
-        <thead>
+    ${list.length === 0 ? `<div class="py-6 text-center text-[13px] text-slate-400">No matches match the selected filter.</div>` : `
+    <div class="overflow-x-auto rounded-xl border border-border-subtle">
+      <table class="w-full border-collapse text-left text-[13px]">
+        <thead class="bg-elevated text-[11px] font-bold tracking-wider text-slate-400 uppercase">
           <tr>
-            <th style="width:36px"></th>
-            <th>Date</th>
-            <th>Home</th>
-            <th>Score</th>
-            <th>Away</th>
-            <th>Status</th>
-            <th>Sync</th>
+            <th class="w-9 px-3 py-2.5"></th>
+            <th class="px-3 py-2.5">Date</th>
+            <th class="px-3 py-2.5">Home</th>
+            <th class="px-3 py-2.5 text-right">Score</th>
+            <th class="px-3 py-2.5">Away</th>
+            <th class="px-3 py-2.5">Status</th>
+            <th class="px-3 py-2.5">Sync</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody class="divide-y divide-border-subtle">
           ${list.map(m => {
     const checked = _syncRuntime.selectedMatchIds.has(m.gsMatchId);
     const alreadyId = matchIndex[m.gsMatchId];
-    return `<tr>
-              <td><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSyncMatch('${m.gsMatchId}', this.checked)"></td>
-              <td style="font-size:12px;color:var(--text-muted);white-space:nowrap">${m.rawDate || m.dateIso.split('T')[0]}</td>
-              <td style="font-weight:600">${m.homeName}</td>
-              <td class="td-num" style="font-weight:700">${m.homeScore ?? '—'} – ${m.awayScore ?? '—'}</td>
-              <td style="font-weight:600">${m.awayName}</td>
-              <td><span class="badge ${m.status === 'completed' ? 'badge-green' : m.status === 'live' ? 'badge-red' : 'badge-gray'}">${m.status}</span></td>
-              <td>${alreadyId
-        ? `<button class="btn btn-secondary btn-sm" onclick="openBoxScore('${alreadyId}')">✓ Saved</button>`
-        : `<span class="text-muted" style="font-size:12px">Not yet</span>`}</td>
+    const statusBadge = m.status === 'completed'
+      ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
+      : m.status === 'live'
+        ? 'border-rose-500/30 bg-rose-500/15 text-rose-300'
+        : 'border-slate-600/40 bg-slate-700/30 text-slate-300';
+    return `<tr class="hover:bg-elevated/50">
+              <td class="px-3 py-2.5"><input type="checkbox" class="h-4 w-4 accent-brand" ${checked ? 'checked' : ''} onchange="toggleSyncMatch('${m.gsMatchId}', this.checked)"></td>
+              <td class="px-3 py-2.5 text-xs whitespace-nowrap text-slate-400">${m.rawDate || m.dateIso.split('T')[0]}</td>
+              <td class="px-3 py-2.5 font-semibold text-slate-100">${m.homeName}</td>
+              <td class="px-3 py-2.5 text-right font-bold text-slate-100 tabular-nums">${m.homeScore ?? '—'} – ${m.awayScore ?? '—'}</td>
+              <td class="px-3 py-2.5 font-semibold text-slate-100">${m.awayName}</td>
+              <td class="px-3 py-2.5"><span class="inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${statusBadge}">${m.status}</span></td>
+              <td class="px-3 py-2.5">${alreadyId
+        ? `<button type="button" class="inline-flex min-h-[28px] cursor-pointer items-center gap-1 rounded-md border border-border-subtle bg-elevated px-2.5 py-1 text-xs font-semibold text-emerald-300 transition hover:border-slate-600 hover:bg-card" onclick="openBoxScore('${alreadyId}')">${iconCheck(12)}<span>Saved</span></button>`
+        : `<span class="text-xs text-slate-400">Not yet</span>`}</td>
             </tr>`;
   }).join('')}
         </tbody>
@@ -1251,7 +1232,7 @@ async function executeGeniusSync() {
     ? { source: 'manual', done, failed, failedMatches }
     : null;
 
-  if (failed === 0) toast(`✅ Successfully synced ${done} matches (Box Score & Shot Chart)!`, 'success');
+  if (failed === 0) toast(`Successfully synced ${done} matches (Box Score & Shot Chart)!`, 'success');
   else toast(`Sync finished: ${done} done, ${failed} failed.`, 'warning');
 
   await renderSync();
@@ -1425,7 +1406,7 @@ async function _runOngoingCompetitionsSync({
       }
     } else {
       if (syncedCount > 0 && failedComps === 0 && failedMatches === 0) {
-        toast(`✅ Sync Ongoing complete: ${syncedCount} new/updated matches synced!`, 'success');
+        toast(`Sync Ongoing complete: ${syncedCount} new/updated matches synced!`, 'success');
       } else if (syncedCount > 0) {
         toast(`Sync Ongoing: ${syncedCount} matches done, ${failedComps + failedMatches} failed.`, 'warning');
       } else if (autoCompletedNames.length > 0) {

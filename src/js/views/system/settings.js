@@ -3,38 +3,22 @@
 // ============================================================
 import { state } from '../../config/state.js';
 
-function ensureSettingsStyles() {
-  if (document.getElementById('ys-settings-page-css')) return;
-  if (!document.head || !document.createElement) return;
-  const style = document.createElement('style');
-  style.id = 'ys-settings-page-css';
-  style.textContent = `
-    .ys-settings-page { display: flex; flex-direction: column; gap: 16px; }
-    .ys-settings-hero { padding: 22px 24px; border: 1px solid #1e293b; border-radius: 16px; background: linear-gradient(135deg, #0b1120, #0e1629 55%, #090e1c); }
-    .ys-settings-page > .tab-bar { margin: 0; }
-    .ys-settings-page #settings-panel .card { background: #0b1120; border-color: #1e293b; border-radius: 16px; }
-    @media (max-width: 640px) { .ys-settings-hero { padding: 16px; } }
-  `;
-  document.head.append(style);
-}
-
 export async function renderSettings() {
-  ensureSettingsStyles();
   const content = document.getElementById('content');
   const activeTab = state.settingsTab === 'backup' ? 'backup' : 'general';
   content.innerHTML = `
-  <div class="ys-settings-page">
-    <section class="ys-settings-hero">
+  <div class="flex flex-col gap-4">
+    <section class="rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface p-4 sm:px-6 sm:py-5">
       <div class="flex flex-wrap items-center gap-2">
-        <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
-        <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">SETTINGS</span>
+        <span class="rounded-md border border-blue-500/40 bg-brand/20 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-brand-light uppercase">YOUR STATS</span>
+        <span class="text-xs font-extrabold tracking-wider text-slate-300 uppercase">SETTINGS</span>
       </div>
-      <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">System Settings</h1>
-      <div class="text-xs text-slate-400" style="margin-top:4px">Manage your team profile, data backup and application storage</div>
+      <h1 class="mt-1.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">System Settings</h1>
+      <div class="mt-1 text-xs text-slate-400">Manage your team profile, data backup and application storage</div>
     </section>
-    <div class="tab-bar" role="tablist" aria-label="Settings sections">
-      <button type="button" class="tab ${activeTab === 'general' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'general'}" onclick="switchSettingsTab('general')">General</button>
-      <button type="button" class="tab ${activeTab === 'backup' ? 'active' : ''}" role="tab" aria-selected="${activeTab === 'backup'}" onclick="switchSettingsTab('backup')">Backup &amp; Restore</button>
+    <div class="flex gap-1 overflow-x-auto border-b border-border-subtle" role="tablist" aria-label="Settings sections">
+      <button type="button" class="cursor-pointer border-b-2 px-4 py-2.5 text-[13px] whitespace-nowrap transition-colors ${activeTab === 'general' ? 'border-brand font-semibold text-brand-light' : 'border-transparent font-medium text-slate-400 hover:text-slate-100'}" role="tab" aria-selected="${activeTab === 'general'}" onclick="switchSettingsTab('general')">General</button>
+      <button type="button" class="cursor-pointer border-b-2 px-4 py-2.5 text-[13px] whitespace-nowrap transition-colors ${activeTab === 'backup' ? 'border-brand font-semibold text-brand-light' : 'border-transparent font-medium text-slate-400 hover:text-slate-100'}" role="tab" aria-selected="${activeTab === 'backup'}" onclick="switchSettingsTab('backup')">Backup &amp; Restore</button>
     </div>
     <div id="settings-panel"></div>
   </div>`;
@@ -48,44 +32,50 @@ export async function renderSettings() {
   const teamName = await getSetting('team_name', 'My Team');
 
   document.getElementById('settings-panel').innerHTML = `
-  <div class="grid-2">
-    <div class="card">
-      <div class="card-header"><span class="card-title">Team Settings</span></div>
-      <div class="form-group">
-        <label class="form-label">Team Name</label>
-        <input class="form-input" id="setting-team-name" value="${escapeHtml(teamName)}" placeholder="Your team name">
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+      <div class="mb-4 flex items-center justify-between gap-2">
+        <span class="text-sm font-bold text-slate-100">Team Settings</span>
       </div>
-      <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
-    </div>
-    <div class="card">
-      <div class="card-header"><span class="card-title">System Information</span></div>
-      <div style="font-size:13px;display:flex;flex-direction:column;gap:8px">
-        <div style="display:flex;justify-content:space-between"><span class="text-muted">App Version</span><span style="font-weight:600">1.0.0</span></div>
-        <div style="display:flex;justify-content:space-between"><span class="text-muted">Schema Version</span><span style="font-weight:600">${SCHEMA_VERSION}</span></div>
-        <div style="display:flex;justify-content:space-between"><span class="text-muted">Storage Engine</span><span style="font-weight:600">IndexedDB + Supabase</span></div>
-        <div style="display:flex;justify-content:space-between"><span class="text-muted">Browser</span><span style="font-weight:600">${escapeHtml(navigator.userAgent.split(' ').slice(-1)[0])}</span></div>
+      <div class="mb-4 flex flex-col gap-1.5">
+        <label for="setting-team-name" class="text-xs font-semibold text-slate-300">Team Name</label>
+        <input class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 placeholder-slate-500 outline-none transition focus:border-brand" id="setting-team-name" value="${escapeHtml(teamName)}" placeholder="Your team name">
       </div>
+      <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg bg-brand px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-blue-500" onclick="saveSettings()">Save Settings</button>
     </div>
-  </div>
-  
-  <div class="card" style="margin-top:16px">
-    <div class="card-header"><span class="card-title">Danger Zone</span></div>
-    <div style="display:flex;flex-direction:column;gap:8px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <div>
-          <div style="font-weight:600;color:var(--text-primary)">Reset All Data</div>
-          <div style="font-size:12px;color:var(--text-muted)">Permanently delete all matches, players, and stats. Cannot be undone.</div>
-        </div>
-        <button class="btn btn-danger" onclick="resetAllData()">Reset Database</button>
+    <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+      <div class="mb-4 flex items-center justify-between gap-2">
+        <span class="text-sm font-bold text-slate-100">System Information</span>
+      </div>
+      <div class="flex flex-col gap-2 text-[13px]">
+        <div class="flex items-center justify-between gap-3"><span class="text-slate-400">App Version</span><span class="font-semibold text-slate-100">1.0.0</span></div>
+        <div class="flex items-center justify-between gap-3"><span class="text-slate-400">Schema Version</span><span class="font-semibold text-slate-100 tabular-nums">${SCHEMA_VERSION}</span></div>
+        <div class="flex items-center justify-between gap-3"><span class="text-slate-400">Storage Engine</span><span class="font-semibold text-slate-100">IndexedDB + Supabase</span></div>
+        <div class="flex items-center justify-between gap-3"><span class="text-slate-400">Browser</span><span class="font-semibold text-slate-100">${escapeHtml(navigator.userAgent.split(' ').slice(-1)[0])}</span></div>
       </div>
     </div>
   </div>
-  
-  <div class="card" style="margin-top:16px">
-    <div class="card-header"><span class="card-title">About Storage</span></div>
-    <div style="font-size:12px;color:var(--text-secondary);line-height:1.8">
-      <p><strong>Active Storage:</strong> In-memory cache + IndexedDB (with automatic localStorage fallback) and background Supabase sync.</p>
-      <p><strong>Data Safety:</strong> Changes are saved locally immediately and queued for cloud sync when online. Create periodic JSON backups via <strong>Backup &amp; Restore</strong> for extra safety.</p>
+
+  <div class="mt-4 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+    <div class="mb-3 flex items-center justify-between gap-2">
+      <span class="text-sm font-bold text-slate-100">Danger Zone</span>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="font-semibold text-slate-100">Reset All Data</div>
+        <div class="text-xs text-slate-400">Permanently delete all matches, players, and stats. Cannot be undone.</div>
+      </div>
+      <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg border border-rose-500/40 bg-rose-600/20 px-4 py-2 text-[13px] font-semibold text-rose-300 transition hover:bg-rose-600/30" onclick="resetAllData()">Reset Database</button>
+    </div>
+  </div>
+
+  <div class="mt-4 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+    <div class="mb-3 flex items-center justify-between gap-2">
+      <span class="text-sm font-bold text-slate-100">About Storage</span>
+    </div>
+    <div class="space-y-1.5 text-xs leading-relaxed text-slate-300">
+      <p><strong class="text-slate-100">Active Storage:</strong> In-memory cache + IndexedDB (with automatic localStorage fallback) and background Supabase sync.</p>
+      <p><strong class="text-slate-100">Data Safety:</strong> Changes are saved locally immediately and queued for cloud sync when online. Create periodic JSON backups via <strong class="text-slate-100">Backup &amp; Restore</strong> for extra safety.</p>
     </div>
   </div>`;
 }

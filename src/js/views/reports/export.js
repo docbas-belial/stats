@@ -3,6 +3,7 @@ import { loadMatchMetaMap, filterMatchesByScope, aggregateTeamMatches, rowsForMa
 import { renderReportStage, exportReportStage, ensureReportStyles } from '../../services/tab-export.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
+import { iconDownload, iconStats } from '../../core/icons.js';
 
 let _reportsSubtab = 'visual';
 let _vrcSection = 'Team Overview';
@@ -108,9 +109,9 @@ function filterOptions(matches, field) {
 function renderVisualReportView() {
   const data = _vrcData;
   const select = (field, label, options) => `
-    <label class="ys-vrc-filter-label">
-      <span>${label}</span>
-      <select data-vrc-filter="${field}" class="form-select">
+    <label class="flex flex-col gap-1">
+      <span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">${label}</span>
+      <select data-vrc-filter="${field}" class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none transition focus:border-brand">
         <option value="">All ${label}s</option>
         ${options.map(value => `<option value="${safe(value)}" ${_vrcFilters[field] === value ? 'selected' : ''}>${safe(value)}</option>`).join('')}
       </select>
@@ -131,18 +132,12 @@ function renderVisualReportView() {
   }
 
   const pill = (label, key, active) => `
-    <button type="button" data-vrc-section="${key}" class="ys-vrc-pill ${active ? 'is-active' : ''}">${label}</button>
-  `;
-
-  const downloadIcon = `
-    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/>
-    </svg>
+    <button type="button" data-vrc-section="${key}" class="cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${active ? 'border-blue-500/60 bg-brand text-white' : 'border-border-subtle bg-elevated text-slate-300 hover:border-slate-600 hover:text-white'}">${label}</button>
   `;
 
   return `
-    <section class="ys-vrc-workspace">
-      <div class="ys-vrc-filters">
+    <section class="flex flex-col gap-4">
+      <div class="grid grid-cols-1 gap-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:grid-cols-2 lg:grid-cols-5">
         ${select('year', 'Year', available.year)}
         ${select('competition', 'Competition', available.competition)}
         ${select('level', 'Level', available.level)}
@@ -150,24 +145,24 @@ function renderVisualReportView() {
         ${select('team', 'Team', available.team)}
       </div>
 
-      <div class="ys-vrc-toolbar no-print">
-        <div class="ys-vrc-pill-group">
+      <div class="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-surface p-3.5">
+        <div class="flex flex-wrap items-center gap-1.5">
           ${vrcSections.map(section => pill(section, section, _vrcSection === section)).join('')}
         </div>
 
-        <div class="ys-vrc-actions">
-          <div class="ys-vrc-pill-group ys-vrc-format-group">
-            <button type="button" data-vrc-format="png" class="ys-vrc-mode-btn ${_vrcFormat === 'png' ? 'is-active' : ''}">PNG Export (Dark Card)</button>
-            <button type="button" data-vrc-format="pdf" class="ys-vrc-mode-btn ${_vrcFormat === 'pdf' ? 'is-active' : ''}">PDF Export (A4 Print Sheet)</button>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-vrc-format="png" class="cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${_vrcFormat === 'png' ? 'border-blue-500/60 bg-brand/20 text-brand-light' : 'border-border-subtle bg-elevated text-slate-300 hover:border-slate-600 hover:text-white'}">PNG Export (Dark Card)</button>
+            <button type="button" data-vrc-format="pdf" class="cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${_vrcFormat === 'pdf' ? 'border-blue-500/60 bg-brand/20 text-brand-light' : 'border-border-subtle bg-elevated text-slate-300 hover:border-slate-600 hover:text-white'}">PDF Export (A4 Print Sheet)</button>
           </div>
-          <button type="button" data-vrc-download class="ys-vrc-download-btn">
-            ${downloadIcon}
+          <button type="button" data-vrc-download class="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-500">
+            ${iconDownload(14)}
             <span>${_vrcFormat === 'pdf' ? 'Print / Save PDF' : 'Export PNG'}</span>
           </button>
         </div>
       </div>
 
-      <div id="ysVrcStage" class="ys-vrc-stage"></div>
+      <div id="ysVrcStage" class="w-full overflow-x-auto"></div>
     </section>
   `;
 }
@@ -679,8 +674,33 @@ async function renderReports() {
   _vrcFilters.team = syncActiveTeam('');
   const [seasons] = await Promise.all([txGetAll('seasons')]);
   const data = _vrcData;
-  const backup = `<div class="grid-2"><div class="card"><div class="card-header"><span class="card-title">Backup &amp; Data Export</span></div><div style="display:flex;flex-direction:column;gap:8px"><button class="btn btn-secondary" onclick="exportAllJSON()">📦 Full Database Export (JSON)<span style="font-size:11px;color:var(--text-muted);margin-left:4px">0 events, ${data.allMatches.length} matches</span></button><button class="btn btn-secondary" onclick="exportPlayersCSV()">📊 Players CSV</button><button class="btn btn-secondary" onclick="exportMatchesCSV()">📊 Matches CSV</button><button class="btn btn-secondary" onclick="exportEventsCSV()">📊 Events CSV</button><button class="btn btn-secondary" onclick="exportSeasonStatsCSV()">📊 Season Player Stats CSV</button></div></div><div class="card"><div class="card-header"><span class="card-title">Database Summary</span></div><div style="display:flex;flex-direction:column;gap:8px;font-size:13px"><div>Matches <b>${data.allMatches.length}</b></div><div>Players <b>${data.players.length}</b></div><div>Game Events <b>0</b></div><div>Seasons <b>${seasons.length}</b></div></div></div></div>`;
-  content.innerHTML = `<div class="ys-vrc-subtabs"><button type="button" class="btn ${_reportsSubtab === 'visual' ? 'btn-primary' : 'btn-secondary'}" data-report-tab="visual">Visual Report Cards</button><button type="button" class="btn ${_reportsSubtab === 'backup' ? 'btn-primary' : 'btn-secondary'}" data-report-tab="backup">Backup &amp; Data Export</button></div>${_reportsSubtab === 'visual' ? renderVisualReportView() : backup}`;
+  const backup = `
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+        <div class="mb-4 flex items-center justify-between gap-2">
+          <span class="text-sm font-bold text-slate-100">Backup &amp; Data Export</span>
+        </div>
+        <div class="flex flex-col gap-2">
+          <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-subtle bg-elevated px-4 py-2 text-[13px] font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="exportAllJSON()">${iconDownload(14)}<span>Full Database Export (JSON)</span><span class="ml-1 text-[11px] font-normal text-slate-400">0 events, ${data.allMatches.length} matches</span></button>
+          <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-subtle bg-elevated px-4 py-2 text-[13px] font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="exportPlayersCSV()">${iconStats(14)}<span>Players CSV</span></button>
+          <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-subtle bg-elevated px-4 py-2 text-[13px] font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="exportMatchesCSV()">${iconStats(14)}<span>Matches CSV</span></button>
+          <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-subtle bg-elevated px-4 py-2 text-[13px] font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="exportEventsCSV()">${iconStats(14)}<span>Events CSV</span></button>
+          <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-subtle bg-elevated px-4 py-2 text-[13px] font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="exportSeasonStatsCSV()">${iconStats(14)}<span>Season Player Stats CSV</span></button>
+        </div>
+      </div>
+      <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+        <div class="mb-4 flex items-center justify-between gap-2">
+          <span class="text-sm font-bold text-slate-100">Database Summary</span>
+        </div>
+        <div class="flex flex-col gap-2.5 text-[13px] text-slate-300">
+          <div class="flex items-center justify-between"><span>Matches</span><b class="text-slate-100 tabular-nums">${data.allMatches.length}</b></div>
+          <div class="flex items-center justify-between"><span>Players</span><b class="text-slate-100 tabular-nums">${data.players.length}</b></div>
+          <div class="flex items-center justify-between"><span>Game Events</span><b class="text-slate-100 tabular-nums">0</b></div>
+          <div class="flex items-center justify-between"><span>Seasons</span><b class="text-slate-100 tabular-nums">${seasons.length}</b></div>
+        </div>
+      </div>
+    </div>`;
+  content.innerHTML = `<div class="mb-4 flex flex-wrap gap-2"><button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center rounded-lg px-4 py-2 text-[13px] font-semibold transition ${_reportsSubtab === 'visual' ? 'bg-brand text-white' : 'border border-border-subtle bg-elevated text-slate-200 hover:border-slate-600 hover:bg-card'}" data-report-tab="visual">Visual Report Cards</button><button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center rounded-lg px-4 py-2 text-[13px] font-semibold transition ${_reportsSubtab === 'backup' ? 'bg-brand text-white' : 'border border-border-subtle bg-elevated text-slate-200 hover:border-slate-600 hover:bg-card'}" data-report-tab="backup">Backup &amp; Data Export</button></div>${_reportsSubtab === 'visual' ? renderVisualReportView() : backup}`;
   content.onchange = handleVrcChange;
   content.onclick = handleVrcClick;
   if (_reportsSubtab === 'visual') {
@@ -692,7 +712,7 @@ async function updateVrcStage(content) {
   const stage = content.querySelector('#ysVrcStage');
   if (!stage) return;
   if (!_vrcFilters.team) {
-    stage.innerHTML = '<div class="card ys-vrc-empty">Choose a team to preview its report cards.</div>';
+    stage.innerHTML = '<div class="rounded-2xl border border-border-subtle bg-surface px-5 py-10 text-center text-[13px] text-slate-400">Choose a team to preview its report cards.</div>';
     return;
   }
   const data = await buildVrcReport();

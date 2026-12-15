@@ -1,4 +1,5 @@
 import { loadMatchMetaMap } from '../../core/match-utils.js';
+import { iconClock, iconStats, iconTrash } from '../../core/icons.js';
 
 // ============================================================
 // HISTORY
@@ -29,45 +30,45 @@ async function renderHistory() {
   const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
 
   content.innerHTML = `
-  <div class="filter-bar ys-shared-filter-grid">
-    <label><span>Search</span><input class="input-search" id="hist-search" placeholder="Opponent or competition…" oninput="filterHistory()"></label>
-    <label><span>Year</span><select class="form-select" id="hist-year" onchange="filterHistory()">
+  <div class="mb-3 grid grid-cols-1 gap-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
+    <label class="flex flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Search</span><input class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 placeholder-slate-500 outline-none transition focus:border-brand" id="hist-search" placeholder="Opponent or competition…" oninput="filterHistory()"></label>
+    <label class="flex flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Year</span><select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none transition focus:border-brand" id="hist-year" onchange="filterHistory()">
       <option value="">All Years</option>
       ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
     </select></label>
-    <label><span>Competition</span><select class="form-select" id="hist-comp" onchange="filterHistory()">
+    <label class="flex flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Competition</span><select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none transition focus:border-brand" id="hist-comp" onchange="filterHistory()">
       <option value="">— Select Competition —</option>
       ${comps.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
     </select></label>
-    <label><span>Level</span><select class="form-select" id="hist-level" onchange="onHistoryLevelChange()">
+    <label class="flex flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Level</span><select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none transition focus:border-brand" id="hist-level" onchange="onHistoryLevelChange()">
       <option value="">All Levels</option>
       ${BSM_LEVELS.map(lv => `<option value="${lv}">${lv}</option>`).join('')}
     </select></label>
-    <label id="hist-age-wrap" style="display:none"><span>Age Group</span><select class="form-select" id="hist-age" onchange="filterHistory()">
+    <label id="hist-age-wrap" class="flex flex-col gap-1" style="display:none"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Age Group</span><select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none transition focus:border-brand" id="hist-age" onchange="filterHistory()">
       <option value="">All U8–U18</option>
       ${BSM_CLUB_AGES.map(a => `<option value="${a}">${a}</option>`).join('')}
     </select></label>
-    <label><span>Team</span><select class="form-select" id="hist-team" onchange="filterHistory()">
+    <label class="flex flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Team</span><select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none transition focus:border-brand" id="hist-team" onchange="filterHistory()">
       <option value="">— Select Team —</option>
       ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
     </select></label>
-    <label><span>Result</span><select class="form-select" id="hist-result" onchange="filterHistory()">
+    <label class="flex flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Result</span><select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none transition focus:border-brand" id="hist-result" onchange="filterHistory()">
       <option value="">All Results</option>
       <option value="W">Wins</option>
       <option value="L">Losses</option>
     </select></label>
-    <label><span>Sort</span><select class="form-select" id="hist-sort" onchange="filterHistory()">
+    <label class="flex flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Sort</span><select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none transition focus:border-brand" id="hist-sort" onchange="filterHistory()">
       <option value="date-desc">Newest First</option>
       <option value="date-asc">Oldest First</option>
       <option value="score-desc">Highest Score</option>
     </select></label>
   </div>
-  <div id="hist-count" style="font-size:12px;color:var(--text-muted);margin-bottom:8px"></div>
-  <div id="history-table" class="tbl-wrap">
-    <div class="empty-state" style="padding:40px 20px;text-align:center">
-      <div class="empty-state-icon">🕒</div>
-      <div class="empty-state-title">Select Competition &amp; Team First</div>
-      <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a competition and team from the filter above to view game history.</div>
+  <div id="hist-count" class="mb-2 text-xs text-slate-400"></div>
+  <div id="history-table" class="overflow-x-auto rounded-2xl border border-border-subtle bg-surface">
+    <div class="px-5 py-10 text-center">
+      <div class="mx-auto mb-3.5 inline-flex h-12 w-12 items-center justify-center rounded-xl border border-border-subtle bg-elevated text-slate-300">${iconClock(22)}</div>
+      <div class="mb-1.5 text-base font-semibold text-slate-100">Select Competition &amp; Team First</div>
+      <div class="text-[13px] text-slate-400">Choose a competition and team from the filter above to view game history.</div>
     </div>
   </div>`;
 
@@ -87,10 +88,10 @@ function onHistoryLevelChange() {
 }
 
 function renderHistoryTable(matches, metaMap = {}, selectedTeam = '') {
-  if (!matches.length) return '<div class="empty-state"><div class="empty-state-title">No matches found</div></div>';
-  return `<table><thead><tr>
-    <th>Date</th><th>Matchup</th><th>Competition</th><th>Level</th><th>Score</th><th>Result</th><th>Status</th><th>Actions</th>
-  </tr></thead><tbody>${matches.map(m => {
+  if (!matches.length) return '<div class="px-5 py-10 text-center text-sm font-semibold text-slate-300">No matches found</div>';
+  return `<table class="w-full border-collapse text-left text-[13px]"><thead class="bg-elevated text-[11px] font-bold tracking-wider text-slate-400 uppercase"><tr>
+    <th class="px-3 py-2.5">Date</th><th class="px-3 py-2.5">Matchup</th><th class="px-3 py-2.5">Competition</th><th class="px-3 py-2.5">Level</th><th class="px-3 py-2.5 text-right">Score</th><th class="px-3 py-2.5">Result</th><th class="px-3 py-2.5">Status</th><th class="px-3 py-2.5">Actions</th>
+  </tr></thead><tbody class="divide-y divide-border-subtle">${matches.map(m => {
     const isAway = Boolean(selectedTeam && m.opponent === selectedTeam && m.home_team !== selectedTeam);
     const myScore  = isAway ? m.away_score : m.home_score;
     const oppScore = isAway ? m.home_score : m.away_score;
@@ -101,20 +102,32 @@ function renderHistoryTable(matches, metaMap = {}, selectedTeam = '') {
       : (m.home_team ? `${m.home_team} vs ${m.opponent || '—'}` : (m.opponent || '—'));
     const meta = metaMap[m.id] || {};
     const lvLabel = [meta.level, meta.ageGroup].filter(Boolean).join(' · ') || '—';
-    return `<tr>
-      <td style="white-space:nowrap">${m.date?.split('T')[0] || '—'}</td>
-      <td style="font-weight:600">${matchup}</td>
-      <td class="td-muted">${meta.competition || m.competition || '—'}</td>
-      <td class="td-muted" style="font-size:12px">${lvLabel}</td>
-      <td class="td-num" style="font-weight:700">${myScore ?? '—'}–${oppScore ?? '—'}</td>
-      <td>${m.status === 'completed' || m.status === 'archived'
-        ? `<span class="badge ${win ? 'badge-green' : loss ? 'badge-red' : 'badge-gray'}">${win ? 'W' : loss ? 'L' : 'D'}</span>` : '—'}</td>
-      <td><span class="badge ${m.status === 'live' ? 'badge-red' : m.status === 'completed' ? 'badge-green' : m.status === 'scheduled' ? 'badge-blue' : 'badge-gray'}">${m.status}</span></td>
-      <td><div style="display:flex;gap:3px;flex-wrap:wrap">
-        <button class="btn btn-sm" style="background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.3)" onclick="showManualStatsModal('${m.id}')" title="Stats">📝</button>
-        ${m.status === 'completed' || m.status === 'live' ? `<button class="btn btn-secondary btn-sm" onclick="viewBoxScore('${m.id}')">Box</button>` : ''}
-        <button class="btn btn-secondary btn-sm" onclick="showNewMatchModal('${m.id}')">Edit</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteMatch('${m.id}','${(m.opponent || '').replace(/'/g, "\\'")}','${m.date?.split('T')[0] || ''}')" title="Delete">🗑</button>
+    const resultBadge = win
+      ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
+      : loss
+        ? 'border-rose-500/30 bg-rose-500/15 text-rose-300'
+        : 'border-slate-600/40 bg-slate-700/30 text-slate-300';
+    const statusBadge = m.status === 'live'
+      ? 'border-rose-500/30 bg-rose-500/15 text-rose-300'
+      : m.status === 'completed'
+        ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
+        : m.status === 'scheduled'
+          ? 'border-blue-500/30 bg-brand/15 text-brand-light'
+          : 'border-slate-600/40 bg-slate-700/30 text-slate-300';
+    return `<tr class="hover:bg-elevated/50">
+      <td class="px-3 py-2.5 whitespace-nowrap text-slate-300">${m.date?.split('T')[0] || '—'}</td>
+      <td class="px-3 py-2.5 font-semibold text-slate-100">${matchup}</td>
+      <td class="px-3 py-2.5 text-slate-400">${meta.competition || m.competition || '—'}</td>
+      <td class="px-3 py-2.5 text-xs text-slate-400">${lvLabel}</td>
+      <td class="px-3 py-2.5 text-right font-bold text-slate-100 tabular-nums">${myScore ?? '—'}–${oppScore ?? '—'}</td>
+      <td class="px-3 py-2.5">${m.status === 'completed' || m.status === 'archived'
+        ? `<span class="inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${resultBadge}">${win ? 'W' : loss ? 'L' : 'D'}</span>` : '—'}</td>
+      <td class="px-3 py-2.5"><span class="inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${statusBadge}">${m.status}</span></td>
+      <td class="px-3 py-2.5"><div class="flex flex-wrap items-center gap-1">
+        <button type="button" class="inline-flex min-h-[28px] cursor-pointer items-center justify-center rounded-md border border-amber-500/30 bg-amber-500/15 px-2 py-1 text-amber-300 transition hover:bg-amber-500/25" onclick="showManualStatsModal('${m.id}')" title="Stats" aria-label="Edit Stats">${iconStats(14)}</button>
+        ${m.status === 'completed' || m.status === 'live' ? `<button type="button" class="inline-flex min-h-[28px] cursor-pointer items-center rounded-md border border-border-subtle bg-elevated px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:border-slate-600 hover:bg-card" onclick="viewBoxScore('${m.id}')">Box</button>` : ''}
+        <button type="button" class="inline-flex min-h-[28px] cursor-pointer items-center rounded-md border border-border-subtle bg-elevated px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:border-slate-600 hover:bg-card" onclick="showNewMatchModal('${m.id}')">Edit</button>
+        <button type="button" class="inline-flex min-h-[28px] cursor-pointer items-center justify-center rounded-md border border-rose-500/30 bg-rose-600/20 px-2 py-1 text-rose-300 transition hover:bg-rose-600/30" onclick="deleteMatch('${m.id}','${(m.opponent || '').replace(/'/g, "\\'")}','${m.date?.split('T')[0] || ''}')" title="Delete" aria-label="Delete Match">${iconTrash(14)}</button>
       </div></td>
     </tr>`;
   }).join('')}</tbody></table>`;
@@ -156,10 +169,10 @@ async function filterHistory() {
   const countEl = document.getElementById('hist-count');
   if (!comp || !team) {
     document.getElementById('history-table').innerHTML = `
-      <div class="empty-state" style="padding:40px 20px;text-align:center">
-        <div class="empty-state-icon">🕒</div>
-        <div class="empty-state-title">Select Competition &amp; Team First</div>
-        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a competition and team from the filter above to view game history.</div>
+      <div class="px-5 py-10 text-center">
+        <div class="mx-auto mb-3.5 inline-flex h-12 w-12 items-center justify-center rounded-xl border border-border-subtle bg-elevated text-slate-300">${iconClock(22)}</div>
+        <div class="mb-1.5 text-base font-semibold text-slate-100">Select Competition &amp; Team First</div>
+        <div class="text-[13px] text-slate-400">Choose a competition and team from the filter above to view game history.</div>
       </div>`;
     if (countEl) countEl.textContent = '';
     return;

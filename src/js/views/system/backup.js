@@ -1,79 +1,99 @@
+import { iconSave, iconCheck, iconAlert, iconUpload, iconDownload, iconCopy, iconEdit } from '../../core/icons.js';
+
 // ============================================================
 // BACKUP & RESTORE
 // ============================================================
 async function renderBackup(target = document.getElementById('content')) {
   const content = target;
   const actionsEl = document.getElementById('topbar-actions');
-  actionsEl.innerHTML = `<button class="btn btn-primary" onclick="createManualBackup()">💾 Backup Now</button>`;
-  
+  actionsEl.innerHTML = `<button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-blue-500" onclick="createManualBackup()">${iconSave(14)}<span>Backup Now</span></button>`;
+
   const backups = await txGetAll('backup_history');
-  backups.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  backups.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   const lastBackup = await getSetting('last_backup');
-  
+
   const isOPFSAvailable = 'storage' in navigator && 'getDirectory' in navigator.storage;
   const isFSAAvailable = 'showSaveFilePicker' in window;
-  
+
   content.innerHTML = `
-  <div class="grid-2" style="margin-bottom:16px">
-    <div class="card">
-      <div class="card-header"><span class="card-title">Backup Status</span></div>
-      <div style="font-size:13px">
-        <div style="display:flex;justify-content:space-between;margin-bottom:8px">
-          <span class="text-muted">Last Backup</span>
-          <span style="font-weight:600">${lastBackup ? new Date(lastBackup).toLocaleString() : 'Never'}</span>
+  <div class="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+    <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+      <div class="mb-4 flex items-center justify-between gap-2">
+        <span class="text-sm font-bold text-slate-100">Backup Status</span>
+      </div>
+      <div class="flex flex-col gap-2 text-[13px]">
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-slate-400">Last Backup</span>
+          <span class="font-semibold text-slate-100">${lastBackup ? new Date(lastBackup).toLocaleString() : 'Never'}</span>
         </div>
-        <div style="display:flex;justify-content:space-between;margin-bottom:8px">
-          <span class="text-muted">Total Backups</span>
-          <span style="font-weight:600">${backups.length}</span>
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-slate-400">Total Backups</span>
+          <span class="font-semibold text-slate-100 tabular-nums">${backups.length}</span>
         </div>
-        <div style="display:flex;justify-content:space-between;margin-bottom:8px">
-          <span class="text-muted">Storage Engine</span>
-          <span style="font-weight:600">localStorage (In-memory + Persistent)</span>
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-slate-400">Storage Engine</span>
+          <span class="font-semibold text-slate-100">localStorage (In-memory + Persistent)</span>
         </div>
-        <div style="display:flex;justify-content:space-between;margin-bottom:8px">
-          <span class="text-muted">OPFS Available</span>
-          <span class="${isOPFSAvailable?'text-success':'text-warning'};font-weight:600">${isOPFSAvailable ? '✓ Yes' : '⚠ No (requires HTTPS)'}</span>
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-slate-400">OPFS Available</span>
+          <span class="inline-flex items-center gap-1 font-semibold ${isOPFSAvailable ? 'text-emerald-400' : 'text-amber-court'}">${isOPFSAvailable ? `${iconCheck(14)} Yes` : `${iconAlert(14)} No (requires HTTPS)`}</span>
         </div>
-        <div style="display:flex;justify-content:space-between">
-          <span class="text-muted">File System API</span>
-          <span class="${isFSAAvailable?'text-success':'text-warning'};font-weight:600">${isFSAAvailable ? '✓ Yes' : '⚠ No'}</span>
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-slate-400">File System API</span>
+          <span class="inline-flex items-center gap-1 font-semibold ${isFSAAvailable ? 'text-emerald-400' : 'text-amber-court'}">${isFSAAvailable ? `${iconCheck(14)} Yes` : `${iconAlert(14)} No`}</span>
         </div>
       </div>
     </div>
-    <div class="card">
-      <div class="card-header"><span class="card-title">Actions</span></div>
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <button class="btn btn-primary" onclick="createManualBackup()">💾 Create Backup Now</button>
-        <button class="btn btn-secondary" onclick="restoreFromFile()">📂 Restore from File</button>
-        <button class="btn btn-secondary" onclick="exportAllJSON()">📦 Export Full JSON</button>
-        <button class="btn btn-secondary" onclick="backupAsText()">📋 Backup as Text</button>
-        <button class="btn btn-secondary" onclick="restoreFromText()">📝 Restore from Text</button>
+    <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+      <div class="mb-4 flex items-center justify-between gap-2">
+        <span class="text-sm font-bold text-slate-100">Actions</span>
       </div>
-      <div style="margin-top:12px;padding:10px;background:var(--bg-elevated);border-radius:var(--radius-sm);font-size:11px;color:var(--text-muted)">
-        <strong style="color:var(--accent-warning)">⚠ Important:</strong> Backups are downloaded as JSON files. 
-        Store them in a safe location (external drive, cloud storage). 
+      <div class="flex flex-col gap-2">
+        <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-blue-500" onclick="createManualBackup()">${iconSave(14)}<span>Create Backup Now</span></button>
+        <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-subtle bg-elevated px-4 py-2 text-[13px] font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="restoreFromFile()">${iconUpload(14)}<span>Restore from File</span></button>
+        <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-subtle bg-elevated px-4 py-2 text-[13px] font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="exportAllJSON()">${iconDownload(14)}<span>Export Full JSON</span></button>
+        <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-subtle bg-elevated px-4 py-2 text-[13px] font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="backupAsText()">${iconCopy(14)}<span>Backup as Text</span></button>
+        <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-subtle bg-elevated px-4 py-2 text-[13px] font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="restoreFromText()">${iconEdit(14)}<span>Restore from Text</span></button>
+      </div>
+      <div class="mt-3 rounded-lg border border-border-subtle bg-elevated p-2.5 text-[11px] leading-relaxed text-slate-400">
+        <strong class="inline-flex items-center gap-1 text-amber-court">${iconAlert(12)} Important:</strong> Backups are downloaded as JSON files.
+        Store them in a safe location (external drive, cloud storage).
         Data persists in IndexedDB across browser sessions, but clearing browser data will erase it.
         Always keep external backups for long-term data safety.
       </div>
     </div>
   </div>
-  
-  <div class="card">
-    <div class="card-header"><span class="card-title">Backup History</span></div>
-    ${backups.length ? `<div class="tbl-wrap"><table>
-      <thead><tr><th>Date</th><th>Type</th><th>Matches</th><th>Players</th><th>Events</th><th>Status</th><th>Actions</th></tr></thead>
-      <tbody>${backups.slice(0,20).map(b=>`
-        <tr>
-          <td>${new Date(b.created_at).toLocaleString()}</td>
-          <td><span class="badge badge-blue">${b.type||'manual'}</span></td>
-          <td class="td-num">${b.match_count||0}</td>
-          <td class="td-num">${b.player_count||0}</td>
-          <td class="td-num">${b.event_count||0}</td>
-          <td><span class="badge ${b.verified?'badge-green':'badge-gray'}">${b.verified?'Verified':'Unverified'}</span></td>
-          <td><button class="btn btn-secondary btn-sm" onclick="redownloadBackup('${b.id}')">⬇ Download</button></td>
-        </tr>
-      `).join('')}</tbody>
-    </table></div>` : '<div class="text-muted" style="text-align:center;padding:20px;font-size:13px">No backup history yet. Create your first backup.</div>'}
+
+  <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+    <div class="mb-4 flex items-center justify-between gap-2">
+      <span class="text-sm font-bold text-slate-100">Backup History</span>
+    </div>
+    ${backups.length ? `<div class="overflow-x-auto rounded-xl border border-border-subtle">
+      <table class="w-full border-collapse text-left text-[13px]">
+        <thead class="bg-elevated text-[11px] font-bold tracking-wider text-slate-400 uppercase">
+          <tr>
+            <th class="px-3 py-2.5">Date</th>
+            <th class="px-3 py-2.5">Type</th>
+            <th class="px-3 py-2.5 text-right">Matches</th>
+            <th class="px-3 py-2.5 text-right">Players</th>
+            <th class="px-3 py-2.5 text-right">Events</th>
+            <th class="px-3 py-2.5">Status</th>
+            <th class="px-3 py-2.5">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-border-subtle">${backups.slice(0, 20).map(b => `
+          <tr class="hover:bg-elevated/50">
+            <td class="px-3 py-2.5 text-slate-200">${new Date(b.created_at).toLocaleString()}</td>
+            <td class="px-3 py-2.5"><span class="inline-flex items-center rounded-md border border-blue-500/30 bg-brand/15 px-2 py-0.5 text-[11px] font-semibold text-brand-light">${b.type || 'manual'}</span></td>
+            <td class="px-3 py-2.5 text-right tabular-nums text-slate-200">${b.match_count || 0}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums text-slate-200">${b.player_count || 0}</td>
+            <td class="px-3 py-2.5 text-right tabular-nums text-slate-200">${b.event_count || 0}</td>
+            <td class="px-3 py-2.5"><span class="inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${b.verified ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300' : 'border-slate-600/40 bg-slate-700/30 text-slate-400'}">${b.verified ? 'Verified' : 'Unverified'}</span></td>
+            <td class="px-3 py-2.5"><button type="button" class="inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-md border border-border-subtle bg-elevated px-2.5 py-1 text-xs font-semibold text-slate-200 transition hover:border-slate-600 hover:bg-card" onclick="redownloadBackup('${b.id}')">${iconDownload(13)}<span>Download</span></button></td>
+          </tr>
+        `).join('')}</tbody>
+      </table>
+    </div>` : '<div class="py-5 text-center text-[13px] text-slate-400">No backup history yet. Create your first backup.</div>'}
   </div>`;
 }
 
@@ -132,7 +152,7 @@ async function redownloadBackup(id) {
 
 async function applyBackup(backup) {
   if (!backup || !backup.manifest || !backup.data) throw new Error('Invalid backup file (missing manifest/data)');
-  if (backup.manifest.schema_version > SCHEMA_VERSION) throw new Error('Versi schema backup lebih baru dari app');
+  if (backup.manifest.schema_version > SCHEMA_VERSION) throw new Error('Backup schema version is newer than the app');
   // Safety snapshot (localStorage only, best-effort)
   try { localStorage.setItem('bsm_pre_restore', JSON.stringify(_mem)); } catch (e) {}
   for (const [storeName, records] of Object.entries(backup.data)) {
@@ -152,9 +172,9 @@ function confirmRestore(backup) {
   const m = backup && backup.manifest;
   if (!m || !backup.data) { toast('Invalid backup file', 'error'); return; }
   showModal('Restore Backup',
-    `<p style="font-size:13px;line-height:1.6">Backup date <strong>${new Date(m.created_at).toLocaleString()}</strong><br>
+    `<p class="text-[13px] leading-relaxed text-slate-200">Backup date <strong>${new Date(m.created_at).toLocaleString()}</strong><br>
      ${m.match_count ?? 0} matches, ${m.player_count ?? 0} players, ${m.event_count ?? 0} events.<br><br>
-     <span style="color:var(--accent-warning)">All current data will be REPLACED.</span></p>`,
+     <span class="font-semibold text-amber-court">All current data will be REPLACED.</span></p>`,
     async () => {
       closeModal();
       try { await applyBackup(backup); }
@@ -191,8 +211,8 @@ async function backupAsText() {
   };
   const json = JSON.stringify({ manifest, data });
   showModal('Backup as Text',
-    `<p style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Press Copy, then paste into Notes / chat / email to yourself. Use this if the download button doesn't work.</p>
-     <textarea id="bk-text" readonly style="width:100%;height:160px;font-size:11px;font-family:monospace">${json.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</textarea>`,
+    `<p class="mb-2 text-xs text-slate-400">Press Copy, then paste into Notes / chat / email to yourself. Use this if the download button doesn't work.</p>
+     <textarea id="bk-text" readonly class="h-40 w-full rounded-lg border border-border-subtle bg-elevated p-2.5 font-mono text-[11px] text-slate-100 outline-none">${json.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</textarea>`,
     () => {
       const ta = document.getElementById('bk-text');
       ta.select(); ta.setSelectionRange(0, ta.value.length);
@@ -204,12 +224,12 @@ async function backupAsText() {
 
 function restoreFromText() {
   showModal('Restore from Text',
-    `<p style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Paste the backup JSON here.</p>
-     <textarea id="rs-text" style="width:100%;height:160px;font-size:11px;font-family:monospace" placeholder='{"manifest":...}'></textarea>`,
+    `<p class="mb-2 text-xs text-slate-400">Paste the backup JSON here.</p>
+     <textarea id="rs-text" class="h-40 w-full rounded-lg border border-border-subtle bg-elevated p-2.5 font-mono text-[11px] text-slate-100 placeholder-slate-500 outline-none focus:border-brand" placeholder='{"manifest":...}'></textarea>`,
     () => {
       const raw = document.getElementById('rs-text').value.trim();
       try { const b = JSON.parse(raw); closeModal(); confirmRestore(b); }
-      catch (err) { toast('Teks bukan JSON backup yang valid', 'error'); }
+      catch (err) { toast('Text is not valid backup JSON', 'error'); }
     }, 'Continue');
 }
 
