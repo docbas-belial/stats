@@ -608,3 +608,77 @@ export function aggregatePlayerStats(
     ...computePlayerDerived(s),
   }));
 }
+
+/** Return matches where `playerName` appears in box score or roster (optionally for `teamFilter`). */
+export function filterMatchesByPlayer(
+  matches,
+  {
+    gsMap = {},
+    players = [],
+    rosters = [],
+    pmsMap = {},
+    teamFilter = '',
+    playerName = '',
+    defaultTeamName = 'My Team',
+  } = {},
+) {
+  const targetName = String(playerName || '').trim().toLowerCase();
+  if (!targetName) return matches;
+
+  const sameTeam = (a, b) => String(a || '').trim().toLowerCase().replace(/\s+/g, ' ')
+    === String(b || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const playerById = new Map(players.map(p => [String(p.id), p]));
+  const playerByName = new Map();
+  for (const p of players) {
+    const k = String(p.name || '').trim().toLowerCase();
+    if (k && !playerByName.has(k)) playerByName.set(k, p);
+  }
+  const pmsByMatch = pmsRowsByMatch(pmsMap);
+  const rosterByKey = new Map(rosters.map(r => [`${r.match_id}_${r.player_id}`, r]));
+  const rosterFor = (m, pid, gs) => matchRecordKeys(m, gs)
+    .map(key => rosterByKey.get(`${key}_${pid}`))
+    .find(Boolean) || null;
+
+  return matches.filter(m => {
+    const gs = gsMap[m.id];
+    const homeTeam = m.home_team || defaultTeamName;
+    const awayTeam = m.opponent || 'Opponent';
+    if (teamFilter && !sameTeam(homeTeam, teamFilter) && !sameTeam(awayTeam, teamFilter)) {
+      return false;
+    }
+
+    if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
+      for (const [box, team] of [[gs.homeBox, homeTeam], [gs.awayBox, awayTeam]]) {
+        if (teamFilter && !sameTeam(team, teamFilter)) continue;
+        for (const row of box || []) {
+          const rawName = String(row.name || '').trim();
+          const p = playerById.get(String(row.player_id ?? row.playerId ?? row.id ?? ''))
+            || playerByName.get(rawName.toLowerCase());
+          const resolvedName = String(p?.name || rawName).trim().toLowerCase();
+          if (resolvedName === targetName) return true;
+        }
+      }
+    }
+
+    for (const rec of rowsForMatch(pmsByMatch, m, gs)) {
+      const pid = rec.player_id;
+      const p = (pid ? playerById.get(String(pid)) : null)
+        || playerByName.get(String(rec.player_name || rec.name || '').trim().toLowerCase());
+      const resolvedName = String(p?.name || rec.player_name || rec.name || '').trim().toLowerCase();
+      if (resolvedName !== targetName) continue;
+      const team = resolvePmsTeam(m, rec, rosterFor(m, pid, gs), defaultTeamName);
+      if (!teamFilter || sameTeam(team, teamFilter)) return true;
+    }
+
+    const keys = matchRecordKeys(m, gs);
+    for (const r of rosters) {
+      if (!keys.includes(String(r.match_id)) || !r.player_id) continue;
+      const p = playerById.get(String(r.player_id));
+      if (!p || String(p.name || '').trim().toLowerCase() !== targetName) continue;
+      const team = resolvePmsTeam(m, null, r, defaultTeamName);
+      if (!teamFilter || sameTeam(team, teamFilter)) return true;
+    }
+
+    return false;
+  });
+}

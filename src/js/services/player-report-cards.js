@@ -1,6 +1,8 @@
 import {
   aggregatePlayerStats,
+  filterMatchesByPlayer,
   computePlayerDerived,
+  mergeBoxInto,
   normalizeBoxRow,
   matchRecordKeys,
   pmsRowsByMatch,
@@ -443,7 +445,7 @@ export function buildPlayerReportData({
   pmsMap = {},
   playerShots = [],
 } = {}) {
-  if (!scopedMatches.length || !teamName || !playerName) return null;
+  if (!scopedMatches.length || !playerName) return null;
 
   scopedMatches = dedupeMatchesBySourceId(scopedMatches, gsMap);
   const pmsByMatch = pmsRowsByMatch(pmsMap);
@@ -456,14 +458,17 @@ export function buildPlayerReportData({
   });
   const ratedEventPool = computeRatingsForPool(rawEventPool);
 
-  // 2. Team-filtered matches & team pool
-  const teamMatches = [...scopedMatches]
-    .filter(m => normName(m.home_team) === normName(teamName) || normName(m.opponent) === normName(teamName))
-    .sort((a, b) => String(a.date || a.created_at || '').localeCompare(String(b.date || b.created_at || '')));
+  // 2. Team-filtered matches & team pool (or all player matches when teamName is omitted)
+  const teamMatches = (teamName
+    ? scopedMatches.filter(m => normName(m.home_team) === normName(teamName) || normName(m.opponent) === normName(teamName))
+    : filterMatchesByPlayer(scopedMatches, { gsMap, players, rosters, pmsMap, playerName })
+  ).sort((a, b) => String(a.date || a.created_at || '').localeCompare(String(b.date || b.created_at || '')));
 
-  const rawTeamPool = aggregatePlayerStats(teamMatches, {
-    gsMap, players, rosters, pmsMap, teamFilter: teamName,
-  });
+  const rawTeamPool = teamName
+    ? aggregatePlayerStats(teamMatches, {
+      gsMap, players, rosters, pmsMap, teamFilter: teamName,
+    })
+    : rawEventPool;
   // Attach event ratings to each team player
   const ratedByKey = new Map(ratedEventPool.map(p => [p.key, p]));
   const teamPool = computeRatingsForPool(rawTeamPool).map(tp => {
@@ -471,7 +476,31 @@ export function buildPlayerReportData({
     return evMatch ? { ...tp, ratings: evMatch.ratings, percentiles: evMatch.percentiles, archetype: evMatch.archetype } : tp;
   });
 
-  const playerAgg = teamPool.find(p => normName(p.name) === targetLower);
+  const matchingPlayers = teamPool.filter(p => normName(p.name) === targetLower);
+  let playerAgg = matchingPlayers[0] || null;
+  if (!teamName && matchingPlayers.length > 1) {
+    const merged = {
+      ...matchingPlayers[0],
+      teams: [...new Set(matchingPlayers.flatMap(p => p.teams || (p.team ? [p.team] : [])))],
+      gp: 0,
+      minsSum: 0,
+      minsGp: 0,
+      pts: 0, fgm: 0, fga: 0, pm2: 0, pa2: 0, pm3: 0, pa3: 0, ftm: 0, fta: 0,
+      orb: 0, drb: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0, plus_minus: 0,
+    };
+    for (const mp of matchingPlayers) {
+      merged.gp += mp.gp || 0;
+      merged.minsSum += mp.minsSum || 0;
+      merged.minsGp += mp.minsGp || 0;
+      mergeBoxInto(merged, mp);
+    }
+    const derived = computePlayerDerived(merged);
+    const rated = computeRatingsForPool([
+      ...ratedEventPool.filter(p => normName(p.name) !== targetLower),
+      { ...merged, ...derived },
+    ]).find(p => normName(p.name) === targetLower);
+    playerAgg = rated || { ...merged, ...derived };
+  }
   if (!playerAgg) return null;
 
   const playerObj = players.find(p => normName(p.name) === targetLower) || {};
@@ -484,7 +513,27 @@ export function buildPlayerReportData({
   for (let i = 0; i < teamMatches.length; i++) {
     const m = teamMatches[i];
     const gs = gsMap[m.id];
-    const isAway = normName(m.opponent) === normName(teamName) && normName(m.home_team) !== normName(teamName);
+    const matchesPlayerRow = r => {
+      if (playerRowMatches(r, playerObj, targetLower)) return true;
+      if (playerObj.id != null && [r.player_id, r.playerId, r.id].some(id => id != null && String(id) === String(playerObj.id))) return true;
+      return false;
+    };
+    let matchTeamName = teamName;
+    if (!matchTeamName) {
+      if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
+        if ((gs.awayBox || []).some(matchesPlayerRow)) matchTeamName = m.opponent || 'Opponent';
+        else if ((gs.homeBox || []).some(matchesPlayerRow)) matchTeamName = m.home_team || 'My Team';
+      }
+      if (!matchTeamName) {
+        const rec = rowsForMatch(pmsByMatch, m, gs).find(row => matchesPlayerRow({ ...row, name: row.player_name || row.name }));
+        if (rec) {
+          const roster = rosters.find(r => matchRecordKeys(m, gs).includes(String(r.match_id)) && String(r.player_id || '') === String(rec.player_id || ''));
+          matchTeamName = resolvePmsTeam(m, rec, roster, 'My Team');
+        }
+      }
+      matchTeamName ||= m.home_team || 'My Team';
+    }
+    const isAway = normName(m.opponent) === normName(matchTeamName) && normName(m.home_team) !== normName(matchTeamName);
     const myScore = isAway ? m.away_score : m.home_score;
     const oppScore = isAway ? m.home_score : m.away_score;
     const opponent = isAway ? (m.home_team || 'Opponent') : (m.opponent || 'Opponent');
@@ -506,7 +555,7 @@ export function buildPlayerReportData({
         if (!pRec) continue;
         const pms = pmsMap[`${m.id}_${pid}`] || null;
         const team = resolvePmsTeam(m, pms, rosterByPid[pid], 'My Team');
-        if (team !== teamName) continue;
+        if (team !== matchTeamName) continue;
         myBox.push({
           name: pRec.name,
           ...(pms || {}),
@@ -542,7 +591,7 @@ export function buildPlayerReportData({
     const pmsCandidates = rowsForMatch(pmsByMatch, m, gs).filter(row => {
       const roster = rosters.find(r => matchRecordKeys(m, gs).includes(String(r.match_id))
         && String(r.player_id || '') === String(row.player_id || ''));
-      if (normName(resolvePmsTeam(m, row, roster, 'My Team')) !== normName(teamName)) return false;
+      if (normName(resolvePmsTeam(m, row, roster, 'My Team')) !== normName(matchTeamName)) return false;
       return matchesPlayer({ ...row, name: row.player_name || row.name });
     });
     const candidates = [...myBox.filter(matchesPlayer), ...pmsCandidates];
@@ -693,7 +742,7 @@ export function buildPlayerReportData({
       name: playerAgg.name,
       number: playerAgg.number ?? playerObj.number ?? null,
       position: playerObj.position || '',
-      team: teamName,
+      team: teamName || (playerAgg.teams?.length === 1 ? playerAgg.teams[0] : (playerAgg.teams?.join(' / ') || 'All Teams')),
       gp: playerAgg.gp,
       teamGp: teamMatches.length,
       wins,

@@ -2,7 +2,7 @@ import { state } from '../../config/state.js';
 import { BSM_LEVELS, BSM_CLUB_AGES, isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
 import { txGetAll, getSetting } from '../../core/db.js';
 import { UI_CARD_CLS, UI_CARD_HEADER_CLS, UI_CARD_TITLE_CLS, escapeHtml, toast } from '../../core/ui.js';
-import { loadMatchMetaMap, filterMatchesByScope, aggregatePlayerStats, fmtMinutesAvg, dedupeMatchesBySourceId } from '../../core/match-utils.js';
+import { loadMatchMetaMap, filterMatchesByScope, filterMatchesByPlayer, aggregatePlayerStats, fmtMinutesAvg, dedupeMatchesBySourceId } from '../../core/match-utils.js';
 import { downloadElementAsJpg } from '../../services/player-report.js';
 import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../../services/player-report-cards.js';
 import { buildHexHeatmapMarkup, buildHalfCourtSvgMarkup, extractShotHalfCourtPoint } from '../../services/shot-heatmap.js';
@@ -1465,9 +1465,14 @@ async function changePlayerReportFilter(type, value) {
   if (type === 'ageGroup') state.prAgeGroup = value;
   if (type === 'gender') state.prGender = value;
   if (type === 'team') {
-    state.prTeam = setActiveTeam(decodeURIComponent(value));
-    state.prPlayer = '';
-    _autoPickPlayer = Boolean(state.prTeam);
+    const nextTeam = decodeURIComponent(value);
+    state.prTeam = setActiveTeam(nextTeam);
+    if (nextTeam) {
+      state.prPlayer = '';
+      _autoPickPlayer = true;
+    } else {
+      _autoPickPlayer = false;
+    }
   }
   if (type === 'player') state.prPlayer = decodeURIComponent(value);
   await renderPlayerReportPage();
@@ -1574,8 +1579,11 @@ export async function renderPlayerReportPage() {
   });
 
   const teams = filterOptions.team.sort((a, b) => a.localeCompare(b));
-  const availableLevels = filterOptions.level;
-  const availableGenders = filterOptions.gender;
+  let availableYears = years;
+  let availableComps = comps;
+  let availableLevels = filterOptions.level;
+  let availableGenders = filterOptions.gender;
+  let availableTeams = teams;
   if (state.prTeam && !teams.includes(state.prTeam)) {
     state.prTeam = '';
     state.prPlayer = '';
@@ -1586,12 +1594,18 @@ export async function renderPlayerReportPage() {
     _autoPickPlayer = true;
   }
 
-  const teamPlayers = state.prTeam
+  const rawTeamPlayers = state.prTeam
     ? aggregatePlayerStats(
       scoped.filter(m => m.home_team === state.prTeam || m.opponent === state.prTeam),
       { gsMap, players, rosters, pmsMap, teamFilter: state.prTeam },
-    ).sort((a, b) => a.name.localeCompare(b.name))
-    : [];
+    )
+    : aggregatePlayerStats(scoped, { gsMap, players, rosters, pmsMap });
+  const teamPlayersByName = new Map();
+  for (const p of rawTeamPlayers) {
+    const key = String(p.name || '').trim().toLowerCase();
+    if (key && !teamPlayersByName.has(key)) teamPlayersByName.set(key, p);
+  }
+  const teamPlayers = [...teamPlayersByName.values()].sort((a, b) => a.name.localeCompare(b.name));
 
   if (state.prPlayer && !teamPlayers.some(p => p.name.toLowerCase() === state.prPlayer.toLowerCase())) {
     state.prPlayer = '';
@@ -1600,6 +1614,44 @@ export async function renderPlayerReportPage() {
     state.prPlayer = [...teamPlayers].sort((a, b) => b.effPg - a.effPg)[0].name;
   }
   _autoPickPlayer = false;
+
+  if (state.prPlayer) {
+    const playerMatches = filterMatchesByPlayer(reportMatches, {
+      gsMap,
+      players,
+      rosters,
+      pmsMap,
+      teamFilter: state.prTeam,
+      playerName: state.prPlayer,
+    });
+    const playerFilterRows = playerMatches.flatMap(m => {
+      const meta = metaByMatch[m.id] || {};
+      const base = {
+        year: meta.year || '',
+        competition: meta.competition || m.competition || '',
+        level: meta.level || m.level || '',
+        gender: meta.gender || '',
+      };
+      const rowTeams = state.prTeam
+        ? [state.prTeam]
+        : [...new Set([m.home_team, m.opponent].filter(Boolean))];
+      return rowTeams.map(team => ({ ...base, team }));
+    });
+    const playerFilterOptions = getFacetedFilterOptions(playerFilterRows, {
+      year: state.prYear,
+      competition: state.prCompetition,
+      level: state.prLevel,
+      gender: state.prGender,
+      team: state.prTeam,
+    });
+    availableYears = playerFilterOptions.year.sort((a, b) => b.localeCompare(a));
+    availableComps = playerFilterOptions.competition.sort((a, b) => a.localeCompare(b));
+    availableLevels = playerFilterOptions.level;
+    availableGenders = playerFilterOptions.gender;
+    if (!state.prTeam) {
+      availableTeams = playerFilterOptions.team.sort((a, b) => a.localeCompare(b));
+    }
+  }
 
   const hasActiveFilter = Boolean(
     state.prYear || state.prCompetition || state.prLevel || state.prAgeGroup || state.prGender || state.prTeam || state.prPlayer,
@@ -1623,7 +1675,7 @@ export async function renderPlayerReportPage() {
         </div>
         <div class="flex flex-wrap items-center gap-2">
           ${hasActiveFilter ? `<button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-elevated hover:bg-card border border-border-subtle text-slate-200 transition-colors" onclick="resetPlayerReportFilters()">${iconReset(14)} Reset Filters</button>` : ''}
-          ${state.prTeam && state.prPlayer ? `
+          ${state.prPlayer ? `
             <div class="inline-flex items-center gap-2 flex-wrap">
               <select class="h-8 px-2.5 text-xs font-bold rounded-lg bg-elevated border border-border-subtle text-slate-200 focus:outline-none focus:border-brand" aria-label="Player Card Format" onchange="changePlayerCardFormat(this.value)">
                 <option value="pro-4x5" ${selectedCardFmt === 'pro-4x5' ? 'selected' : ''}>Pro Card (4:5 IG)</option>
@@ -1640,14 +1692,14 @@ export async function renderPlayerReportPage() {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
           <select class="${selectClass}" onchange="changePlayerReportFilter('year', this.value)">
             <option value="">All Years</option>
-            ${years.map(y => `<option value="${y}" ${state.prYear === y ? 'selected' : ''}>${y}</option>`).join('')}
+            ${availableYears.map(y => `<option value="${y}" ${state.prYear === y ? 'selected' : ''}>${y}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
           <select class="${selectClass}" onchange="changePlayerReportFilter('comp', this.value)">
             <option value="">All Competitions</option>
-            ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${state.prCompetition === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+            ${availableComps.map(c => `<option value="${encodeURIComponent(c)}" ${state.prCompetition === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
@@ -1675,8 +1727,8 @@ export async function renderPlayerReportPage() {
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Team</span>
           <select class="${selectClass}" onchange="changePlayerReportFilter('team', this.value)">
-            <option value="">— Select Team —</option>
-            ${teams.map(t => `<option value="${encodeURIComponent(t)}" ${state.prTeam === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
+            <option value="">All Teams</option>
+            ${availableTeams.map(t => `<option value="${encodeURIComponent(t)}" ${state.prTeam === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
@@ -1689,13 +1741,13 @@ export async function renderPlayerReportPage() {
       </div>
     </section>`;
 
-  if (!state.prTeam || !state.prPlayer) {
+  if (!state.prPlayer) {
     _latestPlayerReport = null;
     content.innerHTML = `<div class="flex flex-col gap-5">${filterBar}
       <section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center">
         <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-elevated border border-border-subtle text-brand-light mb-3">${iconUsers(24)}</div>
-        <div class="text-base font-bold text-slate-100">Select Team &amp; Player</div>
-        <div class="text-[13px] text-slate-400 mt-1">Choose a team and player from the filters above, or click a player name from Player Analytics.</div>
+        <div class="text-base font-bold text-slate-100">Select Team or Player</div>
+        <div class="text-[13px] text-slate-400 mt-1">Choose a team to filter its roster, or pick any player directly to view all their games.</div>
       </section></div>`;
     return;
   }
@@ -1738,7 +1790,7 @@ export async function renderPlayerReportPage() {
   report.playerShots = eventShots.filter(s => {
     const st = normName(s.team_name);
     if (st && targetTeam && st !== targetTeam && !st.includes(targetTeam) && !targetTeam.includes(st)) return false;
-    if (targetNo && s.player_number != null && String(s.player_number).trim() === targetNo) return true;
+    if (targetTeam && targetNo && s.player_number != null && String(s.player_number).trim() === targetNo) return true;
     return normName(s.player_name) === targetPlayer;
   });
   if (report.stats?.hybrid) {

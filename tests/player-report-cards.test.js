@@ -103,4 +103,27 @@ describe('player-report-cards', () => {
     expect(arch).toBe('PRIMARY CREATOR');
     expect(arch.startsWith('+')).toBe(false);
   });
+
+  it('builds player report across all teams when teamName is omitted', () => {
+    const matches = [
+      { id: 'm1', date: '2025-01-10', home_team: 'Team A', opponent: 'Team B', home_score: 70, away_score: 60, status: 'completed' },
+      { id: 'm2', date: '2026-02-15', home_team: 'Team C', opponent: 'Team D', home_score: 55, away_score: 62, status: 'completed' },
+    ];
+    const gsMap = {
+      m1: { homeBox: [{ name: 'Raka Pratama', number: 7, minutes: 25, pts: 18, pm2: 6, pa2: 10, ast: 4, drb: 3 }], awayBox: [] },
+      m2: { homeBox: [{ name: 'Raka Pratama', number: 7, minutes: 30, pts: 12, pm2: 4, pa2: 8, ast: 2, drb: 5 }], awayBox: [] },
+    };
+
+    const report = buildPlayerReportData({
+      scopedMatches: matches,
+      teamName: '',
+      playerName: 'Raka Pratama',
+      gsMap,
+    });
+
+    expect(report).not.toBeNull();
+    expect(report.player.gp).toBe(2);
+    expect(report.gameRows).toHaveLength(2);
+    expect(report.player.team).toBe('Team A / Team C');
+  });
 });

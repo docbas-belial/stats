@@ -8,6 +8,7 @@ import {
   filterMatchesByScope,
   aggregateTeamMatches,
   aggregatePlayerStats,
+  filterMatchesByPlayer,
 } from '../src/js/core/match-utils.js';
 
 describe('match-utils', () => {
@@ -134,5 +135,32 @@ describe('match-utils', () => {
     expect(budi.pts).toBe(23);
     expect(budi.ast).toBe(6);
     expect(budi.ppg).toBeCloseTo(11.5);
+  });
+
+  it('filters matches by player name and team across gs_match_ and player_match_stats', () => {
+    const matches = [
+      { id: 'm1', home_team: 'Team A', opponent: 'Team B', status: 'completed' },
+      { id: 'm2', home_team: 'Team B', opponent: 'Team A', status: 'completed' },
+      { id: 'm3', home_team: 'Team A', opponent: 'Team C', status: 'completed' },
+    ];
+    const gsMap = {
+      m1: { homeBox: [{ name: 'Budi', pts: 10 }], awayBox: [{ name: 'Andi', pts: 8 }] },
+      m2: null,
+      m3: { homeBox: [{ name: 'Citra', pts: 12 }], awayBox: [] },
+    };
+    const players = [
+      { id: 'p-budi', name: 'Budi' },
+      { id: 'p-andi', name: 'Andi' },
+    ];
+    const pmsMap = {
+      m2_p_budi: { match_id: 'm2', player_id: 'p-budi', team: 'away', pts: 6 },
+    };
+
+    expect(
+      filterMatchesByPlayer(matches, { gsMap, players, pmsMap, teamFilter: 'Team A', playerName: 'Budi' }).map(m => m.id),
+    ).toEqual(['m1', 'm2']);
+    expect(
+      filterMatchesByPlayer(matches, { gsMap, players, pmsMap, teamFilter: 'Team A', playerName: 'Andi' }).map(m => m.id),
+    ).toEqual([]);
   });
 });
