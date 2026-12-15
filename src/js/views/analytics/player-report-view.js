@@ -1541,7 +1541,7 @@ export async function renderPlayerReportPage() {
 
   const done = matches.filter(m => m.status === 'completed' || m.status === 'archived');
   if (!done.length) {
-    content.innerHTML = `<div class="flex flex-col gap-4"><section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center"><div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-elevated border border-border-subtle text-brand-light mb-3">${iconStats(24)}</div><div class="text-base font-bold text-slate-100">No completed matches yet</div></section></div>`;
+    content.innerHTML = `<div class="flex flex-col gap-5"><section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center"><div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-elevated border border-border-subtle text-brand-light mb-3">${iconStats(24)}</div><div class="text-base font-bold text-slate-100">No completed matches yet</div></section></div>`;
     return;
   }
 
@@ -1691,7 +1691,7 @@ export async function renderPlayerReportPage() {
 
   if (!state.prTeam || !state.prPlayer) {
     _latestPlayerReport = null;
-    content.innerHTML = `<div class="flex flex-col gap-4">${filterBar}
+    content.innerHTML = `<div class="flex flex-col gap-5">${filterBar}
       <section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center">
         <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-elevated border border-border-subtle text-brand-light mb-3">${iconUsers(24)}</div>
         <div class="text-base font-bold text-slate-100">Select Team &amp; Player</div>
@@ -1712,7 +1712,7 @@ export async function renderPlayerReportPage() {
 
   if (!report) {
     _latestPlayerReport = null;
-    content.innerHTML = `<div class="flex flex-col gap-4">${filterBar}<section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center"><div class="text-base font-bold text-slate-100">No player data found for the selected filters</div></section></div>`;
+    content.innerHTML = `<div class="flex flex-col gap-5">${filterBar}<section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center"><div class="text-base font-bold text-slate-100">No player data found for the selected filters</div></section></div>`;
     return;
   }
 
@@ -1763,7 +1763,7 @@ export async function renderPlayerReportPage() {
 
   const ovrVal = report.stats?.ratings?.ovr;
 
-  content.innerHTML = `<div class="flex flex-col gap-4">${filterBar}
+  content.innerHTML = `<div class="flex flex-col gap-5">${filterBar}
     <div id="pr-export-root">
       <div class="ys-pr-player-card">
         <div style="display:flex;align-items:center;gap:12px;min-width:0">

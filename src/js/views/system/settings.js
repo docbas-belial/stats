@@ -7,7 +7,7 @@ export async function renderSettings() {
   const content = document.getElementById('content');
   const activeTab = state.settingsTab === 'backup' ? 'backup' : 'general';
   content.innerHTML = `
-  <div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-5">
     <section class="rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface p-4 sm:px-6 sm:py-5">
       <div class="flex flex-wrap items-center gap-2">
         <span class="rounded-md border border-blue-500/40 bg-brand/20 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-brand-light uppercase">YOUR STATS</span>

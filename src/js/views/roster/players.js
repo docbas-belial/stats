@@ -474,7 +474,7 @@ async function renderPlayers() {
     ? 'mt-4 pt-4 gap-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7'
     : 'mt-4 pt-4 gap-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6';
 
-  content.innerHTML = `<div class="flex flex-col gap-4">
+  content.innerHTML = `<div class="flex flex-col gap-5">
     <!-- Hero Header & Cascading Filter Bar -->
     <section class="rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface p-5 sm:p-6 shadow-xl">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -621,7 +621,7 @@ function renderPlayersGrid(active, inactive, careerByPid = {}) {
   const topEff = [...withStats].sort((a, b) => b.effAvg - a.effAvg)[0] || null;
 
   const leaderStrip = withStats.length ? `
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mb-4">
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mb-5">
       <div class="rounded-xl bg-card border border-border-subtle px-4.5 py-4">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Roster Count</div>
         <div class="mt-1.5 leading-[1.15] text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-white">${all.length}</div>
@@ -787,7 +787,7 @@ function renderPlayersGrid(active, inactive, careerByPid = {}) {
     </div>`;
 
   return `${leaderStrip}
-  <section class="rounded-2xl border border-border-subtle bg-surface px-5.5 py-5 ${inactive.length ? 'mb-4' : ''}">
+  <section class="rounded-2xl border border-border-subtle bg-surface px-5.5 py-5 ${inactive.length ? 'mb-5' : ''}">
     <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2">
         <span class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Active (${active.length})</span>
@@ -1177,7 +1177,7 @@ async function filterPlayers() {
     .slice(0, 6);
 
   document.getElementById('players-grid').innerHTML = `
-    <section class="rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center ${unplayed.length ? 'mb-4' : ''}">
+    <section class="rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center ${unplayed.length ? 'mb-5' : ''}">
       <div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 000 18M12 3a14 14 0 010 18"/></svg>
       </div>

@@ -190,13 +190,13 @@ export function renderLeaderboardTab(ctx) {
   const summaryText = `${scoped.length} matches · ${displayRows.length} ${countLabel}${qualParts.length ? ` (${qualParts.join(', ')})` : ''}`;
 
   const qualToggleHtml = _lb.mode === 'per_game' ? `
-          <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-slate-700 bg-elevated/85 p-0.5" role="group" aria-label="Qualification Filter">
+          <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-border-subtle bg-elevated/85 p-0.5" role="group" aria-label="Qualification Filter">
             <button type="button" class="${_segBtnClass(_lb.qualifiedOnly)}" onclick="setLeaderboardField('qualifiedOnly', true)">Qualified (≥${minGp} GP)</button>
             <button type="button" class="${_segBtnClass(!_lb.qualifiedOnly)}" onclick="setLeaderboardField('qualifiedOnly', false)">All Players</button>
           </div>` : '';
 
   const controlsBar = `
-    <section class="rounded-b-2xl border border-border-subtle bg-card px-4 py-3.5 sm:px-5">
+    <section class="rounded-2xl border border-border-subtle bg-card p-4 sm:p-5">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex flex-wrap gap-2">
           ${cats.map(c => `
@@ -206,7 +206,7 @@ export function renderLeaderboardTab(ctx) {
         <div class="flex flex-wrap items-center gap-3">
           <span class="text-xs text-slate-400">${summaryText}</span>
           ${qualToggleHtml}
-          <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-slate-700 bg-elevated/85 p-0.5" role="group" aria-label="Leaderboard Mode">
+          <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-border-subtle bg-elevated/85 p-0.5" role="group" aria-label="Leaderboard Mode">
             <button type="button" class="${_segBtnClass(_lb.mode === 'per_game')}" onclick="setLeaderboardField('mode', 'per_game')">Per Game</button>
             <button type="button" class="${_segBtnClass(_lb.mode === 'total')}" onclick="setLeaderboardField('mode', 'total')">Total</button>
           </div>
@@ -256,7 +256,7 @@ export function renderLeaderboardTab(ctx) {
 
   const top3 = displayRows.slice(0, 3);
   const podiumHtml = `
-    <div class="grid-3 mb-4">
+    <div class="grid-3 mb-5">
       ${top3.map((p, idx) => {
         const m = medalStyles[idx] || medalStyles[2];
         const fgPct = fmtPctStr(p.fgm, p.fga);

@@ -390,7 +390,7 @@ async function renderBoxScore() {
   completedMatches.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
   if (!completedMatches.length) {
-    content.innerHTML = `<div class="flex flex-col gap-4"><section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center flex flex-col items-center justify-center"><div class="mb-2 text-brand-light">${iconStats(28)}</div><div class="text-base font-bold text-slate-100">No completed matches</div></section></div>`;
+    content.innerHTML = `<div class="flex flex-col gap-5"><section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center flex flex-col items-center justify-center"><div class="mb-2 text-brand-light">${iconStats(28)}</div><div class="text-base font-bold text-slate-100">No completed matches</div></section></div>`;
     return;
   }
 
@@ -573,7 +573,7 @@ async function renderBoxScore() {
 
   const boxScoreTablesHtml = `
   <!-- Home player box score (FIBA layout) -->
-  <div class="mb-3.5 p-4 sm:p-5 border border-border-subtle rounded-2xl bg-surface">
+  <div class="mb-5 p-4 sm:p-5 border border-border-subtle rounded-2xl bg-surface">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
       <span class="text-sm font-extrabold text-white">${_escHtml(homeDisplay)}</span>
       <span class="text-[11px] text-slate-400">${playerStats.length} players · sorted by jersey #</span>
@@ -596,7 +596,7 @@ async function renderBoxScore() {
             </tr>`).join('')}
           </tbody>
           <tfoot>
-            <tr class="bg-surface text-white font-extrabold border-t-2 border-slate-700">
+            <tr class="bg-surface text-white font-extrabold border-t-2 border-border-subtle">
               <td class="${tdCls} sticky left-0 z-[2] min-w-[42px] text-center bg-surface"></td>
               <td class="${tdCls} sticky left-[42px] z-[2] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3 whitespace-nowrap">TEAM TOTAL</td>
               <td class="${tdCls}">—</td>
@@ -637,7 +637,7 @@ async function renderBoxScore() {
             </tr>`).join('')}
           </tbody>
           <tfoot>
-            <tr class="bg-surface text-white font-extrabold border-t-2 border-slate-700">
+            <tr class="bg-surface text-white font-extrabold border-t-2 border-border-subtle">
               <td class="${tdCls} sticky left-0 z-[2] min-w-[42px] text-center bg-surface"></td>
               <td class="${tdCls} sticky left-[42px] z-[2] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3 whitespace-nowrap">TEAM TOTAL</td>
               <td class="${tdCls}">—</td>
@@ -685,7 +685,7 @@ async function renderBoxScore() {
   const diff = calcHomeScore - calcAwayScore;
 
   content.innerHTML = `
-  <div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-5">
   <section class="p-4 sm:px-6 sm:py-5 rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface shadow-xl">
     <div class="flex flex-wrap items-center gap-2">
       <span class="rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase px-2 py-0.5">YOUR STATS</span>
@@ -1086,7 +1086,7 @@ async function renderBoxScoreList(allMatches) {
     ? 'mt-4 pt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2.5 sm:gap-3 border-t border-border-subtle/80'
     : 'mt-4 pt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-3 border-t border-border-subtle/80';
   content.innerHTML = `
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-5">
       <section class="p-4 sm:px-6 sm:py-5 rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface shadow-xl">
         <div class="flex flex-wrap items-start justify-between gap-2.5">
           <div>

@@ -268,7 +268,7 @@ async function renderPlayerAnalytics() {
   const rawDone = matches.filter(m => m.status === 'completed' || m.status === 'archived');
 
   if (!rawDone.length) {
-    content.innerHTML = `<div class="flex flex-col gap-4">
+    content.innerHTML = `<div class="flex flex-col gap-5">
       <section class="px-6 py-11 rounded-2xl border border-subtle bg-surface text-center">
         <div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">
           ${iconUsers(24)}
@@ -357,7 +357,7 @@ async function renderPlayerAnalytics() {
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2 py-0.5 rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
             <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">PLAYER ANALYTICS</span>
-            ${state.paTeam ? `<span class="px-2.5 py-0.5 rounded-full bg-slate-800/90 border border-slate-700 text-slate-300 text-[11px] font-bold font-mono tabular-nums">${filteredMatches.length} ${filteredMatches.length === 1 ? 'Match' : 'Matches'}</span>` : ''}
+            ${state.paTeam ? `<span class="px-2.5 py-0.5 rounded-full bg-slate-800/90 border border-subtle text-slate-300 text-[11px] font-bold font-mono tabular-nums">${filteredMatches.length} ${filteredMatches.length === 1 ? 'Match' : 'Matches'}</span>` : ''}
           </div>
           <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1.5 mb-0">${safeHtml(state.paTeam || 'Player Analytics')}</h1>
           <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-1">
@@ -440,7 +440,7 @@ async function renderPlayerAnalytics() {
     </section>`;
 
   if (!state.paTeam) {
-    content.innerHTML = `<div class="flex flex-col gap-4">${filterBar}
+    content.innerHTML = `<div class="flex flex-col gap-5">${filterBar}
       <section class="px-6 py-11 rounded-2xl border border-subtle bg-surface text-center">
         <div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">
           ${iconUsers(24)}
@@ -452,7 +452,7 @@ async function renderPlayerAnalytics() {
         ${quickPickTeams.length ? `
           <div class="flex flex-wrap items-center justify-center gap-2.5 mt-5">
             ${quickPickTeams.map(([tm, count]) => `
-              <div role="button" tabindex="0" onclick="changePlayerAnalyticsFilter('team', '${encodeParam(tm)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();changePlayerAnalyticsFilter('team', '${encodeParam(tm)}');}" class="px-3.5 py-2 inline-flex items-center gap-2 rounded-xl bg-elevated hover:bg-brand/20 border border-slate-700 hover:border-brand/50 text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer">
+              <div role="button" tabindex="0" onclick="changePlayerAnalyticsFilter('team', '${encodeParam(tm)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();changePlayerAnalyticsFilter('team', '${encodeParam(tm)}');}" class="px-3.5 py-2 inline-flex items-center gap-2 rounded-xl bg-elevated hover:bg-brand/20 border border-subtle hover:border-brand/50 text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer">
                 <span>${safeHtml(tm)}</span>
                 <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-400">${count} GP</span>
               </div>
@@ -643,7 +643,7 @@ async function renderPlayerAnalytics() {
   ].filter(Boolean);
   window._paCtx = { rows, team: state.paTeam, scopeLabel: scopeParts.join(' · ') };
 
-  content.innerHTML = `<div class="flex flex-col gap-4">${filterBar}
+  content.innerHTML = `<div class="flex flex-col gap-5">${filterBar}
   ${leaderStripHtml}
   <section class="p-4 sm:px-5.5 sm:py-5 rounded-2xl border border-subtle bg-surface">
     <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
@@ -690,7 +690,7 @@ async function renderPlayerAnalytics() {
             </tr>`;
   }).join('')}
           </tbody>
-          <tfoot class="border-t-2 border-slate-700 bg-slate-900/90 font-extrabold text-white">
+          <tfoot class="border-t-2 border-subtle bg-slate-900/90 font-extrabold text-white">
             <tr>
               <td class="px-2 py-2.5 text-[12.5px] whitespace-nowrap text-center font-mono text-slate-400">—</td>
               <td class="px-2 py-2.5 text-[12.5px] whitespace-nowrap text-left sticky left-0 z-[2] bg-slate-900 border-r border-subtle text-brand-light">TEAM TOTAL (${rows.length} PL)</td>

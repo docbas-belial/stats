@@ -30,7 +30,7 @@ async function renderHistory() {
   const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
 
   content.innerHTML = `
-  <div class="mb-3 grid grid-cols-1 gap-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
+  <div class="mb-5 grid grid-cols-1 gap-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 sm:grid-cols-2 lg:grid-cols-4">
     <label class="flex flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Search</span><input class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 placeholder-slate-500 outline-none transition focus:border-brand" id="hist-search" placeholder="Opponent or competition…" oninput="filterHistory()"></label>
     <label class="flex flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Year</span><select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none transition focus:border-brand" id="hist-year" onchange="filterHistory()">
       <option value="">All Years</option>
@@ -63,7 +63,7 @@ async function renderHistory() {
       <option value="score-desc">Highest Score</option>
     </select></label>
   </div>
-  <div id="hist-count" class="mb-2 text-xs text-slate-400"></div>
+  <div id="hist-count" class="mb-3 text-xs text-slate-400"></div>
   <div id="history-table" class="overflow-x-auto rounded-2xl border border-border-subtle bg-surface">
     <div class="px-5 py-10 text-center">
       <div class="mx-auto mb-3.5 inline-flex h-12 w-12 items-center justify-center rounded-xl border border-border-subtle bg-elevated text-slate-300">${iconClock(22)}</div>

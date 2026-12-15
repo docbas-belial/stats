@@ -139,7 +139,7 @@ function _renderTopPlayers(teamA, teamB, playersAgg) {
       ${rankCell(i + 1)}<td>${playerCell(p)}</td>${metricCell(p, peers[i], 'ppg', q => statCell(q, 'ppg'))}${metricCell(p, peers[i], 'rpg', q => statCell(q, 'rpg'))}${metricCell(p, peers[i], 'apg', q => statCell(q, 'apg'))}${metricCell(p, peers[i], 'fgPctVal', q => pctCell(q, 'fgm', 'fga'))}${metricCell(p, peers[i], 'effPg', q => statCell(q, 'effPg'))}
     </tr>`).join('') || '<tr><td colspan="7" class="td-muted text-center">No player stats in scope</td></tr>'}</tbody></table></div>
   </div>`;
-  return `<div class="card mb-4 rounded-2xl border border-border-subtle bg-surface">
+  return `<div class="card mb-5 rounded-2xl border border-border-subtle bg-surface">
     <div class="card-header"><span class="card-title">Top 5 Players</span></div>
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">${renderTeamTable(teamA, topA, topB)}${renderTeamTable(teamB, topB, topA)}</div>
   </div>`;
@@ -203,7 +203,7 @@ function _renderTapeBanner(teamA, aggA, teamB, aggB, direct) {
     : 'Not yet played in scope';
 
   return `
-    <section class="mb-4 grid grid-cols-1 items-center gap-4 rounded-2xl border border-border-subtle bg-gradient-to-br from-brand/15 via-surface to-emerald-500/12 p-4.5 text-center sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:px-5 sm:py-4.5 sm:text-left">
+    <section class="mb-5 grid grid-cols-1 items-center gap-4 rounded-2xl border border-border-subtle bg-gradient-to-br from-brand/15 via-surface to-emerald-500/12 p-4 text-center sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:p-5 sm:text-left">
       <div class="min-w-0">
         <div class="text-[11px] font-bold uppercase tracking-[0.06em] text-brand-light">Team A</div>
         <div class="truncate text-lg font-extrabold text-white">${_esc(teamA)}</div>
@@ -212,7 +212,7 @@ function _renderTapeBanner(teamA, aggA, teamB, aggB, direct) {
           <span>Net Rtg <strong class="tabular-nums">${_esc(netA)}</strong></span>
         </div>
       </div>
-      <div class="rounded-xl border border-slate-700 bg-elevated/80 px-4.5 py-2 text-center">
+      <div class="rounded-xl border border-border-subtle bg-elevated/80 px-4.5 py-2 text-center">
         <div class="text-[10px] font-extrabold uppercase tracking-[0.08em] text-slate-400">Tale of the Tape</div>
         <div class="mt-0.5 text-[22px] font-black tabular-nums text-white">${seriesLabel}</div>
         <div class="text-[11px] text-slate-400">${seriesSub}</div>
@@ -240,7 +240,7 @@ function _renderTeamComparison(ctx, scoped) {
   if (_h2h.teamB && !teamSet.has(_h2h.teamB)) _h2h.teamB = '';
 
   const selectorsHtml = `
-    <section class="rounded-2xl border border-border-subtle bg-surface p-3.5 sm:p-5">
+    <section class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
       <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div>
           <label class="form-label">Team A</label>
@@ -250,7 +250,7 @@ function _renderTeamComparison(ctx, scoped) {
           </select>
         </div>
         <div class="flex flex-row items-center justify-center gap-1 py-0 sm:flex-col sm:pb-0.5">
-          <button type="button" class="inline-flex h-[34px] w-[34px] cursor-pointer items-center justify-center rounded-full border border-slate-700 bg-elevated text-slate-200 transition-colors hover:border-brand hover:bg-brand/20 hover:text-white" title="Swap Team A and Team B" aria-label="Swap Team A and Team B" onclick="swapH2hTeams()">${iconSwap(15)}</button>
+          <button type="button" class="inline-flex h-[34px] w-[34px] cursor-pointer items-center justify-center rounded-full border border-border-subtle bg-elevated text-slate-200 transition-colors hover:border-brand hover:bg-brand/20 hover:text-white" title="Swap Team A and Team B" aria-label="Swap Team A and Team B" onclick="swapH2hTeams()">${iconSwap(15)}</button>
         </div>
         <div>
           <label class="form-label">Team B</label>
@@ -297,7 +297,7 @@ function _renderTeamComparison(ctx, scoped) {
     .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
   const directHtml = direct.length ? `
-    <div class="card mb-4 rounded-2xl border border-border-subtle bg-surface">
+    <div class="card mb-5 rounded-2xl border border-border-subtle bg-surface">
       <div class="card-header">
         <span class="card-title">Direct Head-to-Head (${direct.length})</span>
         <span class="text-xs text-slate-400">Click a match to open Box Score</span>
@@ -324,7 +324,7 @@ function _renderTeamComparison(ctx, scoped) {
     </div>` : '';
 
   return selectorsHtml + _renderTapeBanner(_h2h.teamA, aggA, _h2h.teamB, aggB, direct) + `
-    <div class="grid-2 mb-4">
+    <div class="grid-2 mb-5">
       <div class="card rounded-2xl border border-border-subtle bg-surface">
         <div class="card-header"><span class="card-title">Ratings &amp; Scoring</span></div>
         <div class="tbl-wrap"><table>
@@ -506,7 +506,7 @@ function _renderShotComparisonCard(ctx, scoped, pA, pB) {
     <div class="card mt-4 rounded-2xl border border-border-subtle bg-surface">
       <div class="card-header flex-wrap gap-2.5">
         <span class="card-title">Shot Location Comparison</span>
-        <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-slate-700 bg-elevated/85 p-0.5" role="group" aria-label="Shot Map Mode">
+        <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-border-subtle bg-elevated/85 p-0.5" role="group" aria-label="Shot Map Mode">
           <button type="button" class="${_segBtnClass(_h2h.shotMode === 'dots')}" onclick="setH2hField('shotMode', 'dots')">Dots</button>
           <button type="button" class="${_segBtnClass(_h2h.shotMode === 'heatmap')}" onclick="setH2hField('shotMode', 'heatmap')">Heatmap + %</button>
         </div>
@@ -563,7 +563,7 @@ function _renderPlayerComparison(ctx, scoped) {
   const optLabel = p => `${p.name}${p.team ? ` (${p.team})` : ''} — ${p.gp} GP`;
 
   const selectorsHtml = `
-    <section class="rounded-2xl border border-border-subtle bg-surface p-3.5 sm:p-5">
+    <section class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
       <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div>
           <label class="form-label">Team A</label>
@@ -664,7 +664,7 @@ export function renderHeadToHeadTab(ctx) {
   const headerBar = `
     <section class="rounded-b-2xl border border-border-subtle bg-card px-4 py-3.5 sm:px-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-slate-700 bg-elevated/85 p-0.5" role="group" aria-label="Comparison Mode">
+        <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-border-subtle bg-elevated/85 p-0.5" role="group" aria-label="Comparison Mode">
           <button type="button" class="${_segBtnClass(_h2h.mode === 'teams')}" onclick="setH2hField('mode', 'teams')">Compare Teams</button>
           <button type="button" class="${_segBtnClass(_h2h.mode === 'players')}" onclick="setH2hField('mode', 'players')">Compare Players</button>
         </div>

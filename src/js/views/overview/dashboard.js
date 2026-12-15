@@ -365,7 +365,7 @@ async function renderDashboard() {
     : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5';
 
   content.innerHTML = `
-  <div class="space-y-4">
+  <div class="space-y-5">
     <!-- Hero Header & Integrated Scope Filters -->
     <section class="rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface p-5 sm:p-6 shadow-xl">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

@@ -136,8 +136,8 @@ function renderVisualReportView() {
   `;
 
   return `
-    <section class="flex flex-col gap-4">
-      <div class="grid grid-cols-1 gap-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:grid-cols-2 lg:grid-cols-5">
+    <section class="flex flex-col gap-5">
+      <div class="grid grid-cols-1 gap-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 sm:grid-cols-2 lg:grid-cols-5">
         ${select('year', 'Year', available.year)}
         ${select('competition', 'Competition', available.competition)}
         ${select('level', 'Level', available.level)}
@@ -145,7 +145,7 @@ function renderVisualReportView() {
         ${select('team', 'Team', available.team)}
       </div>
 
-      <div class="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-surface p-3.5">
+      <div class="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
         <div class="flex flex-wrap items-center gap-1.5">
           ${vrcSections.map(section => pill(section, section, _vrcSection === section)).join('')}
         </div>
@@ -700,7 +700,7 @@ async function renderReports() {
         </div>
       </div>
     </div>`;
-  content.innerHTML = `<div class="mb-4 flex flex-wrap gap-2"><button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center rounded-lg px-4 py-2 text-[13px] font-semibold transition ${_reportsSubtab === 'visual' ? 'bg-brand text-white' : 'border border-border-subtle bg-elevated text-slate-200 hover:border-slate-600 hover:bg-card'}" data-report-tab="visual">Visual Report Cards</button><button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center rounded-lg px-4 py-2 text-[13px] font-semibold transition ${_reportsSubtab === 'backup' ? 'bg-brand text-white' : 'border border-border-subtle bg-elevated text-slate-200 hover:border-slate-600 hover:bg-card'}" data-report-tab="backup">Backup &amp; Data Export</button></div>${_reportsSubtab === 'visual' ? renderVisualReportView() : backup}`;
+  content.innerHTML = `<div class="mb-5 flex flex-wrap gap-2"><button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center rounded-lg px-4 py-2 text-[13px] font-semibold transition ${_reportsSubtab === 'visual' ? 'bg-brand text-white' : 'border border-border-subtle bg-elevated text-slate-200 hover:border-slate-600 hover:bg-card'}" data-report-tab="visual">Visual Report Cards</button><button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center rounded-lg px-4 py-2 text-[13px] font-semibold transition ${_reportsSubtab === 'backup' ? 'bg-brand text-white' : 'border border-border-subtle bg-elevated text-slate-200 hover:border-slate-600 hover:bg-card'}" data-report-tab="backup">Backup &amp; Data Export</button></div>${_reportsSubtab === 'visual' ? renderVisualReportView() : backup}`;
   content.onchange = handleVrcChange;
   content.onclick = handleVrcClick;
   if (_reportsSubtab === 'visual') {

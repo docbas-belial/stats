@@ -75,7 +75,7 @@ async function renderLive() {
   
   content.innerHTML = `
   <!-- Score header -->
-  <div class="bg-card border border-subtle rounded-xl p-5 mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+  <div class="bg-card border border-subtle rounded-xl p-5 mb-5 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
     <div class="text-center">
       <div class="text-xs font-semibold text-brand-light uppercase tracking-wider mb-1">${teamName}</div>
       <div class="text-[clamp(40px,6vw,56px)] font-extrabold tabular-nums leading-none text-slate-100" id="live-home-score">${homeScore}</div>

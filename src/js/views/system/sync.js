@@ -704,7 +704,7 @@ function _renderSyncFailureBanner(summary) {
   }
   const sourceLabel = summary.source === 'ongoing' ? 'Sync Ongoing' : 'Sync Match';
   return `
-  <div class="mb-4 rounded-2xl border border-border-subtle border-l-4 border-l-rose-500 bg-surface p-4 sm:p-5" id="gs-sync-failure-banner">
+  <div class="mb-5 rounded-2xl border border-border-subtle border-l-4 border-l-rose-500 bg-surface p-4 sm:p-5" id="gs-sync-failure-banner">
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2.5">
       <div class="flex flex-wrap items-center gap-2">
         <span class="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-300">${iconAlert(13)}<span>${summary.failed} Match Failed</span></span>
@@ -744,7 +744,7 @@ async function renderSync() {
   const sched = _syncRuntime.fetchedSchedule;
 
   content.innerHTML = `
-  <div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-5">
   ${_renderSyncFailureBanner(_syncRuntime.lastSyncSummary)}
   <section class="rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface p-4 sm:px-6 sm:py-5">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

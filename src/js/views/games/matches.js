@@ -151,7 +151,7 @@ function _renderSharedScopeBar(allMatches, metaByMatch) {
   ];
 
   return `
-    <section class="mb-0 rounded-t-2xl border border-b-0 border-border-subtle bg-surface px-4 py-3.5 sm:px-5" id="games-shared-scope">
+    <section class="mb-5 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5" id="games-shared-scope">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400">FILTER</span>
@@ -195,7 +195,7 @@ function _renderSharedScopeBar(allMatches, metaByMatch) {
           </label>` : ''}
         <div class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-          <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-slate-700 bg-elevated/85 p-0.5" role="group" aria-label="Gender Filter">
+          <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-border-subtle bg-elevated/85 p-0.5" role="group" aria-label="Gender Filter">
             ${genderPills.map(([val, label]) => `
               <button type="button" class="${_segBtnClass(activeGender === val)}" onclick="setGamesScopeField('gender', '${val}')">${label}</button>
             `).join('')}
@@ -292,7 +292,7 @@ function _renderMatchesTabShell(allMatches, metaByMatch) {
   ];
 
   return `
-    <section class="mb-0 rounded-b-2xl border border-border-subtle bg-card px-4 py-3.5 sm:px-5">
+    <section class="rounded-2xl border border-border-subtle bg-card p-4 sm:p-5">
       <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Search</span>
@@ -316,7 +316,7 @@ function _renderMatchesTabShell(allMatches, metaByMatch) {
         </label>
         <div class="flex flex-col gap-1.5 ${_matchUi.team ? '' : 'hidden'}" id="match-result-col">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Result</span>
-          <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-slate-700 bg-elevated/85 p-0.5" id="match-result-filter-wrap" role="group" aria-label="Result Filter">
+          <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-border-subtle bg-elevated/85 p-0.5" id="match-result-filter-wrap" role="group" aria-label="Result Filter">
             ${resultPills.map(([val, label]) => `
               <button type="button" class="${_segBtnClass(_matchUi.result === val)}" data-result-pill="${val}" onclick="setMatchResultFilter('${val}')">${label}</button>
             `).join('')}
@@ -362,11 +362,11 @@ async function renderMatches() {
   if (activeTab === 'h2h' || activeTab === 'leaderboard') {
     const ctx = await _ensureGamesCtx(matches, gsMap, metaByMatch);
     const body = activeTab === 'h2h' ? renderHeadToHeadTab(ctx) : renderLeaderboardTab(ctx);
-    content.innerHTML = `${tabBar}${sharedScopeBar}<div id="games-tab-content" class="flex flex-col gap-4">${body}</div>`;
+    content.innerHTML = `${tabBar}${sharedScopeBar}<div id="games-tab-content" class="flex flex-col gap-5">${body}</div>`;
     return;
   }
 
-  content.innerHTML = `${tabBar}${sharedScopeBar}<div id="games-tab-content" class="flex flex-col gap-4">${_renderMatchesTabShell(matches, metaByMatch)}</div>`;
+  content.innerHTML = `${tabBar}${sharedScopeBar}<div id="games-tab-content" class="flex flex-col gap-5">${_renderMatchesTabShell(matches, metaByMatch)}</div>`;
   await filterMatches();
 }
 

@@ -678,7 +678,7 @@ export async function renderCompetitions() {
     defaultTeamName,
   });
 
-  content.innerHTML = `<div class="flex flex-col gap-4">
+  content.innerHTML = `<div class="flex flex-col gap-5">
     ${_renderFilterBar(years, [...optionNames].sort((a, b) => a.localeCompare(b)), filters, ongoing.length, scoped.length)}
     <h2 class="m-0 text-base font-extrabold text-white">Ongoing Competitions</h2>
     ${_renderOngoingCards(ongoing)}

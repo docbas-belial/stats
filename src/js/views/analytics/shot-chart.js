@@ -407,7 +407,7 @@ async function renderShotChartPage() {
 
   if (!allShots.length) {
     content.innerHTML = `
-    <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-5">
       <section class="p-4 sm:px-6 sm:py-5.5 border border-subtle rounded-2xl bg-surface text-center">
         <div class="px-5 py-8">
           <div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">${iconTarget(24)}</div>
@@ -454,7 +454,7 @@ async function renderShotChartPage() {
   const teamOptions = teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${activeTeam === t ? 'selected' : ''}>${t}</option>`).join('');
 
   content.innerHTML = `
-  <div class="flex flex-col gap-4">
+  <div class="flex flex-col gap-5">
     <section class="p-4 sm:px-6 sm:py-5.5 border border-subtle rounded-2xl bg-gradient-to-br from-surface via-[#0e1629] to-[#090e1c]">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -465,7 +465,7 @@ async function renderShotChartPage() {
           <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1.5 mb-0">Shot Analysis</h1>
           <div class="text-xs text-slate-400 mt-1">Explore shot locations by competition, team, player &amp; game situation</div>
         </div>
-        <div class="inline-flex flex-wrap items-center gap-1 rounded-lg border border-slate-700 bg-slate-900/70 p-1">
+        <div class="inline-flex flex-wrap items-center gap-1 rounded-lg border border-subtle bg-slate-900/70 p-1">
           <button type="button" id="gsc-mode-dots" class="btn btn-sm ${_shotChartViewMode === 'dots' ? 'btn-primary' : 'btn-secondary'}" onclick="setGlobalShotChartViewMode('dots')">Dots · Full Court</button>
           <button type="button" id="gsc-mode-heatmap" class="btn btn-sm ${_shotChartViewMode === 'heatmap' ? 'btn-primary' : 'btn-secondary'}" onclick="setGlobalShotChartViewMode('heatmap')">Heatmap · Half Court</button>
           <label id="gsc-zone-pct-wrap" class="items-center gap-1.5 px-2 text-xs font-semibold text-slate-300 cursor-pointer select-none" style="display:${_shotChartViewMode === 'heatmap' ? 'inline-flex' : 'none'}">

@@ -345,7 +345,7 @@ async function renderTeams() {
   </section>`;
 
   if (!selectedTeam) {
-    content.innerHTML = `<div class="flex flex-col gap-4">${heroHeader}
+    content.innerHTML = `<div class="flex flex-col gap-5">${heroHeader}
     <section class="rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center">
       <div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
@@ -562,7 +562,7 @@ async function renderTeams() {
     </div>`;
   };
 
-  content.innerHTML = `<div class="flex flex-col gap-4">${heroHeader}
+  content.innerHTML = `<div class="flex flex-col gap-5">${heroHeader}
     <!-- 1. Top 4 KPI Tiles -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
       <div class="rounded-xl bg-card border border-border-subtle px-4.5 py-4">

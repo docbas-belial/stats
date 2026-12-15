@@ -16,7 +16,7 @@ async function renderBackup(target = document.getElementById('content')) {
   const isFSAAvailable = 'showSaveFilePicker' in window;
 
   content.innerHTML = `
-  <div class="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+  <div class="mb-5 grid grid-cols-1 gap-5 md:grid-cols-2">
     <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
       <div class="mb-4 flex items-center justify-between gap-2">
         <span class="text-sm font-bold text-slate-100">Backup Status</span>

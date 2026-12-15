@@ -113,7 +113,7 @@ async function renderAnalytics() {
   const rawCompleted = matches.filter(m => m.status === 'completed' || m.status === 'archived');
 
   if (!rawCompleted.length) {
-    content.innerHTML = `<div class="flex flex-col gap-4"><section class="px-6 py-11 rounded-2xl border border-subtle bg-surface text-center"><div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">${iconStats(24)}</div><h2 class="text-base font-extrabold text-white m-0">No Completed Matches</h2><div class="text-xs text-slate-400 mt-1">Record or sync completed matches first to unlock team analytics.</div></section></div>`;
+    content.innerHTML = `<div class="flex flex-col gap-5"><section class="px-6 py-11 rounded-2xl border border-subtle bg-surface text-center"><div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">${iconStats(24)}</div><h2 class="text-base font-extrabold text-white m-0">No Completed Matches</h2><div class="text-xs text-slate-400 mt-1">Record or sync completed matches first to unlock team analytics.</div></section></div>`;
     return;
   }
 
@@ -282,7 +282,7 @@ async function renderAnalytics() {
     },
   ];
 
-  content.innerHTML = `<div class="flex flex-col gap-4">
+  content.innerHTML = `<div class="flex flex-col gap-5">
     <!-- Hero Header & Cascading Filter Bar -->
     <section class="p-4 sm:px-6 sm:py-5.5 rounded-2xl border border-subtle bg-gradient-to-br from-surface via-[#0e1629] to-[#090e1c] shadow-xl">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -386,7 +386,7 @@ async function renderAnalytics() {
         ${quickPickTeams.length ? `
           <div class="flex flex-wrap items-center justify-center gap-2.5 mt-5">
             ${quickPickTeams.map(([tm, count]) => `
-              <div role="button" tabindex="0" onclick="changeTeamAnalyticsFilter('team', '${encodeParam(tm)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();changeTeamAnalyticsFilter('team', '${encodeParam(tm)}');}" class="px-3.5 py-2 inline-flex items-center gap-2 rounded-xl bg-elevated hover:bg-brand/20 border border-slate-700 hover:border-brand/50 text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer">
+              <div role="button" tabindex="0" onclick="changeTeamAnalyticsFilter('team', '${encodeParam(tm)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();changeTeamAnalyticsFilter('team', '${encodeParam(tm)}');}" class="px-3.5 py-2 inline-flex items-center gap-2 rounded-xl bg-elevated hover:bg-brand/20 border border-subtle hover:border-brand/50 text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer">
                 <span>${escapeHtml(tm)}</span>
                 <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-400">${count} GP</span>
               </div>
@@ -496,7 +496,7 @@ async function renderAnalytics() {
                     </tr>
                   `).join('')}
                 </tbody>
-                <tfoot class="border-t border-slate-700 bg-slate-900/60">
+                <tfoot class="border-t border-subtle bg-slate-900/60">
                   <tr>
                     <td class="px-3.5 py-2.5 text-[13px] text-left font-bold text-slate-200">Total Scoring (All FG + FT)</td>
                     <td class="px-3.5 py-2.5 text-[13px] text-center font-mono tabular-nums text-slate-300">${ts.fgm} / ${ts.fga} FG</td>
