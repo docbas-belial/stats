@@ -2,26 +2,35 @@
 // MANUAL STATS INPUT  (Home + Opponent tabs, with MIN column)
 // ============================================================
 
+import {
+  iconAlert,
+  iconEdit,
+  iconHome,
+  iconSave,
+  iconX,
+  iconZap,
+} from '../../core/icons.js';
+
 // Input columns follow FIBA order:
 // # | Player | MIN | PTS | 2PT M | 2PT A | 3PT M | 3PT A | FT A | FT M | ORB | DRB | REB | AST | TO | STL | BLK | PF
 // PTS and REB are computed automatically (not entered).
 const MS_COLS = [
-  { key:'min', label:'MIN',   type:'min',  color:'var(--text-muted)' },
-  { key:'pts', label:'PTS',   type:'calc', color:'var(--text-secondary)' },
-  { key:'pm2', label:'2PT M', type:'in', color:'var(--accent-success)', max:99 },
-  { key:'pa2', label:'2PT A', type:'in', color:'var(--text-muted)',     max:99 },
-  { key:'pm3', label:'3PT M', type:'in', color:'var(--accent-success)', max:99 },
-  { key:'pa3', label:'3PT A', type:'in', color:'var(--text-muted)',     max:99 },
-  { key:'fta', label:'FT A',  type:'in', color:'var(--text-muted)',     max:99 },
-  { key:'ftm', label:'FT M',  type:'in', color:'var(--accent-success)', max:99 },
-  { key:'orb', label:'ORB',   type:'in', color:'var(--accent-primary)', max:50 },
-  { key:'drb', label:'DRB',   type:'in', color:'var(--accent-primary)', max:50 },
-  { key:'reb', label:'REB',   type:'calc', color:'var(--accent-primary)' },
-  { key:'ast', label:'AST',   type:'in', color:'#a78bfa',               max:50 },
-  { key:'tov', label:'TO',    type:'in', color:'var(--accent-danger)',  max:50 },
-  { key:'stl', label:'STL',   type:'in', color:'#a78bfa',               max:50 },
-  { key:'blk', label:'BLK',   type:'in', color:'#a78bfa',               max:50 },
-  { key:'pf',  label:'PF',    type:'in', color:'var(--accent-warning)', max:10 },
+  { key:'min', label:'MIN',   type:'min',  color:'text-slate-400' },
+  { key:'pts', label:'PTS',   type:'calc', color:'text-slate-300' },
+  { key:'pm2', label:'2PT M', type:'in',   color:'text-emerald-400', max:99 },
+  { key:'pa2', label:'2PT A', type:'in',   color:'text-slate-400',   max:99 },
+  { key:'pm3', label:'3PT M', type:'in',   color:'text-emerald-400', max:99 },
+  { key:'pa3', label:'3PT A', type:'in',   color:'text-slate-400',   max:99 },
+  { key:'fta', label:'FT A',  type:'in',   color:'text-slate-400',   max:99 },
+  { key:'ftm', label:'FT M',  type:'in',   color:'text-emerald-400', max:99 },
+  { key:'orb', label:'ORB',   type:'in',   color:'text-brand-light', max:50 },
+  { key:'drb', label:'DRB',   type:'in',   color:'text-brand-light', max:50 },
+  { key:'reb', label:'REB',   type:'calc', color:'text-brand-light' },
+  { key:'ast', label:'AST',   type:'in',   color:'text-violet-400',  max:50 },
+  { key:'tov', label:'TO',    type:'in',   color:'text-rose-400',    max:50 },
+  { key:'stl', label:'STL',   type:'in',   color:'text-violet-400',  max:50 },
+  { key:'blk', label:'BLK',   type:'in',   color:'text-violet-400',  max:50 },
+  { key:'pf',  label:'PF',    type:'in',   color:'text-amber-court', max:10 },
 ];
 
 // MIN: accept "23", "23.5" or "23:30" -> minutes (decimal). Empty -> null
@@ -46,49 +55,48 @@ function normalizeMinInput(el) {
   el.value = m == null ? '' : fmtMinutes(m);
 }
 
-const MS_INPUT_STYLE = 'text-align:center;background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px;padding:3px 1px;color:var(--text-primary);font-size:12px;font-variant-numeric:tabular-nums';
-const MS_OPP_STYLE   = 'text-align:center;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.25);border-radius:4px;padding:3px 1px;color:var(--text-primary);font-size:12px;font-variant-numeric:tabular-nums';
+const MS_INPUT_STYLE = 'text-center bg-elevated border border-subtle rounded px-0.5 py-[3px] text-slate-100 text-xs tabular-nums focus:outline-none focus:border-brand';
+const MS_OPP_STYLE   = 'text-center bg-rose-500/10 border border-rose-500/30 rounded px-0.5 py-[3px] text-slate-100 text-xs tabular-nums focus:outline-none focus:border-rose-400';
 
 function msTableHead() {
-  const th = 'padding:5px 2px;text-align:center;font-size:10px;white-space:nowrap';
-  return `<thead style="position:sticky;top:0;z-index:5">
-    <tr style="background:var(--bg-elevated)">
-      <th style="${th};color:var(--text-muted);min-width:44px">#</th>
-      <th style="${th};color:var(--text-muted);text-align:left;padding-left:8px">Player</th>
-      ${MS_COLS.map(c => `<th style="${th};color:${c.color}">${c.label}</th>`).join('')}
+  const th = 'px-0.5 py-1.5 text-center text-[10px] font-semibold whitespace-nowrap';
+  return `<thead class="sticky top-0 z-[5]">
+    <tr class="bg-elevated">
+      <th class="${th} text-slate-400 min-w-[44px]">#</th>
+      <th class="${th} text-slate-400 text-left pl-2">Player</th>
+      ${MS_COLS.map(c => `<th class="${th} ${c.color}">${c.label}</th>`).join('')}
     </tr>
   </thead>`;
 }
 
-// Baris pemain (dipakai tabel awal dan tombol "+ Pemain Lain").
-// s = stats pemain; hasData=false -> semua kolom dikosongkan
+// Player row (used for initial table and "+ Add Player" action).
+// s = player stats; hasData = false -> leave all fields blank.
 function msPlayerRowHtml(p, s, hasData, inRoster) {
   const val = k => (hasData && s && s[k] != null) ? s[k] : '';
   const cells = MS_COLS.map(c => {
     if (c.type === 'calc') {
-      const color = c.key === 'pts' ? 'var(--accent-primary)' : 'var(--text-primary)';
-      return `<td style="padding:2px 1px;text-align:center"><div style="font-weight:700;font-size:13px;color:${color};min-width:30px" id="ms-${c.key}-${p.id}"></div></td>`;
+      const color = c.key === 'pts' ? 'text-brand-light' : 'text-slate-100';
+      return `<td class="px-0.5 py-0.5 text-center"><div class="font-bold text-[13px] tabular-nums ${color} min-w-[30px]" id="ms-${c.key}-${p.id}"></div></td>`;
     }
     if (c.type === 'min') {
-      return `<td style="padding:2px 1px"><input type="text" inputmode="numeric" placeholder="mm:ss" value="${hasData ? fmtMinutes(s?.min) : ''}"
-        class="ms-input" data-pid="${p.id}" data-field="min" id="ms-${p.id}-min"
-        oninput="onManualInputChange('${p.id}')" onblur="normalizeMinInput(this)"
-        style="width:54px;${MS_INPUT_STYLE}"></td>`;
+      return `<td class="px-0.5 py-0.5"><input type="text" inputmode="numeric" placeholder="mm:ss" value="${hasData ? fmtMinutes(s?.min) : ''}"
+        class="ms-input w-[54px] ${MS_INPUT_STYLE}" data-pid="${p.id}" data-field="min" id="ms-${p.id}-min"
+        oninput="onManualInputChange('${p.id}')" onblur="normalizeMinInput(this)"></td>`;
     }
-    return `<td style="padding:2px 1px"><input type="number" inputmode="numeric" min="0" max="${c.max}" value="${val(c.key)}"
-      class="ms-input" data-pid="${p.id}" data-field="${c.key}" id="ms-${p.id}-${c.key}"
-      oninput="onManualInputChange('${p.id}')" style="width:38px;${MS_INPUT_STYLE}"></td>`;
+    return `<td class="px-0.5 py-0.5"><input type="number" inputmode="numeric" min="0" max="${c.max}" value="${val(c.key)}"
+      class="ms-input w-[38px] ${MS_INPUT_STYLE}" data-pid="${p.id}" data-field="${c.key}" id="ms-${p.id}-${c.key}"
+      oninput="onManualInputChange('${p.id}')"></td>`;
   }).join('');
-  return `<tr data-pid="${p.id}">
-    <td style="padding:3px 4px;text-align:center;white-space:nowrap">
-      <label style="display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer" title="Centang = ikut bermain">
+  return `<tr data-pid="${p.id}" class="border-b border-subtle/50">
+    <td class="px-1 py-1 text-center whitespace-nowrap">
+      <label class="flex items-center justify-center gap-1.5 cursor-pointer" title="Check = played in match">
         <input type="checkbox" class="ms-play-check" data-pid="${p.id}" ${inRoster ? 'checked' : ''} onchange="toggleManualRow('${p.id}', this.checked)">
-        <span style="font-weight:700;color:var(--accent-secondary);font-size:13px">${p.number ?? '?'}</span>
+        <span class="font-bold text-amber-court text-[13px] tabular-nums">${p.number ?? '?'}</span>
       </label>
     </td>
-    <td style="padding:3px 8px;white-space:nowrap">
-      <div style="font-size:12px;font-weight:600;color:var(--text-primary)">${p.name}</div>
-      <div style="font-size:10px;color:var(--text-muted)">${p.position || ''}</div>
+    <td class="px-2 py-1 whitespace-nowrap">
+      <div class="text-xs font-semibold text-slate-100">${p.name}</div>
+      <div class="text-[10px] text-slate-400">${p.position || ''}</div>
     </td>
     ${cells}
   </tr>`;
@@ -119,7 +127,7 @@ async function showManualStatsModal(matchId) {
     s.min = pmMap[pid]?.minutes ?? null;
     return s;
   }
-  // Pemain dianggap sudah punya data kalau ada record statistik; event data tidak lagi tersedia
+  // Player has data if a stats record exists; event data is no longer stored
   function playerHasData(pid) {
     return !!pmMap[pid];
   }
@@ -145,53 +153,53 @@ async function showManualStatsModal(matchId) {
     const hasData = !!stored || oppEvts.length > 0;
     const val = k => !hasData ? '' : (stored && stored[k] !== undefined ? stored[k] : c[k]);
     const cells = MS_COLS.map(col => {
-      if (col.type === 'min') return `<td style="padding:2px 1px;text-align:center;color:var(--text-muted)">—</td>`;
+      if (col.type === 'min') return `<td class="px-0.5 py-0.5 text-center text-slate-400">—</td>`;
       if (col.type === 'calc') {
-        const color = col.key === 'pts' ? 'var(--accent-danger)' : 'var(--text-primary)';
-        return `<td style="padding:2px 1px;text-align:center"><div style="font-weight:700;font-size:13px;color:${color};min-width:30px" id="opp-${col.key}-display"></div></td>`;
+        const color = col.key === 'pts' ? 'text-rose-400' : 'text-slate-100';
+        return `<td class="px-0.5 py-0.5 text-center"><div class="font-bold text-[13px] tabular-nums ${color} min-w-[30px]" id="opp-${col.key}-display"></div></td>`;
       }
-      return `<td style="padding:2px 1px"><input type="number" inputmode="numeric" min="0" max="${col.max}" value="${val(col.key)}"
-        class="opp-input" data-field="${col.key}" id="opp-${col.key}" oninput="onOppInputChange()"
-        style="width:38px;${MS_OPP_STYLE}"></td>`;
+      return `<td class="px-0.5 py-0.5"><input type="number" inputmode="numeric" min="0" max="${col.max}" value="${val(col.key)}"
+        class="opp-input w-[38px] ${MS_OPP_STYLE}" data-field="${col.key}" id="opp-${col.key}" oninput="onOppInputChange()"></td>`;
     }).join('');
     return `<tr>
-      <td colspan="2" style="padding:6px 8px;font-weight:700;color:var(--accent-danger)">${match.opponent} (Tim Lawan)</td>
+      <td colspan="2" class="px-2 py-1.5 font-bold text-rose-400">${match.opponent} (Opponent)</td>
       ${cells}
     </tr>`;
   }
 
   const hasExistingManual = existingEvents.some(e => e.source === 'manual');
   const warningHtml = valid.length > 0 && !hasExistingManual
-    ? `<div style="padding:8px 12px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:6px;font-size:12px;color:#fbbf24;margin-bottom:10px">
-        ⚠ Pertandingan ini sudah punya <strong>${valid.length} event live</strong>. Simpan manual → event lama diganti.
+    ? `<div class="px-3 py-2 bg-amber-court/10 border border-amber-court/30 rounded-md text-xs text-amber-300 mb-2.5 flex items-center gap-2">
+        ${iconAlert(14)}
+        <span>This match already has <strong>${valid.length} live events</strong>. Saving manual stats will replace them.</span>
        </div>` : '';
 
   const tableHead = msTableHead();
 
   const scoreBar = `
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:10px;background:var(--bg-elevated);border-radius:8px;flex-wrap:wrap">
-      <span style="font-weight:600;font-size:13px;color:var(--text-muted)">Skor Akhir:</span>
-      <span style="color:var(--accent-primary);font-weight:700">Kami</span>
+    <div class="flex items-center gap-2.5 mb-2.5 p-2.5 bg-elevated border border-subtle rounded-lg flex-wrap">
+      <span class="font-semibold text-[13px] text-slate-400">Final Score:</span>
+      <span class="text-brand-light font-bold">Home</span>
       <input type="number" id="ms-home-score" min="0" max="999" value="${match.home_score ?? ''}"
         oninput="validateManualStats()"
-        style="width:55px;text-align:center;background:var(--bg-base);border:1px solid var(--border);border-radius:6px;padding:5px;color:var(--text-primary);font-size:15px;font-weight:700">
-      <span style="color:var(--text-muted)">—</span>
+        class="w-[55px] text-center bg-surface border border-subtle rounded-md p-1.5 text-slate-100 text-[15px] font-bold tabular-nums focus:outline-none focus:border-brand">
+      <span class="text-slate-400">—</span>
       <input type="number" id="ms-away-score" min="0" max="999" value="${match.away_score ?? ''}"
         oninput="validateManualStats()"
-        style="width:55px;text-align:center;background:var(--bg-base);border:1px solid rgba(239,68,68,.4);border-radius:6px;padding:5px;color:var(--text-primary);font-size:15px;font-weight:700">
-      <span style="color:var(--accent-danger);font-weight:700">${match.opponent}</span>
+        class="w-[55px] text-center bg-surface border border-rose-500/40 rounded-md p-1.5 text-slate-100 text-[15px] font-bold tabular-nums focus:outline-none focus:border-rose-400">
+      <span class="text-rose-400 font-bold">${match.opponent}</span>
     </div>`;
 
   // Tabs
   const tabContent = `
-    <div class="tab-bar" style="margin-bottom:0">
-      <div class="tab active" id="tab-home" onclick="switchStatsTab('home')">🏠 Tim Kami</div>
-      <div class="tab" id="tab-opp"  onclick="switchStatsTab('opp')">⚡ ${match.opponent} (Lawan)</div>
+    <div class="tab-bar mb-0">
+      <div class="tab active inline-flex items-center gap-1.5" id="tab-home" onclick="switchStatsTab('home')">${iconHome(14)} Home Team</div>
+      <div class="tab inline-flex items-center gap-1.5" id="tab-opp" onclick="switchStatsTab('opp')">${iconZap(14)} ${match.opponent} (Opponent)</div>
     </div>
 
     <!-- HOME PLAYERS TAB -->
-    <div id="ms-tab-home" style="overflow-x:auto;max-height:52vh;overflow-y:auto;margin-top:0">
-      <table style="width:100%;border-collapse:collapse;font-size:12px">
+    <div id="ms-tab-home" class="overflow-x-auto max-h-[52vh] overflow-y-auto mt-0">
+      <table class="w-full border-collapse text-xs">
         ${tableHead}
         <tbody id="ms-player-tbody">
           ${activePlayers.map(p => homePlayerRow(p)).join('')}
@@ -200,42 +208,42 @@ async function showManualStatsModal(matchId) {
     </div>
 
     <!-- OPPONENT STATS TAB -->
-    <div id="ms-tab-opp" style="display:none;overflow-x:auto;max-height:52vh;overflow-y:auto">
-      <div style="padding:8px 0 6px;font-size:12px;color:var(--text-muted)">
-        Input statistik <strong style="color:var(--accent-danger)">${match.opponent}</strong> sebagai tim lawan (aggregate — tidak per pemain).
+    <div id="ms-tab-opp" class="hidden overflow-x-auto max-h-[52vh] overflow-y-auto">
+      <div class="pt-2 pb-1.5 text-xs text-slate-400">
+        Enter <strong class="text-rose-400">${match.opponent}</strong> opponent team stats (aggregate — not per player).
       </div>
-      <table style="width:100%;border-collapse:collapse;font-size:12px">
+      <table class="w-full border-collapse text-xs">
         ${tableHead}
         <tbody>${oppRow()}</tbody>
       </table>
     </div>
 
-    <div style="margin-top:10px;padding:8px 12px;background:var(--bg-elevated);border-radius:8px;display:flex;align-items:center;justify-content:space-between">
-      <div style="font-size:12px;color:var(--text-muted)">Total poin pemain kami:</div>
-      <div id="ms-total-pts" style="font-size:18px;font-weight:700;color:var(--accent-primary)">0</div>
+    <div class="mt-2.5 px-3 py-2 bg-elevated border border-subtle rounded-lg flex items-center justify-between">
+      <div class="text-xs text-slate-400">Total home player points:</div>
+      <div id="ms-total-pts" class="text-lg font-bold text-brand-light tabular-nums">0</div>
     </div>
-    <div id="ms-validation-msg" style="font-size:11px;color:var(--accent-warning);margin-top:5px;min-height:14px"></div>`;
+    <div id="ms-validation-msg" class="text-[11px] text-amber-court mt-1.5 min-h-[14px]"></div>`;
 
   const root = document.getElementById('modal-root');
   root.innerHTML = `
   <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
-    <div class="modal modal-lg" style="max-width:98vw;width:1040px">
+    <div class="modal modal-lg max-w-[98vw] w-[1040px]">
       <div class="modal-header">
-        <div class="modal-title">📝 Input Statistik Manual — vs ${match.opponent}</div>
-        <button class="modal-close" onclick="closeModal()">✕</button>
+        <div class="modal-title inline-flex items-center gap-2">${iconEdit(16)} Manual Stats Input — vs ${match.opponent}</div>
+        <button class="modal-close inline-flex items-center justify-center" onclick="closeModal()" aria-label="Close">${iconX(14)}</button>
       </div>
       <div id="modal-body">
         ${warningHtml}
-        <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">
+        <div class="text-xs text-slate-400 mb-2">
           ${match.date ? match.date.split('T')[0] : '—'} · ${match.competition||'—'} · ${match.venue||''}
         </div>
         ${scoreBar}
         ${tabContent}
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closeModal()">Batal</button>
-        <button class="btn btn-secondary" onclick="addPlayerToManualStats()">+ Pemain Lain</button>
-        <button class="btn btn-primary" onclick="saveManualStats('${matchId}')">💾 Simpan Stats</button>
+        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-secondary" onclick="addPlayerToManualStats()">+ Add Player</button>
+        <button class="btn btn-primary inline-flex items-center gap-1.5" onclick="saveManualStats('${matchId}')">${iconSave(14)} Save Stats</button>
       </div>
     </div>
   </div>`;
@@ -247,8 +255,8 @@ async function showManualStatsModal(matchId) {
 }
 
 function switchStatsTab(tab) {
-  document.getElementById('ms-tab-home').style.display = tab === 'home' ? '' : 'none';
-  document.getElementById('ms-tab-opp').style.display  = tab === 'opp'  ? '' : 'none';
+  document.getElementById('ms-tab-home').classList.toggle('hidden', tab !== 'home');
+  document.getElementById('ms-tab-opp').classList.toggle('hidden', tab !== 'opp');
   document.getElementById('tab-home').classList.toggle('active', tab === 'home');
   document.getElementById('tab-opp').classList.toggle('active', tab === 'opp');
 }
@@ -264,7 +272,7 @@ function onOppInputChange() {
   validateManualStats();
 }
 
-// Update PTS / REB otomatis saat mengetik (kosong kalau belum ada input)
+// Auto-update PTS / REB while typing (blank if no input yet)
 function onManualInputChange(pid) {
   const raw = (f) => document.getElementById(`ms-${pid}-${f}`)?.value ?? '';
   const get = (f) => parseInt(raw(f)) || 0;
@@ -306,29 +314,36 @@ function validateManualStats() {
   }
   // Opponent validation
   const getO = (f) => parseInt(document.getElementById(`opp-${f}`)?.value) || 0;
-  if (getO('pm2') > getO('pa2')) msgs.push(`Lawan: 2PM>2PA`);
-  if (getO('pm3') > getO('pa3')) msgs.push(`Lawan: 3PM>3PA`);
-  if (getO('ftm') > getO('fta')) msgs.push(`Lawan: FTM>FTA`);
+  if (getO('pm2') > getO('pa2')) msgs.push(`Opponent: 2PM>2PA`);
+  if (getO('pm3') > getO('pa3')) msgs.push(`Opponent: 3PM>3PA`);
+  if (getO('ftm') > getO('fta')) msgs.push(`Opponent: FTM>FTA`);
 
   // Score vs computed total check
   const homeScore = parseInt(document.getElementById('ms-home-score')?.value);
   const totalPts  = parseInt(document.getElementById('ms-total-pts')?.textContent) || 0;
   if (!isNaN(homeScore) && homeScore !== totalPts)
-    msgs.push(`Skor kami (${homeScore}) ≠ total poin pemain (${totalPts})`);
+    msgs.push(`Home score (${homeScore}) ≠ total player points (${totalPts})`);
 
   const awayScore = parseInt(document.getElementById('ms-away-score')?.value);
   const oppPts    = getO('pm2')*2 + getO('pm3')*3 + getO('ftm');
   if (!isNaN(awayScore) && awayScore !== 0 && oppPts !== 0 && awayScore !== oppPts)
-    msgs.push(`Skor lawan (${awayScore}) ≠ total poin lawan dari stats (${oppPts})`);
+    msgs.push(`Opponent score (${awayScore}) ≠ total opponent stats points (${oppPts})`);
 
   const msgEl = document.getElementById('ms-validation-msg');
-  if (msgEl) msgEl.textContent = msgs.length ? '⚠ ' + msgs.join(' · ') : '';
+  if (msgEl) {
+    msgEl.innerHTML = msgs.length
+      ? `<span class="inline-flex items-center gap-1">${iconAlert(12)} ${msgs.join(' · ')}</span>`
+      : '';
+  }
 }
 
 function toggleManualRow(pid, checked) {
   // Disable inputs for players not in game
   const inputs = document.querySelectorAll(`input.ms-input[data-pid="${pid}"]`);
-  inputs.forEach(inp => { inp.disabled = !checked; inp.style.opacity = checked ? '1' : '0.3'; });
+  inputs.forEach(inp => {
+    inp.disabled = !checked;
+    inp.classList.toggle('opacity-30', !checked);
+  });
   updateManualTotalPts();
   validateManualStats();
 }
@@ -340,18 +355,18 @@ async function addPlayerToManualStats() {
   const allPlayers = await txGetAll('players');
   const listedIds = ctx.activePlayers.map(p => p.id);
   const unlisted = allPlayers.filter(p => !listedIds.includes(p.id));
-  if (!unlisted.length) { toast('Semua pemain sudah ditampilkan', 'info'); return; }
+  if (!unlisted.length) { toast('All players are already listed', 'info'); return; }
   const opts = unlisted.map(p => `<option value="${p.id}">#${p.number ?? '?'} ${p.name} (${p.status})</option>`).join('');
   const html = `<select id="add-player-sel" class="form-select">${opts}</select>`;
   const root2 = document.createElement('div');
   root2.id = 'mini-modal-overlay';
-  root2.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:2000';
-  root2.innerHTML = `<div class="modal" style="max-width:360px">
-    <div class="modal-header"><div class="modal-title">Tambah Pemain</div></div>
-    <div style="padding:8px 0">${html}</div>
+  root2.className = 'fixed inset-0 bg-black/60 flex items-center justify-center z-[2000]';
+  root2.innerHTML = `<div class="modal max-w-[360px]">
+    <div class="modal-header"><div class="modal-title">Add Player</div></div>
+    <div class="py-2">${html}</div>
     <div class="modal-footer">
-      <button class="btn btn-secondary" onclick="document.getElementById('mini-modal-overlay').remove()">Batal</button>
-      <button class="btn btn-primary" onclick="confirmAddExtraPlayer()">Tambah</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('mini-modal-overlay').remove()">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmAddExtraPlayer()">Add</button>
     </div>
   </div>`;
   document.body.appendChild(root2);
@@ -367,7 +382,7 @@ async function addPlayerToManualStats() {
       onManualInputChange(pid);
     }
     document.getElementById('mini-modal-overlay').remove();
-    toast(`${player.name} ditambahkan`, 'success');
+    toast(`${player.name} added`, 'success');
   };
 }
 
@@ -385,7 +400,7 @@ async function saveManualStats(matchId) {
     const check = document.querySelector(`.ms-play-check[data-pid="${p.id}"]`);
     if (check?.checked) playedIds.push(p.id);
   }
-  if (!playedIds.length) { toast('Pilih minimal 1 pemain yang bermain', 'error'); return; }
+  if (!playedIds.length) { toast('Select at least 1 player who played', 'error'); return; }
 
   // Hard validation
   const errors = [];
@@ -397,15 +412,15 @@ async function saveManualStats(matchId) {
     if (get('ftm') > get('fta')) errors.push(`${p?.name}: FTM>FTA`);
   }
   const getO = (f) => parseInt(document.getElementById(`opp-${f}`)?.value) || 0;
-  if (getO('pm2') > getO('pa2')) errors.push('Lawan: 2PM>2PA');
-  if (getO('pm3') > getO('pa3')) errors.push('Lawan: 3PM>3PA');
-  if (getO('ftm') > getO('fta')) errors.push('Lawan: FTM>FTA');
-  if (errors.length) { toast('Perbaiki dulu: ' + errors.slice(0,3).join(' | '), 'error'); return; }
+  if (getO('pm2') > getO('pa2')) errors.push('Opponent: 2PM>2PA');
+  if (getO('pm3') > getO('pa3')) errors.push('Opponent: 3PM>3PA');
+  if (getO('ftm') > getO('fta')) errors.push('Opponent: FTM>FTA');
+  if (errors.length) { toast('Fix validation errors: ' + errors.slice(0,3).join(' | '), 'error'); return; }
 
   const homeScore = parseInt(document.getElementById('ms-home-score')?.value);
   const awayScore = parseInt(document.getElementById('ms-away-score')?.value);
 
-  if (!confirm(`Simpan statistik manual untuk ${playedIds.length} pemain?\n\nEvent lama akan dihapus dan diganti data manual.\n\nLanjut?`)) return;
+  if (!confirm(`Save manual stats for ${playedIds.length} players?\n\nExisting events will be replaced with manual data.\n\nContinue?`)) return;
 
   const createdAt = now();
 
@@ -416,7 +431,7 @@ async function saveManualStats(matchId) {
   for (const pid of playedIds) {
     const get = (f) => parseInt(document.getElementById(`ms-${pid}-${f}`)?.value) || 0;
     const pm2=get('pm2'),pa2=get('pa2'),pm3=get('pm3'),pa3=get('pa3'),ftm=get('ftm'),fta=get('fta');
-    const minutes = parseMinutes(document.getElementById(`ms-${pid}-min`)?.value);  // null kalau kosong
+    const minutes = parseMinutes(document.getElementById(`ms-${pid}-min`)?.value);  // null when empty
     statsPerPlayer[pid] = { pm2,pa2,pm3,pa3,ftm,fta,
       orb:get('orb'),drb:get('drb'),ast:get('ast'),stl:get('stl'),blk:get('blk'),tov:get('tov'),pf:get('pf'),
       minutes, pts: pm2*2+pm3*3+ftm };
@@ -468,7 +483,7 @@ async function saveManualStats(matchId) {
     home_score: matchRec.home_score, away_score: matchRec.away_score,
   });
 
-  toast(`✅ Disimpan! Statistik ${playedIds.length} pemain + total lawan.`, 'success');
+  toast(`Saved stats for ${playedIds.length} players + opponent totals.`, 'success');
   closeModal();
 
   await openBoxScore(matchId);

@@ -97,3 +97,23 @@ export function iconTarget(size = 14) {
 export function iconAlert(size = 14) {
   return makeIcon('<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>', size);
 }
+
+/** @param {number} [size=14] */
+export function iconHome(size = 14) {
+  return makeIcon('<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V19a2 2 0 002 2h10a2 2 0 002-2V9.5"/>', size);
+}
+
+/** @param {number} [size=14] */
+export function iconZap(size = 14) {
+  return makeIcon('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>', size);
+}
+
+/** @param {number} [size=14] */
+export function iconSave(size = 14) {
+  return makeIcon('<path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>', size);
+}
+
+/** @param {number} [size=14] */
+export function iconX(size = 14) {
+  return makeIcon('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', size);
+}

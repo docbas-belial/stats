@@ -1,6 +1,8 @@
 // ============================================================
 // LIVE GAME TRACKER
 // ============================================================
+import { iconCourt, iconReset, iconSwap, iconX } from '../../core/icons.js';
+
 async function renderLive() {
   const content = document.getElementById('content');
   document.getElementById('topbar-actions').innerHTML = '';
@@ -15,11 +17,11 @@ async function renderLive() {
   if (!state.liveMatch) {
     const scheduled = (await txGetAll('matches','status','scheduled')).sort((a,b)=>new Date(a.date||0)-new Date(b.date||0));
     content.innerHTML = `<div class="empty-state">
-      <div class="empty-state-icon">🔴</div>
+      <div class="empty-state-icon text-rose-400">${iconCourt(28)}</div>
       <div class="empty-state-title">No active game</div>
-      <div style="color:var(--text-muted)">Start a match from the Matches page, or schedule one first.</div>
-      <button class="btn btn-primary" style="margin-top:16px" onclick="navigate('matches')">Go to Matches</button>
-      ${scheduled.length?`<div style="margin-top:16px;font-size:13px;color:var(--text-secondary)">Upcoming: ${scheduled.map(m=>`<button class="btn btn-secondary btn-sm" style="margin:2px" onclick="startLiveMatch('${m.id}')">${m.opponent} ${m.date?.split('T')[0]||''}</button>`).join('')}</div>`:''}
+      <div class="text-slate-400">Start a match from the Matches page, or schedule one first.</div>
+      <button class="btn btn-primary mt-4" onclick="navigate('matches')">Go to Matches</button>
+      ${scheduled.length?`<div class="mt-4 text-[13px] text-slate-300">Upcoming: ${scheduled.map(m=>`<button class="btn btn-secondary btn-sm m-0.5" onclick="startLiveMatch('${m.id}')">${m.opponent} ${m.date?.split('T')[0]||''}</button>`).join('')}</div>`:''}
     </div>`;
     return;
   }
@@ -73,73 +75,78 @@ async function renderLive() {
   
   content.innerHTML = `
   <!-- Score header -->
-  <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;margin-bottom:16px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px">
-    <div style="text-align:center">
-      <div style="font-size:12px;font-weight:600;color:var(--accent-primary);text-transform:uppercase;margin-bottom:4px">${teamName}</div>
-      <div class="score-display" style="color:var(--text-primary)" id="live-home-score">${homeScore}</div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Fouls: ${homeFouls}</div>
+  <div class="bg-card border border-subtle rounded-xl p-5 mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+    <div class="text-center">
+      <div class="text-xs font-semibold text-brand-light uppercase tracking-wider mb-1">${teamName}</div>
+      <div class="text-[clamp(40px,6vw,56px)] font-extrabold tabular-nums leading-none text-slate-100" id="live-home-score">${homeScore}</div>
+      <div class="text-[11px] text-slate-400 mt-1 tabular-nums">Fouls: ${homeFouls}</div>
     </div>
-    <div style="text-align:center">
-      <div class="quarter-badge" id="live-period">Q${period}</div>
-      <div style="font-size:22px;color:var(--text-secondary);margin:6px 0">vs</div>
-      ${match.status==='live'?`<div style="display:flex;gap:6px;justify-content:center">
+    <div class="text-center">
+      <div class="inline-block bg-brand/20 text-brand-light px-3 py-1 rounded-md text-xs font-bold tabular-nums" id="live-period">Q${period}</div>
+      <div class="text-[22px] text-slate-300 my-1.5">vs</div>
+      ${match.status==='live'?`<div class="flex gap-1.5 justify-center">
         <button class="btn btn-secondary btn-sm" onclick="advancePeriod()">Next Q</button>
         <button class="btn btn-danger btn-sm" onclick="endGame()">End Game</button>
       </div>`:'<span class="badge badge-gray">Completed</span>'}
     </div>
-    <div style="text-align:center">
-      <div style="font-size:12px;font-weight:600;color:var(--accent-danger);text-transform:uppercase;margin-bottom:4px">${match.opponent}</div>
-      <div class="score-display" style="color:var(--text-primary)" id="live-away-score">${awayScore}</div>
-      <div style="font-size:11px;color:var(--text-muted);margin-top:4px">Fouls: ${awayFouls}</div>
+    <div class="text-center">
+      <div class="text-xs font-semibold text-rose-400 uppercase tracking-wider mb-1">${match.opponent}</div>
+      <div class="text-[clamp(40px,6vw,56px)] font-extrabold tabular-nums leading-none text-slate-100" id="live-away-score">${awayScore}</div>
+      <div class="text-[11px] text-slate-400 mt-1 tabular-nums">Fouls: ${awayFouls}</div>
     </div>
   </div>
   
-  <div class="grid-2" style="gap:16px">
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
     <!-- Left: Player selection + events -->
-    <div style="display:flex;flex-direction:column;gap:12px">
+    <div class="flex flex-col gap-3">
       <div class="card">
         <div class="card-header"><span class="card-title">Select Player</span>
           <button class="btn btn-secondary btn-sm" onclick="showRosterModal()">Edit Roster</button></div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px" id="player-buttons">
+        <div class="flex flex-wrap gap-1.5" id="player-buttons">
           ${rosterPlayers.map(p=>`
-            <button class="player-btn" id="pbtn-${p.id}" onclick="selectPlayer('${p.id}')">
-              <div class="jersey">${p.number??'?'}</div>
-              <div class="name">${p.name.split(' ').pop()}</div>
+            <button class="player-btn bg-elevated border border-subtle rounded-lg px-3 py-2.5 min-h-[44px] min-w-[72px] cursor-pointer text-xs font-semibold text-slate-100 transition-colors flex flex-col items-center gap-0.5 hover:border-brand hover:bg-brand/15 [&.selected]:border-brand [&.selected]:bg-brand/20 [&.selected]:text-brand-light" id="pbtn-${p.id}" onclick="selectPlayer('${p.id}')">
+              <div class="text-lg font-extrabold tabular-nums">${p.number??'?'}</div>
+              <div class="text-[11px] font-medium text-slate-300 truncate max-w-[70px]">${p.name.split(' ').pop()}</div>
             </button>
           `).join('')}
-          ${!rosterPlayers.length?'<div class="text-muted" style="font-size:12px;padding:8px">No players in roster. Click Edit Roster.</div>':''}
+          ${!rosterPlayers.length?'<div class="text-slate-400 text-xs p-2">No players in roster. Click Edit Roster.</div>':''}
         </div>
-        <div id="selected-player-display" style="margin-top:8px;min-height:24px;font-size:13px;color:var(--text-secondary)">
-          <span class="text-muted">Tap a player, then record an event below</span>
+        <div id="selected-player-display" class="mt-2 min-h-[24px] text-[13px] text-slate-300">
+          <span class="text-slate-400">Tap a player, then record an event below</span>
         </div>
       </div>
       
       <div class="card">
         <div class="card-header"><span class="card-title">Record Event — Home Team</span>
-          <select class="form-select" id="event-team-select" onchange="updateEventTeam()" style="width:120px;font-size:12px;padding:4px 8px">
-            <option value="home">🏠 ${teamName}</option>
-            <option value="away">⚡ ${match.opponent}</option>
+          <select class="form-select w-[120px] text-xs px-2 py-1" id="event-team-select" onchange="updateEventTeam()">
+            <option value="home">${teamName}</option>
+            <option value="away">${match.opponent}</option>
           </select>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
-          ${eventTypes.map(et=>`
-            <button class="event-btn ${et.cls}" onclick="recordEvent('${et.type}')">${et.label}</button>
-          `).join('')}
+        <div class="grid grid-cols-4 gap-1.5">
+          ${eventTypes.map(et=>{
+            const tone = et.cls === 'made'
+              ? 'border-emerald-500/45 hover:border-emerald-500 hover:bg-emerald-500/15 hover:text-emerald-300'
+              : et.cls === 'missed'
+                ? 'border-rose-500/45 hover:border-rose-500 hover:bg-rose-500/15 hover:text-rose-300'
+                : 'border-subtle hover:border-amber-court hover:bg-amber-court/15 hover:text-amber-court';
+            return `<button class="bg-elevated border ${tone} rounded-md px-2 py-2.5 min-h-[44px] cursor-pointer text-xs font-semibold text-slate-100 transition-colors text-center leading-snug" onclick="recordEvent('${et.type}')">${et.label}</button>`;
+          }).join('')}
         </div>
-        <div style="margin-top:8px;display:flex;gap:6px">
-          <button class="btn btn-secondary btn-sm" onclick="undoLastEvent()">↩ Undo Last</button>
-          <button class="btn btn-secondary btn-sm" onclick="showSubstitution()">🔄 Substitution</button>
+        <div class="mt-2 flex gap-1.5">
+          <button class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="undoLastEvent()">${iconReset(13)} Undo Last</button>
+          <button class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="showSubstitution()">${iconSwap(13)} Substitution</button>
         </div>
       </div>
     </div>
     
     <!-- Right: Event log -->
-    <div class="card" style="display:flex;flex-direction:column">
+    <div class="card flex flex-col">
       <div class="card-header"><span class="card-title">Event Log (${validEvents.length})</span>
         <button class="btn btn-secondary btn-sm" onclick="openBoxScore('${state.liveMatch?.id}')">View Box Score</button></div>
-      <div class="event-log" id="event-log">
+      <div class="max-h-[280px] overflow-y-auto" id="event-log">
         ${recentEvents.length ? recentEvents.map(e=>renderEventRow(e, players)).join('') 
-          : '<div class="text-muted" style="font-size:12px;text-align:center;padding:20px">No events yet</div>'}
+          : '<div class="text-slate-400 text-xs text-center py-5">No events yet</div>'}
       </div>
     </div>
   </div>`;
@@ -148,18 +155,18 @@ async function renderLive() {
 function renderEventRow(e, players) {
   const player = players.find(p=>p.id===e.player_id);
   const colors = {
-    '2PM':'#34d399','3PM':'#34d399','FTM':'#34d399',
-    '2PA':'#f87171','3PA':'#f87171','FTA':'#f87171',
-    'TOV':'#f87171','PF':'#fbbf24','ORB':'#60a5fa','DRB':'#60a5fa',
-    'AST':'#a78bfa','STL':'#a78bfa','BLK':'#a78bfa',
+    '2PM':'text-emerald-400','3PM':'text-emerald-400','FTM':'text-emerald-400',
+    '2PA':'text-rose-400','3PA':'text-rose-400','FTA':'text-rose-400',
+    'TOV':'text-rose-400','PF':'text-amber-court','ORB':'text-brand-light','DRB':'text-brand-light',
+    'AST':'text-violet-400','STL':'text-violet-400','BLK':'text-violet-400',
   };
-  const color = colors[e.type]||'var(--text-muted)';
-  return `<div class="event-row">
-    <div class="event-time">Q${e.period}</div>
-    <div style="color:${color};font-weight:600;font-size:12px;width:36px;flex-shrink:0">${e.type}</div>
-    <div class="event-type">${player?player.name:'—'} <span style="font-size:10px;color:var(--text-muted)">[${e.team}]</span></div>
-    ${e.voided?'<span class="badge badge-red" style="font-size:9px">void</span>':''}
-    <button onclick="voidEvent('${e.id}')" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:11px;padding:2px 4px" title="Void this event">✕</button>
+  const color = colors[e.type]||'text-slate-400';
+  return `<div class="flex items-center gap-2 py-2 border-b border-subtle last:border-b-0 text-xs">
+    <div class="font-mono text-[11px] text-slate-400 w-[50px] shrink-0 tabular-nums">Q${e.period}</div>
+    <div class="${color} font-semibold text-xs w-9 shrink-0">${e.type}</div>
+    <div class="flex-1 text-slate-100">${player?player.name:'—'} <span class="text-[10px] text-slate-400">[${e.team}]</span></div>
+    ${e.voided?'<span class="badge badge-red text-[9px]">void</span>':''}
+    <button onclick="voidEvent('${e.id}')" class="bg-transparent border-0 text-slate-400 hover:text-rose-400 cursor-pointer p-1 inline-flex items-center" title="Void this event" aria-label="Void event">${iconX(12)}</button>
   </div>`;
 }
 
@@ -170,7 +177,7 @@ function selectPlayer(id) {
   if (btn) btn.classList.add('selected');
   const player = window._liveState.players.find(p=>p.id===id);
   const display = document.getElementById('selected-player-display');
-  if (display && player) display.innerHTML = `Selected: <strong style="color:var(--accent-primary)">#${player.number??'?'} ${player.name}</strong>`;
+  if (display && player) display.innerHTML = `Selected: <strong class="text-brand-light">#${player.number??'?'} ${player.name}</strong>`;
 }
 
 function updateEventTeam() {}
@@ -282,10 +289,10 @@ async function showRosterModal() {
   const [players, roster] = await Promise.all([txGetAll('players','status','active'), txGetAll('match_rosters','match_id',state.liveMatch.id)]);
   const rosterIds = roster.map(r=>r.player_id);
   showModal('Edit Roster', `
-    <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px">Select players for this match:</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+    <div class="text-xs text-slate-400 mb-2.5">Select players for this match:</div>
+    <div class="grid grid-cols-2 gap-1.5">
       ${players.map(p=>`
-        <label style="display:flex;align-items:center;gap:8px;padding:8px;background:var(--bg-elevated);border-radius:6px;cursor:pointer">
+        <label class="flex items-center gap-2 p-2 bg-elevated border border-subtle rounded-md cursor-pointer text-sm text-slate-100">
           <input type="checkbox" value="${p.id}" ${rosterIds.includes(p.id)?'checked':''}>
           <span>#${p.number??'?'} ${p.name}</span>
         </label>

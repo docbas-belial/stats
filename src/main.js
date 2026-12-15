@@ -6,7 +6,6 @@ import './css/forms.css';
 import './css/feedback.css';
 import './css/utilities.css';
 import './css/visualizations.css';
-import './css/live-tracker.css';
 import './css/tailwind.css';
 
 import { registerSW } from 'virtual:pwa-register';
