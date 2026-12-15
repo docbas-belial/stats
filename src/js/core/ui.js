@@ -402,7 +402,7 @@ export async function renderPage(pageId) {
   } catch (err) {
     console.error(`[BSM] Failed to load page "${pageId}":`, err);
     content.innerHTML = `
-      <div class="card" style="max-width:460px;margin:32px auto;text-align:center;padding:28px">
+      <div class="${UI_CARD_CLS} max-w-[460px] mx-auto my-8 text-center p-7">
         <div style="font-size:16px;font-weight:700;color:var(--text-primary);margin-bottom:8px">Failed to load page</div>
         <div style="font-size:13px;color:var(--text-secondary);margin-bottom:16px">${escapeHtml(err?.message || 'Check your connection and try again.')}</div>
         ${uiButton({ label: 'Retry', variant: 'primary', onclick: `navigate('${escapeHtml(pageId)}')` })}
@@ -417,6 +417,9 @@ export const UI_FIELD_CLS = 'w-full min-h-[38px] rounded-[7px] border border-bor
 export const UI_LABEL_CLS = 'block text-xs font-semibold text-slate-300 mb-1.5';
 export const UI_FORM_GROUP_CLS = 'mb-3.5';
 export const UI_FORM_ROW_CLS = 'grid grid-cols-1 sm:grid-cols-2 gap-3';
+export const UI_CARD_CLS = 'bg-card border border-border-subtle rounded-[10px] p-4 sm:p-5 shadow-sm';
+export const UI_CARD_HEADER_CLS = 'flex items-center justify-between gap-3 mb-3.5';
+export const UI_CARD_TITLE_CLS = 'text-xs font-semibold text-slate-400 tracking-wider uppercase';
 
 const UI_BUTTON_VARIANTS = {
   primary: 'bg-brand hover:bg-blue-500 text-white border border-transparent',

@@ -2,7 +2,7 @@
 // LIVE GAME TRACKER
 // ============================================================
 import { iconCourt, iconReset, iconSwap, iconX } from '../../core/icons.js';
-import { uiBadge, uiButton, uiEmptyState } from '../../core/ui.js';
+import { UI_CARD_CLS, UI_CARD_HEADER_CLS, UI_CARD_TITLE_CLS, uiBadge, uiButton, uiEmptyState } from '../../core/ui.js';
 
 async function renderLive() {
   const content = document.getElementById('content');
@@ -99,8 +99,8 @@ async function renderLive() {
   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
     <!-- Left: Player selection + events -->
     <div class="flex flex-col gap-3">
-      <div class="card">
-        <div class="card-header"><span class="card-title">Select Player</span>
+      <div class="${UI_CARD_CLS}">
+        <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Select Player</span>
           ${uiButton({ label: 'Edit Roster', variant: 'secondary', size: 'sm', onclick: 'showRosterModal()' })}</div>
         <div class="flex flex-wrap gap-1.5" id="player-buttons">
           ${rosterPlayers.map(p=>`
@@ -116,8 +116,8 @@ async function renderLive() {
         </div>
       </div>
       
-      <div class="card">
-        <div class="card-header"><span class="card-title">Record Event — Home Team</span>
+      <div class="${UI_CARD_CLS}">
+        <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Record Event — Home Team</span>
           <select class="w-[120px] rounded-[7px] border border-border-subtle bg-elevated px-2 py-1 text-xs text-slate-100 outline-none focus:border-brand focus:ring-2 focus:ring-brand/25" id="event-team-select" onchange="updateEventTeam()">
             <option value="home">${teamName}</option>
             <option value="away">${match.opponent}</option>
@@ -141,8 +141,8 @@ async function renderLive() {
     </div>
     
     <!-- Right: Event log -->
-    <div class="card flex flex-col">
-      <div class="card-header"><span class="card-title">Event Log (${validEvents.length})</span>
+    <div class="${UI_CARD_CLS} flex flex-col">
+      <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Event Log (${validEvents.length})</span>
         ${uiButton({ label: 'View Box Score', variant: 'secondary', size: 'sm', onclick: `openBoxScore('${state.liveMatch?.id}')` })}</div>
       <div class="max-h-[280px] overflow-y-auto" id="event-log">
         ${recentEvents.length ? recentEvents.map(e=>renderEventRow(e, players)).join('') 

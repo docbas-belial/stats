@@ -5,7 +5,7 @@ import {
   fmtPctStr,
 } from '../../core/match-utils.js';
 import { iconFilter, iconTrophy } from '../../core/icons.js';
-import { uiButton, uiEmptyState } from '../../core/ui.js';
+import { UI_CARD_HEADER_CLS, UI_CARD_TITLE_CLS, uiButton, uiEmptyState } from '../../core/ui.js';
 
 const _CATEGORY_KEYS = new Set(['regular', 'friendly', 'playoff', 'tournament']);
 
@@ -296,9 +296,9 @@ export function renderLeaderboardTab(ctx) {
 
   const fmtCatCell = (c, p) => (c.id === 'efg' ? fmtEfgCell(p) : c.id === 'ts' ? fmtTsCell(p) : c.fmt(p));
   const tableHtml = `
-    <div class="card rounded-2xl border border-border-subtle bg-surface">
-      <div class="card-header">
-        <span class="card-title">Competition Leaderboard — ${cat.title}</span>
+    <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 shadow-sm">
+      <div class="${UI_CARD_HEADER_CLS}">
+        <span class="${UI_CARD_TITLE_CLS}">Competition Leaderboard — ${cat.title}</span>
         ${isPctQualified ? `<span class="text-xs text-slate-400">Min. ${minEfgFga} FGA</span>` : isAstTo ? `<span class="text-xs text-slate-400">Min. ${minAst} AST</span>` : ''}
       </div>
       <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table class="bs-tbl">

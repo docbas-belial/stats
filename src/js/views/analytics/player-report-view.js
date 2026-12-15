@@ -1,7 +1,7 @@
 import { state } from '../../config/state.js';
 import { BSM_LEVELS, BSM_CLUB_AGES, isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
 import { txGetAll, getSetting } from '../../core/db.js';
-import { escapeHtml, toast } from '../../core/ui.js';
+import { UI_CARD_CLS, UI_CARD_HEADER_CLS, UI_CARD_TITLE_CLS, escapeHtml, toast } from '../../core/ui.js';
 import { loadMatchMetaMap, filterMatchesByScope, aggregatePlayerStats, fmtMinutesAvg, dedupeMatchesBySourceId } from '../../core/match-utils.js';
 import { downloadElementAsJpg } from '../../services/player-report.js';
 import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../../services/player-report-cards.js';
@@ -162,7 +162,7 @@ function ensurePlayerReportStyles() {
     }
 
     /* Section Cards inside Export Root */
-    #pr-export-root .card {
+    #pr-export-root .ys-pr-section-card {
       border: 1px solid #1e293b;
       border-radius: 16px;
       background: #0b1120;
@@ -453,14 +453,14 @@ function renderDetailTab(d) {
       `).join('')}
     </div>
 
-    <div class="card" style="margin-bottom:16px">
-      <div class="card-header"><span class="card-title">Game by Game — Points, Rebounds &amp; EFF</span></div>
+    <div class="${UI_CARD_CLS} ys-pr-section-card" style="margin-bottom:16px">
+      <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Game by Game — Points, Rebounds &amp; EFF</span></div>
       ${renderGameByGameChart(gameRows)}
     </div>
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px">
-      <div class="card">
-        <div class="card-header"><span class="card-title">Shooting Accuracy vs Event Average</span></div>
+      <div class="${UI_CARD_CLS} ys-pr-section-card">
+        <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Shooting Accuracy vs Event Average</span></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           ${renderDonutSvg('FG%', stats.fgm, stats.fga, stats.fgPctVal, eventAvgs.fgPct)}
           ${renderDonutSvg('2P%', stats.pm2, stats.pa2, stats.p2PctVal, eventAvgs.p2Pct)}
@@ -469,9 +469,9 @@ function renderDetailTab(d) {
         </div>
       </div>
 
-      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+      <div class="${UI_CARD_CLS} ys-pr-section-card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
         <div>
-          <div class="card-header"><span class="card-title">Points Breakdown</span></div>
+          <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Points Breakdown</span></div>
           <div style="display:flex;height:22px;border-radius:8px;overflow:hidden;background:#131c31;border:1px solid #1e293b;margin-bottom:12px">
             <div style="width:${scoringSources.pct2.toFixed(1)}%;background:#3b82f6" title="2P: ${scoringSources.pts2} pts"></div>
             <div style="width:${scoringSources.pct3.toFixed(1)}%;background:#f59e0b" title="3P: ${scoringSources.pts3} pts"></div>
@@ -515,9 +515,9 @@ function renderDetailTab(d) {
     </div>
 
     ${d.playerShots?.length ? `
-    <div class="card" style="margin-bottom:16px">
-      <div class="card-header" style="flex-wrap:wrap;gap:8px">
-        <span class="card-title">Shot Heatmap vs Event Average (Half Court)</span>
+    <div class="${UI_CARD_CLS} ys-pr-section-card" style="margin-bottom:16px">
+      <div class="${UI_CARD_HEADER_CLS}" style="flex-wrap:wrap;gap:8px">
+        <span class="${UI_CARD_TITLE_CLS}">Shot Heatmap vs Event Average (Half Court)</span>
         <span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:#94a3b8">${d.playerShots.filter(s => s.made).length}/${d.playerShots.length} FG (${((d.playerShots.filter(s => s.made).length / d.playerShots.length) * 100).toFixed(1)}%)</span>
       </div>
       ${buildHexHeatmapMarkup({
@@ -528,9 +528,9 @@ function renderDetailTab(d) {
   })}
     </div>` : ''}
 
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">Box Score Per Game</span>
+    <div class="${UI_CARD_CLS} ys-pr-section-card">
+      <div class="${UI_CARD_HEADER_CLS}">
+        <span class="${UI_CARD_TITLE_CLS}">Box Score Per Game</span>
         <span style="font-size:11px;color:#94a3b8">${gameRows.length} ${gameRows.length === 1 ? 'game' : 'games'}</span>
       </div>
       <div class="ys-pr-table-shell">
@@ -659,7 +659,7 @@ function renderTeamContributionTab(d) {
 
   return `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px">
-      <div class="card" style="display:flex;flex-direction:column;justify-content:center">
+      <div class="${UI_CARD_CLS} ys-pr-section-card" style="display:flex;flex-direction:column;justify-content:center">
         <div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em">Team Points Share</div>
         <div style="font-family:'JetBrains Mono', monospace;font-size:44px;font-weight:900;color:#60a5fa;line-height:1.1;margin:8px 0">${share.pts.toFixed(1)}%</div>
         <div style="font-size:12px;color:#cbd5e1">
@@ -667,8 +667,8 @@ function renderTeamContributionTab(d) {
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-header"><span class="card-title">Team Rank</span></div>
+      <div class="${UI_CARD_CLS} ys-pr-section-card">
+        <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Team Rank</span></div>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
           ${rankTiles.map(([label, rk]) => {
     const top = rk <= 3;
@@ -682,9 +682,9 @@ function renderTeamContributionTab(d) {
     </div>
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px">
-      <div class="card">
-        <div class="card-header">
-          <span class="card-title">Share of Team Total</span>
+      <div class="${UI_CARD_CLS} ys-pr-section-card">
+        <div class="${UI_CARD_HEADER_CLS}">
+          <span class="${UI_CARD_TITLE_CLS}">Share of Team Total</span>
           <span style="font-size:10.5px;color:#94a3b8">| Equal share (${share.equalShare.toFixed(1)}%)</span>
         </div>
         <div style="display:flex;flex-direction:column;gap:9px">
@@ -701,9 +701,9 @@ function renderTeamContributionTab(d) {
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-header">
-          <span class="card-title">PTS &amp; REB / G — ${escapeHtml(player.team)}</span>
+      <div class="${UI_CARD_CLS} ys-pr-section-card">
+        <div class="${UI_CARD_HEADER_CLS}">
+          <span class="${UI_CARD_TITLE_CLS}">PTS &amp; REB / G — ${escapeHtml(player.team)}</span>
           <span style="font-size:10.5px;color:#94a3b8">
             <span style="color:#60a5fa">■</span> PTS &nbsp;<span style="color:#fbbf24">■</span> REB
           </span>
@@ -727,8 +727,8 @@ function renderTeamContributionTab(d) {
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-header"><span class="card-title">Team Journey</span></div>
+    <div class="${UI_CARD_CLS} ys-pr-section-card">
+      <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Team Journey</span></div>
       <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:6px">
         ${gameRows.map(g => `
           <div style="min-width:130px;flex:1;background:#131c31;border:1px solid #1e293b;border-radius:12px;padding:12px;text-align:center">
@@ -759,7 +759,7 @@ function renderRatingTab(d) {
 
   return `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px">
-      <div class="card">
+      <div class="${UI_CARD_CLS} ys-pr-section-card">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px">
           <div>
             <div style="font-size:12px;font-weight:700;color:#60a5fa">${player.number != null ? `#${player.number}` : 'PLAYER'} · ${escapeHtml(player.position || 'Roster')}</div>
@@ -805,8 +805,8 @@ function renderRatingTab(d) {
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-header"><span class="card-title">Badges &amp; Attributes</span></div>
+      <div class="${UI_CARD_CLS} ys-pr-section-card">
+        <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Badges &amp; Attributes</span></div>
         <div style="display:flex;flex-direction:column;gap:8px">
           ${badges.length ? badges.map(b => `
             <div style="display:flex;gap:10px;align-items:flex-start;background:#131c31;border:1px solid #1e293b;border-radius:10px;padding:10px">
@@ -821,8 +821,8 @@ function renderRatingTab(d) {
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-header"><span class="card-title">OVR Roster — ${escapeHtml(player.team)}</span></div>
+    <div class="${UI_CARD_CLS} ys-pr-section-card">
+      <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">OVR Roster — ${escapeHtml(player.team)}</span></div>
       <div style="display:flex;flex-direction:column;gap:6px">
         ${ovrRoster.map((rp, idx) => {
     const isMe = rp.name.toLowerCase() === player.name.toLowerCase();
@@ -844,19 +844,19 @@ function renderRecapTab(d) {
   const { stats, insights } = d;
   return `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-bottom:16px">
-      <div class="card">
-        <div class="card-header"><span class="card-title">Skill Profile</span></div>
+      <div class="${UI_CARD_CLS} ys-pr-section-card">
+        <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Skill Profile</span></div>
         ${renderRadarSvg(stats.percentiles)}
       </div>
-      <div class="card" style="display:flex;flex-direction:column;justify-content:center;background:linear-gradient(145deg,#0b1120 0%,#131c31 100%)">
+      <div class="${UI_CARD_CLS} ys-pr-section-card" style="display:flex;flex-direction:column;justify-content:center;background:linear-gradient(145deg,#0b1120 0%,#131c31 100%)">
         <div style="font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#60a5fa;margin-bottom:6px">SCOUTING VERDICT</div>
         <div style="font-size:26px;font-weight:900;line-height:1.18;color:#f8fafc;margin-bottom:12px">${escapeHtml(insights.verdictTitle)}</div>
         <div style="font-size:13px;color:#cbd5e1;line-height:1.6">${escapeHtml(insights.verdictDesc)}</div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-header"><span class="card-title">4 Key Insights</span></div>
+    <div class="${UI_CARD_CLS} ys-pr-section-card">
+      <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">4 Key Insights</span></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px">
         ${insights.cards.map(c => `
           <div style="background:#131c31;border:1px solid #1e293b;border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px">

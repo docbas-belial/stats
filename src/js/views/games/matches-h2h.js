@@ -12,7 +12,7 @@ import {
   extractShotHalfCourtPoint,
 } from '../../services/shot-heatmap.js';
 import { iconCourt, iconFilter, iconSwap } from '../../core/icons.js';
-import { UI_FIELD_CLS, UI_LABEL_CLS, uiBadge, uiEmptyState } from '../../core/ui.js';
+import { UI_CARD_HEADER_CLS, UI_CARD_TITLE_CLS, UI_FIELD_CLS, UI_LABEL_CLS, uiBadge, uiEmptyState } from '../../core/ui.js';
 
 const _CATEGORY_KEYS = new Set(['regular', 'friendly', 'playoff', 'tournament']);
 
@@ -140,8 +140,8 @@ function _renderTopPlayers(teamA, teamB, playersAgg) {
       ${rankCell(i + 1)}<td>${playerCell(p)}</td>${metricCell(p, peers[i], 'ppg', q => statCell(q, 'ppg'))}${metricCell(p, peers[i], 'rpg', q => statCell(q, 'rpg'))}${metricCell(p, peers[i], 'apg', q => statCell(q, 'apg'))}${metricCell(p, peers[i], 'fgPctVal', q => pctCell(q, 'fgm', 'fga'))}${metricCell(p, peers[i], 'effPg', q => statCell(q, 'effPg'))}
     </tr>`).join('') || '<tr><td colspan="7" class="td-muted text-center">No player stats in scope</td></tr>'}</tbody></table></div>
   </div>`;
-  return `<div class="card mb-5 rounded-2xl border border-border-subtle bg-surface">
-    <div class="card-header"><span class="card-title">Top 5 Players</span></div>
+  return `<div class="mb-5 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 shadow-sm">
+    <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Top 5 Players</span></div>
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">${renderTeamTable(teamA, topA, topB)}${renderTeamTable(teamB, topB, topA)}</div>
   </div>`;
 }
@@ -149,9 +149,9 @@ function _renderTopPlayers(teamA, teamB, playersAgg) {
 function _renderTeamHistoryCard(teamName, views) {
   const sorted = [...views].sort((a, b) => new Date(b.m.date || 0) - new Date(a.m.date || 0));
   return `
-    <div class="card rounded-2xl border border-border-subtle bg-surface">
-      <div class="card-header">
-        <span class="card-title">Match History — ${_esc(teamName)} (${sorted.length})</span>
+    <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 shadow-sm">
+      <div class="${UI_CARD_HEADER_CLS}">
+        <span class="${UI_CARD_TITLE_CLS}">Match History — ${_esc(teamName)} (${sorted.length})</span>
         <span class="text-xs text-slate-400">Click row for Box Score</span>
       </div>
       ${sorted.length ? `
@@ -298,9 +298,9 @@ function _renderTeamComparison(ctx, scoped) {
     .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
   const directHtml = direct.length ? `
-    <div class="card mb-5 rounded-2xl border border-border-subtle bg-surface">
-      <div class="card-header">
-        <span class="card-title">Direct Head-to-Head (${direct.length})</span>
+    <div class="mb-5 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 shadow-sm">
+      <div class="${UI_CARD_HEADER_CLS}">
+        <span class="${UI_CARD_TITLE_CLS}">Direct Head-to-Head (${direct.length})</span>
         <span class="text-xs text-slate-400">Click a match to open Box Score</span>
       </div>
       <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table>
@@ -326,8 +326,8 @@ function _renderTeamComparison(ctx, scoped) {
 
   return selectorsHtml + _renderTapeBanner(_h2h.teamA, aggA, _h2h.teamB, aggB, direct) + `
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
-      <div class="card rounded-2xl border border-border-subtle bg-surface">
-        <div class="card-header"><span class="card-title">Ratings &amp; Scoring</span></div>
+      <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 shadow-sm">
+        <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Ratings &amp; Scoring</span></div>
         <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table>
           <thead><tr>
             <th class="w-[34%] text-center">${_esc(_h2h.teamA)}</th>
@@ -347,8 +347,8 @@ function _renderTeamComparison(ctx, scoped) {
         </table></div>
       </div>
 
-      <div class="card rounded-2xl border border-border-subtle bg-surface">
-        <div class="card-header"><span class="card-title">Four Factors</span></div>
+      <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 shadow-sm">
+        <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Four Factors</span></div>
         <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table>
           <thead><tr>
             <th class="w-[34%] text-center">${_esc(_h2h.teamA)}</th>
@@ -504,9 +504,9 @@ function _renderShotComparisonCard(ctx, scoped, pA, pB) {
   const shotsB = allShots ? _shotsForPlayer(eventShots, pB) : [];
 
   return `
-    <div class="card mt-4 rounded-2xl border border-border-subtle bg-surface">
-      <div class="card-header flex-wrap gap-2.5">
-        <span class="card-title">Shot Location Comparison</span>
+    <div class="mt-4 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 shadow-sm">
+      <div class="${UI_CARD_HEADER_CLS} flex-wrap gap-2.5">
+        <span class="${UI_CARD_TITLE_CLS}">Shot Location Comparison</span>
         <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-border-subtle bg-elevated/85 p-0.5" role="group" aria-label="Shot Map Mode">
           <button type="button" class="${_segBtnClass(_h2h.shotMode === 'dots')}" onclick="setH2hField('shotMode', 'dots')">Dots</button>
           <button type="button" class="${_segBtnClass(_h2h.shotMode === 'heatmap')}" onclick="setH2hField('shotMode', 'heatmap')">Heatmap + %</button>
@@ -608,8 +608,8 @@ function _renderPlayerComparison(ctx, scoped) {
 
   const avg = v => v.toFixed(1);
   return selectorsHtml + `
-    <div class="card rounded-2xl border border-border-subtle bg-surface">
-      <div class="card-header"><span class="card-title">Player Scouting Comparison</span></div>
+    <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 shadow-sm">
+      <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Player Scouting Comparison</span></div>
       <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table>
         <thead><tr>
           <th class="w-[35%] text-center">${_playerHeaderHtml(pA)}</th>
