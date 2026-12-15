@@ -4,8 +4,9 @@ import {
   extractMatchAgeGroup,
   loadMatchMetaMap,
   filterMatchesByScope,
+  normalizeGender,
 } from '../../core/match-utils.js';
-import { isMixGenderAllowed } from '../../config/constants.js';
+import { isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { renderHeadToHeadTab } from './matches-h2h.js';
 import { renderLeaderboardTab } from './matches-leaderboard.js';
@@ -15,6 +16,78 @@ import { renderLeaderboardTab } from './matches-leaderboard.js';
 // ============================================================
 const _matchYear = extractMatchYear;
 const _matchAgeGroup = extractMatchAgeGroup;
+const _CATEGORY_KEYS = new Set(['regular', 'friendly', 'playoff', 'tournament']);
+
+// Tab-local match center controls (not shared with H2H / Leaderboard)
+const _matchUi = {
+  search: '',
+  team: '',
+  status: 'all',
+  result: '',
+};
+
+function _esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+}
+
+function _genderLabel(g) {
+  const norm = normalizeGender(g);
+  if (norm === 'Putra') return 'Men';
+  if (norm === 'Putri') return 'Women';
+  if (norm === 'MIX') return 'MIX';
+  return g || '';
+}
+
+function getGamesScope() {
+  if (!state.gamesScope || typeof state.gamesScope !== 'object') {
+    state.gamesScope = { year: '', competition: '', level: '', ageGroup: '', gender: '' };
+  }
+  return state.gamesScope;
+}
+
+function _scopeFilterArgs(scope, extra = {}) {
+  const rawComp = scope.competition || '';
+  const isCat = _CATEGORY_KEYS.has(rawComp);
+  return {
+    year: scope.year || '',
+    competition: isCat ? '' : rawComp,
+    category: isCat ? rawComp : '',
+    level: scope.level || '',
+    ageGroup: scope.ageGroup || '',
+    gender: scope.gender || '',
+    ...extra,
+  };
+}
+
+const _FILTER_PROMPT_ICON = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>`;
+const _ICON_STATS = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>`;
+const _ICON_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>`;
+
+function _renderScopePromptCard(helperText) {
+  return `<div class="empty-state ys-matches-empty text-center" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
+    <div style="width:48px;height:48px;border-radius:14px;border:1px solid #1e293b;background:rgba(30,41,59,.45);color:#64748b;display:inline-flex;align-items:center;justify-content:center;margin-bottom:4px">${_FILTER_PROMPT_ICON}</div>
+    <div class="empty-state-title">Select a Competition or Filter Above</div>
+    <div style="font-size:13px;color:var(--text-muted)">${_esc(helperText)}</div>
+  </div>`;
+}
+
+function _hasActiveScope(scope) {
+  return Boolean(scope.year || scope.competition || scope.level || scope.ageGroup || scope.gender);
+}
+
+function _formatScopeBadge(scope) {
+  const parts = [];
+  if (scope.year) parts.push(scope.year);
+  if (scope.competition) {
+    parts.push(_CATEGORY_KEYS.has(scope.competition)
+      ? scope.competition[0].toUpperCase() + scope.competition.slice(1)
+      : scope.competition);
+  }
+  if (scope.level) parts.push(scope.level);
+  if (scope.level === 'Club' && scope.ageGroup) parts.push(scope.ageGroup);
+  if (scope.gender) parts.push(_genderLabel(scope.gender));
+  return parts.length ? parts.join(' · ') : 'All Matches';
+}
 
 function ensureMatchesStyles() {
   if (document.getElementById('ys-matches-page-css')) return;
@@ -23,28 +96,44 @@ function ensureMatchesStyles() {
   style.id = 'ys-matches-page-css';
   style.textContent = `
     .ys-matches-page { display: flex; flex-direction: column; gap: 16px; }
-    .ys-matches-hero { padding: 22px 24px; }
-    .ys-matches-filters { margin-top: 16px; padding-top: 16px; gap: 12px; }
-    .ys-matches-filters input, .ys-matches-filters select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+    .ys-shared-scope-card { padding: 14px 18px; border: 1px solid #1e293b; border-bottom: none; border-radius: 16px 16px 0 0; background: #0b1120; margin-bottom: 0; }
+    .ys-shared-scope-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 12px; align-items: end; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(30,41,59,.7); }
+    .ys-shared-scope-grid select, .ys-matches-filters input, .ys-matches-filters select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+    .ys-segmented { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; border: 1px solid #334155; background: rgba(15,23,42,.85); height: 36px; }
+    .ys-seg-btn { border: none; background: transparent; color: #94a3b8; font-size: 12px; font-weight: 700; padding: 0 11px; height: 28px; border-radius: 7px; cursor: pointer; transition: background .15s, color .15s; white-space: nowrap; }
+    .ys-seg-btn:hover { color: #e2e8f0; }
+    .ys-seg-btn.active { background: #2563eb; color: #fff; }
+    .ys-matches-hero { padding: 12px 18px 14px; border: 1px solid #1e293b; border-top: 1px solid rgba(30,41,59,.7); border-radius: 0 0 16px 16px; background: #0d1424; margin-bottom: 0; }
+    .ys-matches-filters { gap: 12px; align-items: end; }
+    .ys-matches-icon-btn { display: inline-flex; align-items: center; justify-content: center; padding: 0 7px; min-width: 28px; }
+    .ys-matches-summary-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
     .ys-matches-results { border: 1px solid #1e293b; border-radius: 16px; background: #0b1120; overflow: hidden; }
     .ys-matches-results table th { padding: 10px 14px !important; font-size: 11px !important; }
     .ys-matches-results table td { padding: 10px 14px !important; font-size: 13px !important; }
+    .ys-matches-results tr.ys-row-clickable { cursor: pointer; }
+    .ys-matches-results tr.ys-row-clickable:hover { background: rgba(59,130,246,.07); }
     .ys-matches-empty { padding: 44px 24px; }
     .ys-games-subtab-page { display: flex; flex-direction: column; gap: 16px; }
-    .ys-games-hero { padding: 22px 24px; border: 1px solid #1e293b; border-radius: 16px; background: linear-gradient(135deg, #0b1120, #0e1629 55%, #090e1c); }
-    .ys-games-filter-grid { margin-top: 16px; padding-top: 16px; gap: 12px; }
-    .ys-games-filter-grid select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+    .ys-games-hero { padding: 12px 18px 14px; border: 1px solid #1e293b; border-top: 1px solid rgba(30,41,59,.7); border-radius: 0 0 16px 16px; background: #0d1424; }
     .ys-games-subtab-page .card { background: #0b1120; border-color: #1e293b; border-radius: 16px; }
     .ys-games-selector-panel { padding: 20px 22px; border: 1px solid #1e293b; border-radius: 16px; background: #0b1120; }
-    .ys-h2h-team-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; }
+    .ys-h2h-team-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 12px; }
+    .ys-h2h-vs-col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-bottom: 2px; }
+    .ys-h2h-swap-btn { width: 34px; height: 34px; border-radius: 999px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+    .ys-h2h-swap-btn:hover { border-color: #3b82f6; background: rgba(37,99,235,.2); color: #fff; }
+    .ys-tape-banner { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 18px 22px; border-radius: 16px; border: 1px solid #1e293b; background: linear-gradient(135deg, rgba(37,99,235,.14), rgba(11,17,32,.96) 50%, rgba(16,185,129,.12)); }
+    .ys-lb-sticky-col { position: sticky; left: 0; z-index: 2; background: #0b1120; }
+    thead .ys-lb-sticky-col { z-index: 3; background: #0f172a; }
+    tbody tr:hover .ys-lb-sticky-col { background: #131c31; }
+    @media (max-width: 768px) {
+      .ys-matches-summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
     @media (max-width: 640px) {
-      .ys-matches-hero { padding: 16px; }
-      .ys-matches-filters { gap: 10px; }
+      .ys-matches-hero, .ys-shared-scope-card, .ys-games-hero, .ys-games-selector-panel { padding: 14px; }
       .ys-matches-results table th, .ys-matches-results table td { padding: 8px 10px !important; }
-      .ys-games-hero, .ys-games-selector-panel { padding: 16px; }
-      .ys-games-filter-grid { gap: 10px; }
       .ys-h2h-team-grid { grid-template-columns: minmax(0, 1fr); }
-      .ys-h2h-vs { padding: 0 !important; text-align: center; }
+      .ys-h2h-vs-col { flex-direction: row; padding: 0; }
+      .ys-tape-banner { grid-template-columns: minmax(0, 1fr); text-align: center; }
     }
   `;
   document.head.append(style);
@@ -61,6 +150,97 @@ function _gamesTabBarHtml(activeTab) {
       <div class="tab ${activeTab === id ? 'active' : ''}" role="tab" aria-selected="${activeTab === id}" onclick="switchGamesTab('${id}')">${label}</div>
     `).join('')}
   </div>`;
+}
+
+function _renderSharedScopeBar(allMatches, metaByMatch) {
+  const scope = getGamesScope();
+  const facetRows = allMatches.flatMap(m => {
+    const meta = metaByMatch[m.id] || {};
+    const base = {
+      year: meta.year || extractMatchYear(m) || '',
+      competition: meta.competition || m.competition || '',
+      level: meta.level || m.level || '',
+      gender: normalizeGender(meta.gender || ''),
+    };
+    return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
+  });
+
+  const selectedComp = _CATEGORY_KEYS.has(scope.competition) ? '' : scope.competition;
+  const facets = getFacetedFilterOptions(facetRows, {
+    year: scope.year,
+    competition: selectedComp,
+    level: scope.level,
+    gender: normalizeGender(scope.gender),
+  });
+
+  const years = [...new Set(facets.year)].sort((a, b) => b.localeCompare(a));
+  const comps = [...new Set(facets.competition)].sort((a, b) => a.localeCompare(b));
+  const levels = facets.level.length ? facets.level : [...BSM_LEVELS];
+  const activeGender = normalizeGender(scope.gender);
+  const mixAllowed = isMixGenderAllowed(scope.level);
+  const activeBadge = _formatScopeBadge(scope);
+  const hasScope = _hasActiveScope(scope);
+
+  const genderPills = [
+    ['', 'All'],
+    ['Putra', 'Men'],
+    ['Putri', 'Women'],
+    ...(mixAllowed ? [['MIX', 'MIX']] : []),
+  ];
+
+  return `
+    <section class="ys-shared-scope-card" id="games-shared-scope">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400">FILTER</span>
+          <span class="badge ${hasScope ? 'badge-blue' : 'badge-gray'}" id="games-scope-summary">${_esc(activeBadge)}</span>
+        </div>
+        ${hasScope ? `<button type="button" class="btn btn-secondary btn-sm" onclick="resetGamesScope()">↺ Reset</button>` : ''}
+      </div>
+      <div class="ys-shared-scope-grid">
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
+          <select class="form-select w-full" id="games-scope-year" onchange="setGamesScopeField('year', this.value)">
+            <option value="">All Years</option>
+            ${years.map(y => `<option value="${_esc(y)}" ${scope.year === y ? 'selected' : ''}>${_esc(y)}</option>`).join('')}
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
+          <select class="form-select w-full" id="games-scope-comp" onchange="setGamesScopeField('competition', this.value)">
+            <option value="">All Competitions</option>
+            ${comps.map(c => `<option value="${_esc(c)}" ${scope.competition === c ? 'selected' : ''}>${_esc(c)}</option>`).join('')}
+            <option value="regular" ${scope.competition === 'regular' ? 'selected' : ''}>Regular Season</option>
+            <option value="friendly" ${scope.competition === 'friendly' ? 'selected' : ''}>Friendly</option>
+            <option value="playoff" ${scope.competition === 'playoff' ? 'selected' : ''}>Playoff</option>
+            <option value="tournament" ${scope.competition === 'tournament' ? 'selected' : ''}>Tournament</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
+          <select class="form-select w-full" id="games-scope-level" onchange="setGamesScopeField('level', this.value)">
+            <option value="">All Levels</option>
+            ${levels.map(lv => `<option value="${_esc(lv)}" ${scope.level === lv ? 'selected' : ''}>${_esc(lv)}</option>`).join('')}
+          </select>
+        </label>
+        ${scope.level === 'Club' ? `
+          <label class="flex flex-col gap-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
+            <select class="form-select w-full" id="games-scope-age" onchange="setGamesScopeField('ageGroup', this.value)">
+              <option value="">All U8–U18</option>
+              ${BSM_CLUB_AGES.map(a => `<option value="${_esc(a)}" ${scope.ageGroup === a ? 'selected' : ''}>${_esc(a)}</option>`).join('')}
+            </select>
+          </label>` : ''}
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
+          <div class="ys-segmented" role="group" aria-label="Gender Filter">
+            ${genderPills.map(([val, label]) => `
+              <button type="button" class="ys-seg-btn ${activeGender === val ? 'active' : ''}" onclick="setGamesScopeField('gender', '${val}')">${label}</button>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    </section>`;
 }
 
 async function _ensureGamesCtx(matches, gsMap, metaByMatch) {
@@ -91,169 +271,201 @@ async function switchGamesTab(tabId) {
   await renderMatches();
 }
 
-async function renderMatches() {
-  ensureMatchesStyles();
-  const content = document.getElementById('content');
-  document.getElementById('topbar-actions').innerHTML = `<button class="btn btn-primary" onclick="showNewMatchModal()">+ New Match</button>`;
-  const matches = await txGetAll('matches');
-  matches.sort((a,b) => new Date(b.date||0) - new Date(a.date||0));
+function setGamesScopeField(field, value) {
+  const scope = getGamesScope();
+  scope[field] = value;
+  if (field === 'level') {
+    if (value !== 'Club') scope.ageGroup = '';
+    scope.gender = normalizeGenderForLevel(value, scope.gender);
+  }
+  _rerenderCurrentGamesView();
+}
 
-  const { gsMap, metaByMatch } = await loadMatchMetaMap(matches, getSetting);
-  window._allMatches = matches;
-  window._matchMeta  = metaByMatch;
-  window._gamesCtx   = null;
+function resetGamesScope() {
+  state.gamesScope = { year: '', competition: '', level: '', ageGroup: '', gender: '' };
+  _matchUi.team = '';
+  _matchUi.search = '';
+  _matchUi.status = 'all';
+  _matchUi.result = '';
+  _rerenderCurrentGamesView();
+}
+
+function _rerenderCurrentGamesView() {
+  const allMatches = window._allMatches || [];
+  const metaByMatch = window._matchMeta || {};
+  const scopeWrap = document.getElementById('games-shared-scope');
+  if (scopeWrap) {
+    scopeWrap.outerHTML = _renderSharedScopeBar(allMatches, metaByMatch);
+  }
 
   const activeTab = state.gamesTab || 'matches';
-  const tabBar = _gamesTabBarHtml(activeTab);
+  const container = document.getElementById('games-tab-content');
+  if (!container) return;
 
-  if (activeTab === 'h2h' || activeTab === 'leaderboard') {
-    const ctx = await _ensureGamesCtx(matches, gsMap, metaByMatch);
-    const body = activeTab === 'h2h' ? renderHeadToHeadTab(ctx) : renderLeaderboardTab(ctx);
-    content.innerHTML = `${tabBar}<div id="games-tab-content" class="ys-games-subtab-page">${body}</div>`;
-    return;
+  if (activeTab === 'h2h' && window._gamesCtx) {
+    container.innerHTML = renderHeadToHeadTab(window._gamesCtx);
+  } else if (activeTab === 'leaderboard' && window._gamesCtx) {
+    container.innerHTML = renderLeaderboardTab(window._gamesCtx);
+  } else {
+    container.innerHTML = _renderMatchesTabShell(allMatches, metaByMatch);
+    filterMatches();
   }
+}
 
-  const teamSet = new Set();
-  const yearSet = new Set();
-  const compSet = new Set();
-
-  for (const m of matches) {
-    const yr = metaByMatch[m.id]?.year;
-    if (m.home_team) teamSet.add(m.home_team);
-    if (m.opponent)  teamSet.add(m.opponent);
-    if (yr) yearSet.add(yr);
-    const competition = metaByMatch[m.id]?.competition || m.competition;
-    if (competition) compSet.add(competition);
+function _renderMatchesTabShell(allMatches, metaByMatch) {
+  const scope = getGamesScope();
+  const scoped = filterMatchesByScope(allMatches, metaByMatch, _scopeFilterArgs(scope));
+  const tSet = new Set();
+  for (const m of scoped) {
+    if (m.home_team) tSet.add(m.home_team);
+    if (m.opponent) tSet.add(m.opponent);
   }
+  const teams = [...tSet].sort((a, b) => a.localeCompare(b));
+  if (_matchUi.team && !tSet.has(_matchUi.team)) _matchUi.team = '';
 
-  const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
-  const years = [...yearSet].sort((a, b) => b.localeCompare(a));
-  const competitions = [...compSet].sort((a, b) => a.localeCompare(b));
+  const resultPills = [
+    ['', 'All'],
+    ['W', 'W'],
+    ['L', 'L'],
+  ];
 
-  content.innerHTML = `${tabBar}
-  <div id="games-tab-content" class="ys-matches-page">
-    <section class="ys-matches-hero rounded-2xl border border-slate-800 bg-gradient-to-br from-[#0b1120] via-[#0e1629] to-[#090e1c] shadow-xl">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
-            <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">MATCHES</span>
-          </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Match Center</h1>
-          <div class="text-xs text-slate-400" style="margin-top:4px">Search and filter your team's match history</div>
-        </div>
-        <div id="match-count-label" class="text-xs text-slate-400"></div>
-      </div>
-
-      <div class="ys-matches-filters ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 border-t border-slate-800/80">
+  return `
+    <section class="ys-matches-hero">
+      <div class="ys-matches-filters grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Search</span>
-          <input class="form-input w-full" id="match-search" placeholder="Team or competition…" oninput="filterMatches()">
-        </label>
-        <label class="flex flex-col gap-1.5">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-          <select class="form-select w-full" id="match-year-filter" onchange="filterMatches()">
-            <option value="">All Years</option>
-            ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
-          </select>
-        </label>
-        <label class="flex flex-col gap-1.5">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-          <select class="form-select w-full" id="match-comp-filter" onchange="filterMatches()">
-            <option value="">— Select Competition —</option>
-            ${competitions.map(c => `<option value="__comp__${c.replace(/"/g, '&quot;')}">${c}</option>`).join('')}
-            <option value="regular">Regular Season</option>
-            <option value="friendly">Friendly</option>
-            <option value="playoff">Playoff</option>
-            <option value="tournament">Tournament</option>
-          </select>
-        </label>
-        <label class="flex flex-col gap-1.5">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-          <select class="form-select w-full" id="match-level-filter" onchange="onMatchLevelChange()">
-            <option value="">All Levels</option>
-            ${BSM_LEVELS.map(lv => `<option value="${lv}">${lv}</option>`).join('')}
-          </select>
-        </label>
-        <label id="match-age-filter-wrap" class="flex flex-col gap-1.5" style="display:none">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-          <select class="form-select w-full" id="match-age-filter" onchange="filterMatches()">
-            <option value="">All U8–U18</option>
-            ${BSM_CLUB_AGES.map(a => `<option value="${a}">${a}</option>`).join('')}
-          </select>
-        </label>
-        <label class="flex flex-col gap-1.5">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-          <select class="form-select w-full" id="match-gender-filter" onchange="filterMatches()">
-            <option value="">All Genders</option>
-            <option value="Putra">Men</option>
-            <option value="Putri">Women</option>
-          </select>
+          <input class="form-input w-full" id="match-search" value="${_esc(_matchUi.search)}" placeholder="Team or competition…" oninput="filterMatches()">
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Team</span>
           <select class="form-select w-full" id="match-team-filter" onchange="filterMatches()">
-            <option value="">— Select Team —</option>
-            ${teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}">${t}</option>`).join('')}
+            <option value="">All Teams</option>
+            ${teams.map(t => `<option value="${_esc(t)}" ${_matchUi.team === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status</span>
           <select class="form-select w-full" id="match-status-filter" onchange="filterMatches()">
-            <option value="all">All Statuses</option>
-            <option value="scheduled">Scheduled</option>
-            <option value="live">Live</option>
-            <option value="completed">Completed</option>
+            <option value="all" ${_matchUi.status === 'all' ? 'selected' : ''}>All Statuses</option>
+            <option value="scheduled" ${_matchUi.status === 'scheduled' ? 'selected' : ''}>Scheduled</option>
+            <option value="live" ${_matchUi.status === 'live' ? 'selected' : ''}>Live</option>
+            <option value="completed" ${_matchUi.status === 'completed' ? 'selected' : ''}>Completed</option>
           </select>
         </label>
-        <label class="flex flex-col gap-1.5">
+        <div class="flex flex-col gap-1.5" id="match-result-col" style="${_matchUi.team ? '' : 'display:none'}">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Result</span>
-          <select class="form-select w-full" id="match-result-filter" onchange="filterMatches()">
-            <option value="">All Results</option>
-            <option value="W">Wins only</option>
-            <option value="L">Losses only</option>
-          </select>
-        </label>
+          <div class="ys-segmented" id="match-result-filter-wrap" role="group" aria-label="Result Filter">
+            ${resultPills.map(([val, label]) => `
+              <button type="button" class="ys-seg-btn ${_matchUi.result === val ? 'active' : ''}" data-result-pill="${val}" onclick="setMatchResultFilter('${val}')">${label}</button>
+            `).join('')}
+          </div>
+        </div>
       </div>
+      <div id="match-count-label" class="text-xs text-slate-400" style="margin-top:8px;text-align:right;min-height:16px"></div>
     </section>
-    <div class="tbl-wrap ys-matches-results" id="matches-table-wrap">
-      <div class="ys-matches-empty text-center">
-        <div class="empty-state-icon">🗓️</div>
-        <div class="empty-state-title">Select Competition &amp; Team First</div>
-        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a competition and team from the filter above to view matches.</div>
-      </div>
-    </div>
-  </div>`;
+    <div id="matches-summary-strip"></div>
+    <div class="tbl-wrap ys-matches-results" id="matches-table-wrap"></div>`;
 }
 
-function _syncMatchMixGenderOption(level) {
-  const sel = document.getElementById('match-gender-filter');
-  if (!sel || typeof sel.querySelector !== 'function') return;
-  const opt = sel.querySelector('option[value="MIX"]');
-  if (isMixGenderAllowed(level)) {
-    if (!opt && typeof sel.insertAdjacentHTML === 'function') {
-      sel.insertAdjacentHTML('beforeend', '<option value="MIX">MIX</option>');
-    }
-  } else if (opt) {
-    const wasMix = sel.value === 'MIX';
-    opt.remove();
-    if (wasMix) sel.value = '';
+function setMatchResultFilter(val) {
+  _matchUi.result = val;
+  if (document.querySelectorAll) {
+    document.querySelectorAll('[data-result-pill]').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-result-pill') === val);
+    });
   }
-}
-
-function onMatchLevelChange() {
-  const lv = document.getElementById('match-level-filter')?.value || '';
-  const ageEl = document.getElementById('match-age-filter');
-  const ageWrap = document.getElementById('match-age-filter-wrap');
-  if (ageWrap) ageWrap.style.display = lv === 'Club' ? '' : 'none';
-  if (ageEl && lv !== 'Club') ageEl.value = '';
-  _syncMatchMixGenderOption(lv);
   filterMatches();
 }
 
-function updateMatchCountLabel(n) {
+async function renderMatches() {
+  ensureMatchesStyles();
+  const content = document.getElementById('content');
+  document.getElementById('topbar-actions').innerHTML = `<button class="btn btn-primary" onclick="showNewMatchModal()">+ New Match</button>`;
+  const matches = await txGetAll('matches');
+  matches.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+
+  const { gsMap, metaByMatch } = await loadMatchMetaMap(matches, getSetting);
+  window._allMatches = matches;
+  window._matchMeta = metaByMatch;
+  window._gamesCtx = null;
+
+  const activeTab = state.gamesTab || 'matches';
+  const tabBar = _gamesTabBarHtml(activeTab);
+  const sharedScopeBar = _renderSharedScopeBar(matches, metaByMatch);
+
+  if (activeTab === 'h2h' || activeTab === 'leaderboard') {
+    const ctx = await _ensureGamesCtx(matches, gsMap, metaByMatch);
+    const body = activeTab === 'h2h' ? renderHeadToHeadTab(ctx) : renderLeaderboardTab(ctx);
+    content.innerHTML = `${tabBar}${sharedScopeBar}<div id="games-tab-content" class="ys-games-subtab-page">${body}</div>`;
+    return;
+  }
+
+  content.innerHTML = `${tabBar}${sharedScopeBar}<div id="games-tab-content" class="ys-matches-page">${_renderMatchesTabShell(matches, metaByMatch)}</div>`;
+  await filterMatches();
+}
+
+function onMatchLevelChange() {
+  const lv = document.getElementById('games-scope-level')?.value || '';
+  setGamesScopeField('level', lv);
+}
+
+function updateMatchCountLabel(n, total = null) {
   const el = document.getElementById('match-count-label');
-  if (el) el.textContent = `Showing ${n} matches`;
+  if (!el) return;
+  if (total != null && total > n) {
+    el.textContent = `Showing latest ${n} of ${total} matches`;
+  } else {
+    el.textContent = `Showing ${n} ${n === 1 ? 'match' : 'matches'}`;
+  }
+}
+
+function _renderSummaryStrip(matches, selectedTeam) {
+  const scored = matches.filter(m => m.home_score != null && m.away_score != null && (m.status === 'completed' || m.status === 'archived'));
+  if (!scored.length) return '';
+  let wins = 0;
+  let losses = 0;
+  let ptsFor = 0;
+  let ptsOpp = 0;
+  for (const m of scored) {
+    const isAway = Boolean(selectedTeam && m.opponent === selectedTeam && m.home_team !== selectedTeam);
+    const my = Number(isAway ? m.away_score : m.home_score);
+    const opp = Number(isAway ? m.home_score : m.away_score);
+    if (!Number.isFinite(my) || !Number.isFinite(opp)) continue;
+    ptsFor += my;
+    ptsOpp += opp;
+    if (my > opp) wins++;
+    else if (my < opp) losses++;
+  }
+  const gp = scored.length;
+  const winPct = wins + losses > 0 ? ((wins / (wins + losses)) * 100).toFixed(1) : '0.0';
+  const avgFor = (ptsFor / gp).toFixed(1);
+  const avgOpp = (ptsOpp / gp).toFixed(1);
+  const diffVal = (ptsFor - ptsOpp) / gp;
+  const diffStr = `${diffVal >= 0 ? '+' : ''}${diffVal.toFixed(1)}`;
+  const diffColor = diffVal > 0 ? 'var(--accent-success)' : diffVal < 0 ? '#f87171' : 'var(--text-primary)';
+
+  return `<div class="ys-matches-summary-strip">
+    <div class="stat-tile stat-tile-accent">
+      <div class="stat-tile-label">Record (W–L)</div>
+      <div class="stat-tile-value">${wins}–${losses}</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${winPct}% win rate · ${gp} GP</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-tile-label">Avg PTS</div>
+      <div class="stat-tile-value">${avgFor}</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${ptsFor} total</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-tile-label">Avg OPP PTS</div>
+      <div class="stat-tile-value">${avgOpp}</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${ptsOpp} total</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-tile-label">Point Diff +/-</div>
+      <div class="stat-tile-value" style="color:${diffColor}">${diffStr}</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:2px">per game</div>
+    </div>
+  </div>`;
 }
 
 function renderMatchesTable(matches, metaByMatch = {}, selectedTeam = '') {
@@ -264,32 +476,35 @@ function renderMatchesTable(matches, metaByMatch = {}, selectedTeam = '') {
   </tr></thead>
   <tbody>${matches.map(m => {
     const isAway = Boolean(selectedTeam && m.opponent === selectedTeam && m.home_team !== selectedTeam);
-    const myScore  = isAway ? m.away_score : m.home_score;
+    const myScore = isAway ? m.away_score : m.home_score;
     const oppScore = isAway ? m.home_score : m.away_score;
-    const win  = myScore != null && oppScore != null && myScore > oppScore;
+    const win = myScore != null && oppScore != null && myScore > oppScore;
     const loss = myScore != null && oppScore != null && myScore < oppScore;
     const matchup = selectedTeam
       ? `vs ${(isAway ? m.home_team : m.opponent) || '—'}`
       : (m.home_team ? `${m.home_team} vs ${m.opponent || '—'}` : (m.opponent || '—'));
     const meta = metaByMatch[m.id] || {};
-    const lvLabel = [meta.level, meta.ageGroup, meta.gender].filter(Boolean).join(' · ') || '—';
-    return `<tr>
-      <td style="white-space:nowrap">${m.date ? m.date.split('T')[0] : '—'}</td>
-      <td style="font-weight:600">${matchup}</td>
-      <td class="td-muted">${meta.competition || m.competition || '—'}</td>
-      <td class="td-muted" style="font-size:12px">${lvLabel}</td>
-      <td>
+    const genderLabel = _genderLabel(meta.gender);
+    const lvLabel = [meta.level, meta.ageGroup, genderLabel].filter(Boolean).join(' · ') || '—';
+    const canOpenBox = m.status === 'completed' || m.status === 'live' || m.status === 'archived';
+    const rowAttr = canOpenBox ? `class="ys-row-clickable" onclick="viewBoxScore('${_esc(m.id)}')"` : '';
+    return `<tr ${rowAttr}>
+      <td style="white-space:nowrap">${m.date ? _esc(m.date.split('T')[0]) : '—'}</td>
+      <td style="font-weight:600">${_esc(matchup)}</td>
+      <td class="td-muted">${_esc(meta.competition || m.competition || '—')}</td>
+      <td class="td-muted" style="font-size:12px">${_esc(lvLabel)}</td>
+      <td style="white-space:nowrap">
         <span style="font-weight:700;font-variant-numeric:tabular-nums">${myScore ?? '—'}–${oppScore ?? '—'}</span>
-        ${m.status === 'completed' ? `<span class="badge ${win?'badge-green':loss?'badge-red':'badge-gray'}" style="margin-left:4px">${win?'W':loss?'L':'D'}</span>` : ''}
+        ${selectedTeam && m.status === 'completed' ? `<span class="badge ${win ? 'badge-green' : loss ? 'badge-red' : 'badge-gray'}" style="margin-left:4px">${win ? 'W' : loss ? 'L' : 'D'}</span>` : ''}
       </td>
-      <td><span class="badge ${m.status==='live'?'badge-red':m.status==='completed'?'badge-green':m.status==='scheduled'?'badge-blue':'badge-gray'}">${m.status}</span></td>
-      <td>
-        <div style="display:flex;gap:3px;flex-wrap:wrap">
-          ${m.status === 'scheduled' ? `<button class="btn btn-sm" style="background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.3)" onclick="startLiveMatch('${m.id}')">▶</button>` : ''}
-          <button class="btn btn-sm" style="background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.3)" onclick="showManualStatsModal('${m.id}')" title="Input Stats">📝</button>
-          ${m.status === 'completed' || m.status === 'live' ? `<button class="btn btn-secondary btn-sm" onclick="viewBoxScore('${m.id}')">Box</button>` : ''}
-          <button class="btn btn-secondary btn-sm" onclick="showNewMatchModal('${m.id}')">Edit</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteMatch('${m.id}','${(m.opponent||'').replace(/'/g,"\\'")}','${m.date?.split('T')[0]||''}')" title="Hapus pertandingan">🗑</button>
+      <td><span class="badge ${m.status === 'live' ? 'badge-red' : m.status === 'completed' ? 'badge-green' : m.status === 'scheduled' ? 'badge-blue' : 'badge-gray'}">${_esc(m.status)}</span></td>
+      <td onclick="event.stopPropagation()">
+        <div style="display:flex;gap:4px;flex-wrap:nowrap;white-space:nowrap">
+          ${m.status === 'scheduled' ? `<button class="btn btn-sm" style="background:rgba(239,68,68,.15);color:#f87171;border:1px solid rgba(239,68,68,.3)" onclick="event.stopPropagation();startLiveMatch('${_esc(m.id)}')">▶</button>` : ''}
+          <button class="btn btn-secondary btn-sm ys-matches-icon-btn" style="background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.3)" onclick="event.stopPropagation();showManualStatsModal('${_esc(m.id)}')" title="Input Stats" aria-label="Input Stats">${_ICON_STATS}</button>
+          ${m.status === 'completed' || m.status === 'live' ? `<button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();viewBoxScore('${_esc(m.id)}')">Box</button>` : ''}
+          <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();showNewMatchModal('${_esc(m.id)}')">Edit</button>
+          <button class="btn btn-danger btn-sm ys-matches-icon-btn" onclick="event.stopPropagation();deleteMatch('${_esc(m.id)}','${(m.opponent || '').replace(/'/g, "\\'")}','${m.date?.split('T')[0] || ''}')" title="Delete match" aria-label="Delete match">${_ICON_TRASH}</button>
         </div>
       </td>
     </tr>`;
@@ -297,123 +512,105 @@ function renderMatchesTable(matches, metaByMatch = {}, selectedTeam = '') {
 }
 
 async function filterMatches() {
-  const search   = (document.getElementById('match-search')?.value || '').toLowerCase();
-  const teamEl   = document.getElementById('match-team-filter');
-  let team       = teamEl?.value || '';
-  const level    = document.getElementById('match-level-filter')?.value  || '';
-  const ageGroup = document.getElementById('match-age-filter')?.value    || '';
-  const gender   = document.getElementById('match-gender-filter')?.value || '';
-  const year     = document.getElementById('match-year-filter')?.value   || '';
-  const status   = document.getElementById('match-status-filter')?.value || 'all';
-  const comp     = document.getElementById('match-comp-filter')?.value   || '';
-  const result   = document.getElementById('match-result-filter')?.value || '';
+  const scope = getGamesScope();
+  const searchEl = document.getElementById('match-search');
+  const teamEl = document.getElementById('match-team-filter');
+  const statusEl = document.getElementById('match-status-filter');
+
+  if (searchEl) _matchUi.search = searchEl.value || '';
+  if (teamEl) _matchUi.team = teamEl.value || '';
+  if (statusEl) _matchUi.status = statusEl.value || 'all';
+
+  const search = _matchUi.search.toLowerCase();
+  let team = _matchUi.team;
+  const status = _matchUi.status;
 
   const allMatches = window._allMatches || [];
   const metaMap = window._matchMeta || {};
 
-  const facetRows = allMatches.flatMap(m => {
-    const meta = metaMap[m.id] || {};
-    const base = { year: meta.year || extractMatchYear(m) || '', competition: meta.competition || m.competition || '', level: meta.level || m.level || '', gender: meta.gender || '' };
-    return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
-  });
-  const selectedComp = comp.startsWith('__comp__') ? comp.slice(8) : '';
-  const facets = getFacetedFilterOptions(facetRows, { year, competition: selectedComp, level, gender, team });
-  let changedFacet = false;
-  const syncSelect = (id, values, selected, encode = value => value) => {
-    const select = document.getElementById(id);
-    if (!select) return;
-    const available = values.includes(selected) || !selected;
-    if (selected && !available) { select.value = ''; changedFacet = true; }
-    const current = selected && available ? selected : '';
-    const options = [...select.options].filter(option => option.value === '' || !option.value.startsWith('__comp__'));
-    const placeholder = options.find(option => option.value === '')?.outerHTML || '<option value="">All</option>';
-    const fixed = id === 'match-comp-filter' ? ['regular', 'friendly', 'playoff', 'tournament'].map(value => `<option value="${value}" ${comp === value ? 'selected' : ''}>${value[0].toUpperCase()}${value.slice(1)}</option>`).join('') : '';
-    const optionsHtml = values.map(value => `<option value="${encode(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" ${current === value ? 'selected' : ''}>${String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</option>`).join('');
-    select.innerHTML = placeholder + optionsHtml + fixed;
-  };
-  syncSelect('match-year-filter', facets.year, year);
-  syncSelect('match-comp-filter', facets.competition, selectedComp, value => `__comp__${value}`);
-  syncSelect('match-level-filter', facets.level, level);
-  syncSelect('match-gender-filter', facets.gender, gender);
-  if (changedFacet) return filterMatches();
-
-  // Cascade Team options based on Year, Competition, Level, Age, and Gender
+  // Cascade Team options from active shared scope
   if (teamEl) {
-    const compName = comp.startsWith('__comp__') ? comp.slice(8) : '';
-    const catName = comp && !comp.startsWith('__comp__') ? comp : '';
-    const scoped = filterMatchesByScope(allMatches, metaMap, {
-      year,
-      competition: compName,
-      category: catName,
-      level,
-      ageGroup,
-      gender,
-    });
-
+    const scopedForTeams = filterMatchesByScope(allMatches, metaMap, _scopeFilterArgs(scope));
     const tSet = new Set();
-    for (const m of scoped) {
+    for (const m of scopedForTeams) {
       if (m.home_team) tSet.add(m.home_team);
-      if (m.opponent)  tSet.add(m.opponent);
+      if (m.opponent) tSet.add(m.opponent);
     }
     const scopedTeams = [...tSet].sort((a, b) => a.localeCompare(b));
-    if (team && !tSet.has(team)) team = '';
-    teamEl.innerHTML = `<option value="">— Select Team —</option>` +
-      scopedTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${team === t ? 'selected' : ''}>${t}</option>`).join('');
+    if (team && !tSet.has(team)) {
+      team = '';
+      _matchUi.team = '';
+    }
+    teamEl.innerHTML = `<option value="">All Teams</option>` +
+      scopedTeams.map(t => `<option value="${_esc(t)}" ${team === t ? 'selected' : ''}>${_esc(t)}</option>`).join('');
   }
 
-  if (!comp || !team) {
-    document.getElementById('matches-table-wrap').innerHTML = `
-      <div class="empty-state ys-matches-empty text-center">
-        <div class="empty-state-icon">🗓️</div>
-        <div class="empty-state-title">Select Competition &amp; Team First</div>
-        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose a competition and team from the filter above to view matches.</div>
-      </div>`;
-    const el = document.getElementById('match-count-label');
-    if (el) el.textContent = '';
+  // Show Result column only when a specific Team is selected
+  if (!team && _matchUi.result) _matchUi.result = '';
+  const resultCol = document.getElementById('match-result-col');
+  if (resultCol) {
+    resultCol.style.display = team ? '' : 'none';
+    if (!team && document.querySelectorAll) {
+      document.querySelectorAll('[data-result-pill]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-result-pill') === '');
+      });
+    }
+  }
+
+  const anyFilterActive = Boolean(_hasActiveScope(scope) || search || team);
+  const summaryEl = document.getElementById('matches-summary-strip');
+  const tableWrap = document.getElementById('matches-table-wrap');
+
+  if (!anyFilterActive) {
+    if (summaryEl) summaryEl.innerHTML = '';
+    if (tableWrap) {
+      tableWrap.innerHTML = _renderScopePromptCard('Choose a competition, year, level, gender, or team to view matches.');
+    }
+    const countEl = document.getElementById('match-count-label');
+    if (countEl) countEl.textContent = '';
     return;
   }
 
-  const compName = comp.startsWith('__comp__') ? comp.slice(8) : '';
-  const catName = comp && !comp.startsWith('__comp__') ? comp : '';
-  let matches = filterMatchesByScope(allMatches, metaMap, {
+  const result = team ? _matchUi.result : '';
+  let matches = filterMatchesByScope(allMatches, metaMap, _scopeFilterArgs(scope, {
     search,
     team,
-    level,
-    ageGroup,
-    gender,
-    year,
     status,
-    competition: compName,
-    category: catName,
-  });
-  if (result === 'W' || result === 'L') {
+  }));
+
+  if (team && (result === 'W' || result === 'L')) {
     matches = matches.filter(m => {
       const isAway = Boolean(team && m.opponent === team && m.home_team !== team);
-      const myScore  = isAway ? m.away_score : m.home_score;
+      const myScore = isAway ? m.away_score : m.home_score;
       const oppScore = isAway ? m.home_score : m.away_score;
       if (myScore == null || oppScore == null) return false;
       return result === 'W' ? myScore > oppScore : myScore < oppScore;
     });
   }
 
-  document.getElementById('matches-table-wrap').innerHTML = renderMatchesTable(matches, metaMap, team);
+  if (summaryEl) {
+    summaryEl.innerHTML = team ? _renderSummaryStrip(matches, team) : '';
+  }
+
+  if (tableWrap) {
+    tableWrap.innerHTML = renderMatchesTable(matches, metaMap, team);
+  }
   updateMatchCountLabel(matches.length);
 }
 
 async function deleteMatch(matchId, opponent, date) {
-  if (!confirm(`Delete the match vs ${opponent} (${date||'?'})?\n\nAll events, roster entries, and match stats will also be permanently deleted.\n\nContinue?`)) return;
+  if (!confirm(`Delete the match vs ${opponent} (${date || '?'})?\n\nAll events, roster entries, and match stats will also be permanently deleted.\n\nContinue?`)) return;
 
   // Delete related records (game_events no longer stored)
   const [rosters] = await Promise.all([
     txGetAll('match_rosters', 'match_id', matchId),
   ]);
-  for (const r of rosters) await txDelete('match_rosters',  r.id);
+  for (const r of rosters) await txDelete('match_rosters', r.id);
   await txDelete('matches', matchId);
   await audit('match', matchId, 'delete', { opponent, date });
 
   toast(`Match vs ${opponent} deleted.`, 'success');
 
-  // Remove from in-memory list and re-render
   window._allMatches = (window._allMatches || []).filter(m => m.id !== matchId);
   await filterMatches();
 }
@@ -421,78 +618,78 @@ async function deleteMatch(matchId, opponent, date) {
 async function showNewMatchModal(id = null) {
   let m = id ? await txGet('matches', id) : null;
   const seasons = await txGetAll('seasons');
-  const currentSeason = seasons.find(s=>s.is_current);
-  showModal(`${id?'Edit':'Schedule'} Match`, `
+  const currentSeason = seasons.find(s => s.is_current);
+  showModal(`${id ? 'Edit' : 'Schedule'} Match`, `
     <div class="form-row">
       <div class="form-group"><label class="form-label">Date & Time</label>
-        <input class="form-input" id="m-date" type="datetime-local" value="${m?.date?.slice(0,16)||new Date().toISOString().slice(0,16)}"></div>
+        <input class="form-input" id="m-date" type="datetime-local" value="${m?.date?.slice(0, 16) || new Date().toISOString().slice(0, 16)}"></div>
       <div class="form-group"><label class="form-label">Opponent *</label>
-        <input class="form-input" id="m-opp" value="${m?.opponent||''}" placeholder="Opponent team name"></div>
+        <input class="form-input" id="m-opp" value="${m?.opponent || ''}" placeholder="Opponent team name"></div>
     </div>
     <div class="form-row">
       <div class="form-group"><label class="form-label">Competition</label>
-        <input class="form-input" id="m-comp" value="${m?.competition||''}" placeholder="e.g. NBL, Friendly"></div>
+        <input class="form-input" id="m-comp" value="${m?.competition || ''}" placeholder="e.g. NBL, Friendly"></div>
       <div class="form-group"><label class="form-label">Season</label>
         <select class="form-select" id="m-season">
           <option value="">No season</option>
-          ${seasons.map(s=>`<option value="${s.id}" ${(m?.season_id===s.id||(id==null&&currentSeason?.id===s.id))?'selected':''}>${s.name}</option>`).join('')}
+          ${seasons.map(s => `<option value="${s.id}" ${(m?.season_id === s.id || (id == null && currentSeason?.id === s.id)) ? 'selected' : ''}>${s.name}</option>`).join('')}
         </select></div>
     </div>
     <div class="form-row">
       <div class="form-group"><label class="form-label">Venue</label>
-        <input class="form-input" id="m-venue" value="${m?.venue||''}" placeholder="Gym / arena name"></div>
+        <input class="form-input" id="m-venue" value="${m?.venue || ''}" placeholder="Gym / arena name"></div>
       <div class="form-group"><label class="form-label">Category</label>
         <select class="form-select" id="m-cat">
-          <option value="regular" ${m?.category==='regular'?'selected':''}>Regular Season</option>
-          <option value="friendly" ${m?.category==='friendly'?'selected':''}>Friendly</option>
-          <option value="playoff" ${m?.category==='playoff'?'selected':''}>Playoff</option>
-          <option value="tournament" ${m?.category==='tournament'?'selected':''}>Tournament</option>
+          <option value="regular" ${m?.category === 'regular' ? 'selected' : ''}>Regular Season</option>
+          <option value="friendly" ${m?.category === 'friendly' ? 'selected' : ''}>Friendly</option>
+          <option value="playoff" ${m?.category === 'playoff' ? 'selected' : ''}>Playoff</option>
+          <option value="tournament" ${m?.category === 'tournament' ? 'selected' : ''}>Tournament</option>
         </select></div>
     </div>
     <div class="form-row">
       <div class="form-group"><label class="form-label">Quarter Duration (min)</label>
-        <input class="form-input" id="m-qdur" type="number" value="${m?.quarter_duration||10}" min="5" max="15"></div>
+        <input class="form-input" id="m-qdur" type="number" value="${m?.quarter_duration || 10}" min="5" max="15"></div>
       <div class="form-group"><label class="form-label">Status</label>
         <select class="form-select" id="m-status">
-          <option value="scheduled" ${m?.status==='scheduled'||!m?'selected':''}>Scheduled</option>
-          <option value="completed" ${m?.status==='completed'?'selected':''}>Completed</option>
+          <option value="scheduled" ${m?.status === 'scheduled' || !m ? 'selected' : ''}>Scheduled</option>
+          <option value="completed" ${m?.status === 'completed' ? 'selected' : ''}>Completed</option>
         </select></div>
     </div>
-    ${m?.status==='completed'||m?.status==='live'?`
+    ${m?.status === 'completed' || m?.status === 'live' ? `
     <div class="form-row">
       <div class="form-group"><label class="form-label">Home Score (Us)</label>
-        <input class="form-input" id="m-hscore" type="number" value="${m?.home_score??''}"></div>
+        <input class="form-input" id="m-hscore" type="number" value="${m?.home_score ?? ''}"></div>
       <div class="form-group"><label class="form-label">Away Score (Opp)</label>
-        <input class="form-input" id="m-ascore" type="number" value="${m?.away_score??''}"></div>
-    </div>`:''}
+        <input class="form-input" id="m-ascore" type="number" value="${m?.away_score ?? ''}"></div>
+    </div>` : ''}
     <div class="form-group"><label class="form-label">Notes</label>
-      <textarea class="form-textarea" id="m-notes">${m?.notes||''}</textarea></div>
+      <textarea class="form-textarea" id="m-notes">${m?.notes || ''}</textarea></div>
   `, async () => {
     const opponent = document.getElementById('m-opp').value.trim();
     if (!opponent) { toast('Opponent name required', 'error'); return false; }
-    const teamName = await getSetting('team_name','My Team');
+    const teamName = await getSetting('team_name', 'My Team');
     const obj = {
-      id: id||uuid(),
-      date: document.getElementById('m-date').value||now(),
+      id: id || uuid(),
+      date: document.getElementById('m-date').value || now(),
       home_team: teamName,
       opponent,
-      competition: document.getElementById('m-comp').value||null,
-      season_id: document.getElementById('m-season').value||null,
-      venue: document.getElementById('m-venue').value||null,
-      category: document.getElementById('m-cat').value||'regular',
-      quarter_duration: parseInt(document.getElementById('m-qdur').value)||10,
-      status: document.getElementById('m-status').value||'scheduled',
-      home_score: parseInt(document.getElementById('m-hscore')?.value)??null,
-      away_score: parseInt(document.getElementById('m-ascore')?.value)??null,
-      notes: document.getElementById('m-notes').value||null,
-      created_at: m?.created_at||now(),
+      competition: document.getElementById('m-comp').value || null,
+      season_id: document.getElementById('m-season').value || null,
+      venue: document.getElementById('m-venue').value || null,
+      category: document.getElementById('m-cat').value || 'regular',
+      quarter_duration: parseInt(document.getElementById('m-qdur').value) || 10,
+      status: document.getElementById('m-status').value || 'scheduled',
+      home_score: parseInt(document.getElementById('m-hscore')?.value) ?? null,
+      away_score: parseInt(document.getElementById('m-ascore')?.value) ?? null,
+      notes: document.getElementById('m-notes').value || null,
+      created_at: m?.created_at || now(),
       updated_at: now(),
     };
     if (isNaN(obj.home_score)) obj.home_score = null;
     if (isNaN(obj.away_score)) obj.away_score = null;
     await txPut('matches', obj);
-    await audit('match', obj.id, id?'update':'create', { opponent });
-    toast(`Match ${id?'updated':'scheduled'}`, 'success');
+    await audit('match', obj.id, id ? 'update' : 'create', { opponent });
+    toast(`Match ${id ? 'updated' : 'scheduled'}`, 'success');
     closeModal();
     await renderMatches();
   });
@@ -502,7 +699,7 @@ async function startLiveMatch(matchId) {
   state.liveMatch = await txGet('matches', matchId);
   if (!state.liveMatch) return;
   state.liveMatch.status = 'live';
-  state.liveMatch.current_period = state.liveMatch.current_period||1;
+  state.liveMatch.current_period = state.liveMatch.current_period || 1;
   await txPut('matches', state.liveMatch);
   await navigate('video-analysis');
 }
@@ -514,10 +711,13 @@ async function openBoxScore(matchId) {
 }
 async function viewBoxScore(matchId) { await openBoxScore(matchId); }
 
-
 Object.assign(window, {
   _matchYear,
   _matchAgeGroup,
+  getGamesScope,
+  setGamesScopeField,
+  resetGamesScope,
+  setMatchResultFilter,
   switchGamesTab,
   renderMatches,
   onMatchLevelChange,
@@ -530,4 +730,4 @@ Object.assign(window, {
   openBoxScore,
   viewBoxScore,
 });
-export { renderMatches };
+export { renderMatches, getGamesScope, setGamesScopeField, resetGamesScope };

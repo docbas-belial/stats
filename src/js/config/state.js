@@ -55,6 +55,7 @@ export const state = {
   playersGender: '',       // Players page: gender filter (Men/Women)
   playersTeam: '',         // Players page: team filter
   gamesTab: 'matches',     // Games page: 'matches' | 'h2h' | 'leaderboard'
+  gamesScope: { year: '', competition: '', level: '', ageGroup: '', gender: '' }, // Games shared scope filter
   competitionsYear: '',    // Competitions: year filter
   competitionsCompetition: '', // Competitions: competition filter
   competitionsLevel: '',   // Competitions: level filter

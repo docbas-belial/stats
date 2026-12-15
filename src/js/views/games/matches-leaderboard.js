@@ -1,20 +1,43 @@
+import { state } from '../../config/state.js';
 import {
   filterMatchesByScope,
   aggregatePlayerStats,
   fmtPctStr,
 } from '../../core/match-utils.js';
-import { isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
-import { getFacetedFilterOptions } from '../../core/filter-options.js';
+
+const _CATEGORY_KEYS = new Set(['regular', 'friendly', 'playoff', 'tournament']);
 
 const _lb = {
-  year: '',
-  comp: '',
-  level: '',
-  ageGroup: '',
-  gender: '',
   mode: 'per_game',
   category: 'ppg',
+  qualifiedOnly: true,
 };
+
+function _getActiveScope() {
+  const s = state.gamesScope || {};
+  const rawComp = s.competition || '';
+  const isCat = _CATEGORY_KEYS.has(rawComp);
+  return {
+    year: s.year || '',
+    competition: isCat ? '' : rawComp,
+    category: isCat ? rawComp : '',
+    level: s.level || '',
+    ageGroup: s.ageGroup || '',
+    gender: s.gender || '',
+  };
+}
+
+function _astToVal(p) {
+  if (p.tov > 0) return p.ast / p.tov;
+  if (p.ast > 0) return 999 + p.ast;
+  return -1;
+}
+
+function _astToFmt(p) {
+  if (p.tov > 0) return (p.ast / p.tov).toFixed(2);
+  if (p.ast > 0) return `${p.ast.toFixed(0)}:0`;
+  return '—';
+}
 
 const LB_CATEGORY_DEFS = [
   {
@@ -48,6 +71,11 @@ const LB_CATEGORY_DEFS = [
     total: { label: 'Stocks', title: 'Total Steals + Blocks', getVal: p => p.stl + p.blk, fmt: p => String(p.stl + p.blk) },
   },
   {
+    id: 'ast_to',
+    perGame: { label: 'AST/TO', title: 'Assist-to-Turnover Ratio', getVal: _astToVal, fmt: _astToFmt },
+    total: { label: 'AST/TO', title: 'Assist-to-Turnover Ratio', getVal: _astToVal, fmt: _astToFmt },
+  },
+  {
     id: 'eff',
     perGame: { label: 'EFF', title: 'Efficiency Per Game', getVal: p => p.effPg, fmt: p => p.effPg.toFixed(1) },
     total: { label: 'Total EFF', title: 'Total Efficiency', getVal: p => p.eff, fmt: p => String(p.eff) },
@@ -57,6 +85,11 @@ const LB_CATEGORY_DEFS = [
     perGame: { label: 'eFG%', title: 'Effective Field Goal %', getVal: p => (p.fga > 0 && p.efgPctVal != null ? p.efgPctVal : -1), fmt: p => (p.efgPctVal != null ? `${p.efgPctVal.toFixed(1)}%` : '—') },
     total: { label: 'eFG%', title: 'Effective Field Goal %', getVal: p => (p.fga > 0 && p.efgPctVal != null ? p.efgPctVal : -1), fmt: p => (p.efgPctVal != null ? `${p.efgPctVal.toFixed(1)}%` : '—') },
   },
+  {
+    id: 'ts',
+    perGame: { label: 'TS%', title: 'True Shooting %', getVal: p => (p.fga > 0 && p.tsPctVal != null ? p.tsPctVal : -1), fmt: p => (p.tsPctVal != null ? `${p.tsPctVal.toFixed(1)}%` : '—') },
+    total: { label: 'TS%', title: 'True Shooting %', getVal: p => (p.fga > 0 && p.tsPctVal != null ? p.tsPctVal : -1), fmt: p => (p.tsPctVal != null ? `${p.tsPctVal.toFixed(1)}%` : '—') },
+  },
 ];
 
 export function getLeaderboardCategories(mode = 'per_game') {
@@ -64,38 +97,48 @@ export function getLeaderboardCategories(mode = 'per_game') {
   return LB_CATEGORY_DEFS.map(def => ({ id: def.id, ...def[mKey] }));
 }
 
-export function getMinEfgFga(playersAgg) {
+export function getMinGp(playersAgg) {
   const maxGp = playersAgg.reduce((m, p) => Math.max(m, p.gp || 0), 0);
-  return Math.max(5, Math.min(10, 3 * maxGp));
+  return maxGp <= 1 ? 1 : Math.ceil(maxGp * 0.5);
+}
+
+export function getMinEfgFga(playersAgg) {
+  const minGp = getMinGp(playersAgg);
+  return Math.max(5, minGp * 3);
+}
+
+export function getMinAst(playersAgg) {
+  const minGp = getMinGp(playersAgg);
+  return Math.max(3, Math.ceil(minGp * 1.5));
 }
 
 function _esc(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 }
 
+const _FILTER_PROMPT_ICON = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>`;
+
+function _hasActiveScope() {
+  const s = state.gamesScope || {};
+  return Boolean(s.year || s.competition || s.level || s.ageGroup || s.gender);
+}
+
+function _renderScopePromptCard(helperText) {
+  return `<div class="card empty-state ys-matches-empty text-center" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
+    <div style="width:48px;height:48px;border-radius:14px;border:1px solid #1e293b;background:rgba(30,41,59,.45);color:#64748b;display:inline-flex;align-items:center;justify-content:center;margin-bottom:4px">${_FILTER_PROMPT_ICON}</div>
+    <div class="empty-state-title">Select a Competition or Filter Above</div>
+    <div style="font-size:13px;color:var(--text-muted)">${_esc(helperText)}</div>
+  </div>`;
+}
+
 export function renderLeaderboardTab(ctx) {
+  if (!_hasActiveScope()) {
+    window._lbRows = [];
+    return _renderScopePromptCard('Choose a competition, year, level, or gender to view rankings.');
+  }
+
   const { completed, metaByMatch } = ctx;
-  const rows = completed.flatMap(m => {
-    const meta = metaByMatch[m.id] || {};
-    const base = { year: meta.year || '', competition: meta.competition || m.competition || '', level: meta.level || m.level || '', gender: meta.gender || '' };
-    return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
-  });
-  const filterOptions = getFacetedFilterOptions(rows, { year: _lb.year, competition: _lb.comp, level: _lb.level, gender: _lb.gender });
-  const years = filterOptions.year.sort((a, b) => b.localeCompare(a));
-  const comps = filterOptions.competition.sort((a, b) => a.localeCompare(b));
-  const levels = filterOptions.level;
-  const genders = filterOptions.gender;
-
-  if (_lb.year && !years.includes(_lb.year)) _lb.year = '';
-  if (_lb.comp && !comps.includes(_lb.comp)) _lb.comp = '';
-
-  const scoped = filterMatchesByScope(completed, metaByMatch, {
-    year: _lb.year,
-    competition: _lb.comp,
-    level: _lb.level,
-    ageGroup: _lb.ageGroup,
-    gender: _lb.gender,
-  });
+  const scoped = filterMatchesByScope(completed, metaByMatch, _getActiveScope());
 
   const cats = getLeaderboardCategories(_lb.mode);
   const cat = cats.find(c => c.id === _lb.category) || cats[0];
@@ -107,11 +150,25 @@ export function renderLeaderboardTab(ctx) {
     defaultTeamName: ctx.defaultTeamName,
   });
 
+  const minGp = getMinGp(playersAgg);
   const minEfgFga = getMinEfgFga(playersAgg);
+  const minAst = getMinAst(playersAgg);
   const isEfg = cat.id === 'efg';
-  const displayRows = isEfg
-    ? playersAgg.filter(p => p.fga >= minEfgFga && p.efgPctVal != null)
-    : [...playersAgg];
+  const isTs = cat.id === 'ts';
+  const isPctQualified = isEfg || isTs;
+  const isAstTo = cat.id === 'ast_to';
+  const applyGpFilter = _lb.mode === 'per_game' && _lb.qualifiedOnly;
+
+  const displayRows = playersAgg.filter(p => {
+    if (applyGpFilter && (p.gp || 0) < minGp) return false;
+    if (isPctQualified) {
+      return p.fga >= minEfgFga && (isTs ? p.tsPctVal != null : p.efgPctVal != null);
+    }
+    if (isAstTo) {
+      return (p.ast || 0) >= minAst;
+    }
+    return true;
+  });
 
   displayRows.sort((a, b) => {
     const diff = cat.getVal(b) - cat.getVal(a);
@@ -121,78 +178,47 @@ export function renderLeaderboardTab(ctx) {
 
   window._lbRows = displayRows;
 
-  const filterBar = `
-    <section class="ys-games-hero">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
-            <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">COMPETITION LEADERBOARD</span>
-          </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Player Rankings</h1>
-          <div class="text-xs text-slate-400" style="margin-top:4px">Rank players by per-game or total performance</div>
-        </div>
-        <span class="text-xs text-slate-400">${scoped.length} matches · ${displayRows.length} players${isEfg && playersAgg.length ? ` · min ${minEfgFga} FGA` : ''}</span>
-      </div>
+  const qualParts = [];
+  if (applyGpFilter) qualParts.push(`min ${minGp} GP`);
+  if (isPctQualified && playersAgg.length) qualParts.push(`min ${minEfgFga} FGA`);
+  if (isAstTo && playersAgg.length) qualParts.push(`min ${minAst} AST`);
+  const countLabel = applyGpFilter ? 'qualified players' : 'players';
+  const summaryText = `${scoped.length} matches · ${displayRows.length} ${countLabel}${qualParts.length ? ` (${qualParts.join(', ')})` : ''}`;
 
-      <div class="ys-games-filter-grid ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 border-t border-slate-800/80">
-        <label class="flex flex-col gap-1.5">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-          <select class="form-select w-full" onchange="setLeaderboardField('year', this.value)">
-          <option value="">All Years</option>
-          ${years.map(y => `<option value="${_esc(y)}" ${_lb.year === y ? 'selected' : ''}>${_esc(y)}</option>`).join('')}
-          </select>
-        </label>
-        <label class="flex flex-col gap-1.5">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-          <select class="form-select w-full" onchange="setLeaderboardField('comp', decodeURIComponent(this.value))">
-          <option value="">All Competitions</option>
-          ${comps.map(c => `<option value="${encodeURIComponent(c)}" ${_lb.comp === c ? 'selected' : ''}>${_esc(c)}</option>`).join('')}
-          </select>
-        </label>
-        <label class="flex flex-col gap-1.5">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-          <select class="form-select w-full" onchange="setLeaderboardField('level', this.value)">
-          <option value="">All Levels</option>
-          ${levels.map(lv => `<option value="${_esc(lv)}" ${_lb.level === lv ? 'selected' : ''}>${_esc(lv)}</option>`).join('')}
-          </select>
-        </label>
-        ${_lb.level === 'Club' ? `
-          <label class="flex flex-col gap-1.5">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-            <select class="form-select w-full" onchange="setLeaderboardField('ageGroup', this.value)">
-            <option value="">All U8–U18</option>
-            ${BSM_CLUB_AGES.map(a => `<option value="${_esc(a)}" ${_lb.ageGroup === a ? 'selected' : ''}>${_esc(a)}</option>`).join('')}
-            </select>
-          </label>` : ''}
-        <label class="flex flex-col gap-1.5">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-          <select class="form-select w-full" onchange="setLeaderboardField('gender', this.value)">
-          <option value="">All Genders</option>
-          ${genders.map(g => `<option value="${_esc(g)}" ${_lb.gender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : _esc(g)}</option>`).join('')}
-          </select>
-        </label>
-      </div>
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3" style="margin-top:14px">
+  const qualToggleHtml = _lb.mode === 'per_game' ? `
+          <div class="ys-segmented" role="group" aria-label="Qualification Filter">
+            <button type="button" class="ys-seg-btn ${_lb.qualifiedOnly ? 'active' : ''}" onclick="setLeaderboardField('qualifiedOnly', true)">Qualified (≥${minGp} GP)</button>
+            <button type="button" class="ys-seg-btn ${!_lb.qualifiedOnly ? 'active' : ''}" onclick="setLeaderboardField('qualifiedOnly', false)">All Players</button>
+          </div>` : '';
+
+  const controlsBar = `
+    <section class="ys-games-hero">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div class="flex flex-wrap gap-2">
           ${cats.map(c => `
             <button type="button" class="btn btn-sm ${_lb.category === c.id ? 'btn-primary' : 'btn-secondary'}" onclick="setLeaderboardField('category', '${c.id}')">${c.label}</button>
           `).join('')}
         </div>
         <div class="flex items-center gap-3 flex-wrap">
-          <div class="inline-flex gap-1 rounded-lg border border-slate-700 bg-slate-900/70 p-1" role="group" aria-label="Leaderboard Mode">
-            <button type="button" class="btn btn-sm ${_lb.mode === 'per_game' ? 'btn-primary' : 'btn-secondary'}" onclick="setLeaderboardField('mode', 'per_game')">Per Game</button>
-            <button type="button" class="btn btn-sm ${_lb.mode === 'total' ? 'btn-primary' : 'btn-secondary'}" onclick="setLeaderboardField('mode', 'total')">Total</button>
+          <span class="text-xs text-slate-400">${summaryText}</span>
+          ${qualToggleHtml}
+          <div class="ys-segmented" role="group" aria-label="Leaderboard Mode">
+            <button type="button" class="ys-seg-btn ${_lb.mode === 'per_game' ? 'active' : ''}" onclick="setLeaderboardField('mode', 'per_game')">Per Game</button>
+            <button type="button" class="ys-seg-btn ${_lb.mode === 'total' ? 'active' : ''}" onclick="setLeaderboardField('mode', 'total')">Total</button>
           </div>
         </div>
       </div>
     </section>`;
 
   if (!displayRows.length) {
-    const emptyMsg = isEfg && playersAgg.length
-      ? `No players meet the minimum ${minEfgFga} FGA qualification for eFG% in the selected filters.`
-      : 'No completed match player stats found for the selected filters.';
-    return filterBar + `
+    const emptyMsg = isPctQualified && playersAgg.length
+      ? `No players meet the qualification threshold (${qualParts.join(', ')}) for ${cat.label} in the selected filters.`
+      : isAstTo && playersAgg.length
+        ? `No players meet the qualification threshold (${qualParts.join(', ')}) for ${cat.label} in the selected filters.`
+        : applyGpFilter && playersAgg.length
+          ? `No players meet the minimum ${minGp} GP qualification in the selected filters.`
+          : 'No completed match player stats found for the selected filters.';
+    return controlsBar + `
       <div class="card empty-state ys-matches-empty text-center">
         <div class="empty-state-icon">🏆</div>
         <div class="empty-state-title">No Leaderboard Data</div>
@@ -202,70 +228,113 @@ export function renderLeaderboardTab(ctx) {
 
   const fmtEfgCell = p => {
     const pct = p.efgPctVal != null ? `${p.efgPctVal.toFixed(1)}%` : fmtPctStr(p.fgm, p.fga);
-    return p.fga > 0 ? `${pct} <span class="td-muted" style="font-size:11px">(${p.fgm}/${p.fga})</span>` : pct;
+    return p.fga > 0 ? `${pct} <span class="td-muted" style="font-size:11px">(${p.fga} FGA)</span>` : pct;
   };
+  const fmtTsCell = p => {
+    const pct = p.tsPctVal != null ? `${p.tsPctVal.toFixed(1)}%` : '—';
+    return p.fga > 0 ? `${pct} <span class="td-muted" style="font-size:11px">(${p.fga} FGA)</span>` : pct;
+  };
+
+  const medalStyles = [
+    {
+      label: 'Gold',
+      border: '1px solid rgba(250,204,21,.55)',
+      accent: 'border-left:4px solid #facc15',
+      bg: 'background:linear-gradient(135deg, rgba(250,204,21,.14), rgba(11,17,32,.96) 65%)',
+      badge: 'background:rgba(250,204,21,.2);color:#fde047;border:1px solid rgba(250,204,21,.4)',
+    },
+    {
+      label: 'Silver',
+      border: '1px solid rgba(148,163,184,.5)',
+      accent: 'border-left:4px solid #cbd5e1',
+      bg: 'background:linear-gradient(135deg, rgba(148,163,184,.14), rgba(11,17,32,.96) 65%)',
+      badge: 'background:rgba(148,163,184,.2);color:#e2e8f0;border:1px solid rgba(148,163,184,.4)',
+    },
+    {
+      label: 'Bronze',
+      border: '1px solid rgba(217,119,6,.55)',
+      accent: 'border-left:4px solid #f59e0b',
+      bg: 'background:linear-gradient(135deg, rgba(217,119,6,.15), rgba(11,17,32,.96) 65%)',
+      badge: 'background:rgba(217,119,6,.2);color:#fcd34d;border:1px solid rgba(217,119,6,.4)',
+    },
+  ];
 
   const top3 = displayRows.slice(0, 3);
   const podiumHtml = `
     <div class="grid-3" style="margin-bottom:16px">
-      ${top3.map((p, idx) => `
-        <div class="stat-tile ${idx === 0 ? 'stat-tile-accent' : ''}" style="${idx === 1 ? 'border-left:3px solid #94a3b8' : idx === 2 ? 'border-left:3px solid #d97706' : ''};cursor:pointer" onclick="openLeaderboardPlayer(${idx})">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-            <span class="badge ${idx === 0 ? 'badge-blue' : 'badge-gray'}">#${idx + 1} ${cat.label}</span>
-            <span style="font-size:11px;color:var(--text-muted)">${p.gp} GP</span>
-          </div>
-          <div style="font-size:15px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(p.name)}</div>
-          <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(p.team || '—')}</div>
-          <div class="stat-tile-value">${cat.fmt(p)}</div>
-          ${isEfg ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px">${p.fgm}/${p.fga} FGM/FGA</div>` : ''}
-        </div>
-      `).join('')}
+      ${top3.map((p, idx) => {
+        const m = medalStyles[idx] || medalStyles[2];
+        const fgPct = fmtPctStr(p.fgm, p.fga);
+        const candidates = _lb.mode === 'total'
+          ? [
+              ['ppg', `${p.pts} PTS`],
+              ['fg', `${fgPct} FG%`],
+              ['eff', `${p.eff} EFF`],
+              ['rpg', `${p.trb} REB`],
+              ['apg', `${p.ast} AST`],
+            ]
+          : [
+              ['ppg', `${p.ppg.toFixed(1)} PPG`],
+              ['fg', `${fgPct} FG%`],
+              ['eff', `${p.effPg.toFixed(1)} EFF/G`],
+              ['rpg', `${p.rpg.toFixed(1)} RPG`],
+              ['apg', `${p.apg.toFixed(1)} APG`],
+            ];
+        const secondaryParts = candidates
+          .filter(([id]) => id !== cat.id && !(isPctQualified && id === 'fg'))
+          .slice(0, 2)
+          .map(([, text]) => text);
+        const secondaryLine = secondaryParts.join(' · ');
+        return `
+          <div class="stat-tile" style="${m.border};${m.accent};${m.bg};cursor:pointer" onclick="openLeaderboardPlayer(${idx})">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <span class="badge" style="${m.badge}">#${idx + 1} ${cat.label}</span>
+              <span style="font-size:11px;color:var(--text-muted)">${p.gp} GP</span>
+            </div>
+            <div style="font-size:15px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(p.name)}</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(p.team || '—')}</div>
+            <div class="stat-tile-value">${cat.fmt(p)}</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px">${isEfg ? `${p.fga} FGA · ` : ''}${secondaryLine}</div>
+          </div>`;
+      }).join('')}
     </div>`;
 
-  const statCols = cats.filter(c => c.id !== 'efg');
+  const fmtCatCell = (c, p) => (c.id === 'efg' ? fmtEfgCell(p) : c.id === 'ts' ? fmtTsCell(p) : c.fmt(p));
   const tableHtml = `
     <div class="card">
       <div class="card-header">
-        <span class="card-title">Competition Leaderboard — ${cat.title} (${_lb.mode === 'total' ? 'Total' : 'Per Game'})</span>
-        <span style="font-size:12px;color:var(--text-muted)">${isEfg ? `Min. ${minEfgFga} FGA · ` : ''}Click player name for profile stats</span>
+        <span class="card-title">Competition Leaderboard — ${cat.title}</span>
+        ${isPctQualified ? `<span style="font-size:12px;color:var(--text-muted)">Min. ${minEfgFga} FGA</span>` : isAstTo ? `<span style="font-size:12px;color:var(--text-muted)">Min. ${minAst} AST</span>` : ''}
       </div>
-      <div class="tbl-wrap"><table class="bs-tbl">
+      <div class="tbl-wrap" style="overflow-x:auto"><table class="bs-tbl ys-lb-tbl">
         <thead><tr>
-          <th>#</th>
-          <th class="col-name">Player</th>
-          <th>Team</th>
-          <th>GP</th>
-          <th style="color:var(--accent-primary)">${cat.label}</th>
-          ${statCols.map(c => `<th>${c.label}</th>`).join('')}
-          <th>eFG%</th>
+          <th style="padding:8px 8px">#</th>
+          <th class="col-name ys-lb-sticky-col" style="position:sticky;left:0;z-index:3;padding:8px 10px">Player</th>
+          <th style="padding:8px 9px;text-align:left">Team</th>
+          <th style="padding:8px 8px">GP</th>
+          ${cats.map(c => `<th style="padding:8px 8px;white-space:nowrap${c.id === cat.id ? ';color:var(--accent-primary)' : ''}">${c.label}</th>`).join('')}
         </tr></thead>
         <tbody>
           ${displayRows.map((p, idx) => `
             <tr>
-              <td style="font-weight:700;color:${idx < 3 ? 'var(--accent-primary)' : 'var(--text-muted)'}">${idx + 1}</td>
-              <td class="col-name" style="font-weight:600;white-space:nowrap">
+              <td style="padding:8px 8px;font-weight:700;color:${idx < 3 ? 'var(--accent-primary)' : 'var(--text-muted)'}">${idx + 1}</td>
+              <td class="col-name ys-lb-sticky-col" style="position:sticky;left:0;z-index:2;padding:8px 10px;font-weight:600;white-space:nowrap">
                 <button type="button" onclick="openLeaderboardPlayer(${idx})" style="background:none;border:none;padding:0;color:var(--accent-primary-text);font:inherit;font-weight:600;cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:rgba(96,165,250,.35);text-underline-offset:3px">${_esc(p.name)}</button>
               </td>
-              <td class="td-muted" style="white-space:nowrap">${_esc(p.teams.join(', ') || p.team || '—')}</td>
-              <td class="td-num">${p.gp}</td>
-              <td class="td-num" style="font-weight:700;color:var(--accent-primary)">${isEfg ? fmtEfgCell(p) : cat.fmt(p)}</td>
-              ${statCols.map(c => `<td class="td-num">${c.fmt(p)}</td>`).join('')}
-              <td class="td-num">${fmtEfgCell(p)}</td>
+              <td class="td-muted" style="padding:8px 9px;text-align:left;white-space:nowrap">${_esc(p.teams.join(', ') || p.team || '—')}</td>
+              <td class="td-num" style="padding:8px 8px">${p.gp}</td>
+              ${cats.map(c => `<td class="td-num" style="padding:8px 8px;white-space:nowrap${c.id === cat.id ? ';font-weight:700;color:var(--accent-primary)' : ''}">${fmtCatCell(c, p)}</td>`).join('')}
             </tr>
           `).join('')}
         </tbody>
       </table></div>
     </div>`;
 
-  return filterBar + podiumHtml + tableHtml;
+  return controlsBar + podiumHtml + tableHtml;
 }
 
 export function setLeaderboardField(field, value) {
   _lb[field] = value;
-  if (field === 'level') {
-    if (value !== 'Club') _lb.ageGroup = '';
-    _lb.gender = normalizeGenderForLevel(value, _lb.gender);
-  }
   const container = document.getElementById('games-tab-content');
   if (container && window._gamesCtx) {
     container.innerHTML = renderLeaderboardTab(window._gamesCtx);
