@@ -1,6 +1,7 @@
 import { aggregateTeamMatches, aggregatePlayerStats, loadMatchMetaMap, dedupeMatchesBySourceId } from '../../core/match-utils.js';
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
+import { iconDownload, iconEdit, iconPlus, iconReset, iconUsers } from '../../core/icons.js';
 
 // ============================================================
 // TEAM OVERVIEW / DASHBOARD (#team)
@@ -343,19 +344,19 @@ async function renderDashboard() {
       <span>Start Live Game</span>
     </button>
     <button type="button" class="btn btn-secondary w-full justify-start gap-2.5" onclick="showNewMatchModal()">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      ${iconPlus(15)}
       <span>Schedule Match</span>
     </button>
     <button type="button" class="btn btn-secondary w-full justify-start gap-2.5" onclick="navigate('matches')">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      ${iconEdit(15)}
       <span>Input Stats Manual</span>
     </button>
     <button type="button" class="btn btn-secondary w-full justify-start gap-2.5" onclick="navigate('players')">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+      ${iconUsers(15)}
       <span>Manage Players</span>
     </button>
     <button type="button" class="btn btn-secondary w-full justify-start gap-2.5" onclick="navigate('export')">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+      ${iconDownload(15)}
       <span>Export PNG / PDF</span>
     </button>`;
 
@@ -366,13 +367,13 @@ async function renderDashboard() {
   content.innerHTML = `
   <div class="space-y-4">
     <!-- Hero Header & Integrated Scope Filters -->
-    <section class="rounded-2xl border border-slate-800 bg-gradient-to-br from-[#0b1120] via-[#0e1629] to-[#090e1c] p-5 sm:p-6 shadow-xl">
+    <section class="rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface p-5 sm:p-6 shadow-xl">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2 py-0.5 rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
+            <span class="px-2 py-0.5 rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
             <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">TEAM OVERVIEW</span>
-            ${selectedTeam ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-bold">${wins.length}W – ${losses.length}L</span>` : ''}
+            ${selectedTeam ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-bold tabular-nums">${wins.length}W – ${losses.length}L</span>` : ''}
           </div>
           <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1.5">${safeHtml(displayTitle)}</h1>
           <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-1">
@@ -391,18 +392,21 @@ async function renderDashboard() {
         <div class="flex flex-wrap items-center gap-2">
           ${selectedTeam ? `
             <button type="button" class="btn btn-primary btn-sm gap-1.5" onclick="navigate('export')">
-              <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/></svg>
+              ${iconDownload(14)}
               <span>Export Card</span>
             </button>
           ` : ''}
           ${hasSecondaryFilters ? `
-            <button type="button" class="btn btn-secondary btn-sm" onclick="clearDashboardFilters()" title="Reset all filters">Reset Filters</button>
+            <button type="button" class="btn btn-secondary btn-sm gap-1.5" onclick="clearDashboardFilters()" title="Reset all filters">
+              ${iconReset(14)}
+              <span>Reset Filters</span>
+            </button>
           ` : ''}
         </div>
       </div>
 
       <!-- Cascading Filter Bar -->
-      <div class="${filterColumnsClass} ys-shared-filter-grid mt-4 pt-4 border-t border-slate-800/80">
+      <div class="${filterColumnsClass} ys-shared-filter-grid mt-4 pt-4 border-t border-border-subtle/80">
         <label class="flex flex-col gap-1">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
           <select class="form-select w-full" id="dash-year-filter" onchange="changeDashboardFilter('year', this.value)">
@@ -446,7 +450,7 @@ async function renderDashboard() {
         </label>
 
         <label class="flex flex-col gap-1">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Team</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Team</span>
           <select class="form-select w-full" id="dash-team-filter" onchange="changeDashboardFilter('team', this.value)">
             <option value="" ${!selectedTeam ? 'selected' : ''}>Select Team…</option>
             ${availableTeams.map(tm => `<option value="${encodeURIComponent(tm)}" ${selectedTeam === tm ? 'selected' : ''}>${safeHtml(tm)}</option>`).join('')}
@@ -457,8 +461,8 @@ async function renderDashboard() {
 
     ${!selectedTeam ? `
       <!-- Empty State + One-Tap Team Quick Pick -->
-      <section class="rounded-2xl border border-slate-800 bg-[#0b1120] p-6 sm:p-8 text-center">
-        <div class="w-12 h-12 rounded-2xl bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center mx-auto mb-3">
+      <section class="rounded-2xl border border-border-subtle bg-surface p-6 sm:p-8 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 000 18M12 3a14 14 0 010 18"/></svg>
         </div>
         <h2 class="text-base sm:text-lg font-extrabold text-white">Select a Team to View Analytics</h2>
@@ -469,16 +473,16 @@ async function renderDashboard() {
         ${quickPickTeams.length ? `
           <div class="mt-5 flex flex-wrap items-center justify-center gap-2">
             ${quickPickTeams.map(([tm, count]) => `
-              <button type="button" onclick="changeDashboardFilter('team', '${encodeURIComponent(tm)}')" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#131c31] hover:bg-blue-600/20 border border-slate-700 hover:border-blue-500/50 text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer">
+              <button type="button" onclick="changeDashboardFilter('team', '${encodeURIComponent(tm)}')" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-card hover:bg-brand/20 border border-border-subtle hover:border-brand/50 text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer">
                 <span>${safeHtml(tm)}</span>
-                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-400">${count} GP</span>
+                <span class="px-1.5 py-0.5 rounded bg-elevated text-[10px] font-mono tabular-nums text-slate-400">${count} GP</span>
               </button>
             `).join('')}
           </div>
         ` : ''}
       </section>
 
-      <section class="rounded-2xl border border-slate-800 bg-[#0b1120] p-5">
+      <section class="rounded-2xl border border-border-subtle bg-surface p-5">
         <div class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-3">Quick Actions</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
           ${quickActionButtons}
@@ -487,33 +491,33 @@ async function renderDashboard() {
     ` : `
       <!-- 1. Primary 4 KPI Cards (Matches #export visual style) -->
       <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div class="rounded-xl bg-[#131c31] border border-slate-800 p-4">
+        <div class="rounded-xl bg-card border border-border-subtle p-4">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Record</div>
           <div class="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-emerald-400 mt-1">${wins.length}–${losses.length}</div>
           <div class="text-xs text-slate-400 mt-1">${winRate} Win (${scoredViews.length} GP)</div>
         </div>
 
-        <div class="rounded-xl bg-[#131c31] border border-slate-800 p-4">
+        <div class="rounded-xl bg-card border border-border-subtle p-4">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Points Per Game</div>
           <div class="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-white mt-1">${avgPts}</div>
           <div class="text-xs text-slate-400 mt-1">${totalPts} Total Points</div>
         </div>
 
-        <div class="rounded-xl bg-[#131c31] border border-slate-800 p-4">
+        <div class="rounded-xl bg-card border border-border-subtle p-4">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Opponent PPG</div>
-          <div class="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-blue-400 mt-1">${avgOpp}</div>
+          <div class="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-brand-light mt-1">${avgOpp}</div>
           <div class="text-xs text-slate-400 mt-1">${totalOppPts} Allowed • Diff ${avgDiff}</div>
         </div>
 
-        <div class="rounded-xl bg-[#131c31] border border-slate-800 p-4">
+        <div class="rounded-xl bg-card border border-border-subtle p-4">
           <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Net Rating</div>
-          <div class="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums ${netPositive ? 'text-amber-400' : 'text-rose-400'} mt-1">${netRtg}</div>
+          <div class="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums ${netPositive ? 'text-amber-court' : 'text-rose-400'} mt-1">${netRtg}</div>
           <div class="text-xs text-slate-400 mt-1">${offRtg} ORtg / ${defRtg} DRtg</div>
         </div>
       </section>
 
       <!-- 2. Last 5 Matches Strip (Interactive -> Click to open Box Score) -->
-      <section class="rounded-2xl border border-slate-800 bg-[#0b1120] p-4 sm:p-5">
+      <section class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div class="flex items-center gap-2">
             <span class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Last 5 Matches</span>
@@ -533,7 +537,7 @@ async function renderDashboard() {
       ? new Date(m.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
       : '—';
     return `
-                <button type="button" onclick="openBoxScore('${m.id}')" class="rounded-xl bg-[#131c31] border border-slate-800 hover:border-blue-500/60 p-3 flex sm:flex-col items-center sm:items-stretch justify-between gap-2 text-left transition cursor-pointer">
+                <button type="button" onclick="openBoxScore('${m.id}')" class="rounded-xl bg-card border border-border-subtle hover:border-brand/60 p-3 flex sm:flex-col items-center sm:items-stretch justify-between gap-2 text-left transition cursor-pointer">
                   <div class="flex items-center justify-between gap-2">
                     <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${win ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}">${win ? 'W' : 'L'}</span>
                     <span class="text-[11px] font-mono text-slate-400">${dateLabel}</span>
@@ -549,15 +553,15 @@ async function renderDashboard() {
 
       <!-- 3. Top 3 Performers -->
       ${topPerformers.length ? `
-        <section class="rounded-2xl border border-slate-800 bg-[#0b1120] p-4 sm:p-5">
+        <section class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
           <div class="flex items-center justify-between mb-3">
             <span class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Top 3 Performers</span>
-            <button type="button" onclick="navigate('player-analytics')" class="text-xs font-semibold text-blue-400 hover:text-blue-300 cursor-pointer">Full Player Stats →</button>
+            <button type="button" onclick="navigate('player-analytics')" class="text-xs font-semibold text-brand-light hover:text-white cursor-pointer">Full Player Stats →</button>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             ${topPerformers.map(p => `
-              <div class="rounded-xl bg-[#131c31] border border-slate-800 p-4">
-                <div class="text-[10px] font-extrabold uppercase tracking-wider text-blue-400">${safeHtml(p.role)}</div>
+              <div class="rounded-xl bg-card border border-border-subtle p-4">
+                <div class="text-[10px] font-extrabold uppercase tracking-wider text-brand-light">${safeHtml(p.role)}</div>
                 <div class="text-base font-bold text-white mt-1 truncate" title="${safeHtml(p.player)}">${safeHtml(p.player)}</div>
                 <div class="text-xs font-mono text-slate-400">${safeHtml(p.meta)}</div>
                 <div class="text-xl font-extrabold font-mono tabular-nums text-emerald-400 mt-3">${safeHtml(p.main)}</div>
@@ -570,21 +574,21 @@ async function renderDashboard() {
 
       <!-- 4. FIBA Four Factors Snapshot -->
       ${fourFactors.length ? `
-        <section class="rounded-2xl border border-slate-800 bg-[#0b1120] p-4 sm:p-5">
+        <section class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
           <div class="flex items-center justify-between mb-3">
             <span class="text-xs font-extrabold uppercase tracking-wider text-slate-200">FIBA Four Factors</span>
-            <button type="button" onclick="navigate('team-analytics')" class="text-xs font-semibold text-blue-400 hover:text-blue-300 cursor-pointer">Deep Team Analytics →</button>
+            <button type="button" onclick="navigate('team-analytics')" class="text-xs font-semibold text-brand-light hover:text-white cursor-pointer">Deep Team Analytics →</button>
           </div>
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             ${fourFactors.map(f => `
-              <div class="rounded-xl bg-[#131c31] border border-slate-800 p-3.5">
+              <div class="rounded-xl bg-card border border-border-subtle p-3.5">
                 <div class="flex items-center justify-between">
-                  <span class="text-xs font-extrabold text-blue-400">${safeHtml(f.label)}</span>
-                  <span class="text-[11px] font-mono text-slate-400">Opp ${safeHtml(f.opp)}</span>
+                  <span class="text-xs font-extrabold text-brand-light">${safeHtml(f.label)}</span>
+                  <span class="text-[11px] font-mono tabular-nums text-slate-400">Opp ${safeHtml(f.opp)}</span>
                 </div>
                 <div class="text-2xl font-extrabold font-mono tabular-nums text-white mt-1">${safeHtml(f.val)}</div>
-                <div class="w-full h-1.5 rounded-full bg-slate-800 mt-2 overflow-hidden">
-                  <div class="h-full rounded-full bg-blue-600" style="width:${f.bar}%"></div>
+                <div class="w-full h-1.5 rounded-full bg-elevated mt-2 overflow-hidden">
+                  <div class="h-full rounded-full bg-brand" style="width:${f.bar}%"></div>
                 </div>
                 <div class="text-[11px] text-slate-400 mt-1.5">${safeHtml(f.sub)}</div>
               </div>
@@ -595,7 +599,7 @@ async function renderDashboard() {
 
       <!-- 5. Tournament / Match Log Recap + Quick Actions -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <section class="lg:col-span-2 rounded-2xl border border-slate-800 bg-[#0b1120] p-4 sm:p-5">
+        <section class="lg:col-span-2 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <div class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Match Log &amp; Margin Recap</div>
@@ -603,7 +607,7 @@ async function renderDashboard() {
             </div>
             <div class="text-right">
               <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${losses.length === 0 && wins.length > 0 ? 'UNDEFEATED' : `WIN RATE ${winRate}`}</div>
-              <div class="text-lg font-extrabold font-mono text-blue-400">${wins.length}–${losses.length}</div>
+              <div class="text-lg font-extrabold font-mono tabular-nums text-brand-light">${wins.length}–${losses.length}</div>
             </div>
           </div>
 
@@ -619,14 +623,14 @@ async function renderDashboard() {
         const gameTag = m.round_label || `G${idx + 1}`;
         const compLabel = metaByMatch[m.id]?.competition || m.competition;
         return `
-                    <button type="button" onclick="openBoxScore('${m.id}')" class="grid grid-cols-[46px_minmax(110px,1.4fr)_72px_minmax(60px,1fr)_64px] items-center gap-2.5 w-full text-left px-3 py-2.5 rounded-xl bg-[#131c31] border border-slate-800 hover:border-blue-500/60 transition cursor-pointer">
-                      <span class="text-[11px] font-extrabold font-mono text-blue-400 bg-blue-500/15 px-1.5 py-0.5 rounded text-center truncate">${safeHtml(gameTag)}</span>
+                    <button type="button" onclick="openBoxScore('${m.id}')" class="grid grid-cols-[46px_minmax(110px,1.4fr)_72px_minmax(60px,1fr)_64px] items-center gap-2.5 w-full text-left px-3 py-2.5 rounded-xl bg-card border border-border-subtle hover:border-brand/60 transition cursor-pointer">
+                      <span class="text-[11px] font-extrabold font-mono text-brand-light bg-brand/15 px-1.5 py-0.5 rounded text-center truncate">${safeHtml(gameTag)}</span>
                       <div class="min-w-0">
                         <div class="text-xs sm:text-sm font-bold text-white truncate">${safeHtml(v.oppLabel)}</div>
                         <div class="text-[11px] text-slate-400 truncate">${m.date ? m.date.split('T')[0] : ''}${compLabel ? ` • ${safeHtml(compLabel)}` : ''}</div>
                       </div>
                       <div class="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-center text-slate-100 whitespace-nowrap">${v.myScore ?? '—'}–${v.oppScore ?? '—'}</div>
-                      <div class="h-2 bg-slate-800 rounded-full overflow-hidden">
+                      <div class="h-2 bg-elevated rounded-full overflow-hidden">
                         <div class="h-full rounded-full ${win ? 'bg-emerald-500' : 'bg-rose-500'}" style="width:${barPct.toFixed(1)}%"></div>
                       </div>
                       <span class="text-xs font-extrabold font-mono tabular-nums text-right whitespace-nowrap ${win ? 'text-emerald-400' : 'text-rose-400'}">${win ? 'W' : 'L'} ${diff > 0 ? `+${diff}` : diff}</span>
@@ -639,14 +643,14 @@ async function renderDashboard() {
         </section>
 
         <div class="flex flex-col gap-4">
-          <section class="rounded-2xl border border-slate-800 bg-[#0b1120] p-4 sm:p-5">
+          <section class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
             <div class="text-xs font-extrabold uppercase tracking-wider text-slate-200 mb-3">Quick Actions</div>
             <div class="flex flex-col gap-2">
               ${quickActionButtons}
             </div>
           </section>
 
-          <section class="rounded-2xl border border-slate-800 bg-[#0b1120] p-4 sm:p-5">
+          <section class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
             <div class="flex items-center justify-between mb-3">
               <span class="text-xs font-extrabold uppercase tracking-wider text-slate-200">System Status</span>
               <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px] font-bold uppercase">Operational</span>
@@ -662,7 +666,7 @@ async function renderDashboard() {
               </div>
               <div class="flex items-center justify-between">
                 <span class="text-slate-400">Roster Pool</span>
-                <span class="font-mono text-slate-200">${players.length} (${activePlayers.length} active)</span>
+                <span class="font-mono tabular-nums text-slate-200">${players.length} (${activePlayers.length} active)</span>
               </div>
             </div>
           </section>

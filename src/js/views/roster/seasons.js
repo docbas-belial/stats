@@ -1,9 +1,11 @@
+import { iconCalendar, iconPlus, iconTrash } from '../../core/icons.js';
+
 // ============================================================
 // SEASONS
 // ============================================================
 async function renderSeasons() {
   const content = document.getElementById('content');
-  document.getElementById('topbar-actions').innerHTML = `<button class="btn btn-primary" onclick="showSeasonModal()">+ Add Season</button>`;
+  document.getElementById('topbar-actions').innerHTML = `<button type="button" class="btn btn-primary inline-flex items-center gap-1.5" onclick="showSeasonModal()">${iconPlus(14)}<span>Add Season</span></button>`;
   const seasons = await txGetAll('seasons');
   seasons.sort((a,b) => b.start_year - a.start_year);
 
@@ -14,37 +16,40 @@ async function renderSeasons() {
     if (m.season_id) matchCount[m.season_id] = (matchCount[m.season_id] || 0) + 1;
   }
 
-  content.innerHTML = `
-  <div class="grid-auto">
-    ${seasons.length ? seasons.map(s => {
+  content.innerHTML = seasons.length ? `
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    ${seasons.map(s => {
       const mc = matchCount[s.id] || 0;
       const wins = allMatches.filter(m => m.season_id === s.id && m.home_score != null && m.home_score > m.away_score).length;
       const losses = allMatches.filter(m => m.season_id === s.id && m.home_score != null && m.home_score < m.away_score).length;
       return `
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
-          <div style="font-size:16px;font-weight:700">${s.name}</div>
-          <span class="badge ${s.is_current?'badge-green':'badge-gray'}">${s.is_current?'Current':s.status||'Past'}</span>
+      <div class="rounded-2xl border border-border-subtle bg-card p-5 shadow-sm">
+        <div class="flex justify-between items-start gap-2 mb-2">
+          <div class="text-base font-bold text-white">${s.name}</div>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${s.is_current ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' : 'bg-elevated text-slate-400 border border-border-subtle'}">${s.is_current ? 'Current' : s.status || 'Past'}</span>
         </div>
-        <div class="text-muted" style="font-size:12px;margin-bottom:4px">${s.start_year||'?'}–${s.end_year||'?'}</div>
-        ${s.description ? `<div class="text-muted" style="font-size:12px;margin-bottom:4px">${s.description}</div>` : ''}
-        <div style="display:flex;gap:12px;font-size:12px;margin-bottom:12px">
-          <span style="color:var(--text-secondary)">${mc} match${mc!==1?'es':''}</span>
-          ${mc > 0 ? `<span class="text-success">${wins}W</span><span class="text-danger">${losses}L</span>` : ''}
+        <div class="text-slate-400 text-xs mb-1 font-mono tabular-nums">${s.start_year || '?'}–${s.end_year || '?'}</div>
+        ${s.description ? `<div class="text-slate-400 text-xs mb-1">${s.description}</div>` : ''}
+        <div class="flex gap-3 text-xs mb-3 tabular-nums">
+          <span class="text-slate-300">${mc} match${mc !== 1 ? 'es' : ''}</span>
+          ${mc > 0 ? `<span class="text-emerald-400 font-semibold">${wins}W</span><span class="text-rose-400 font-semibold">${losses}L</span>` : ''}
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn btn-secondary btn-sm" onclick="showSeasonModal('${s.id}')">Edit</button>
-          ${!s.is_current ? `<button class="btn btn-success btn-sm" onclick="setCurrentSeason('${s.id}')">Set Current</button>` : ''}
-          <button class="btn btn-danger btn-sm" onclick="deleteSeason('${s.id}','${s.name.replace(/'/g,"\\'")}',${mc})">🗑 Hapus</button>
+        <div class="flex gap-1.5 flex-wrap">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="showSeasonModal('${s.id}')">Edit</button>
+          ${!s.is_current ? `<button type="button" class="btn btn-success btn-sm" onclick="setCurrentSeason('${s.id}')">Set Current</button>` : ''}
+          <button type="button" class="btn btn-danger btn-sm inline-flex items-center gap-1.5" onclick="deleteSeason('${s.id}','${s.name.replace(/'/g, "\\'")}',${mc})">${iconTrash(14)}<span>Delete</span></button>
         </div>
       </div>`;
-    }).join('') : `<div class="empty-state">
-      <div class="empty-state-icon">📅</div>
-      <div class="empty-state-title">No seasons yet</div>
-      <div>Create your first season to organize matches.</div>
-      <button class="btn btn-primary" style="margin-top:12px" onclick="showSeasonModal()">Add Season</button>
-    </div>`}
-  </div>`;
+    }).join('')}
+  </div>` : `
+  <section class="rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center">
+    <div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">
+      ${iconCalendar(24)}
+    </div>
+    <div class="text-base font-extrabold text-white">No seasons yet</div>
+    <div class="text-xs text-slate-400 mt-1">Create your first season to organize matches.</div>
+    <button type="button" class="btn btn-primary mt-3 inline-flex items-center gap-1.5" onclick="showSeasonModal()">${iconPlus(14)}<span>Add Season</span></button>
+  </section>`;
 }
 
 async function showSeasonModal(id = null) {
@@ -60,9 +65,9 @@ async function showSeasonModal(id = null) {
     </div>
     <div class="form-group"><label class="form-label">Description</label>
       <input class="form-input" id="s-desc" value="${s?.description||''}" placeholder="Optional"></div>
-    <div class="form-group" style="display:flex;align-items:center;gap:8px">
+    <div class="form-group flex items-center gap-2">
       <input type="checkbox" id="s-current" ${s?.is_current?'checked':''}>
-      <label class="form-label" for="s-current" style="margin:0">Mark as current season</label>
+      <label class="form-label m-0" for="s-current">Mark as current season</label>
     </div>
   `, async () => {
     const name = document.getElementById('s-name').value.trim();
@@ -97,7 +102,7 @@ async function setCurrentSeason(id) {
 async function deleteSeason(id, name, matchCount) {
   const hasMatches = matchCount > 0;
   const confirmMsg = hasMatches
-    ? `Delete season "${name}"?\n\n⚠ This season has ${matchCount} matches. Those matches will NOT be deleted — only the season link will be removed (season_id → null).\n\nContinue?`
+    ? `Delete season "${name}"?\n\nWarning: This season has ${matchCount} matches. Those matches will NOT be deleted — only the season link will be removed (season_id -> null).\n\nContinue?`
     : `Delete season "${name}"? This action cannot be undone.`;
 
   if (!confirm(confirmMsg)) return;

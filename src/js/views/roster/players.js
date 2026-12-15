@@ -19,6 +19,7 @@ import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { openPlayerReport } from '../../core/ui.js';
 import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../../services/player-report-cards.js';
 import { buildHalfCourtSvgMarkup, buildHexHeatmapMarkup, computeShotZones, extractShotHalfCourtPoint } from '../../services/shot-heatmap.js';
+import { iconAlert, iconCard, iconCheck, iconLink, iconPlus, iconX } from '../../core/icons.js';
 
 // ============================================================
 // PLAYERS (Multi-Team & Career Averages)
@@ -35,72 +36,6 @@ const safeHtml = value => (typeof escapeHtml === 'function'
   : String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])));
 
 const encodeParam = val => encodeURIComponent(String(val ?? '')).replace(/'/g, '%27');
-
-function ensurePlayersStyles() {
-  if (document.getElementById('ys-pl-css')) return;
-  const style = document.createElement('style');
-  style.id = 'ys-pl-css';
-  style.textContent = `
-    .ys-pl-page { display: flex; flex-direction: column; gap: 16px; }
-    .ys-pl-page .ys-pl-hero { padding: 22px 24px; }
-    .ys-pl-page .ys-pl-hero-filters { margin-top: 16px; padding-top: 16px; gap: 12px; }
-    .ys-pl-page .ys-pl-hero-filters input,
-    .ys-pl-page .ys-pl-hero-filters select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
-    .ys-pl-page .ys-pl-section { padding: 20px 22px; }
-    .ys-pl-page .ys-pl-sec-head { margin-bottom: 14px; }
-    .ys-pl-page .ys-pl-kpi-grid { gap: 14px; margin-bottom: 16px; }
-    .ys-pl-page .ys-pl-tile { padding: 15px 18px; }
-    .ys-pl-page .ys-pl-tile-val { margin-top: 6px; line-height: 1.15; }
-    .ys-pl-page .ys-pl-tile-sub { margin-top: 6px; }
-    .ys-pl-page .ys-pl-table th {
-      padding: 9px 8px !important; font-size: 10.5px !important; white-space: nowrap;
-      cursor: pointer; user-select: none; transition: color 0.15s ease, background 0.15s ease;
-    }
-    .ys-pl-page .ys-pl-table th:hover { color: #ffffff; background: rgba(30, 41, 59, 0.9); }
-    .ys-pl-page .ys-pl-table td { padding: 9px 8px !important; font-size: 12.5px !important; white-space: nowrap; }
-    .ys-pl-page .ys-pl-table th.text-left,
-    .ys-pl-page .ys-pl-table td.text-left { text-align: left !important; }
-    .ys-pl-page .ys-pl-table th.text-center,
-    .ys-pl-page .ys-pl-table td.text-center { text-align: center !important; }
-    .ys-pl-page .ys-pl-sticky-col {
-      position: sticky; left: 0; z-index: 2;
-      background: #131c31;
-      border-right: 1px solid #1e293b;
-    }
-    .ys-pl-page .ys-pl-table thead .ys-pl-sticky-col {
-      background: #0f172a; z-index: 3;
-    }
-    .ys-pl-page .ys-pl-table tbody tr:hover .ys-pl-sticky-col {
-      background: #172544;
-    }
-    .ys-pl-page .ys-pl-table tfoot .ys-pl-sticky-col {
-      background: #0f172a;
-    }
-    .ys-pl-page .ys-pl-empty { padding: 44px 24px; }
-    .ys-pl-page .ys-pl-quick { padding: 8px 14px; }
-    .ys-pl-page .ys-pl-pill { padding: 5px 12px; }
-    .ys-pl-page .ys-pl-avatar {
-      width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
-      display: inline-flex; align-items: center; justify-content: center;
-      font-size: 11px; font-weight: 800; letter-spacing: 0.03em;
-      background: rgba(37, 99, 235, 0.18); border: 1px solid rgba(59, 130, 246, 0.35);
-      color: #93c5fd;
-    }
-    .ys-pl-page .ys-pl-status-btn {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 2px 8px; border-radius: 9999px; font-size: 10px; font-weight: 700;
-      cursor: pointer; border: 1px solid transparent; transition: all 0.15s ease;
-    }
-    .ys-pl-page .ys-pl-status-btn.is-active {
-      background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.35); color: #34d399;
-    }
-    .ys-pl-page .ys-pl-status-btn.is-inactive {
-      background: rgba(100, 116, 139, 0.16); border-color: rgba(100, 116, 139, 0.35); color: #94a3b8;
-    }
-    .ys-pl-page .ys-pl-status-btn:hover { filter: brightness(1.18); }
-  `;
-  document.head.append(style);
-}
 
 function _persistPlayersFilters() {
   try {
@@ -464,8 +399,8 @@ function _updatePlayersHeroMeta() {
   }
   if (filtersGrid) {
     filtersGrid.className = state.playersLevel === 'Club'
-      ? 'ys-pl-hero-filters ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7'
-      : 'ys-pl-hero-filters ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6';
+      ? 'mt-4 pt-4 gap-3 ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 border-t border-border-subtle/80'
+      : 'mt-4 pt-4 gap-3 ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 border-t border-border-subtle/80';
   }
 }
 
@@ -515,7 +450,6 @@ async function quickPickPlayersTeam(encodedTeam) {
 }
 
 async function renderPlayers() {
-  ensurePlayersStyles();
   _restorePlayersFiltersIfNeeded();
   syncActiveTeam('playersTeam');
 
@@ -537,45 +471,60 @@ async function renderPlayers() {
 
   const escAttr = s => String(s ?? '').replace(/"/g, '&quot;');
   const filterColumnsClass = state.playersLevel === 'Club'
-    ? 'ys-pl-hero-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7'
-    : 'ys-pl-hero-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6';
+    ? 'mt-4 pt-4 gap-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7'
+    : 'mt-4 pt-4 gap-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6';
 
-  content.innerHTML = `<div class="ys-pl-page">
+  content.innerHTML = `<div class="flex flex-col gap-4">
     <!-- Hero Header & Cascading Filter Bar -->
-    <section class="ys-pl-hero rounded-2xl border border-slate-800 bg-gradient-to-br from-[#0b1120] via-[#0e1629] to-[#090e1c] shadow-xl">
+    <section class="rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface p-5 sm:p-6 shadow-xl">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase" style="padding:2px 8px">YOUR STATS</span>
+            <span class="px-2 py-0.5 rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
             <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">PLAYERS</span>
-            <span class="rounded-full bg-slate-800/90 border border-slate-700 text-slate-300 text-[11px] font-bold font-mono" style="padding:2px 9px">${players.length} Total</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-elevated border border-border-subtle text-slate-300 text-[11px] font-bold font-mono tabular-nums">${players.length} Total</span>
           </div>
-          <h1 id="ys-pl-hero-title" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Player Directory</h1>
-          <div id="ys-pl-hero-sub" class="text-xs text-slate-400" style="margin-top:4px">
+          <h1 id="ys-pl-hero-title" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1.5 mb-0">Player Directory</h1>
+          <div id="ys-pl-hero-sub" class="text-xs text-slate-400 mt-1">
             Filter by year, competition, level, gender &amp; team or search players across all rosters
           </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
           ${state.playersTeam && state.playersTeam !== '__no_match__' ? `
-            <button type="button" class="btn btn-secondary btn-sm" onclick="exportActivePlayersBoxScore()" title="Export Roster Box Score PNG / PDF">📄 Export Roster</button>
+            <button type="button" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="exportActivePlayersBoxScore()" title="Export Roster Box Score PNG / PDF">
+              ${iconCard(14)}
+              <span>Export Roster</span>
+            </button>
           ` : ''}
-          <button type="button" class="btn btn-secondary btn-sm" onclick="showMergeTeamsModal()" title="Merge duplicate team/school names">🔗 Merge Teams</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="showMergePlayersModal()" title="Merge duplicate player records">🔗 Merge Players</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="showPlayerModal()">+ Add Player</button>
-          <button type="button" id="ys-pl-reset-btn" class="btn btn-secondary btn-sm" style="display:none" onclick="clearPlayersFilters()">✕ Reset</button>
+          <button type="button" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="showMergeTeamsModal()" title="Merge duplicate team/school names">
+            ${iconLink(14)}
+            <span>Merge Teams</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="showMergePlayersModal()" title="Merge duplicate player records">
+            ${iconLink(14)}
+            <span>Merge Players</span>
+          </button>
+          <button type="button" class="btn btn-primary btn-sm inline-flex items-center gap-1.5" onclick="showPlayerModal()">
+            ${iconPlus(14)}
+            <span>Add Player</span>
+          </button>
+          <button type="button" id="ys-pl-reset-btn" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" style="display:none" onclick="clearPlayersFilters()">
+            ${iconX(14)}
+            <span>Reset</span>
+          </button>
         </div>
       </div>
 
-      <div id="ys-pl-filters-grid" class="${filterColumnsClass} ys-shared-filter-grid border-t border-slate-800/80">
+      <div id="ys-pl-filters-grid" class="${filterColumnsClass} ys-shared-filter-grid border-t border-border-subtle/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Search</span>
-          <input class="input-search w-full" id="player-search" placeholder="Name or #…" value="${escAttr(state.playersSearch || '')}" oninput="filterPlayers()">
+          <input class="input-search w-full h-9 px-3 text-[13px] rounded-[10px]" id="player-search" placeholder="Name or #…" value="${escAttr(state.playersSearch || '')}" oninput="filterPlayers()">
         </label>
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-          <select class="form-select w-full" id="player-year-filter" onchange="filterPlayers()">
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="player-year-filter" onchange="filterPlayers()">
             <option value="">All Years</option>
             ${allYears.map(y => `<option value="${escAttr(y)}" ${state.playersYear === y ? 'selected' : ''}>${safeHtml(y)}</option>`).join('')}
           </select>
@@ -583,7 +532,7 @@ async function renderPlayers() {
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-          <select class="form-select w-full" id="player-comp-filter" onchange="filterPlayers()">
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="player-comp-filter" onchange="filterPlayers()">
             <option value="">All Competitions</option>
             ${allComps.map(c => `<option value="${escAttr(c)}" ${state.playersComp === c ? 'selected' : ''}>${safeHtml(c)}</option>`).join('')}
           </select>
@@ -591,7 +540,7 @@ async function renderPlayers() {
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-          <select class="form-select w-full" id="player-level-filter" onchange="filterPlayers()">
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="player-level-filter" onchange="filterPlayers()">
             <option value="">All Levels</option>
             ${BSM_LEVELS.map(lv => `<option value="${lv}" ${state.playersLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
@@ -599,7 +548,7 @@ async function renderPlayers() {
 
         <label id="player-age-filter-wrap" class="flex flex-col gap-1.5" style="${state.playersLevel === 'Club' ? '' : 'display:none'}">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-          <select class="form-select w-full" id="player-age-filter" onchange="filterPlayers()" style="${state.playersLevel === 'Club' ? '' : 'display:none'}">
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="player-age-filter" onchange="filterPlayers()" style="${state.playersLevel === 'Club' ? '' : 'display:none'}">
             <option value="">U8–U18</option>
             ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.playersAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
           </select>
@@ -607,7 +556,7 @@ async function renderPlayers() {
 
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-          <select class="form-select w-full" id="player-gender-filter" onchange="filterPlayers()">
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="player-gender-filter" onchange="filterPlayers()">
             <option value="">All Genders</option>
             <option value="Putra" ${state.playersGender === 'Putra' ? 'selected' : ''}>Men</option>
             <option value="Putri" ${state.playersGender === 'Putri' ? 'selected' : ''}>Women</option>
@@ -616,8 +565,8 @@ async function renderPlayers() {
         </label>
 
         <label class="flex flex-col gap-1.5">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Team</span>
-          <select class="form-select w-full" id="player-team-filter" onchange="filterPlayers()">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Team</span>
+          <select class="form-select w-full h-9 px-3 text-[13px] rounded-[10px]" id="player-team-filter" onchange="filterPlayers()">
             <option value="">— Select Team —</option>
             <option value="__no_match__" ${state.playersTeam === '__no_match__' ? 'selected' : ''}>Not Yet Playing (New Roster)</option>
             ${allTeams.map(t => `<option value="${escAttr(t)}" ${state.playersTeam === t ? 'selected' : ''}>${safeHtml(t)}</option>`).join('')}
@@ -635,13 +584,16 @@ async function renderPlayers() {
 function renderPlayersGrid(active, inactive, careerByPid = {}) {
   const all = [...active, ...inactive];
   if (!all.length) {
-    return `<section class="ys-pl-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center">
-      <div class="w-12 h-12 rounded-2xl bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center" style="margin:0 auto 12px">
+    return `<section class="rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center">
+      <div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
       </div>
       <div class="text-base font-extrabold text-white">No players found</div>
-      <div class="text-xs text-slate-400" style="margin-top:4px">Add your first player or adjust the active filters above.</div>
-      <button type="button" class="btn btn-primary btn-sm" style="margin-top:14px" onclick="showPlayerModal()">+ Add Player</button>
+      <div class="text-xs text-slate-400 mt-1">Add your first player or adjust the active filters above.</div>
+      <button type="button" class="btn btn-primary btn-sm mt-3.5 inline-flex items-center gap-1.5" onclick="showPlayerModal()">
+        ${iconPlus(14)}
+        <span>Add Player</span>
+      </button>
     </section>`;
   }
 
@@ -669,41 +621,41 @@ function renderPlayersGrid(active, inactive, careerByPid = {}) {
   const topEff = [...withStats].sort((a, b) => b.effAvg - a.effAvg)[0] || null;
 
   const leaderStrip = withStats.length ? `
-    <section class="ys-pl-kpi-grid grid grid-cols-2 lg:grid-cols-4">
-      <div class="ys-pl-tile rounded-xl bg-[#131c31] border border-slate-800">
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mb-4">
+      <div class="rounded-xl bg-card border border-border-subtle px-4.5 py-4">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Roster Count</div>
-        <div class="ys-pl-tile-val text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-white">${all.length}</div>
-        <div class="ys-pl-tile-sub text-xs text-slate-400">${active.length} Active · ${inactive.length} Inactive</div>
+        <div class="mt-1.5 leading-[1.15] text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-white">${all.length}</div>
+        <div class="mt-1.5 text-xs text-slate-400">${active.length} Active · ${inactive.length} Inactive</div>
       </div>
 
-      <div class="ys-pl-tile rounded-xl bg-[#131c31] border border-slate-800">
+      <div class="rounded-xl bg-card border border-border-subtle px-4.5 py-4">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Scoring Leader</div>
-        <div class="ys-pl-tile-val text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-blue-400">${topScorer ? `${topScorer.ppg.toFixed(1)} PPG` : '—'}</div>
-        <div class="ys-pl-tile-sub text-xs text-slate-300 truncate">${topScorer ? safeHtml(topScorer.player.name) : '—'}</div>
+        <div class="mt-1.5 leading-[1.15] text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-brand-light">${topScorer ? `${topScorer.ppg.toFixed(1)} PPG` : '—'}</div>
+        <div class="mt-1.5 text-xs text-slate-300 truncate">${topScorer ? safeHtml(topScorer.player.name) : '—'}</div>
       </div>
 
-      <div class="ys-pl-tile rounded-xl bg-[#131c31] border border-slate-800">
+      <div class="rounded-xl bg-card border border-border-subtle px-4.5 py-4">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Rebound Leader</div>
-        <div class="ys-pl-tile-val text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-amber-400">${topRebounder ? `${topRebounder.rpg.toFixed(1)} RPG` : '—'}</div>
-        <div class="ys-pl-tile-sub text-xs text-slate-300 truncate">${topRebounder ? safeHtml(topRebounder.player.name) : '—'}</div>
+        <div class="mt-1.5 leading-[1.15] text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-amber-court">${topRebounder ? `${topRebounder.rpg.toFixed(1)} RPG` : '—'}</div>
+        <div class="mt-1.5 text-xs text-slate-300 truncate">${topRebounder ? safeHtml(topRebounder.player.name) : '—'}</div>
       </div>
 
-      <div class="ys-pl-tile rounded-xl bg-[#131c31] border border-slate-800">
+      <div class="rounded-xl bg-card border border-border-subtle px-4.5 py-4">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Efficiency Leader</div>
-        <div class="ys-pl-tile-val text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-emerald-400">${topEff ? `${topEff.effAvg.toFixed(1)} EFF` : '—'}</div>
-        <div class="ys-pl-tile-sub text-xs text-slate-300 truncate">${topEff ? safeHtml(topEff.player.name) : '—'}${topPlaymaker && topPlaymaker.apg > 0 ? ` · AST: ${safeHtml(topPlaymaker.player.name.split(' ')[0])} (${topPlaymaker.apg.toFixed(1)})` : ''}</div>
+        <div class="mt-1.5 leading-[1.15] text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-emerald-400">${topEff ? `${topEff.effAvg.toFixed(1)} EFF` : '—'}</div>
+        <div class="mt-1.5 text-xs text-slate-300 truncate">${topEff ? safeHtml(topEff.player.name) : '—'}${topPlaymaker && topPlaymaker.apg > 0 ? ` · AST: ${safeHtml(topPlaymaker.player.name.split(' ')[0])} (${topPlaymaker.apg.toFixed(1)})` : ''}</div>
       </div>
     </section>` : '';
 
   const isTotal = _playersStatMode === 'total';
   const sortIndicator = key => (_playersSortKey === key ? (_playersSortDir === 'asc' ? ' ▲' : ' ▼') : '');
   const thSort = (key, label, align = 'center', title = '', extraClass = '') =>
-    `<th class="text-${align} font-bold uppercase tracking-wider ${extraClass}" style="text-align:${align}" ${title ? `title="${title}"` : ''} onclick="sortPlayersBy('${key}')">${label}${sortIndicator(key)}</th>`;
+    `<th class="px-2 py-[9px] text-[10.5px] whitespace-nowrap cursor-pointer select-none transition-colors hover:text-white hover:bg-elevated/90 text-${align} font-bold uppercase tracking-wider ${extraClass}" ${title ? `title="${title}"` : ''} onclick="sortPlayersBy('${key}')">${label}${sortIndicator(key)}</th>`;
 
-  const headCols = `<tr class="bg-slate-900/80 text-slate-400 border-b border-slate-800">
+  const headCols = `<tr class="bg-surface/90 text-slate-400 border-b border-border-subtle">
     ${thSort('number', '#', 'center', 'Jersey Number')}
-    ${thSort('name', 'Player', 'left', 'Player Name', 'ys-pl-sticky-col')}
-    <th class="text-center font-bold uppercase tracking-wider" style="text-align:center;cursor:default">Status</th>
+    ${thSort('name', 'Player', 'left', 'Player Name', 'sticky left-0 z-[3] bg-surface border-r border-border-subtle')}
+    <th class="px-2 py-[9px] text-[10.5px] whitespace-nowrap text-center font-bold uppercase tracking-wider cursor-default">Status</th>
     ${thSort('gp', 'GP', 'center', 'Games Played')}
     ${thSort('min', 'MIN', 'center', isTotal ? 'Total Minutes' : 'Minutes Per Game')}
     ${thSort('pts', isTotal ? 'PTS' : 'PPG', 'center', isTotal ? 'Total Points' : 'Points Per Game')}
@@ -796,73 +748,73 @@ function renderPlayersGrid(active, inactive, careerByPid = {}) {
     const ftPct = totFta > 0 ? `${((totFtm / totFta) * 100).toFixed(1)}%` : '—';
     const efgPct = totFga > 0 ? `${(((totFgm + 0.5 * totPm3) / totFga) * 100).toFixed(1)}%` : '—';
 
-    return `<tfoot class="border-t-2 border-slate-700 bg-slate-900/90 font-extrabold text-white">
+    return `<tfoot class="border-t-2 border-border-subtle bg-surface font-extrabold text-white">
       <tr>
-        <td class="text-center font-mono text-slate-400">—</td>
-        <td class="text-left ys-pl-sticky-col text-blue-300" style="text-align:left">ROSTER TOTAL (${statsList.length} PL)</td>
-        <td class="text-center">—</td>
-        <td class="text-center font-mono">${maxGp}</td>
-        <td class="text-center font-mono">${_fmtMinutes(totMins, 1)}</td>
-        <td class="text-center font-mono text-blue-400">${totPts}</td>
-        <td class="text-center font-mono">${totFgm}/${totFga}</td>
-        <td class="text-center font-mono">${fgPct}</td>
-        <td class="text-center font-mono">${totPm3}/${totPa3}</td>
-        <td class="text-center font-mono">${p3Pct}</td>
-        <td class="text-center font-mono">${totFtm}/${totFta}</td>
-        <td class="text-center font-mono">${ftPct}</td>
-        <td class="text-center font-mono">${totOrb}</td>
-        <td class="text-center font-mono">${totDrb}</td>
-        <td class="text-center font-mono">${totTrb}</td>
-        <td class="text-center font-mono">${totAst}</td>
-        <td class="text-center font-mono">${totStl}</td>
-        <td class="text-center font-mono">${totBlk}</td>
-        <td class="text-center font-mono">${totTov}</td>
-        <td class="text-center font-mono text-amber-400">${totPf}</td>
-        <td class="text-center font-mono text-emerald-400">${totEff}</td>
-        <td class="text-center font-mono text-cyan-400">${efgPct}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono text-slate-400">—</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-left sticky left-0 z-[2] bg-surface border-r border-border-subtle text-brand-light">ROSTER TOTAL (${statsList.length} PL)</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center">—</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${maxGp}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${_fmtMinutes(totMins, 1)}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-brand-light">${totPts}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${totFgm}/${totFga}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${fgPct}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${totPm3}/${totPa3}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${p3Pct}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${totFtm}/${totFta}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${ftPct}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${totOrb}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${totDrb}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${totTrb}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${totAst}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${totStl}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${totBlk}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${totTov}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-amber-court">${totPf}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-emerald-400">${totEff}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-cyan-400">${efgPct}</td>
       </tr>
     </tfoot>`;
   };
 
   const makeTable = (list, colspan = 22) => list.length
     ? list.map(p => playerRow(p, careerByPid[p.id])).join('')
-    : `<tr><td colspan="${colspan}" class="text-center text-slate-400" style="padding:24px">No players</td></tr>`;
+    : `<tr><td colspan="${colspan}" class="text-center text-slate-400 p-6">No players</td></tr>`;
 
   const modeToggleHtml = `
-    <div class="inline-flex rounded-xl bg-[#131c31] border border-slate-800" style="padding:3px;gap:3px">
-      <button type="button" class="ys-pl-pill rounded-lg text-xs font-semibold transition cursor-pointer ${!isTotal ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changePlayersStatMode('average')">Per Game</button>
-      <button type="button" class="ys-pl-pill rounded-lg text-xs font-semibold transition cursor-pointer ${isTotal ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changePlayersStatMode('total')">Total</button>
+    <div class="inline-flex rounded-xl bg-card border border-border-subtle p-[3px] gap-[3px]">
+      <button type="button" class="px-3 py-[5px] rounded-lg text-xs font-semibold transition cursor-pointer ${!isTotal ? 'bg-brand text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changePlayersStatMode('average')">Per Game</button>
+      <button type="button" class="px-3 py-[5px] rounded-lg text-xs font-semibold transition cursor-pointer ${isTotal ? 'bg-brand text-white shadow' : 'text-slate-400 hover:text-white'}" onclick="changePlayersStatMode('total')">Total</button>
     </div>`;
 
   return `${leaderStrip}
-  <section class="ys-pl-section rounded-2xl border border-slate-800 bg-[#0b1120]" style="margin-bottom:${inactive.length ? '16px' : '0'}">
-    <div class="ys-pl-sec-head flex flex-wrap items-center justify-between gap-2">
+  <section class="rounded-2xl border border-border-subtle bg-surface px-5.5 py-5 ${inactive.length ? 'mb-4' : ''}">
+    <div class="mb-3.5 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2">
         <span class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Active (${active.length})</span>
         <span class="text-[11px] text-slate-500 hidden sm:inline">• Click player to inspect stats · Click column header to sort</span>
       </div>
       ${modeToggleHtml}
     </div>
-    <div class="rounded-xl overflow-hidden border border-slate-800 bg-[#131c31]">
+    <div class="rounded-xl overflow-hidden border border-border-subtle bg-card">
       <div class="overflow-x-auto">
-        <table class="ys-pl-table w-full text-xs border-collapse">
+        <table class="w-full text-xs border-collapse">
           <thead>${headCols}</thead>
-          <tbody class="divide-y divide-slate-800/80">${makeTable(sortedActive)}</tbody>
+          <tbody class="divide-y divide-border-subtle/80">${makeTable(sortedActive)}</tbody>
           ${buildFooterHtml(sortedActive)}
         </table>
       </div>
     </div>
   </section>
-  ${inactive.length ? `<section class="ys-pl-section rounded-2xl border border-slate-800 bg-[#0b1120]">
-    <div class="ys-pl-sec-head flex items-center justify-between gap-2">
+  ${inactive.length ? `<section class="rounded-2xl border border-border-subtle bg-surface px-5.5 py-5">
+    <div class="mb-3.5 flex items-center justify-between gap-2">
       <span class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Inactive / Archived (${inactive.length})</span>
       <span class="text-[11px] font-mono text-slate-500">${isTotal ? 'Season Totals' : 'Per-Game Averages'}</span>
     </div>
-    <div class="rounded-xl overflow-hidden border border-slate-800 bg-[#131c31]">
+    <div class="rounded-xl overflow-hidden border border-border-subtle bg-card">
       <div class="overflow-x-auto">
-        <table class="ys-pl-table w-full text-xs border-collapse">
+        <table class="w-full text-xs border-collapse">
           <thead>${headCols}</thead>
-          <tbody class="divide-y divide-slate-800/80">${makeTable(sortedInactive)}</tbody>
+          <tbody class="divide-y divide-border-subtle/80">${makeTable(sortedInactive)}</tbody>
           ${buildFooterHtml(sortedInactive)}
         </table>
       </div>
@@ -907,45 +859,45 @@ function playerRow(p, c) {
   const teamSub = c && c.teams.size ? [...c.teams].join(', ') : (p.notes || '');
   const isActive = p.status === 'active';
 
-  return `<tr class="hover:bg-blue-950/35 transition cursor-pointer" onclick="showPlayerStats('${p.id}')" title="Click to inspect player stats">
-    <td class="text-center font-mono tabular-nums text-slate-400" style="text-align:center">${p.number != null ? safeHtml(p.number) : '—'}</td>
-    <td class="text-left ys-pl-sticky-col" style="text-align:left">
+  return `<tr class="group hover:bg-elevated/70 transition cursor-pointer" onclick="showPlayerStats('${p.id}')" title="Click to inspect player stats">
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-400">${p.number != null ? safeHtml(p.number) : '—'}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-left sticky left-0 z-[2] bg-card group-hover:bg-elevated border-r border-border-subtle">
       <div class="flex items-center gap-2.5 min-w-0">
-        <div class="ys-pl-avatar">${safeHtml(initials)}</div>
+        <div class="w-8 h-8 rounded-[9px] shrink-0 inline-flex items-center justify-center text-[11px] font-extrabold tracking-[0.03em] bg-brand/20 border border-brand/40 text-brand-light">${safeHtml(initials)}</div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <span class="font-semibold text-white truncate">${safeHtml(p.name)}</span>
-            ${p.position ? `<span class="rounded bg-slate-800 text-[10px] font-mono text-slate-300" style="padding:1px 5px">${safeHtml(p.position)}</span>` : ''}
+            ${p.position ? `<span class="rounded bg-elevated px-[5px] py-px text-[10px] font-mono text-slate-300">${safeHtml(p.position)}</span>` : ''}
           </div>
           ${teamSub ? `<div class="text-[11px] text-slate-400 truncate max-w-[190px]">${safeHtml(teamSub)}</div>` : ''}
         </div>
       </div>
     </td>
-    <td class="text-center" style="text-align:center" onclick="event.stopPropagation()">
-      <button type="button" class="ys-pl-status-btn ${isActive ? 'is-active' : 'is-inactive'}" onclick="showStatusPopup(event, '${p.id}', '${p.status || 'active'}')" title="Change player status">
-        <span style="width:6px;height:6px;border-radius:50%;background:${isActive ? '#10b981' : '#64748b'}"></span>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center" onclick="event.stopPropagation()">
+      <button type="button" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer border transition hover:brightness-110 ${isActive ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400' : 'bg-slate-500/15 border-slate-500/35 text-slate-400'}" onclick="showStatusPopup(event, '${p.id}', '${p.status || 'active'}')" title="Change player status">
+        <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-slate-500'}"></span>
         <span>${isActive ? 'Active' : 'Inactive'}</span>
       </button>
     </td>
-    <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${gp || '—'}</td>
-    <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${minVal}</td>
-    <td class="text-center font-mono tabular-nums font-bold text-blue-400" style="text-align:center">${ptsVal}</td>
-    <td class="text-center font-mono tabular-nums text-slate-200" style="text-align:center">${fgPair}</td>
-    <td class="text-center font-mono tabular-nums text-slate-200" style="text-align:center">${fgPct}</td>
-    <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${p3Pair}</td>
-    <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${p3Pct}</td>
-    <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${ftPair}</td>
-    <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${ftPct}</td>
-    <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${orbVal}</td>
-    <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${drbVal}</td>
-    <td class="text-center font-mono tabular-nums font-semibold text-slate-200" style="text-align:center">${rebVal}</td>
-    <td class="text-center font-mono tabular-nums text-slate-200" style="text-align:center">${astVal}</td>
-    <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${stlVal}</td>
-    <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${blkVal}</td>
-    <td class="text-center font-mono tabular-nums text-slate-300" style="text-align:center">${tovVal}</td>
-    <td class="text-center font-mono tabular-nums text-amber-400" style="text-align:center">${pfVal}</td>
-    <td class="text-center font-mono tabular-nums font-bold ${effColorClass}" style="text-align:center">${effVal}</td>
-    <td class="text-center font-mono tabular-nums font-semibold text-cyan-400" style="text-align:center">${efgPct}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-300">${gp || '—'}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-300">${minVal}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums font-bold text-brand-light">${ptsVal}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-200">${fgPair}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-200">${fgPct}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-300">${p3Pair}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-300">${p3Pct}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-300">${ftPair}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-300">${ftPct}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-300">${orbVal}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-300">${drbVal}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums font-semibold text-slate-200">${rebVal}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-200">${astVal}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-300">${stlVal}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-300">${blkVal}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-300">${tovVal}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-amber-court">${pfVal}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums font-bold ${effColorClass}">${effVal}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums font-semibold text-cyan-400">${efgPct}</td>
   </tr>`;
 }
 
@@ -956,28 +908,25 @@ function showStatusPopup(event, playerId, currentStatus) {
 
   const popup = document.createElement('div');
   popup.id = 'status-popup';
-  popup.style.cssText = `position:fixed;z-index:3000;background:#0f172a;border:1px solid #334155;
-    border-radius:10px;padding:6px;box-shadow:0 12px 28px rgba(0,0,0,.6);min-width:150px`;
+  popup.className = 'fixed z-[3000] bg-surface border border-border-subtle rounded-[10px] p-1.5 shadow-2xl min-w-[150px]';
 
   const rect = event.target.getBoundingClientRect();
   popup.style.top = (rect.bottom + 6) + 'px';
   popup.style.left = Math.max(12, rect.left - 40) + 'px';
 
   popup.innerHTML = `
-    <div style="font-size:10px;font-weight:700;color:#94a3b8;padding:4px 8px 6px;text-transform:uppercase;letter-spacing:.06em">Change Status</div>
-    <button onclick="setPlayerStatus('${playerId}','active')"
-      style="display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;background:none;border:none;
-             cursor:pointer;color:#f8fafc;border-radius:6px;font-size:13px"
-      onmouseover="this.style.background='rgba(16,185,129,.15)'" onmouseout="this.style.background='none'">
-      <span style="width:8px;height:8px;border-radius:50%;background:#10b981;flex-shrink:0"></span> Active
-      ${currentStatus === 'active' ? '<span style="margin-left:auto;font-size:11px;color:#34d399">✓</span>' : ''}
+    <div class="text-[10px] font-bold text-slate-400 px-2 pt-1 pb-1.5 uppercase tracking-[0.06em]">Change Status</div>
+    <button type="button" onclick="setPlayerStatus('${playerId}','active')"
+      class="flex items-center gap-2 w-full px-2.5 py-[7px] bg-transparent border-0 cursor-pointer text-slate-100 rounded-md text-[13px] hover:bg-emerald-500/15 transition">
+      <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+      <span>Active</span>
+      ${currentStatus === 'active' ? `<span class="ml-auto text-emerald-400">${iconCheck(12)}</span>` : ''}
     </button>
-    <button onclick="setPlayerStatus('${playerId}','inactive')"
-      style="display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;background:none;border:none;
-             cursor:pointer;color:#f8fafc;border-radius:6px;font-size:13px"
-      onmouseover="this.style.background='rgba(148,163,184,.15)'" onmouseout="this.style.background='none'">
-      <span style="width:8px;height:8px;border-radius:50%;background:#64748b;flex-shrink:0"></span> Inactive
-      ${currentStatus === 'inactive' ? '<span style="margin-left:auto;font-size:11px;color:#94a3b8">✓</span>' : ''}
+    <button type="button" onclick="setPlayerStatus('${playerId}','inactive')"
+      class="flex items-center gap-2 w-full px-2.5 py-[7px] bg-transparent border-0 cursor-pointer text-slate-100 rounded-md text-[13px] hover:bg-slate-400/15 transition">
+      <span class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+      <span>Inactive</span>
+      ${currentStatus === 'inactive' ? `<span class="ml-auto text-slate-400">${iconCheck(12)}</span>` : ''}
     </button>`;
 
   document.body.appendChild(popup);
@@ -1228,27 +1177,27 @@ async function filterPlayers() {
     .slice(0, 6);
 
   document.getElementById('players-grid').innerHTML = `
-    <section class="ys-pl-empty rounded-2xl border border-slate-800 bg-[#0b1120] text-center" style="margin-bottom:${unplayed.length ? '16px' : '0'}">
-      <div class="w-12 h-12 rounded-2xl bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center" style="margin:0 auto 12px">
+    <section class="rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center ${unplayed.length ? 'mb-4' : ''}">
+      <div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 000 18M12 3a14 14 0 010 18"/></svg>
       </div>
-      <h2 class="text-base sm:text-lg font-extrabold text-white" style="margin:0">Select a Team to View Players</h2>
-      <div class="text-xs sm:text-sm text-slate-400" style="margin:6px auto 0;max-width:460px">
+      <h2 class="text-base sm:text-lg font-extrabold text-white m-0">Select a Team to View Players</h2>
+      <div class="text-xs sm:text-sm text-slate-400 mt-1.5 mx-auto max-w-[460px]">
         Choose a team from the filter bar above, search by player name, or tap one of the active teams below.
       </div>
       ${quickPickTeams.length ? `
-        <div class="flex flex-wrap items-center justify-center gap-2.5" style="margin-top:20px">
+        <div class="flex flex-wrap items-center justify-center gap-2.5 mt-5">
           ${quickPickTeams.map(([tm, count]) => `
-            <div role="button" tabindex="0" onclick="quickPickPlayersTeam('${encodeParam(tm)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();quickPickPlayersTeam('${encodeParam(tm)}');}" class="ys-pl-quick inline-flex items-center gap-2 rounded-xl bg-[#131c31] hover:bg-blue-600/20 border border-slate-700 hover:border-blue-500/50 text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer">
+            <div role="button" tabindex="0" onclick="quickPickPlayersTeam('${encodeParam(tm)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();quickPickPlayersTeam('${encodeParam(tm)}');}" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-card hover:bg-brand/20 border border-border-subtle hover:border-brand/50 text-xs font-bold text-slate-200 hover:text-white transition cursor-pointer">
               <span>${safeHtml(tm)}</span>
-              <span class="rounded bg-slate-800 text-[10px] font-mono text-slate-400" style="padding:2px 6px">${count} PL</span>
+              <span class="px-1.5 py-0.5 rounded bg-elevated text-[10px] font-mono tabular-nums text-slate-400">${count} PL</span>
             </div>
           `).join('')}
         </div>
       ` : ''}
     </section>
     ${unplayed.length ? `
-      <div style="margin-bottom:8px;font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em">
+      <div class="mb-2 text-[11px] font-extrabold text-slate-400 uppercase tracking-[0.06em]">
         Not Yet Playing / New Roster (${unplayed.length})
       </div>
       ${renderPlayersGrid(
@@ -1355,13 +1304,13 @@ async function deletePlayer(id) {
   const hasHistory = rosters.length || pms.length;
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const body = `
-    <p style="font-size:13px;line-height:1.6">Delete <strong>${esc(player.name)}</strong>${player.number != null ? ' (#' + esc(player.number) + ')' : ''} permanently?</p>
-    ${hasHistory ? `<div style="margin-top:10px;padding:10px;background:var(--bg-elevated);border-radius:var(--radius-sm);font-size:12px;line-height:1.6">
-      <span style="color:var(--accent-warning);font-weight:600">⚠ This player has history:</span><br>
+    <p class="text-[13px] leading-relaxed text-slate-200">Delete <strong>${esc(player.name)}</strong>${player.number != null ? ' (#' + esc(player.number) + ')' : ''} permanently?</p>
+    ${hasHistory ? `<div class="mt-2.5 p-2.5 bg-elevated border border-border-subtle rounded-lg text-xs leading-relaxed text-slate-300">
+      <span class="inline-flex items-center gap-1.5 text-amber-court font-semibold">${iconAlert(14)}<span>This player has history:</span></span><br>
       ${rosters.length} match rosters, ${pms.length} player stat rows.<br>
       All associated records will be removed and team stats in related matches may change.
       If just inactive, it is safer to set the status to <strong>inactive</strong>.</div>` : ''}
-    <p style="font-size:12px;color:var(--text-muted);margin-top:10px">This action cannot be undone. Make a backup first if unsure.</p>`;
+    <p class="text-xs text-slate-400 mt-2.5">This action cannot be undone. Make a backup first if unsure.</p>`;
   showModal('Delete Player', body, async () => {
     closeModal();
     try {
@@ -1403,36 +1352,36 @@ function _buildShareUrls(token) {
 function _renderSharePanelHtml(cfg) {
   const { shareUrl, apiUrl, iframeCode } = _buildShareUrls(cfg.token);
   return `
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:${cfg.enabled ? '12px' : '0'}">
+    <div class="flex items-center justify-between gap-3 ${cfg.enabled ? 'mb-3' : ''}">
       <div>
-        <div style="font-size:13px;font-weight:700;color:var(--text-primary)">Share ke Website (Hanya Pemain Ini)</div>
-        <div style="font-size:11px;color:var(--text-muted)">Aktifkan agar hanya statistik pemain ini yang bisa diakses lewat link, iframe, atau API.</div>
+        <div class="text-[13px] font-bold text-slate-100">Share to Web (Player Only)</div>
+        <div class="text-[11px] text-slate-400">Enable so only this player's statistics can be accessed via link, iframe, or API.</div>
       </div>
-      <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;font-weight:600;color:${cfg.enabled ? 'var(--accent-success)' : 'var(--text-muted)'}">
-        <input type="checkbox" id="player-share-toggle" ${cfg.enabled ? 'checked' : ''} onchange="togglePlayerShareEnabled('${cfg.playerId}')" style="width:16px;height:16px;accent-color:var(--accent-primary);cursor:pointer">
-        <span>${cfg.enabled ? 'Aktif' : 'Nonaktif'}</span>
+      <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold ${cfg.enabled ? 'text-emerald-400' : 'text-slate-400'}">
+        <input type="checkbox" id="player-share-toggle" ${cfg.enabled ? 'checked' : ''} onchange="togglePlayerShareEnabled('${cfg.playerId}')" class="w-4 h-4 accent-brand cursor-pointer">
+        <span>${cfg.enabled ? 'Active' : 'Inactive'}</span>
       </label>
     </div>
     ${cfg.enabled ? `
-      <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="flex flex-col gap-2">
         <div>
-          <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">Direct Link</div>
-          <div style="display:flex;gap:6px">
-            <input id="share-url-input" class="form-input" readonly value="${escapeHtml(shareUrl)}" style="font-size:12px;padding:6px 10px">
+          <div class="text-[11px] text-slate-400 mb-1">Direct Link</div>
+          <div class="flex gap-1.5">
+            <input id="share-url-input" class="form-input text-xs px-2.5 py-1.5" readonly value="${escapeHtml(shareUrl)}">
             <button type="button" class="btn btn-secondary btn-sm" onclick="copyShareField('share-url-input','Direct Link')">Copy</button>
           </div>
         </div>
         <div>
-          <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">Embed &lt;iframe&gt; untuk Website</div>
-          <div style="display:flex;gap:6px">
-            <input id="share-iframe-input" class="form-input" readonly value="${escapeHtml(iframeCode)}" style="font-size:12px;padding:6px 10px">
+          <div class="text-[11px] text-slate-400 mb-1">Embed &lt;iframe&gt; for Website</div>
+          <div class="flex gap-1.5">
+            <input id="share-iframe-input" class="form-input text-xs px-2.5 py-1.5" readonly value="${escapeHtml(iframeCode)}">
             <button type="button" class="btn btn-secondary btn-sm" onclick="copyShareField('share-iframe-input','Embed Code')">Copy</button>
           </div>
         </div>
         <div>
-          <div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">JSON API URL (Auto-update)</div>
-          <div style="display:flex;gap:6px">
-            <input id="share-api-input" class="form-input" readonly value="${escapeHtml(apiUrl)}" style="font-size:12px;padding:6px 10px">
+          <div class="text-[11px] text-slate-400 mb-1">JSON API URL (Auto-update)</div>
+          <div class="flex gap-1.5">
+            <input id="share-api-input" class="form-input text-xs px-2.5 py-1.5" readonly value="${escapeHtml(apiUrl)}">
             <button type="button" class="btn btn-secondary btn-sm" onclick="copyShareField('share-api-input','API URL')">Copy</button>
           </div>
         </div>
@@ -1474,7 +1423,7 @@ async function togglePlayerShareEnabled(playerId) {
   }
   const panel = document.getElementById('player-share-panel');
   if (panel) panel.innerHTML = _renderSharePanelHtml(updated);
-  toast(enabled ? 'Share link diaktifkan & disinkronkan ke cloud!' : 'Share link dinonaktifkan.', enabled ? 'success' : 'info');
+  toast(enabled ? 'Share link enabled & synced to cloud!' : 'Share link disabled.', enabled ? 'success' : 'info');
 }
 
 async function copyShareField(inputId, label) {
@@ -1637,7 +1586,7 @@ function _buildModalShotLocationHtml({ playerShots = [], eventShots = [], courtM
 
   let courtMarkup = '';
   if (!total) {
-    courtMarkup = `<div style="padding:24px 12px;text-align:center;color:var(--text-muted);font-size:12px">No shot coordinates available for the selected filters.</div>`;
+    courtMarkup = '<div class="py-6 px-3 text-center text-slate-400 text-xs">No shot coordinates available for the selected filters.</div>';
   } else if (isHeatmap) {
     courtMarkup = buildHexHeatmapMarkup({
       shots: playerShots,
@@ -1653,37 +1602,37 @@ function _buildModalShotLocationHtml({ playerShots = [], eventShots = [], courtM
       return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="26" fill="${fill}" fill-opacity="0.92" stroke="#0b1120" stroke-width="6"/>`;
     }).join('');
     courtMarkup = `
-      <div style="width:100%;max-width:300px;margin:0 auto;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#131c2e">
+      <div class="w-full max-w-[300px] mx-auto rounded-[10px] overflow-hidden border border-border-subtle bg-card">
         ${buildHalfCourtSvgMarkup({ shotDotsMarkup: dots, svgStyle: 'width:100%;height:auto;display:block' })}
       </div>
-      <div style="display:flex;justify-content:center;gap:14px;margin-top:6px;font-size:11px;font-weight:700;color:var(--text-muted)">
-        <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-right:5px"></span>MADE (${made})</span>
-        <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f43f5e;margin-right:5px"></span>MISSED (${total - made})</span>
+      <div class="flex justify-center gap-3.5 mt-1.5 text-[11px] font-bold text-slate-400 tabular-nums">
+        <span class="inline-flex items-center gap-1.5"><span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>MADE (${made})</span>
+        <span class="inline-flex items-center gap-1.5"><span class="inline-block w-2 h-2 rounded-full bg-rose-500"></span>MISSED (${total - made})</span>
       </div>`;
   }
 
   return `
-    <div style="margin-top:14px;padding:12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border)">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">
-        <span style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)">SHOT LOCATION</span>
-        <div style="display:inline-flex;gap:4px;padding:3px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border)" data-export-ignore="true">
-          <button type="button" class="btn btn-sm ${!isHeatmap ? 'btn-primary' : 'btn-secondary'}" style="padding:3px 9px;font-size:11px" onclick="setStatsModalCourtMode('dots')">Dots</button>
-          <button type="button" class="btn btn-sm ${isHeatmap ? 'btn-primary' : 'btn-secondary'}" style="padding:3px 9px;font-size:11px" onclick="setStatsModalCourtMode('heatmap')">Heatmap + %</button>
+    <div class="mt-3.5 p-3 rounded-[10px] bg-elevated border border-border-subtle">
+      <div class="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
+        <span class="text-[11px] font-extrabold tracking-[0.06em] uppercase text-slate-400">SHOT LOCATION</span>
+        <div class="inline-flex gap-1 p-[3px] rounded-lg bg-surface border border-border-subtle" data-export-ignore="true">
+          <button type="button" class="btn btn-sm ${!isHeatmap ? 'btn-primary' : 'btn-secondary'} px-2.5 py-[3px] text-[11px]" onclick="setStatsModalCourtMode('dots')">Dots</button>
+          <button type="button" class="btn btn-sm ${isHeatmap ? 'btn-primary' : 'btn-secondary'} px-2.5 py-[3px] text-[11px]" onclick="setStatsModalCourtMode('heatmap')">Heatmap + %</button>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:center">
+      <div class="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 items-center">
         <div>${courtMarkup}</div>
-        <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="flex flex-col gap-2.5">
           ${buckets.map(b => `
             <div>
-              <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:11px;margin-bottom:4px">
-                <span style="font-weight:700;color:var(--text-primary)">${b.label}</span>
-                <span style="font-variant-numeric:tabular-nums;color:var(--text-muted)">
-                  <strong style="color:var(--text-primary)">${Math.round(b.share)}%</strong>${b.att > 0 ? ` · ${b.made}/${b.att} (${Math.round(b.fg)}%)` : ''}
+              <div class="flex justify-between items-baseline text-[11px] mb-1">
+                <span class="font-bold text-slate-100">${b.label}</span>
+                <span class="tabular-nums text-slate-400">
+                  <strong class="text-slate-100">${Math.round(b.share)}%</strong>${b.att > 0 ? ` · ${b.made}/${b.att} (${Math.round(b.fg)}%)` : ''}
                 </span>
               </div>
-              <div style="height:6px;border-radius:999px;background:var(--bg-surface);overflow:hidden">
-                <div style="width:${Math.max(0, Math.min(100, b.share)).toFixed(1)}%;height:100%;background:${b.color};border-radius:999px"></div>
+              <div class="h-1.5 rounded-full bg-surface overflow-hidden">
+                <div class="h-full rounded-full" style="width:${Math.max(0, Math.min(100, b.share)).toFixed(1)}%;background:${b.color}"></div>
               </div>
             </div>`).join('')}
         </div>
@@ -1718,10 +1667,10 @@ async function showPlayerStats(id) {
   function renderHeaderBadgesHtml(scouting) {
     const parts = [];
     if (scouting.ovr != null) {
-      parts.push(`<span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);color:#34d399;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;font-weight:800">OVR ${scouting.ovr}</span>`);
+      parts.push(`<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 font-mono text-[11px] font-extrabold tabular-nums">OVR ${scouting.ovr}</span>`);
     }
     if (scouting.archetype) {
-      parts.push(`<span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:rgba(59,130,246,0.16);border:1px solid rgba(96,165,250,0.4);color:#93c5fd;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase">${escapeHtml(scouting.archetype)}</span>`);
+      parts.push(`<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-brand/15 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-[0.06em] uppercase">${escapeHtml(scouting.archetype)}</span>`);
     }
     return parts.join('');
   }
@@ -1749,28 +1698,28 @@ async function showPlayerStats(id) {
   const root = document.getElementById('modal-root');
   root.innerHTML = `
   <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
-    <div class="modal" style="max-width:640px">
-      <div id="stats-export-card" style="background:var(--bg-surface);border-radius:10px;padding:4px">
+    <div class="modal max-w-[640px]">
+      <div id="stats-export-card" class="bg-surface rounded-[10px] p-1">
         <div class="modal-header">
           <div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <div class="flex items-center gap-2 flex-wrap">
               <div class="modal-title">${escapeHtml(player.name)} — Stats</div>
-              <span id="stats-header-scouting-badges" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap">${initView.badgesHtml}</span>
+              <span id="stats-header-scouting-badges" class="inline-flex items-center gap-1.5 flex-wrap">${initView.badgesHtml}</span>
             </div>
-            <div style="font-size:11px;color:var(--text-muted)">${escapeHtml([player.position || '', pTeams.length ? pTeams.join(', ') : ''].filter(Boolean).join(' · '))}</div>
+            <div class="text-[11px] text-slate-400">${escapeHtml([player.position || '', pTeams.length ? pTeams.join(', ') : ''].filter(Boolean).join(' · '))}</div>
           </div>
-          <button class="modal-close" data-export-ignore="true" onclick="closeModal()">✕</button>
+          <button type="button" class="modal-close inline-flex items-center justify-center" data-export-ignore="true" onclick="closeModal()" aria-label="Close modal">${iconX(16)}</button>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
-          <select class="form-select" id="stats-year-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:105px;font-size:13px">
+        <div class="flex items-center gap-2 mb-3.5 flex-wrap">
+          <select class="form-select w-auto min-w-[105px] text-[13px]" id="stats-year-sel" onchange="refreshPlayerStatsView()">
             <option value="">All Years</option>
             ${pYears.map(y => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join('')}
           </select>
-          <select class="form-select" id="stats-comp-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:170px;font-size:13px">
+          <select class="form-select w-auto min-w-[170px] text-[13px]" id="stats-comp-sel" onchange="refreshPlayerStatsView()">
             <option value="">All Competitions</option>
             ${pComps.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
           </select>
-          <select class="form-select" id="stats-team-sel" onchange="refreshPlayerStatsView()" style="width:auto;min-width:160px;font-size:13px">
+          <select class="form-select w-auto min-w-[160px] text-[13px]" id="stats-team-sel" onchange="refreshPlayerStatsView()">
             <option value="">All Teams</option>
             ${pTeams.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}
           </select>
@@ -1778,17 +1727,17 @@ async function showPlayerStats(id) {
         <div id="stats-modal-body">${initView.bodyHtml}</div>
       </div>
 
-      <div id="player-share-panel" style="display:none;margin-top:12px;padding:12px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border)"></div>
+      <div id="player-share-panel" class="mt-3 p-3 rounded-[10px] bg-elevated border border-border-subtle" style="display:none"></div>
 
-      <div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <div class="modal-footer justify-between flex-wrap gap-2">
+        <div class="flex gap-1.5 flex-wrap">
           <button class="btn btn-secondary btn-sm" onclick="closeModal();showPlayerModal('${player.id}')">Edit</button>
           <button class="btn btn-danger btn-sm" onclick="closeModal();deletePlayer('${player.id}')">Delete</button>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <div class="flex gap-1.5 flex-wrap">
           <button type="button" id="stats-scouting-card-btn" class="btn btn-secondary btn-sm" onclick="openScoutingCardFromModal()">Scouting Card</button>
           <button type="button" id="stats-download-jpg-btn" class="btn btn-secondary btn-sm" onclick="downloadPlayerStatsJpg()">Download JPG</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="togglePlayerSharePanel()">Share ke Website</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="togglePlayerSharePanel()">Share to Web</button>
           <button class="btn btn-secondary btn-sm" onclick="closeModal()">Close</button>
         </div>
       </div>
