@@ -10,7 +10,7 @@ import {
   iconStats,
   iconTarget,
 } from '../../core/icons.js';
-import { uiBadge } from '../../core/ui.js';
+import { uiBadge, uiButton } from '../../core/ui.js';
 
 // ============================================================
 // BOX SCORE
@@ -403,9 +403,9 @@ async function renderBoxScore() {
   }
 
   actionsEl.innerHTML = `
-    <button class="btn btn-secondary btn-sm" onclick="backToBoxScoreList()">← Matches</button>
-    <button class="btn btn-sm inline-flex items-center gap-1.5 bg-amber-court/15 text-amber-court border border-amber-court/30 hover:bg-amber-court/25" onclick="showManualStatsModal('${state.selectedMatchId}')">${iconEdit(13)} Edit Stats</button>
-    <button class="btn btn-secondary btn-sm" onclick="exportBoxScoreCSV()">CSV</button>`;
+    ${uiButton({ label: '← Matches', variant: 'secondary', size: 'sm', onclick: 'backToBoxScoreList()' })}
+    <button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer px-2.5 py-1 text-xs gap-1.5 rounded-md bg-amber-court/15 text-amber-court border border-amber-court/30 hover:bg-amber-court/25" onclick="showManualStatsModal('${state.selectedMatchId}')">${iconEdit(13)} Edit Stats</button>
+    ${uiButton({ label: 'CSV', variant: 'secondary', size: 'sm', onclick: 'exportBoxScoreCSV()' })}`;
 
   const [players, roster, gsData, pmStats] = await Promise.all([
     txGetAll('players'),
@@ -766,7 +766,7 @@ function _renderMatchShotChart(gsData, homeName, awayName) {
       <div class="mb-2 text-brand-light">${iconTarget(28)}</div>
       <div class="text-base font-bold text-slate-100">No Shooting Chart data</div>
       <div class="mt-1 text-[13px] text-slate-400">No shot data saved in the <strong>Shooting Chart</strong> tab for this match yet.</div>
-      <button type="button" class="btn btn-secondary btn-sm mt-3.5 inline-flex items-center gap-1.5" onclick="renderBoxScore()">${iconReset(13)} Reload Shots</button>
+      ${uiButton({ label: 'Reload Shots', icon: iconReset(13), variant: 'secondary', size: 'sm', className: 'mt-3.5', onclick: 'renderBoxScore()' })}
     </div>`;
   }
 
@@ -1098,7 +1098,7 @@ async function renderBoxScoreList(allMatches) {
             <h1 class="mt-1.5 text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Match Box Score</h1>
             <div class="mt-1 text-xs text-slate-400">${state.bsTeam ? `${_escHtml(state.bsTeam)} · ${list.length} ${list.length === 1 ? 'match' : 'matches'}` : 'Filter matches by season, competition, level, gender &amp; team'}</div>
           </div>
-          ${hasActiveFilter ? `<button type="button" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="resetBoxScoreFilters()">${iconReset(13)} Reset Filters</button>` : ''}
+          ${hasActiveFilter ? uiButton({ label: 'Reset Filters', icon: iconReset(13), variant: 'secondary', size: 'sm', onclick: 'resetBoxScoreFilters()' }) : ''}
         </div>
         <div class="${filterColumnsClass}">
         <label class="flex flex-col gap-1.5">

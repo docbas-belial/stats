@@ -2,7 +2,7 @@
 // LIVE GAME TRACKER
 // ============================================================
 import { iconCourt, iconReset, iconSwap, iconX } from '../../core/icons.js';
-import { uiBadge, uiEmptyState } from '../../core/ui.js';
+import { uiBadge, uiButton, uiEmptyState } from '../../core/ui.js';
 
 async function renderLive() {
   const content = document.getElementById('content');
@@ -21,7 +21,7 @@ async function renderLive() {
       icon: `<span class="text-rose-400">${iconCourt(28)}</span>`,
       title: 'No active game',
       description: 'Start a match from the Matches page, or schedule one first.',
-      actionHtml: `<button class="btn btn-primary" onclick="navigate('matches')">Go to Matches</button>${scheduled.length?`<div class="mt-4 text-[13px] text-slate-300">Upcoming: ${scheduled.map(m=>`<button class="btn btn-secondary btn-sm m-0.5" onclick="startLiveMatch('${m.id}')">${m.opponent} ${m.date?.split('T')[0]||''}</button>`).join('')}</div>`:''}`,
+      actionHtml: `${uiButton({ label: 'Go to Matches', variant: 'primary', onclick: "navigate('matches')" })}${scheduled.length?`<div class="mt-4 text-[13px] text-slate-300">Upcoming: ${scheduled.map(m=>uiButton({ label: `${m.opponent} ${m.date?.split('T')[0]||''}`, variant: 'secondary', size: 'sm', className: 'm-0.5', onclick: `startLiveMatch('${m.id}')` })).join('')}</div>`:''}`,
     });
     return;
   }
@@ -85,8 +85,8 @@ async function renderLive() {
       <div class="inline-block bg-brand/20 text-brand-light px-3 py-1 rounded-md text-xs font-bold tabular-nums" id="live-period">Q${period}</div>
       <div class="text-[22px] text-slate-300 my-1.5">vs</div>
       ${match.status==='live'?`<div class="flex gap-1.5 justify-center">
-        <button class="btn btn-secondary btn-sm" onclick="advancePeriod()">Next Q</button>
-        <button class="btn btn-danger btn-sm" onclick="endGame()">End Game</button>
+        ${uiButton({ label: 'Next Q', variant: 'secondary', size: 'sm', onclick: 'advancePeriod()' })}
+        ${uiButton({ label: 'End Game', variant: 'danger', size: 'sm', onclick: 'endGame()' })}
       </div>`:uiBadge('Completed', { tone: 'neutral' })}
     </div>
     <div class="text-center">
@@ -101,7 +101,7 @@ async function renderLive() {
     <div class="flex flex-col gap-3">
       <div class="card">
         <div class="card-header"><span class="card-title">Select Player</span>
-          <button class="btn btn-secondary btn-sm" onclick="showRosterModal()">Edit Roster</button></div>
+          ${uiButton({ label: 'Edit Roster', variant: 'secondary', size: 'sm', onclick: 'showRosterModal()' })}</div>
         <div class="flex flex-wrap gap-1.5" id="player-buttons">
           ${rosterPlayers.map(p=>`
             <button class="player-btn bg-elevated border border-subtle rounded-lg px-3 py-2.5 min-h-[44px] min-w-[72px] cursor-pointer text-xs font-semibold text-slate-100 transition-colors flex flex-col items-center gap-0.5 hover:border-brand hover:bg-brand/15 [&.selected]:border-brand [&.selected]:bg-brand/20 [&.selected]:text-brand-light" id="pbtn-${p.id}" onclick="selectPlayer('${p.id}')">
@@ -134,8 +134,8 @@ async function renderLive() {
           }).join('')}
         </div>
         <div class="mt-2 flex gap-1.5">
-          <button class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="undoLastEvent()">${iconReset(13)} Undo Last</button>
-          <button class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="showSubstitution()">${iconSwap(13)} Substitution</button>
+          ${uiButton({ label: 'Undo Last', icon: iconReset(13), variant: 'secondary', size: 'sm', onclick: 'undoLastEvent()' })}
+          ${uiButton({ label: 'Substitution', icon: iconSwap(13), variant: 'secondary', size: 'sm', onclick: 'showSubstitution()' })}
         </div>
       </div>
     </div>
@@ -143,7 +143,7 @@ async function renderLive() {
     <!-- Right: Event log -->
     <div class="card flex flex-col">
       <div class="card-header"><span class="card-title">Event Log (${validEvents.length})</span>
-        <button class="btn btn-secondary btn-sm" onclick="openBoxScore('${state.liveMatch?.id}')">View Box Score</button></div>
+        ${uiButton({ label: 'View Box Score', variant: 'secondary', size: 'sm', onclick: `openBoxScore('${state.liveMatch?.id}')` })}</div>
       <div class="max-h-[280px] overflow-y-auto" id="event-log">
         ${recentEvents.length ? recentEvents.map(e=>renderEventRow(e, players)).join('') 
           : '<div class="text-slate-400 text-xs text-center py-5">No events yet</div>'}

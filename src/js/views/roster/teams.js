@@ -11,6 +11,7 @@ import {
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 import { iconDownload, iconX } from '../../core/icons.js';
+import { uiButton } from '../../core/ui.js';
 
 // ============================================================
 // TEAMS (#team — Team Profile, Competitions, Top 3 Performance)
@@ -275,18 +276,8 @@ async function renderTeams() {
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        ${selectedTeam ? `
-          <button type="button" class="btn btn-primary btn-sm gap-1.5" onclick="exportActiveTeamReport()">
-            ${iconDownload(14)}
-            <span>Export PNG / PDF</span>
-          </button>
-        ` : ''}
-        ${hasFilters ? `
-          <button type="button" class="btn btn-secondary btn-sm gap-1.5" onclick="clearTeamsFilters()">
-            ${iconX(14)}
-            <span>Reset</span>
-          </button>
-        ` : ''}
+        ${selectedTeam ? uiButton({ label: 'Export PNG / PDF', icon: iconDownload(14), variant: 'primary', size: 'sm', onclick: 'exportActiveTeamReport()' }) : ''}
+        ${hasFilters ? uiButton({ label: 'Reset', icon: iconX(14), variant: 'secondary', size: 'sm', onclick: 'clearTeamsFilters()' }) : ''}
       </div>
     </div>
 

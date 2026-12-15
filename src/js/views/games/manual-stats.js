@@ -2,6 +2,8 @@
 // MANUAL STATS INPUT  (Home + Opponent tabs, with MIN column)
 // ============================================================
 
+import { uiButton } from '../../core/ui.js';
+
 import {
   iconAlert,
   iconEdit,
@@ -241,9 +243,9 @@ async function showManualStatsModal(matchId) {
         ${tabContent}
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-        <button class="btn btn-secondary" onclick="addPlayerToManualStats()">+ Add Player</button>
-        <button class="btn btn-primary inline-flex items-center gap-1.5" onclick="saveManualStats('${matchId}')">${iconSave(14)} Save Stats</button>
+        ${uiButton({ label: 'Cancel', variant: 'secondary', onclick: 'closeModal()' })}
+        ${uiButton({ label: '+ Add Player', variant: 'secondary', onclick: 'addPlayerToManualStats()' })}
+        ${uiButton({ label: 'Save Stats', icon: iconSave(14), variant: 'primary', onclick: `saveManualStats('${matchId}')` })}
       </div>
     </div>
   </div>`;
@@ -374,8 +376,8 @@ async function addPlayerToManualStats() {
     <div class="modal-header"><div class="modal-title">Add Player</div></div>
     <div class="py-2">${html}</div>
     <div class="modal-footer">
-      <button class="btn btn-secondary" onclick="document.getElementById('mini-modal-overlay').remove()">Cancel</button>
-      <button class="btn btn-primary" onclick="confirmAddExtraPlayer()">Add</button>
+      ${uiButton({ label: 'Cancel', variant: 'secondary', onclick: "document.getElementById('mini-modal-overlay').remove()" })}
+      ${uiButton({ label: 'Add', variant: 'primary', onclick: 'confirmAddExtraPlayer()' })}
     </div>
   </div>`;
   document.body.appendChild(root2);

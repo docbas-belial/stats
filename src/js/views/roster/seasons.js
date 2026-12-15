@@ -1,11 +1,12 @@
 import { iconCalendar, iconPlus, iconTrash } from '../../core/icons.js';
+import { uiButton } from '../../core/ui.js';
 
 // ============================================================
 // SEASONS
 // ============================================================
 async function renderSeasons() {
   const content = document.getElementById('content');
-  document.getElementById('topbar-actions').innerHTML = `<button type="button" class="btn btn-primary inline-flex items-center gap-1.5" onclick="showSeasonModal()">${iconPlus(14)}<span>Add Season</span></button>`;
+  document.getElementById('topbar-actions').innerHTML = uiButton({ label: 'Add Season', icon: iconPlus(14), variant: 'primary', onclick: 'showSeasonModal()' });
   const seasons = await txGetAll('seasons');
   seasons.sort((a,b) => b.start_year - a.start_year);
 
@@ -35,9 +36,9 @@ async function renderSeasons() {
           ${mc > 0 ? `<span class="text-emerald-400 font-semibold">${wins}W</span><span class="text-rose-400 font-semibold">${losses}L</span>` : ''}
         </div>
         <div class="flex gap-1.5 flex-wrap">
-          <button type="button" class="btn btn-secondary btn-sm" onclick="showSeasonModal('${s.id}')">Edit</button>
-          ${!s.is_current ? `<button type="button" class="btn btn-success btn-sm" onclick="setCurrentSeason('${s.id}')">Set Current</button>` : ''}
-          <button type="button" class="btn btn-danger btn-sm inline-flex items-center gap-1.5" onclick="deleteSeason('${s.id}','${s.name.replace(/'/g, "\\'")}',${mc})">${iconTrash(14)}<span>Delete</span></button>
+          ${uiButton({ label: 'Edit', variant: 'secondary', size: 'sm', onclick: `showSeasonModal('${s.id}')` })}
+          ${!s.is_current ? uiButton({ label: 'Set Current', variant: 'success', size: 'sm', onclick: `setCurrentSeason('${s.id}')` }) : ''}
+          <button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer bg-red-600/90 hover:bg-red-500 text-white border border-transparent px-2.5 py-1 text-xs gap-1.5 rounded-md" onclick="deleteSeason('${s.id}','${s.name.replace(/'/g, "\\'")}',${mc})">${iconTrash(14)}<span>Delete</span></button>
         </div>
       </div>`;
     }).join('')}
@@ -48,7 +49,7 @@ async function renderSeasons() {
     </div>
     <div class="text-base font-extrabold text-white">No seasons yet</div>
     <div class="text-xs text-slate-400 mt-1">Create your first season to organize matches.</div>
-    <button type="button" class="btn btn-primary mt-3 inline-flex items-center gap-1.5" onclick="showSeasonModal()">${iconPlus(14)}<span>Add Season</span></button>
+    ${uiButton({ label: 'Add Season', icon: iconPlus(14), variant: 'primary', className: 'mt-3', onclick: 'showSeasonModal()' })}
   </section>`;
 }
 

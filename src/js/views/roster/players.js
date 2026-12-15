@@ -16,7 +16,7 @@ import {
 } from '../../core/match-utils.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
-import { openPlayerReport } from '../../core/ui.js';
+import { openPlayerReport, uiButton } from '../../core/ui.js';
 import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../../services/player-report-cards.js';
 import { buildHalfCourtSvgMarkup, buildHexHeatmapMarkup, computeShotZones, extractShotHalfCourtPoint } from '../../services/shot-heatmap.js';
 import { iconAlert, iconCard, iconCheck, iconLink, iconPlus, iconX } from '../../core/icons.js';
@@ -491,28 +491,11 @@ async function renderPlayers() {
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          ${state.playersTeam && state.playersTeam !== '__no_match__' ? `
-            <button type="button" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="exportActivePlayersBoxScore()" title="Export Roster Box Score PNG / PDF">
-              ${iconCard(14)}
-              <span>Export Roster</span>
-            </button>
-          ` : ''}
-          <button type="button" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="showMergeTeamsModal()" title="Merge duplicate team/school names">
-            ${iconLink(14)}
-            <span>Merge Teams</span>
-          </button>
-          <button type="button" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="showMergePlayersModal()" title="Merge duplicate player records">
-            ${iconLink(14)}
-            <span>Merge Players</span>
-          </button>
-          <button type="button" class="btn btn-primary btn-sm inline-flex items-center gap-1.5" onclick="showPlayerModal()">
-            ${iconPlus(14)}
-            <span>Add Player</span>
-          </button>
-          <button type="button" id="ys-pl-reset-btn" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" style="display:none" onclick="clearPlayersFilters()">
-            ${iconX(14)}
-            <span>Reset</span>
-          </button>
+          ${state.playersTeam && state.playersTeam !== '__no_match__' ? uiButton({ label: 'Export Roster', icon: iconCard(14), variant: 'secondary', size: 'sm', attrs: 'title="Export Roster Box Score PNG / PDF"', onclick: 'exportActivePlayersBoxScore()' }) : ''}
+          ${uiButton({ label: 'Merge Teams', icon: iconLink(14), variant: 'secondary', size: 'sm', attrs: 'title="Merge duplicate team/school names"', onclick: 'showMergeTeamsModal()' })}
+          ${uiButton({ label: 'Merge Players', icon: iconLink(14), variant: 'secondary', size: 'sm', attrs: 'title="Merge duplicate player records"', onclick: 'showMergePlayersModal()' })}
+          ${uiButton({ label: 'Add Player', icon: iconPlus(14), variant: 'primary', size: 'sm', onclick: 'showPlayerModal()' })}
+          ${uiButton({ label: 'Reset', icon: iconX(14), variant: 'secondary', size: 'sm', attrs: 'id="ys-pl-reset-btn" style="display:none"', onclick: 'clearPlayersFilters()' })}
         </div>
       </div>
 
@@ -590,10 +573,7 @@ function renderPlayersGrid(active, inactive, careerByPid = {}) {
       </div>
       <div class="text-base font-extrabold text-white">No players found</div>
       <div class="text-xs text-slate-400 mt-1">Add your first player or adjust the active filters above.</div>
-      <button type="button" class="btn btn-primary btn-sm mt-3.5 inline-flex items-center gap-1.5" onclick="showPlayerModal()">
-        ${iconPlus(14)}
-        <span>Add Player</span>
-      </button>
+      ${uiButton({ label: 'Add Player', icon: iconPlus(14), variant: 'primary', size: 'sm', className: 'mt-3.5', onclick: 'showPlayerModal()' })}
     </section>`;
   }
 
@@ -1356,21 +1336,21 @@ function _renderSharePanelHtml(cfg) {
           <div class="text-[11px] text-slate-400 mb-1">Direct Link</div>
           <div class="flex gap-1.5">
             <input id="share-url-input" class="form-input text-xs px-2.5 py-1.5" readonly value="${escapeHtml(shareUrl)}">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="copyShareField('share-url-input','Direct Link')">Copy</button>
+            ${uiButton({ label: 'Copy', variant: 'secondary', size: 'sm', onclick: "copyShareField('share-url-input','Direct Link')" })}
           </div>
         </div>
         <div>
           <div class="text-[11px] text-slate-400 mb-1">Embed &lt;iframe&gt; for Website</div>
           <div class="flex gap-1.5">
             <input id="share-iframe-input" class="form-input text-xs px-2.5 py-1.5" readonly value="${escapeHtml(iframeCode)}">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="copyShareField('share-iframe-input','Embed Code')">Copy</button>
+            ${uiButton({ label: 'Copy', variant: 'secondary', size: 'sm', onclick: "copyShareField('share-iframe-input','Embed Code')" })}
           </div>
         </div>
         <div>
           <div class="text-[11px] text-slate-400 mb-1">JSON API URL (Auto-update)</div>
           <div class="flex gap-1.5">
             <input id="share-api-input" class="form-input text-xs px-2.5 py-1.5" readonly value="${escapeHtml(apiUrl)}">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="copyShareField('share-api-input','API URL')">Copy</button>
+            ${uiButton({ label: 'Copy', variant: 'secondary', size: 'sm', onclick: "copyShareField('share-api-input','API URL')" })}
           </div>
         </div>
       </div>
@@ -1604,8 +1584,8 @@ function _buildModalShotLocationHtml({ playerShots = [], eventShots = [], courtM
       <div class="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
         <span class="text-[11px] font-extrabold tracking-[0.06em] uppercase text-slate-400">SHOT LOCATION</span>
         <div class="inline-flex gap-1 p-[3px] rounded-lg bg-surface border border-border-subtle" data-export-ignore="true">
-          <button type="button" class="btn btn-sm ${!isHeatmap ? 'btn-primary' : 'btn-secondary'} px-2.5 py-[3px] text-[11px]" onclick="setStatsModalCourtMode('dots')">Dots</button>
-          <button type="button" class="btn btn-sm ${isHeatmap ? 'btn-primary' : 'btn-secondary'} px-2.5 py-[3px] text-[11px]" onclick="setStatsModalCourtMode('heatmap')">Heatmap + %</button>
+          ${uiButton({ label: 'Dots', variant: !isHeatmap ? 'primary' : 'secondary', size: 'sm', className: 'px-2.5 py-[3px] text-[11px]', onclick: "setStatsModalCourtMode('dots')" })}
+          ${uiButton({ label: 'Heatmap + %', variant: isHeatmap ? 'primary' : 'secondary', size: 'sm', className: 'px-2.5 py-[3px] text-[11px]', onclick: "setStatsModalCourtMode('heatmap')" })}
         </div>
       </div>
       <div class="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-3 items-center">
@@ -1719,14 +1699,14 @@ async function showPlayerStats(id) {
 
       <div class="modal-footer justify-between flex-wrap gap-2">
         <div class="flex gap-1.5 flex-wrap">
-          <button class="btn btn-secondary btn-sm" onclick="closeModal();showPlayerModal('${player.id}')">Edit</button>
-          <button class="btn btn-danger btn-sm" onclick="closeModal();deletePlayer('${player.id}')">Delete</button>
+          ${uiButton({ label: 'Edit', variant: 'secondary', size: 'sm', onclick: `closeModal();showPlayerModal('${player.id}')` })}
+          ${uiButton({ label: 'Delete', variant: 'danger', size: 'sm', onclick: `closeModal();deletePlayer('${player.id}')` })}
         </div>
         <div class="flex gap-1.5 flex-wrap">
-          <button type="button" id="stats-scouting-card-btn" class="btn btn-secondary btn-sm" onclick="openScoutingCardFromModal()">Scouting Card</button>
-          <button type="button" id="stats-download-jpg-btn" class="btn btn-secondary btn-sm" onclick="downloadPlayerStatsJpg()">Download JPG</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="togglePlayerSharePanel()">Share to Web</button>
-          <button class="btn btn-secondary btn-sm" onclick="closeModal()">Close</button>
+          ${uiButton({ label: 'Scouting Card', variant: 'secondary', size: 'sm', attrs: 'id="stats-scouting-card-btn"', onclick: 'openScoutingCardFromModal()' })}
+          ${uiButton({ label: 'Download JPG', variant: 'secondary', size: 'sm', attrs: 'id="stats-download-jpg-btn"', onclick: 'downloadPlayerStatsJpg()' })}
+          ${uiButton({ label: 'Share to Web', variant: 'primary', size: 'sm', onclick: 'togglePlayerSharePanel()' })}
+          ${uiButton({ label: 'Close', variant: 'secondary', size: 'sm', onclick: 'closeModal()' })}
         </div>
       </div>
     </div>

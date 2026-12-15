@@ -2,6 +2,7 @@ import { aggregateTeamMatches, aggregatePlayerStats, loadMatchMetaMap, dedupeMat
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 import { iconDownload, iconEdit, iconPlus, iconReset, iconUsers } from '../../core/icons.js';
+import { uiButton } from '../../core/ui.js';
 
 // ============================================================
 // TEAM OVERVIEW / DASHBOARD (#team)
@@ -339,26 +340,11 @@ async function renderDashboard() {
   const netPositive = netRtg !== '—' && parseFloat(netRtg) >= 0;
 
   const quickActionButtons = `
-    <button type="button" class="btn btn-primary w-full justify-start gap-2.5" onclick="navigate('video-analysis')">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M16.24 7.76a6 6 0 010 8.49m-8.48-.01a6 6 0 010-8.49"/></svg>
-      <span>Start Live Game</span>
-    </button>
-    <button type="button" class="btn btn-secondary w-full justify-start gap-2.5" onclick="showNewMatchModal()">
-      ${iconPlus(15)}
-      <span>Schedule Match</span>
-    </button>
-    <button type="button" class="btn btn-secondary w-full justify-start gap-2.5" onclick="navigate('matches')">
-      ${iconEdit(15)}
-      <span>Input Stats Manual</span>
-    </button>
-    <button type="button" class="btn btn-secondary w-full justify-start gap-2.5" onclick="navigate('players')">
-      ${iconUsers(15)}
-      <span>Manage Players</span>
-    </button>
-    <button type="button" class="btn btn-secondary w-full justify-start gap-2.5" onclick="navigate('export')">
-      ${iconDownload(15)}
-      <span>Export PNG / PDF</span>
-    </button>`;
+    ${uiButton({ label: 'Start Live Game', icon: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M16.24 7.76a6 6 0 010 8.49m-8.48-.01a6 6 0 010-8.49"/></svg>', variant: 'primary', className: 'w-full !justify-start gap-2.5', onclick: "navigate('video-analysis')" })}
+    ${uiButton({ label: 'Schedule Match', icon: iconPlus(15), variant: 'secondary', className: 'w-full !justify-start gap-2.5', onclick: 'showNewMatchModal()' })}
+    ${uiButton({ label: 'Input Stats Manual', icon: iconEdit(15), variant: 'secondary', className: 'w-full !justify-start gap-2.5', onclick: "navigate('matches')" })}
+    ${uiButton({ label: 'Manage Players', icon: iconUsers(15), variant: 'secondary', className: 'w-full !justify-start gap-2.5', onclick: "navigate('players')" })}
+    ${uiButton({ label: 'Export PNG / PDF', icon: iconDownload(15), variant: 'secondary', className: 'w-full !justify-start gap-2.5', onclick: "navigate('export')" })}`;
 
   const filterColumnsClass = state.dashLevel === 'Club'
     ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5'
@@ -390,18 +376,8 @@ async function renderDashboard() {
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          ${selectedTeam ? `
-            <button type="button" class="btn btn-primary btn-sm gap-1.5" onclick="navigate('export')">
-              ${iconDownload(14)}
-              <span>Export Card</span>
-            </button>
-          ` : ''}
-          ${hasSecondaryFilters ? `
-            <button type="button" class="btn btn-secondary btn-sm gap-1.5" onclick="clearDashboardFilters()" title="Reset all filters">
-              ${iconReset(14)}
-              <span>Reset Filters</span>
-            </button>
-          ` : ''}
+          ${selectedTeam ? uiButton({ label: 'Export Card', icon: iconDownload(14), variant: 'primary', size: 'sm', onclick: "navigate('export')" }) : ''}
+          ${hasSecondaryFilters ? uiButton({ label: 'Reset Filters', icon: iconReset(14), variant: 'secondary', size: 'sm', attrs: 'title="Reset all filters"', onclick: 'clearDashboardFilters()' }) : ''}
         </div>
       </div>
 

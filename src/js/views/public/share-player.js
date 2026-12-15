@@ -1,4 +1,4 @@
-import { escapeHtml, toast } from '../../core/ui.js';
+import { escapeHtml, toast, uiButton } from '../../core/ui.js';
 import {
   renderPlayerStatsBodyHtml,
   downloadElementAsJpg,
@@ -58,9 +58,7 @@ export async function renderSharedPlayerReport(token) {
             <div class="text-lg font-extrabold text-white leading-tight">${escapeHtml(player.name)} — Stats</div>
             <div class="text-xs text-slate-400 mt-0.5">${escapeHtml(subtitleParts.join(' · '))}</div>
           </div>
-          <button type="button" id="share-download-jpg-btn" data-export-ignore="true" class="btn btn-secondary btn-sm whitespace-nowrap shrink-0">
-            Download JPG
-          </button>
+          ${uiButton({ label: 'Download JPG', variant: 'secondary', size: 'sm', className: 'whitespace-nowrap shrink-0', attrs: 'id="share-download-jpg-btn" data-export-ignore="true"' })}
         </div>
 
         <div class="flex items-center gap-2 mb-3.5 flex-wrap">

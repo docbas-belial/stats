@@ -18,7 +18,7 @@ import {
 } from '../../core/icons.js';
 import { renderHeadToHeadTab } from './matches-h2h.js';
 import { renderLeaderboardTab } from './matches-leaderboard.js';
-import { uiBadge, uiEmptyState } from '../../core/ui.js';
+import { uiBadge, uiButton, uiEmptyState } from '../../core/ui.js';
 
 // ============================================================
 // MATCHES
@@ -158,7 +158,7 @@ function _renderSharedScopeBar(allMatches, metaByMatch) {
           <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400">FILTER</span>
           ${uiBadge(activeBadge, { tone: hasScope ? 'brand' : 'neutral' })}
         </div>
-        ${hasScope ? `<button type="button" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="resetGamesScope()">${iconReset(13)}<span>Reset</span></button>` : ''}
+        ${hasScope ? uiButton({ label: 'Reset', icon: iconReset(13), variant: 'secondary', size: 'sm', onclick: 'resetGamesScope()' }) : ''}
       </div>
       <div class="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] items-end gap-x-3 gap-y-2.5 border-t border-border-subtle/70 pt-2.5">
         <label class="flex flex-col gap-1.5">
@@ -347,7 +347,7 @@ function setMatchResultFilter(val) {
 
 async function renderMatches() {
   const content = document.getElementById('content');
-  document.getElementById('topbar-actions').innerHTML = `<button class="btn btn-primary" onclick="showNewMatchModal()">+ New Match</button>`;
+  document.getElementById('topbar-actions').innerHTML = uiButton({ label: '+ New Match', variant: 'primary', onclick: 'showNewMatchModal()' });
   const matches = await txGetAll('matches');
   matches.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
@@ -476,11 +476,11 @@ function renderMatchesTable(matches, metaByMatch = {}, selectedTeam = '') {
       <td class="${tdCls}">${uiBadge(m.status, { tone: m.status === 'live' ? 'danger' : m.status === 'completed' ? 'success' : m.status === 'scheduled' ? 'brand' : 'neutral' })}</td>
       <td class="${tdCls}" onclick="event.stopPropagation()">
         <div class="flex flex-nowrap gap-1 whitespace-nowrap">
-          ${m.status === 'scheduled' ? `<button class="btn btn-sm inline-flex min-w-[28px] items-center justify-center border border-red-500/30 bg-red-500/15 px-1.5 text-red-400 hover:bg-red-500/25" onclick="event.stopPropagation();startLiveMatch('${_esc(m.id)}')" title="Start Live Match" aria-label="Start Live Match">${iconPlay(13)}</button>` : ''}
-          <button class="btn btn-secondary btn-sm inline-flex min-w-[28px] items-center justify-center border border-amber-court/30 bg-amber-court/15 px-1.5 text-amber-court hover:bg-amber-court/25" onclick="event.stopPropagation();showManualStatsModal('${_esc(m.id)}')" title="Input Stats" aria-label="Input Stats">${iconStats(14)}</button>
-          ${m.status === 'completed' || m.status === 'live' ? `<button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();viewBoxScore('${_esc(m.id)}')">Box</button>` : ''}
-          <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();showNewMatchModal('${_esc(m.id)}')">Edit</button>
-          <button class="btn btn-danger btn-sm inline-flex min-w-[28px] items-center justify-center px-1.5" onclick="event.stopPropagation();deleteMatch('${_esc(m.id)}','${(m.opponent || '').replace(/'/g, "\\'")}','${m.date?.split('T')[0] || ''}')" title="Delete match" aria-label="Delete match">${iconTrash(14)}</button>
+          ${m.status === 'scheduled' ? `<button type="button" class="inline-flex min-w-[28px] cursor-pointer items-center justify-center rounded-md border border-red-500/30 bg-red-500/15 px-1.5 py-1 text-xs font-medium text-red-400 transition-colors hover:bg-red-500/25" onclick="event.stopPropagation();startLiveMatch('${_esc(m.id)}')" title="Start Live Match" aria-label="Start Live Match">${iconPlay(13)}</button>` : ''}
+          <button type="button" class="inline-flex min-w-[28px] cursor-pointer items-center justify-center rounded-md border border-amber-court/30 bg-amber-court/15 px-1.5 py-1 text-xs font-medium text-amber-court transition-colors hover:bg-amber-court/25" onclick="event.stopPropagation();showManualStatsModal('${_esc(m.id)}')" title="Input Stats" aria-label="Input Stats">${iconStats(14)}</button>
+          ${m.status === 'completed' || m.status === 'live' ? uiButton({ label: 'Box', variant: 'secondary', size: 'sm', onclick: `event.stopPropagation();viewBoxScore('${_esc(m.id)}')` }) : ''}
+          ${uiButton({ label: 'Edit', variant: 'secondary', size: 'sm', onclick: `event.stopPropagation();showNewMatchModal('${_esc(m.id)}')` })}
+          <button type="button" class="inline-flex min-w-[28px] cursor-pointer items-center justify-center rounded-md border border-transparent bg-red-600/90 px-1.5 py-1 text-xs font-medium text-white transition-colors hover:bg-red-500" onclick="event.stopPropagation();deleteMatch('${_esc(m.id)}','${(m.opponent || '').replace(/'/g, "\\'")}','${m.date?.split('T')[0] || ''}')" title="Delete match" aria-label="Delete match">${iconTrash(14)}</button>
         </div>
       </td>
     </tr>`;

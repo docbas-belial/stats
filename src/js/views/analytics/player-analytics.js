@@ -13,6 +13,7 @@ import {
 import { isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
+import { uiButton } from '../../core/ui.js';
 import { openPlayerReport, closeModal } from '../../core/ui.js';
 import { iconDownload, iconReset, iconUsers, iconX } from '../../core/icons.js';
 
@@ -247,8 +248,8 @@ function showPlayerAnalyticsFibaModal(idx) {
       </div>
       <div>${bodyHtml}</div>
       <div class="modal-footer flex justify-between gap-2">
-        <button type="button" class="btn btn-primary" onclick="openPlayerReportFromAnalytics(${idx})">Full Player Report</button>
-        <button type="button" class="btn btn-secondary" onclick="closeModal()">Close</button>
+        ${uiButton({ label: 'Full Player Report', variant: 'primary', onclick: `openPlayerReportFromAnalytics(${idx})` })}
+        ${uiButton({ label: 'Close', variant: 'secondary', onclick: 'closeModal()' })}
       </div>
     </div>
   </div>`;
@@ -374,15 +375,8 @@ async function renderPlayerAnalytics() {
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          ${state.paTeam ? `
-            <button type="button" class="btn btn-primary btn-sm inline-flex items-center gap-1.5" onclick="exportActivePlayerAnalytics()">
-              ${iconDownload(14)}
-              <span>Export PNG / PDF</span>
-            </button>
-          ` : ''}
-          ${hasFilters ? `
-            <button type="button" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="clearPlayerAnalyticsFilters()">${iconReset(14)}<span>Reset</span></button>
-          ` : ''}
+          ${state.paTeam ? uiButton({ label: 'Export PNG / PDF', icon: iconDownload(14), variant: 'primary', size: 'sm', onclick: 'exportActivePlayerAnalytics()' }) : ''}
+          ${hasFilters ? uiButton({ label: 'Reset', icon: iconReset(14), variant: 'secondary', size: 'sm', onclick: 'clearPlayerAnalyticsFilters()' }) : ''}
         </div>
       </div>
 

@@ -95,7 +95,7 @@ async function showMergeTeamsModal() {
         ${suggestions.map(s => `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:6px;font-size:12px">
             <div><strong>${_escAttr(s.source)}</strong> <span style="color:var(--text-muted)">→</span> <strong style="color:var(--accent-success)">${_escAttr(s.target)}</strong></div>
-            <button class="btn btn-primary btn-sm" onclick="mergeTeams('${_escAttr(s.source).replace(/'/g, "\\'")}', '${_escAttr(s.target).replace(/'/g, "\\'")}', true)">Merge</button>
+            <button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer bg-brand hover:bg-blue-500 text-white border border-transparent px-2.5 py-1 text-xs gap-1.5 rounded-md" onclick="mergeTeams('${_escAttr(s.source).replace(/'/g, "\\'")}', '${_escAttr(s.target).replace(/'/g, "\\'")}', true)">Merge</button>
           </div>
         `).join('')}
       </div>
@@ -207,8 +207,8 @@ async function showMergePlayersModal() {
               <div style="color:var(--text-muted)">→ <strong style="color:var(--accent-success)">${_escAttr(s.target.name)}</strong> <span class="td-muted">(${s.gpTarget} GP · ${_escAttr(dstTeams)})</span></div>
             </div>
             <div style="display:flex;gap:4px;flex-shrink:0">
-              <button class="btn btn-secondary btn-sm" title="Swap merge direction" onclick="mergePlayers('${s.target.id}', '${s.source.id}', true)">⇄</button>
-              <button class="btn btn-primary btn-sm" onclick="mergePlayers('${s.source.id}', '${s.target.id}', true)">Merge</button>
+              <button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer bg-elevated hover:bg-slate-800 text-slate-100 border border-border-subtle px-2.5 py-1 text-xs gap-1.5 rounded-md" title="Swap merge direction" onclick="mergePlayers('${s.target.id}', '${s.source.id}', true)">⇄</button>
+              <button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer bg-brand hover:bg-blue-500 text-white border border-transparent px-2.5 py-1 text-xs gap-1.5 rounded-md" onclick="mergePlayers('${s.source.id}', '${s.target.id}', true)">Merge</button>
             </div>
           </div>`;
         }).join('')}

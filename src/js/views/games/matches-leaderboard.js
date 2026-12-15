@@ -5,7 +5,7 @@ import {
   fmtPctStr,
 } from '../../core/match-utils.js';
 import { iconFilter, iconTrophy } from '../../core/icons.js';
-import { uiEmptyState } from '../../core/ui.js';
+import { uiButton, uiEmptyState } from '../../core/ui.js';
 
 const _CATEGORY_KEYS = new Set(['regular', 'friendly', 'playoff', 'tournament']);
 
@@ -201,9 +201,7 @@ export function renderLeaderboardTab(ctx) {
     <section class="rounded-2xl border border-border-subtle bg-card p-4 sm:p-5">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex flex-wrap gap-2">
-          ${cats.map(c => `
-            <button type="button" class="btn btn-sm ${_lb.category === c.id ? 'btn-primary' : 'btn-secondary'}" onclick="setLeaderboardField('category', '${c.id}')">${c.label}</button>
-          `).join('')}
+          ${cats.map(c => uiButton({ label: c.label, variant: _lb.category === c.id ? 'primary' : 'secondary', size: 'sm', onclick: `setLeaderboardField('category', '${c.id}')` })).join('')}
         </div>
         <div class="flex flex-wrap items-center gap-3">
           <span class="text-xs text-slate-400">${summaryText}</span>

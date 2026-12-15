@@ -405,7 +405,7 @@ export async function renderPage(pageId) {
       <div class="card" style="max-width:460px;margin:32px auto;text-align:center;padding:28px">
         <div style="font-size:16px;font-weight:700;color:var(--text-primary);margin-bottom:8px">Failed to load page</div>
         <div style="font-size:13px;color:var(--text-secondary);margin-bottom:16px">${escapeHtml(err?.message || 'Check your connection and try again.')}</div>
-        <button type="button" class="btn btn-primary" onclick="navigate('${escapeHtml(pageId)}')">Retry</button>
+        ${uiButton({ label: 'Retry', variant: 'primary', onclick: `navigate('${escapeHtml(pageId)}')` })}
       </div>`;
   }
 }
@@ -418,6 +418,7 @@ const UI_BUTTON_VARIANTS = {
   secondary: 'bg-elevated hover:bg-slate-800 text-slate-100 border border-border-subtle',
   ghost: 'bg-transparent hover:bg-elevated text-slate-300 border border-transparent',
   danger: 'bg-red-600/90 hover:bg-red-500 text-white border border-transparent',
+  success: 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30',
 };
 
 const UI_BUTTON_SIZES = {
@@ -431,7 +432,7 @@ const UI_BUTTON_SIZES = {
  * @param {object} options
  * @param {string} options.label - Visible button text.
  * @param {string} [options.icon=''] - Optional trusted inline SVG icon HTML.
- * @param {'primary'|'secondary'|'ghost'|'danger'} [options.variant='secondary']
+ * @param {'primary'|'secondary'|'ghost'|'danger'|'success'} [options.variant='secondary']
  * @param {'sm'|'md'|'lg'} [options.size='md']
  * @param {string} [options.type='button']
  * @param {string} [options.onclick='']

@@ -3,7 +3,7 @@ import { loadMatchMetaMap, extractMatchYear, normalizeGender } from '../../core/
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 import { iconReset, iconTarget } from '../../core/icons.js';
-import { uiBadge } from '../../core/ui.js';
+import { uiBadge, uiButton } from '../../core/ui.js';
 
 // ============================================================
 // SHOOTING CHART (Multi-Match / Competition / Team / Player)
@@ -170,12 +170,15 @@ function _bindShotChartInteractions() {
   }
 }
 
+const _modeBtnCls = active =>
+  `inline-flex items-center justify-center font-medium transition-colors cursor-pointer px-2.5 py-1 text-xs gap-1.5 rounded-md ${active ? 'bg-brand hover:bg-blue-500 text-white border border-transparent' : 'bg-elevated hover:bg-slate-800 text-slate-100 border border-border-subtle'}`;
+
 function setGlobalShotChartViewMode(mode) {
   _shotChartViewMode = mode === 'heatmap' ? 'heatmap' : 'dots';
   const btnDots = document.getElementById('gsc-mode-dots');
   const btnHeat = document.getElementById('gsc-mode-heatmap');
-  if (btnDots) btnDots.className = `btn btn-sm ${_shotChartViewMode === 'dots' ? 'btn-primary' : 'btn-secondary'}`;
-  if (btnHeat) btnHeat.className = `btn btn-sm ${_shotChartViewMode === 'heatmap' ? 'btn-primary' : 'btn-secondary'}`;
+  if (btnDots) btnDots.className = _modeBtnCls(_shotChartViewMode === 'dots');
+  if (btnHeat) btnHeat.className = _modeBtnCls(_shotChartViewMode === 'heatmap');
 
   const dotsWrap = document.getElementById('gsc-dots-container');
   const heatWrap = document.getElementById('gsc-heatmap-container');
@@ -467,8 +470,8 @@ async function renderShotChartPage() {
           <div class="text-xs text-slate-400 mt-1">Explore shot locations by competition, team, player &amp; game situation</div>
         </div>
         <div class="inline-flex flex-wrap items-center gap-1 rounded-lg border border-subtle bg-slate-900/70 p-1">
-          <button type="button" id="gsc-mode-dots" class="btn btn-sm ${_shotChartViewMode === 'dots' ? 'btn-primary' : 'btn-secondary'}" onclick="setGlobalShotChartViewMode('dots')">Dots · Full Court</button>
-          <button type="button" id="gsc-mode-heatmap" class="btn btn-sm ${_shotChartViewMode === 'heatmap' ? 'btn-primary' : 'btn-secondary'}" onclick="setGlobalShotChartViewMode('heatmap')">Heatmap · Half Court</button>
+          <button type="button" id="gsc-mode-dots" class="${_modeBtnCls(_shotChartViewMode === 'dots')}" onclick="setGlobalShotChartViewMode('dots')">Dots · Full Court</button>
+          <button type="button" id="gsc-mode-heatmap" class="${_modeBtnCls(_shotChartViewMode === 'heatmap')}" onclick="setGlobalShotChartViewMode('heatmap')">Heatmap · Half Court</button>
           <label id="gsc-zone-pct-wrap" class="items-center gap-1.5 px-2 text-xs font-semibold text-slate-300 cursor-pointer select-none" style="display:${_shotChartViewMode === 'heatmap' ? 'inline-flex' : 'none'}">
             <input type="checkbox" id="gsc-zone-pct" class="accent-brand cursor-pointer" ${_shotChartShowZonePct ? 'checked' : ''} onchange="toggleGlobalShotChartZonePct(this.checked)">
             <span>Zone %</span>
@@ -558,7 +561,7 @@ async function renderShotChartPage() {
           </select>
         </label>
         <div class="flex items-end">
-          <button class="btn btn-secondary btn-sm w-full inline-flex items-center justify-center gap-1.5" onclick="resetGlobalShotChartFilters()">${iconReset(14)}<span>Reset Filters</span></button>
+          ${uiButton({ label: 'Reset Filters', icon: iconReset(14), variant: 'secondary', size: 'sm', className: 'w-full', onclick: 'resetGlobalShotChartFilters()' })}
         </div>
       </div>
     </section>

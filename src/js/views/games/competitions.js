@@ -368,7 +368,7 @@ function _renderOngoingCards(competitions) {
         </div>
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <span class="inline-flex items-center gap-1 text-[11px] text-slate-400">${iconClock(12)} ${_esc(_formatSynced(comp.lastSyncedAt || comp.lastCheckedAt))}</span>
-          <button type="button" class="btn ${isSyncing ? 'btn-secondary' : 'btn-primary'} btn-sm inline-flex items-center gap-1.5"
+          <button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed px-2.5 py-1 text-xs gap-1.5 rounded-md ${isSyncing ? 'bg-elevated hover:bg-slate-800 text-slate-100 border border-border-subtle' : 'bg-brand hover:bg-blue-500 text-white border border-transparent'}"
             onclick="syncCompetitionNow('${_esc(comp.id)}')" ${disabled ? 'disabled' : ''}>
             ${isSyncing ? `${iconClock(13)} Syncing…` : `${iconSync(13)} Sync Now`}
           </button>
@@ -629,7 +629,7 @@ export async function renderCompetitions() {
   const actions = document.getElementById('topbar-actions');
   if (actions) {
     actions.innerHTML = `
-      <button type="button" class="btn btn-primary inline-flex items-center gap-1.5" onclick="syncAllOngoingCompetitions()"
+      <button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-brand hover:bg-blue-500 text-white border border-transparent px-3.5 py-2 text-sm gap-1.5 rounded-lg" onclick="syncAllOngoingCompetitions()"
         ${_runtime.syncingAll ? 'disabled' : ''}>
         ${_runtime.syncingAll ? `${iconClock(14)} Syncing All…` : `${iconSync(14)} Sync All Ongoing`}
       </button>`;

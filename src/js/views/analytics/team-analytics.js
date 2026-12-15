@@ -1,6 +1,6 @@
 import { loadMatchMetaMap, filterMatchesByScope, aggregateTeamMatches, dedupeMatchesBySourceId } from '../../core/match-utils.js';
 import { isMixGenderAllowed, normalizeGenderForLevel } from '../../config/constants.js';
-import { escapeHtml } from '../../core/ui.js';
+import { escapeHtml, uiButton } from '../../core/ui.js';
 import { iconDownload, iconReset, iconStats } from '../../core/icons.js';
 import { buildTeamLineupData } from '../../services/team-lineup.js';
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
@@ -309,15 +309,8 @@ async function renderAnalytics() {
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          ${readyToShow ? `
-            <button type="button" class="btn btn-primary btn-sm inline-flex items-center gap-1.5" onclick="exportActiveTeamAnalytics()">
-              ${iconDownload(14)}
-              <span>Export PNG / PDF</span>
-            </button>
-          ` : ''}
-          ${hasFilters ? `
-            <button type="button" class="btn btn-secondary btn-sm inline-flex items-center gap-1.5" onclick="clearTeamAnalyticsFilters()">${iconReset(14)}<span>Reset</span></button>
-          ` : ''}
+          ${readyToShow ? uiButton({ label: 'Export PNG / PDF', icon: iconDownload(14), variant: 'primary', size: 'sm', onclick: 'exportActiveTeamAnalytics()' }) : ''}
+          ${hasFilters ? uiButton({ label: 'Reset', icon: iconReset(14), variant: 'secondary', size: 'sm', onclick: 'clearTeamAnalyticsFilters()' }) : ''}
         </div>
       </div>
 
