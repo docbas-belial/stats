@@ -327,7 +327,7 @@ function _renderMatchesTabShell(allMatches, metaByMatch) {
       <div id="match-count-label" class="mt-2 min-h-4 text-right text-xs text-slate-400"></div>
     </section>
     <div id="matches-summary-strip"></div>
-    <div class="tbl-wrap overflow-hidden rounded-2xl border border-border-subtle bg-surface" id="matches-table-wrap"></div>`;
+    <div class="overflow-x-auto overflow-hidden rounded-2xl border border-border-subtle bg-surface" id="matches-table-wrap"></div>`;
 }
 
 function _syncResultPillClasses(val) {
@@ -412,24 +412,24 @@ function _renderSummaryStrip(matches, selectedTeam) {
   const diffColor = diffVal > 0 ? 'text-emerald-400' : diffVal < 0 ? 'text-red-400' : 'text-slate-100';
 
   return `<div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-    <div class="stat-tile stat-tile-accent">
-      <div class="stat-tile-label">Record (W–L)</div>
-      <div class="stat-tile-value tabular-nums">${wins}–${losses}</div>
+    <div class="rounded-[10px] border border-border-subtle bg-card px-[18px] py-4 shadow-sm">
+      <div class="mb-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-slate-400">Record (W–L)</div>
+      <div class="text-[28px] font-extrabold leading-[1.1] tabular-nums text-blue-400">${wins}–${losses}</div>
       <div class="mt-0.5 text-[11px] text-slate-400">${winPct}% win rate · ${gp} GP</div>
     </div>
-    <div class="stat-tile">
-      <div class="stat-tile-label">Avg PTS</div>
-      <div class="stat-tile-value tabular-nums">${avgFor}</div>
+    <div class="rounded-[10px] border border-border-subtle bg-card px-[18px] py-4 shadow-sm">
+      <div class="mb-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-slate-400">Avg PTS</div>
+      <div class="text-[28px] font-extrabold leading-[1.1] tabular-nums text-slate-100">${avgFor}</div>
       <div class="mt-0.5 text-[11px] text-slate-400">${ptsFor} total</div>
     </div>
-    <div class="stat-tile">
-      <div class="stat-tile-label">Avg OPP PTS</div>
-      <div class="stat-tile-value tabular-nums">${avgOpp}</div>
+    <div class="rounded-[10px] border border-border-subtle bg-card px-[18px] py-4 shadow-sm">
+      <div class="mb-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-slate-400">Avg OPP PTS</div>
+      <div class="text-[28px] font-extrabold leading-[1.1] tabular-nums text-slate-100">${avgOpp}</div>
       <div class="mt-0.5 text-[11px] text-slate-400">${ptsOpp} total</div>
     </div>
-    <div class="stat-tile">
-      <div class="stat-tile-label">Point Diff +/-</div>
-      <div class="stat-tile-value tabular-nums ${diffColor}">${diffStr}</div>
+    <div class="rounded-[10px] border border-border-subtle bg-card px-[18px] py-4 shadow-sm">
+      <div class="mb-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-slate-400">Point Diff +/-</div>
+      <div class="text-[28px] font-extrabold leading-[1.1] tabular-nums ${diffColor}">${diffStr}</div>
       <div class="mt-0.5 text-[11px] text-slate-400">per game</div>
     </div>
   </div>`;

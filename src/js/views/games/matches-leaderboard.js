@@ -258,7 +258,7 @@ export function renderLeaderboardTab(ctx) {
 
   const top3 = displayRows.slice(0, 3);
   const podiumHtml = `
-    <div class="grid-3 mb-5">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mb-5">
       ${top3.map((p, idx) => {
         const m = medalStyles[idx] || medalStyles[2];
         const fgPct = fmtPctStr(p.fgm, p.fga);
@@ -283,14 +283,14 @@ export function renderLeaderboardTab(ctx) {
           .map(([, text]) => text);
         const secondaryLine = secondaryParts.join(' · ');
         return `
-          <div class="stat-tile cursor-pointer tabular-nums transition-transform hover:-translate-y-0.5 ${m.card}" onclick="openLeaderboardPlayer(${idx})">
+          <div class="rounded-[10px] border border-border-subtle bg-card px-[18px] py-4 shadow-sm cursor-pointer tabular-nums transition-transform hover:-translate-y-0.5 ${m.card}" onclick="openLeaderboardPlayer(${idx})">
             <div class="mb-1.5 flex items-center justify-between">
               <span class="inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-full whitespace-nowrap ${m.badge}">#${idx + 1} ${cat.label}</span>
               <span class="text-[11px] text-slate-400">${p.gp} GP</span>
             </div>
             <div class="truncate text-[15px] font-bold text-slate-100">${_esc(p.name)}</div>
             <div class="mb-1.5 truncate text-xs text-slate-400">${_esc(p.team || '—')}</div>
-            <div class="stat-tile-value">${cat.fmt(p)}</div>
+            <div class="text-[28px] font-extrabold leading-[1.1] tabular-nums text-slate-100">${cat.fmt(p)}</div>
             <div class="mt-1 text-[11px] text-slate-400">${isEfg ? `${p.fga} FGA · ` : ''}${secondaryLine}</div>
           </div>`;
       }).join('')}
@@ -303,7 +303,7 @@ export function renderLeaderboardTab(ctx) {
         <span class="card-title">Competition Leaderboard — ${cat.title}</span>
         ${isPctQualified ? `<span class="text-xs text-slate-400">Min. ${minEfgFga} FGA</span>` : isAstTo ? `<span class="text-xs text-slate-400">Min. ${minAst} AST</span>` : ''}
       </div>
-      <div class="tbl-wrap overflow-x-auto"><table class="bs-tbl">
+      <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table class="bs-tbl">
         <thead><tr>
           <th class="px-2 py-2">#</th>
           <th class="col-name sticky left-0 z-[3] bg-elevated px-2.5 py-2 text-left">Player</th>

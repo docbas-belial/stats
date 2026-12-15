@@ -184,7 +184,7 @@ export function renderPlayerStatsBodyHtml(entries, compFilter = '', teamFilter =
       </div>
     </div>
 
-    <div class="tbl-wrap"><table style="table-layout:fixed;width:100%">
+    <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table style="table-layout:fixed;width:100%">
       <colgroup>
         <col style="width:50%">
         <col style="width:16.666%">

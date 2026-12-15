@@ -178,7 +178,7 @@ function showPlayerAnalyticsFibaModal(idx) {
         </div>`).join('')}
     </div>
 
-    <div class="tbl-wrap mb-3">
+    <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface mb-3">
       <table class="bs-tbl">
         <thead>
           <tr>

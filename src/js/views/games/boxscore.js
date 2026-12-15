@@ -580,7 +580,7 @@ async function renderBoxScore() {
       <span class="text-[11px] text-slate-400">${playerStats.length} players · sorted by jersey #</span>
     </div>
     <div class="border border-border-subtle rounded-xl bg-elevated overflow-hidden">
-      <div class="tbl-wrap overflow-x-auto">
+      <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface">
         <table class="w-full border-collapse text-[11.5px] tabular-nums">
           <thead>${fibaHead(`<th class="${thCls} sticky left-0 z-[3] min-w-[42px] text-center bg-surface">#</th><th class="${thCls} sticky left-[42px] z-[3] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3">Player</th><th class="${thCls}">MIN</th>`)}</thead>
           <tbody>
@@ -625,7 +625,7 @@ async function renderBoxScore() {
       <span class="text-[11px] text-slate-400">${awayNormalizedList.length} players · sorted by jersey #</span>
     </div>
     <div class="border border-border-subtle rounded-xl bg-elevated overflow-hidden">
-      <div class="tbl-wrap overflow-x-auto">
+      <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface">
         <table class="w-full border-collapse text-[11.5px] tabular-nums">
           <thead>${fibaHead(`<th class="${thCls} sticky left-0 z-[3] min-w-[42px] text-center bg-surface">#</th><th class="${thCls} sticky left-[42px] z-[3] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3">Player</th><th class="${thCls}">MIN</th>`)}</thead>
           <tbody>
@@ -664,7 +664,7 @@ async function renderBoxScore() {
       <span class="text-[11px] text-slate-400">${oppStored ? 'Manual input' : 'No data yet'}</span>
     </div>
     <div class="border border-border-subtle rounded-xl bg-elevated overflow-hidden">
-      <div class="tbl-wrap overflow-x-auto">
+      <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface">
         <table class="w-full border-collapse text-[11.5px] tabular-nums">
           <thead>${fibaHead(`<th class="${thCls} font-sans text-left px-3">Team</th>`)}</thead>
           <tbody>

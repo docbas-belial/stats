@@ -175,7 +175,7 @@ function ensurePlayerReportStyles() {
       background: #131c31;
       overflow: hidden;
     }
-    .ys-pr-table-shell .tbl-wrap {
+    .ys-pr-table-shell .overflow-x-auto {
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
     }
@@ -534,7 +534,7 @@ function renderDetailTab(d) {
         <span style="font-size:11px;color:#94a3b8">${gameRows.length} ${gameRows.length === 1 ? 'game' : 'games'}</span>
       </div>
       <div class="ys-pr-table-shell">
-        <div class="tbl-wrap">
+        <div class="overflow-x-auto">
           <table class="bs-tbl">
             <thead>
               <tr>

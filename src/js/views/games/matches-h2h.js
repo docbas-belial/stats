@@ -134,7 +134,7 @@ function _renderTopPlayers(teamA, teamB, playersAgg) {
   const rankCell = rank => `<td class="td-num text-center font-bold tabular-nums text-slate-400">${rank}</td>`;
   const renderTeamTable = (team, players, peers) => `<div class="min-w-0">
     <div class="mb-2 ml-0.5 text-xs font-bold text-slate-400">${_esc(team)}</div>
-    <div class="tbl-wrap"><table class="w-full table-fixed text-xs"><colgroup><col class="w-[30px]"><col class="w-[32%]"><col span="5" class="w-auto"></colgroup><thead><tr>
+    <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table class="w-full table-fixed text-xs"><colgroup><col class="w-[30px]"><col class="w-[32%]"><col span="5" class="w-auto"></colgroup><thead><tr>
       <th class="text-center">#</th><th>Player</th><th class="text-center">PTS/G</th><th class="text-center">REB/G</th><th class="text-center">AST/G</th><th class="text-center">FG%</th><th class="text-center">EFF/G</th>
     </tr></thead><tbody>${players.map((p, i) => `<tr>
       ${rankCell(i + 1)}<td>${playerCell(p)}</td>${metricCell(p, peers[i], 'ppg', q => statCell(q, 'ppg'))}${metricCell(p, peers[i], 'rpg', q => statCell(q, 'rpg'))}${metricCell(p, peers[i], 'apg', q => statCell(q, 'apg'))}${metricCell(p, peers[i], 'fgPctVal', q => pctCell(q, 'fgm', 'fga'))}${metricCell(p, peers[i], 'effPg', q => statCell(q, 'effPg'))}
@@ -155,7 +155,7 @@ function _renderTeamHistoryCard(teamName, views) {
         <span class="text-xs text-slate-400">Click row for Box Score</span>
       </div>
       ${sorted.length ? `
-        <div class="tbl-wrap"><table>
+        <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table>
           <thead><tr><th>Date</th><th>Opponent</th><th>Score</th><th class="text-center">Result</th></tr></thead>
           <tbody>
             ${sorted.map(v => {
@@ -303,7 +303,7 @@ function _renderTeamComparison(ctx, scoped) {
         <span class="card-title">Direct Head-to-Head (${direct.length})</span>
         <span class="text-xs text-slate-400">Click a match to open Box Score</span>
       </div>
-      <div class="tbl-wrap"><table>
+      <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table>
         <thead><tr><th>Date</th><th>Competition</th><th>Matchup</th><th>Score</th><th>Winner</th></tr></thead>
         <tbody>
           ${direct.map(m => {
@@ -325,10 +325,10 @@ function _renderTeamComparison(ctx, scoped) {
     </div>` : '';
 
   return selectorsHtml + _renderTapeBanner(_h2h.teamA, aggA, _h2h.teamB, aggB, direct) + `
-    <div class="grid-2 mb-5">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
       <div class="card rounded-2xl border border-border-subtle bg-surface">
         <div class="card-header"><span class="card-title">Ratings &amp; Scoring</span></div>
-        <div class="tbl-wrap"><table>
+        <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table>
           <thead><tr>
             <th class="w-[34%] text-center">${_esc(_h2h.teamA)}</th>
             <th class="w-[32%] text-center">Metric</th>
@@ -349,7 +349,7 @@ function _renderTeamComparison(ctx, scoped) {
 
       <div class="card rounded-2xl border border-border-subtle bg-surface">
         <div class="card-header"><span class="card-title">Four Factors</span></div>
-        <div class="tbl-wrap"><table>
+        <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table>
           <thead><tr>
             <th class="w-[34%] text-center">${_esc(_h2h.teamA)}</th>
             <th class="w-[32%] text-center">Factor</th>
@@ -373,7 +373,7 @@ function _renderTeamComparison(ctx, scoped) {
 
     ${directHtml}
 
-    <div class="grid-2">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
       ${_renderTeamHistoryCard(_h2h.teamA, aggA.views)}
       ${_renderTeamHistoryCard(_h2h.teamB, aggB.views)}
     </div>`;
@@ -610,7 +610,7 @@ function _renderPlayerComparison(ctx, scoped) {
   return selectorsHtml + `
     <div class="card rounded-2xl border border-border-subtle bg-surface">
       <div class="card-header"><span class="card-title">Player Scouting Comparison</span></div>
-      <div class="tbl-wrap"><table>
+      <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table>
         <thead><tr>
           <th class="w-[35%] text-center">${_playerHeaderHtml(pA)}</th>
           <th class="w-[30%] text-center">Stat (Per Game)</th>
