@@ -11,6 +11,7 @@ import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 
 const fmt1 = v => (v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(1));
 const fmtPct = v => (v == null || Number.isNaN(v) ? '—' : `${Math.round(v)}%`);
+let _playerCardCourtMode = 'dots'; // 'dots' | 'heatmap'
 
 // Inject scoped styles for Player Report so typography, cards, segmented tabs,
 // and tables match the unified dark slate design across Your Stats.
@@ -888,6 +889,12 @@ function changePlayerCardFormat(fmt) {
   if (modal) openPlayerCardPreviewModal();
 }
 
+function changePlayerCardCourtMode(mode) {
+  _playerCardCourtMode = mode === 'heatmap' ? 'heatmap' : 'dots';
+  const modal = document.getElementById('ys-pr-card-preview-modal');
+  if (modal) openPlayerCardPreviewModal();
+}
+
 // Standalone SVG radar with explicit colors for reliable JPG rasterization
 function _buildCardRadarSvg(percentiles = {}) {
   const axes = [
@@ -938,12 +945,31 @@ function _buildCardRadarSvg(percentiles = {}) {
 }
 
 // Mini half-court shot map (or shooting zones fallback) for Option 3 Scouting One-Pager
-function _buildCardMiniCourtHtml(d) {
+function _buildCardMiniCourtHtml(d, { maxWidth = '340px' } = {}) {
   const shots = d.playerShots || [];
   const { stats } = d;
   if (shots.length) {
     const made = shots.filter(s => s.made).length;
     const fgPct = ((made / shots.length) * 100).toFixed(1);
+
+    if (_playerCardCourtMode === 'heatmap') {
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8">HALF-COURT HEATMAP + ZONE %</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:800;color:#34d399">${made}/${shots.length} FG (${fgPct}%)</span>
+        </div>
+        <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:10px">
+          ${buildHexHeatmapMarkup({
+        shots,
+        baselineShots: d.eventShots,
+        infoElementId: 'pr-card-heatmap-info',
+        maxWidth,
+        showZonePct: true,
+        showInfoText: false,
+      })}
+        </div>`;
+    }
+
     // Reuse the heatmap projection so dot placement matches the Shooting Chart heatmap exactly
     const dots = shots.map(extractShotHalfCourtPoint).filter(Boolean).map(p => {
       const fill = p.made ? '#10b981' : '#f43f5e';
@@ -956,7 +982,7 @@ function _buildCardMiniCourtHtml(d) {
         <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:800;color:#34d399">${made}/${shots.length} FG (${fgPct}%)</span>
       </div>
       <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:10px">
-        <div style="width:100%;max-width:340px;margin:0 auto;border-radius:10px;overflow:hidden;border:1px solid #1e293b;background:#131c2e">
+        <div style="width:100%;max-width:${maxWidth};margin:0 auto;border-radius:10px;overflow:hidden;border:1px solid #1e293b;background:#131c2e">
           ${buildHalfCourtSvgMarkup({ shotDotsMarkup: dots, svgStyle: 'width:100%;height:auto;display:block' })}
         </div>
         <div style="display:flex;justify-content:center;gap:16px;margin-top:6px;font-size:11px;font-weight:700;color:#94a3b8">
@@ -1101,23 +1127,27 @@ function _buildProTradingCardHtml(d) {
       </div>
     </div>
 
-    <!-- Recent Game Log Strip -->
-    ${recentGames.length ? `
-    <div style="border-radius:20px;background:#131c31;border:1px solid #1e293b;padding:20px 24px;position:relative;z-index:2">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-        <span style="font-size:13px;font-weight:800;letter-spacing:.08em;color:#94a3b8">GAME LOG SNAPSHOT</span>
-        <span style="font-family:'JetBrains Mono',monospace;font-size:13px;color:#64748b">STL ${fmt1(stats.spg)} · BLK ${(stats.blk / Math.max(1, player.gp)).toFixed(1)} · eFG% ${fmtPct(stats.efgPctVal)}</span>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(${recentGames.length},1fr);gap:10px">
-        ${recentGames.map(g => {
-    const shortOpp = g.opponent.length > 12 ? `${g.opponent.slice(0, 11)}…` : g.opponent;
-    return `<div style="border-radius:12px;background:#0b1120;border:1px solid #1e293b;padding:12px 10px;text-align:center">
-            <div style="font-size:11px;font-weight:800;color:#60a5fa">${escapeHtml(g.gameLabel)}</div>
-            <div style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:900;color:#ffffff;margin:4px 0">${g.hasBoxScore ? `${g.pts} PTS` : '—'}</div>
-            <div style="font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">vs ${escapeHtml(shortOpp)}</div>
-          </div>`;
+    <!-- Recent Game Log Strip & Shot Chart -->
+    ${(recentGames.length || d.playerShots?.length) ? `
+    <div style="display:grid;grid-template-columns:${recentGames.length && d.playerShots?.length ? '1fr 310px' : '1fr'};gap:20px;align-items:stretch;position:relative;z-index:2">
+      ${recentGames.length ? `
+      <div style="border-radius:20px;background:#131c31;border:1px solid #1e293b;padding:20px 22px;display:flex;flex-direction:column;justify-content:space-between">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap">
+          <span style="font-size:13px;font-weight:800;letter-spacing:.08em;color:#94a3b8">GAME LOG SNAPSHOT</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#64748b">STL ${fmt1(stats.spg)} · BLK ${(stats.blk / Math.max(1, player.gp)).toFixed(1)} · eFG% ${fmtPct(stats.efgPctVal)}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(${recentGames.length},1fr);gap:8px">
+          ${recentGames.map(g => {
+    const shortOpp = g.opponent.length > 10 ? `${g.opponent.slice(0, 9)}…` : g.opponent;
+    return `<div style="border-radius:12px;background:#0b1120;border:1px solid #1e293b;padding:12px 6px;text-align:center">
+              <div style="font-size:11px;font-weight:800;color:#60a5fa">${escapeHtml(g.gameLabel)}</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:19px;font-weight:900;color:#ffffff;margin:4px 0">${g.hasBoxScore ? `${g.pts} PTS` : '—'}</div>
+              <div style="font-size:10.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">vs ${escapeHtml(shortOpp)}</div>
+            </div>`;
   }).join('')}
-      </div>
+        </div>
+      </div>` : ''}
+      ${d.playerShots?.length ? `<div>${_buildCardMiniCourtHtml(d, { maxWidth: '240px' })}</div>` : ''}
     </div>` : ''}
 
     <!-- Footer Badges & Branding -->
@@ -1315,6 +1345,10 @@ function openPlayerCardPreviewModal() {
           <div style="display:inline-flex;gap:4px;padding:3px;border-radius:10px;background:#131c31;border:1px solid #1e293b">
             <button type="button" class="btn btn-sm ${!isLandscape ? 'btn-primary' : 'btn-secondary'}" onclick="changePlayerCardFormat('pro-4x5')">🃏 Pro Card (4:5)</button>
             <button type="button" class="btn btn-sm ${isLandscape ? 'btn-primary' : 'btn-secondary'}" onclick="changePlayerCardFormat('scouting-16x9')">📋 Scouting Sheet (16:9)</button>
+          </div>
+          <div style="display:inline-flex;gap:4px;padding:3px;border-radius:10px;background:#131c31;border:1px solid #1e293b">
+            <button type="button" class="btn btn-sm ${_playerCardCourtMode === 'dots' ? 'btn-primary' : 'btn-secondary'}" onclick="changePlayerCardCourtMode('dots')">Dots</button>
+            <button type="button" class="btn btn-sm ${_playerCardCourtMode === 'heatmap' ? 'btn-primary' : 'btn-secondary'}" onclick="changePlayerCardCourtMode('heatmap')">Heatmap + %</button>
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px">
@@ -1679,6 +1713,7 @@ Object.assign(window, {
   changePlayerReportFilter,
   changePlayerReportTab,
   changePlayerCardFormat,
+  changePlayerCardCourtMode,
   openPlayerCardPreviewModal,
   closePlayerCardPreviewModal,
   exportPlayerReportJpg,

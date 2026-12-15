@@ -379,7 +379,7 @@ function renderShotChart(d, isPdf) {
         ${isDots
       ? `<span class="flex items-center gap-1.5"><span class="ys-dot-made"></span> Made</span>
              <span class="flex items-center gap-1.5"><span class="text-rose-500 font-bold">✕</span> Missed</span>`
-      : `<span>12-Zone FIBA Thermal Chart • FG% &amp; FGM/FGA</span>`}
+      : `<span>10-Zone FIBA Hexbin Chart • FG%</span>`}
       </div>
     </div>
   `;
@@ -395,7 +395,6 @@ function renderShotChart(d, isPdf) {
   return `
     ${toggle}
     <div class="mt-4">${d.court || '<div class="court-frame p-8 text-center text-slate-400">No shot data available.</div>'}</div>
-    ${!isDots ? `<div class="mt-3 flex flex-wrap items-center justify-center gap-2 text-[11px] ${isPdf ? 'text-slate-700' : 'text-slate-400'}"><span class="font-semibold">Cold</span><span class="inline-flex items-center gap-1">${['#2563eb', '#0284c7', '#0891b2', '#eab308', '#f59e0b', '#f97316', '#ef4444'].map(color => `<span class="w-5 h-2.5 rounded" style="background:${color};display:inline-block"></span>`).join('')}</span><span class="font-semibold">Hot (FG%)</span></div>` : ''}
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">${cards.join('')}</div>
   `;
 }

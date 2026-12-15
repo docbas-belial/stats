@@ -2,6 +2,7 @@ import { aggregatePlayerStats } from '../../core/match-utils.js';
 import { loadMatchMetaMap, filterMatchesByScope, aggregateTeamMatches, rowsForMatch, resolvePmsTeam, pmsRowsByMatch } from '../../core/match-utils.js';
 import { renderReportStage, exportReportStage, ensureReportStyles } from '../../services/tab-export.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
+import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
 
 let _reportsSubtab = 'visual';
 let _vrcSection = 'Team Overview';
@@ -596,7 +597,15 @@ async function buildVrcShotChart(games, team) {
     accent: accents[i][0],
     pdfAccent: accents[i][1],
   }));
-  const svg = _vrcCourtMode === 'dots' ? fullCourtSvg(shots) : heatCourtSvg(shots);
+  const svg = _vrcCourtMode === 'dots'
+    ? fullCourtSvg(shots)
+    : buildHexHeatmapMarkup({
+      shots,
+      infoElementId: 'vrc-heatmap-info',
+      maxWidth: '520px',
+      showZonePct: true,
+      showInfoText: false,
+    });
   return { type: 'shotchart', summary, shotSummary: summary, court: svg, courtMode: _vrcCourtMode };
 }
 
@@ -632,154 +641,6 @@ function fullCourtSvg(shots) {
         <line x1="2680" y1="660" x2="2680" y2="840" stroke="#f59e0b" stroke-width="11" stroke-linecap="round"/>
         <circle cx="2642.5" cy="750" r="22.5" fill="none" stroke="#f59e0b" stroke-width="7"/>
         ${dots}
-      </svg>
-    </div>
-  `;
-}
-
-/**
- * Official 12-Zone FIBA Thermal Half-Court Heatmap matching preview_layout_export_png_pdf_your_stats.html.
- */
-function heatCourtSvg(shots) {
-  const zoneStats = Array.from({ length: 12 }, () => ({ made: 0, att: 0 }));
-
-  for (const s of shots) {
-    const { x: fx, y: fy } = toFullCourtCoords(s, false);
-
-    // Fold both full-court halves onto the top-basket half-court (1500 x 1200, basket at 750, 157.5)
-    let hx;
-    let hy;
-    if (fx <= 1400) {
-      hx = fy;
-      hy = fx;
-    } else {
-      hx = 1500 - fy;
-      hy = 2800 - fx;
-    }
-
-    const dist = Math.hypot(hx - 750, hy - 157.5);
-    const is3 = /3/i.test(s.shot_type || '') || (hy <= 299 ? (hx <= 90 || hx >= 1410) : dist >= 675);
-
-    let zoneIdx = 0;
-    if (!is3) {
-      if (dist <= 125) zoneIdx = 0; // 1. Restricted Area
-      else if (hx >= 505 && hx <= 995 && hy <= 580) zoneIdx = 1; // 2. Paint Non-RA
-      else if (hx < 505 && hy <= 299) zoneIdx = 2; // 3. Left Baseline Mid-Range
-      else if (hx < 560 && hy > 299) zoneIdx = 3; // 4. Left Elbow Mid-Range
-      else if (hx >= 505 && hx <= 995 && hy > 580) zoneIdx = 4; // 5. High Post / FT Mid-Range
-      else if (hx > 940 && hy > 299) zoneIdx = 5; // 6. Right Elbow Mid-Range
-      else zoneIdx = 6; // 7. Right Baseline Mid-Range
-    } else if (hy <= 299 && hx <= 90) {
-      zoneIdx = 7; // 8. Left Corner 3
-    } else if (hy <= 299 && hx >= 1410) {
-      zoneIdx = 11; // 12. Right Corner 3
-    } else if (hx < 520) {
-      zoneIdx = 8; // 9. Left Wing 3
-    } else if (hx <= 980) {
-      zoneIdx = 9; // 10. Top of the Key 3
-    } else {
-      zoneIdx = 10; // 11. Right Wing 3
-    }
-
-    zoneStats[zoneIdx].att += 1;
-    if (s.made) zoneStats[zoneIdx].made += 1;
-  }
-
-  const thermalColor = (made, att) => {
-    if (!att) return '#1e293b';
-    const rate = (made / att) * 100;
-    if (rate >= 55) return '#ef4444';
-    if (rate >= 46) return '#f97316';
-    if (rate >= 40) return '#f59e0b';
-    if (rate >= 35) return '#eab308';
-    if (rate >= 30) return '#0891b2';
-    if (rate >= 24) return '#0284c7';
-    return '#2563eb';
-  };
-
-  const zoneColors = zoneStats.map(z => thermalColor(z.made, z.att));
-  const badgeCoords = [
-    { x: 750, y: 215 },
-    { x: 750, y: 445 },
-    { x: 295, y: 150 },
-    { x: 355, y: 470 },
-    { x: 750, y: 700 },
-    { x: 1145, y: 470 },
-    { x: 1205, y: 150 },
-    { x: 48, y: 150, sm: true },
-    { x: 215, y: 745 },
-    { x: 750, y: 1005 },
-    { x: 1285, y: 745 },
-    { x: 1452, y: 150, sm: true },
-  ];
-
-  const badgesHtml = badgeCoords.map((b, i) => {
-    const z = zoneStats[i];
-    const pctText = z.att ? `${((z.made / z.att) * 100).toFixed(1)}%` : '—';
-    const fgText = `${z.made}/${z.att}`;
-    const border = zoneColors[i];
-    const w = b.sm ? 86 : 114;
-    const h = b.sm ? 54 : 62;
-    const f1 = b.sm ? 17 : 22;
-    const f2 = b.sm ? 13 : 16;
-    return `
-      <g>
-        <rect x="${b.x - w / 2}" y="${b.y - h / 2}" width="${w}" height="${h}" rx="12" fill="#09101f" fill-opacity="0.90" stroke="${border}" stroke-width="3"/>
-        <text x="${b.x}" y="${b.y - 3}" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="${f1}" font-weight="800">${pctText}</text>
-        <text x="${b.x}" y="${b.y + (b.sm ? 17 : 20)}" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="${f2}" font-weight="600">${fgText}</text>
-      </g>
-    `;
-  }).join('');
-
-  return `
-    <div class="court-frame-half">
-      <svg viewBox="0 0 1500 1200" style="width:100%;height:auto;display:block" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <clipPath id="ysClipOutside3PT">
-            <path fill-rule="evenodd" d="M 0 0 H 1500 V 1200 H 0 Z M 90 0 L 90 299 A 675 675 0 0 0 1410 299 L 1410 0 Z"/>
-          </clipPath>
-          <clipPath id="ysClipMidRangeRing">
-            <path fill-rule="evenodd" d="M 90 0 L 90 299 A 675 675 0 0 0 1410 299 L 1410 0 Z M 505 0 H 995 V 580 H 505 Z"/>
-          </clipPath>
-        </defs>
-
-        <rect x="0" y="0" width="1500" height="1200" fill="#0c1426"/>
-
-        <g clip-path="url(#ysClipOutside3PT)" fill-opacity="0.46">
-          <rect x="0" y="0" width="90" height="299" fill="${zoneColors[7]}"/>
-          <rect x="1410" y="0" width="90" height="299" fill="${zoneColors[11]}"/>
-          <polygon points="0,299 520,299 520,1200 0,1200" fill="${zoneColors[8]}"/>
-          <polygon points="520,299 980,299 980,1200 520,1200" fill="${zoneColors[9]}"/>
-          <polygon points="980,299 1500,299 1500,1200 980,1200" fill="${zoneColors[10]}"/>
-        </g>
-
-        <g clip-path="url(#ysClipMidRangeRing)" fill-opacity="0.46">
-          <rect x="90" y="0" width="415" height="299" fill="${zoneColors[2]}"/>
-          <rect x="995" y="0" width="415" height="299" fill="${zoneColors[6]}"/>
-          <polygon points="90,299 505,299 505,580 560,860 90,860" fill="${zoneColors[3]}"/>
-          <polygon points="995,299 1410,299 1410,860 940,860 995,580" fill="${zoneColors[5]}"/>
-          <polygon points="505,580 995,580 940,860 560,860" fill="${zoneColors[4]}"/>
-        </g>
-
-        <rect x="505" y="0" width="490" height="580" fill="${zoneColors[1]}" fill-opacity="0.46"/>
-        <path d="M 625 0 L 625 157.5 A 125 125 0 0 0 875 157.5 L 875 0 Z" fill="${zoneColors[0]}" fill-opacity="0.54"/>
-
-        <rect x="4" y="4" width="1492" height="1192" rx="10" fill="none" stroke="#33507d" stroke-width="6"/>
-        <rect x="505" y="4" width="490" height="576" fill="none" stroke="#33507d" stroke-width="5"/>
-        <path d="M 570 580 A 180 180 0 0 0 930 580" fill="none" stroke="#33507d" stroke-width="5"/>
-        <path d="M 570 580 A 180 180 0 0 1 930 580" fill="none" stroke="#33507d" stroke-width="4" stroke-dasharray="18 14"/>
-        <path d="M 625 157.5 A 125 125 0 0 0 875 157.5" fill="none" stroke="#33507d" stroke-width="5"/>
-        <path d="M 90 4 L 90 299 A 675 675 0 0 0 1410 299 L 1410 4" fill="none" stroke="#33507d" stroke-width="6"/>
-        <line x1="90" y1="299" x2="505" y2="299" stroke="#33507d" stroke-width="3" stroke-opacity="0.7"/>
-        <line x1="995" y1="299" x2="1410" y2="299" stroke="#33507d" stroke-width="3" stroke-opacity="0.7"/>
-        <line x1="505" y1="580" x2="560" y2="808" stroke="#33507d" stroke-width="3" stroke-opacity="0.7"/>
-        <line x1="995" y1="580" x2="940" y2="808" stroke="#33507d" stroke-width="3" stroke-opacity="0.7"/>
-        <line x1="520" y1="794" x2="520" y2="1196" stroke="#33507d" stroke-width="3" stroke-opacity="0.7"/>
-        <line x1="980" y1="794" x2="980" y2="1196" stroke="#33507d" stroke-width="3" stroke-opacity="0.7"/>
-        <line x1="660" y1="120" x2="840" y2="120" stroke="#f59e0b" stroke-width="11" stroke-linecap="round"/>
-        <circle cx="750" cy="157.5" r="22.5" fill="none" stroke="#f59e0b" stroke-width="7"/>
-
-        ${badgesHtml}
       </svg>
     </div>
   `;

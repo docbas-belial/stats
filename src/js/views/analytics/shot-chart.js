@@ -7,6 +7,7 @@ import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 // SHOOTING CHART (Multi-Match / Competition / Team / Player)
 // ============================================================
 let _shotChartViewMode = 'dots'; // 'dots' | 'heatmap'
+let _shotChartShowZonePct = true;
 const MAX_SCATTER_DOTS = 500;
 
 function ensureShotChartStyles() {
@@ -198,9 +199,16 @@ function setGlobalShotChartViewMode(mode) {
 
   const dotsWrap = document.getElementById('gsc-dots-container');
   const heatWrap = document.getElementById('gsc-heatmap-container');
+  const zonePctWrap = document.getElementById('gsc-zone-pct-wrap');
   if (dotsWrap) dotsWrap.style.display = _shotChartViewMode === 'dots' ? '' : 'none';
   if (heatWrap) heatWrap.style.display = _shotChartViewMode === 'heatmap' ? '' : 'none';
+  if (zonePctWrap) zonePctWrap.style.display = _shotChartViewMode === 'heatmap' ? 'inline-flex' : 'none';
 
+  filterGlobalShotChart();
+}
+
+function toggleGlobalShotChartZonePct(checked) {
+  _shotChartShowZonePct = Boolean(checked);
   filterGlobalShotChart();
 }
 
@@ -479,9 +487,13 @@ async function renderShotChartPage() {
           <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight" style="margin:6px 0 0">Shot Analysis</h1>
           <div class="text-xs text-slate-400" style="margin-top:4px">Explore shot locations by competition, team, player &amp; game situation</div>
         </div>
-        <div class="inline-flex flex-wrap gap-1 rounded-lg border border-slate-700 bg-slate-900/70 p-1">
+        <div class="inline-flex flex-wrap items-center gap-1 rounded-lg border border-slate-700 bg-slate-900/70 p-1">
           <button type="button" id="gsc-mode-dots" class="btn btn-sm ${_shotChartViewMode === 'dots' ? 'btn-primary' : 'btn-secondary'}" onclick="setGlobalShotChartViewMode('dots')">Dots · Full Court</button>
           <button type="button" id="gsc-mode-heatmap" class="btn btn-sm ${_shotChartViewMode === 'heatmap' ? 'btn-primary' : 'btn-secondary'}" onclick="setGlobalShotChartViewMode('heatmap')">Heatmap · Half Court</button>
+          <label id="gsc-zone-pct-wrap" style="display:${_shotChartViewMode === 'heatmap' ? 'inline-flex' : 'none'};align-items:center;gap:5px;padding:0 8px;font-size:12px;font-weight:600;color:#cbd5e1;cursor:pointer;user-select:none">
+            <input type="checkbox" id="gsc-zone-pct" ${_shotChartShowZonePct ? 'checked' : ''} onchange="toggleGlobalShotChartZonePct(this.checked)" style="accent-color:#3b82f6;cursor:pointer">
+            <span>Zone %</span>
+          </label>
         </div>
       </div>
 
@@ -840,6 +852,7 @@ function filterGlobalShotChart() {
       baselineShots: competitionScope.length ? competitionScope : allShots,
       infoElementId: 'gsc-heatmap-info',
       maxWidth: '480px',
+      showZonePct: _shotChartShowZonePct,
     });
   }
 }
@@ -847,6 +860,7 @@ function filterGlobalShotChart() {
 Object.assign(window, {
   renderShotChartPage,
   setGlobalShotChartViewMode,
+  toggleGlobalShotChartZonePct,
   onGlobalShotChartLevelChange,
   onGlobalShotChartScopeChange,
   onGlobalShotChartTeamChange,

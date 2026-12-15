@@ -61,16 +61,18 @@ export function extractShotHalfCourtPoint(s) {
     const y = _clamp(1400 - (nx / 50) * 1400, 30, 1370);
 
     const desc = String(s.shotDesc || s.shot_type || '').toUpperCase();
+    const isFt = /\bFT\b|FREE\s*THROW/.test(desc);
     const dx = x - 750;
     const dy = y - 1242.5;
     const distFromRim = Math.hypot(dx, dy);
-    const is3pt = desc.includes('3') || distFromRim > 675 || x < 90 || x > 1410;
+    const is3pt = !isFt && (desc.includes('3') || distFromRim > 675 || x < 90 || x > 1410);
 
     return {
         x,
         y,
         made: Boolean(s.made),
         is3pt,
+        isFt,
     };
 }
 
@@ -129,15 +131,100 @@ function _computeBaselines(points) {
     };
 }
 
+const SHOT_ZONES = [
+    { id: 'restricted_paint', label: 'Paint / Rim', ax: 750, ay: 1345 },
+    { id: 'left_midrange', label: 'Left Mid-Range', ax: 285, ay: 1140 },
+    { id: 'right_midrange', label: 'Right Mid-Range', ax: 1215, ay: 1140 },
+    { id: 'left_elbow', label: 'Left High Post / Elbow', ax: 455, ay: 785 },
+    { id: 'right_elbow', label: 'Right High Post / Elbow', ax: 1045, ay: 785 },
+    { id: 'left_corner_3', label: 'Left Corner 3', ax: 45, ay: 1270 },
+    { id: 'right_corner_3', label: 'Right Corner 3', ax: 1455, ay: 1270 },
+    { id: 'right_wing_3', label: 'Right Wing 3', ax: 1355, ay: 760 },
+    { id: 'top_key_3', label: 'Top of Key 3', ax: 750, ay: 455 },
+    { id: 'left_wing_3', label: 'Left Wing 3', ax: 145, ay: 760 },
+];
+
+function _classifyShotZone(p) {
+    if (!p.is3pt) {
+        if (Math.hypot(p.x - 750, p.y - 1242.5) <= 235) return 'restricted_paint';
+        if (p.x < 750) return p.y >= 1035 ? 'left_midrange' : 'left_elbow';
+        return p.y >= 1035 ? 'right_midrange' : 'right_elbow';
+    }
+    if (p.y >= 1101) {
+        return p.x < 750 ? 'left_corner_3' : 'right_corner_3';
+    }
+    const angleDeg = Math.atan2(1242.5 - p.y, p.x - 750) * (180 / Math.PI);
+    if (angleDeg < 64) return 'right_wing_3';
+    if (angleDeg <= 116) return 'top_key_3';
+    return 'left_wing_3';
+}
+
+/**
+ * Classify normalized half-court shots into 10 FIBA zones and aggregate FG%.
+ * @param {Array} pts - Normalized points from extractShotHalfCourtPoint
+ */
+export function computeShotZones(pts = []) {
+    const map = new Map();
+    const zones = SHOT_ZONES.map(z => {
+        const entry = { ...z, att: 0, made: 0, pct: null };
+        map.set(z.id, entry);
+        return entry;
+    });
+
+    for (const p of pts) {
+        if (!p || p.isFt) continue;
+        const desc = String(p.shotDesc || p.shot_type || '').toUpperCase();
+        if (/\bFT\b|FREE\s*THROW/.test(desc)) continue;
+        if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+
+        const zoneId = _classifyShotZone(p);
+        const z = map.get(zoneId);
+        if (!z) continue;
+        z.att++;
+        if (p.made) z.made++;
+    }
+
+    for (const z of zones) {
+        z.pct = z.att > 0 ? Math.round((z.made / z.att) * 100) : null;
+    }
+    return zones;
+}
+
+function _buildZoneLabelsMarkup(zones, infoElementId) {
+    return zones
+        .filter(z => z.att > 0)
+        .map(z => {
+            const exactPct = (z.made / z.att) * 100;
+            const pctText = `${z.pct}%`;
+            const w = pctText.length >= 4 ? 124 : 104;
+            const h = 54;
+            const rx = (z.ax - w / 2).toFixed(1);
+            const ry = (z.ay - h / 2).toFixed(1);
+            const tip = `${z.label}: ${z.made}/${z.att} FG (${exactPct.toFixed(1)}%)`;
+            const tipEsc = tip.replace(/"/g, '&quot;');
+
+            return `<g style="cursor:pointer"
+      onmouseenter="var el=document.getElementById('${infoElementId}');if(el)el.textContent=this.getAttribute('data-tip')"
+      onclick="var el=document.getElementById('${infoElementId}');if(el)el.textContent=this.getAttribute('data-tip')"
+      data-tip="${tipEsc}">
+      <title>${tipEsc}</title>
+      <rect x="${rx}" y="${ry}" width="${w}" height="${h}" rx="14" fill="rgba(15, 23, 42, 0.86)" stroke="rgba(148, 163, 184, 0.45)" stroke-width="2.5" />
+      <text x="${z.ax}" y="${z.ay}" fill="#f8fafc" font-size="36" font-weight="800" text-anchor="middle" dominant-baseline="central" style="pointer-events:none">${pctText}</text>
+    </g>`;
+        })
+        .join('');
+}
+
 /**
  * Shared FIBA half-court artwork (15m x 14m, 100 units = 1m, basket at bottom).
  * Both the heatmap and the player card shot map render this exact court so they stay identical.
  * @param {Object} [opts]
  * @param {string} [opts.hexMarkup] - Optional layer painted under the court lines
  * @param {string} [opts.shotDotsMarkup] - Optional layer painted above the court lines
+ * @param {string} [opts.zoneLabelsMarkup] - Optional layer painted above court lines & dots
  * @param {string} [opts.svgStyle] - Inline style for the <svg> element
  */
-export function buildHalfCourtSvgMarkup({ hexMarkup = '', shotDotsMarkup = '', svgStyle = 'width:100%;height:100%;display:block' } = {}) {
+export function buildHalfCourtSvgMarkup({ hexMarkup = '', shotDotsMarkup = '', zoneLabelsMarkup = '', svgStyle = 'width:100%;height:100%;display:block' } = {}) {
     // Extra 60-unit outer padding in viewBox (-60 -40 1620 1500) prevents corner/baseline elements clipping
     return `
         <svg viewBox="-60 -40 1620 1500" style="${svgStyle}">
@@ -167,6 +254,7 @@ export function buildHalfCourtSvgMarkup({ hexMarkup = '', shotDotsMarkup = '', s
             <circle cx="750" cy="1242.5" r="22.5" fill="none" stroke="#f59e0b" stroke-width="7.5" />
           </g>
           ${shotDotsMarkup}
+          ${zoneLabelsMarkup}
         </svg>`;
 }
 
@@ -177,12 +265,16 @@ export function buildHalfCourtSvgMarkup({ hexMarkup = '', shotDotsMarkup = '', s
  * @param {Array} [opts.baselineShots] - Broader competition/event shots for FG% benchmark
  * @param {string} [opts.infoElementId] - DOM id for interactive hover/click readout
  * @param {string} [opts.maxWidth] - Optional CSS max-width for compact cards
+ * @param {boolean} [opts.showZonePct] - Whether to render 10-zone FG% pill badges
+ * @param {boolean} [opts.showInfoText] - Whether to render interactive hover/tap hint text
  */
 export function buildHexHeatmapMarkup({
     shots = [],
     baselineShots = null,
     infoElementId = 'sc-heatmap-info',
     maxWidth = '480px',
+    showZonePct = true,
+    showInfoText = true,
 } = {}) {
     const pts = shots.map(extractShotHalfCourtPoint).filter(Boolean);
     if (!pts.length) {
@@ -244,27 +336,31 @@ export function buildHexHeatmapMarkup({
     </polygon>`;
     }).join('');
 
+    const zoneLabelsMarkup = showZonePct
+        ? _buildZoneLabelsMarkup(computeShotZones(pts), infoElementId)
+        : '';
+
     // Extra 60-unit outer padding lives in buildHalfCourtSvgMarkup so both courts share the same frame
     return `
     <div style="width:100%;max-width:${maxWidth};margin:0 auto">
-      <div style="position:relative;width:100%;aspect-ratio:162/150;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:#131c2e">
-        ${buildHalfCourtSvgMarkup({ hexMarkup: `<g>${hexSvg}</g>` })}
+      <div style="position:relative;width:100%;aspect-ratio:162/150;border-radius:10px;overflow:hidden;border:1px solid var(--border, #1e293b);background:#131c2e">
+        ${buildHalfCourtSvgMarkup({ hexMarkup: `<g>${hexSvg}</g>`, zoneLabelsMarkup })}
       </div>
 
-      <div id="${infoElementId}" style="margin-top:8px;font-size:12px;color:var(--text-secondary);text-align:center;min-height:18px">
+      ${showInfoText ? `<div id="${infoElementId}" style="margin-top:8px;font-size:12px;color:var(--text-secondary, #cbd5e1);text-align:center;min-height:18px">
         Hover or tap a hexagon zone to inspect FG% vs Event Average.
-      </div>
+      </div>` : ''}
 
       <!-- FIBA Cold-to-Hot & Volume Legend -->
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:8px;padding:8px 12px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;font-size:11px;color:var(--text-muted)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-top:8px;padding:8px 12px;background:var(--bg-elevated, #0f172a);border:1px solid var(--border, #1e293b);border-radius:8px;font-size:11px;color:var(--text-muted, #94a3b8)">
         <div style="display:flex;align-items:center;gap:8px">
-          <span style="font-weight:700;color:var(--text-secondary)">FG% vs Avg:</span>
+          <span style="font-weight:700;color:var(--text-secondary, #cbd5e1)">FG% vs Avg:</span>
           <span>Cold</span>
           <div style="width:110px;height:10px;border-radius:999px;background:linear-gradient(90deg,#2563eb 0%,#38bdf8 25%,#facc15 50%,#f97316 75%,#ef4444 100%)"></div>
           <span>Hot</span>
         </div>
         <div style="display:flex;align-items:center;gap:6px">
-          <span style="font-weight:700;color:var(--text-secondary)">Volume:</span>
+          <span style="font-weight:700;color:var(--text-secondary, #cbd5e1)">Volume:</span>
           <span>Low</span>
           <svg width="46" height="16" viewBox="0 0 46 16" style="display:block">
             <polygon points="7,4 10.5,6 10.5,10 7,12 3.5,10 3.5,6" fill="#94a3b8" />
