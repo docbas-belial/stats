@@ -4,6 +4,7 @@ import {
   aggregatePlayerStats,
   fmtPctStr,
 } from '../../core/match-utils.js';
+import { iconFilter, iconTrophy } from '../../core/icons.js';
 
 const _CATEGORY_KEYS = new Set(['regular', 'friendly', 'playoff', 'tournament']);
 
@@ -116,7 +117,10 @@ function _esc(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 }
 
-const _FILTER_PROMPT_ICON = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>`;
+const _SEG_BASE_CLS = 'h-7 cursor-pointer whitespace-nowrap rounded-[7px] border-0 px-2.5 text-xs font-bold transition-colors';
+function _segBtnClass(isActive) {
+  return `${_SEG_BASE_CLS} ${isActive ? 'active bg-brand text-white' : 'bg-transparent text-slate-400 hover:text-slate-200'}`;
+}
 
 function _hasActiveScope() {
   const s = state.gamesScope || {};
@@ -124,10 +128,10 @@ function _hasActiveScope() {
 }
 
 function _renderScopePromptCard(helperText) {
-  return `<div class="card empty-state ys-matches-empty text-center" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
-    <div style="width:48px;height:48px;border-radius:14px;border:1px solid #1e293b;background:rgba(30,41,59,.45);color:#64748b;display:inline-flex;align-items:center;justify-content:center;margin-bottom:4px">${_FILTER_PROMPT_ICON}</div>
+  return `<div class="card empty-state flex flex-col items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center">
+    <div class="mb-1 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-elevated/70 text-slate-400">${iconFilter(24)}</div>
     <div class="empty-state-title">Select a Competition or Filter Above</div>
-    <div style="font-size:13px;color:var(--text-muted)">${_esc(helperText)}</div>
+    <div class="text-[13px] text-slate-400">${_esc(helperText)}</div>
   </div>`;
 }
 
@@ -186,25 +190,25 @@ export function renderLeaderboardTab(ctx) {
   const summaryText = `${scoped.length} matches · ${displayRows.length} ${countLabel}${qualParts.length ? ` (${qualParts.join(', ')})` : ''}`;
 
   const qualToggleHtml = _lb.mode === 'per_game' ? `
-          <div class="ys-segmented" role="group" aria-label="Qualification Filter">
-            <button type="button" class="ys-seg-btn ${_lb.qualifiedOnly ? 'active' : ''}" onclick="setLeaderboardField('qualifiedOnly', true)">Qualified (≥${minGp} GP)</button>
-            <button type="button" class="ys-seg-btn ${!_lb.qualifiedOnly ? 'active' : ''}" onclick="setLeaderboardField('qualifiedOnly', false)">All Players</button>
+          <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-slate-700 bg-elevated/85 p-0.5" role="group" aria-label="Qualification Filter">
+            <button type="button" class="${_segBtnClass(_lb.qualifiedOnly)}" onclick="setLeaderboardField('qualifiedOnly', true)">Qualified (≥${minGp} GP)</button>
+            <button type="button" class="${_segBtnClass(!_lb.qualifiedOnly)}" onclick="setLeaderboardField('qualifiedOnly', false)">All Players</button>
           </div>` : '';
 
   const controlsBar = `
-    <section class="ys-games-hero">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <section class="rounded-b-2xl border border-border-subtle bg-card px-4 py-3.5 sm:px-5">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex flex-wrap gap-2">
           ${cats.map(c => `
             <button type="button" class="btn btn-sm ${_lb.category === c.id ? 'btn-primary' : 'btn-secondary'}" onclick="setLeaderboardField('category', '${c.id}')">${c.label}</button>
           `).join('')}
         </div>
-        <div class="flex items-center gap-3 flex-wrap">
+        <div class="flex flex-wrap items-center gap-3">
           <span class="text-xs text-slate-400">${summaryText}</span>
           ${qualToggleHtml}
-          <div class="ys-segmented" role="group" aria-label="Leaderboard Mode">
-            <button type="button" class="ys-seg-btn ${_lb.mode === 'per_game' ? 'active' : ''}" onclick="setLeaderboardField('mode', 'per_game')">Per Game</button>
-            <button type="button" class="ys-seg-btn ${_lb.mode === 'total' ? 'active' : ''}" onclick="setLeaderboardField('mode', 'total')">Total</button>
+          <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-slate-700 bg-elevated/85 p-0.5" role="group" aria-label="Leaderboard Mode">
+            <button type="button" class="${_segBtnClass(_lb.mode === 'per_game')}" onclick="setLeaderboardField('mode', 'per_game')">Per Game</button>
+            <button type="button" class="${_segBtnClass(_lb.mode === 'total')}" onclick="setLeaderboardField('mode', 'total')">Total</button>
           </div>
         </div>
       </div>
@@ -219,49 +223,40 @@ export function renderLeaderboardTab(ctx) {
           ? `No players meet the minimum ${minGp} GP qualification in the selected filters.`
           : 'No completed match player stats found for the selected filters.';
     return controlsBar + `
-      <div class="card empty-state ys-matches-empty text-center">
-        <div class="empty-state-icon">🏆</div>
+      <div class="card empty-state flex flex-col items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center">
+        <div class="mb-1 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-elevated/70 text-amber-court">${iconTrophy(22)}</div>
         <div class="empty-state-title">No Leaderboard Data</div>
-        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">${emptyMsg}</div>
+        <div class="mt-1 text-[13px] text-slate-400">${emptyMsg}</div>
       </div>`;
   }
 
   const fmtEfgCell = p => {
     const pct = p.efgPctVal != null ? `${p.efgPctVal.toFixed(1)}%` : fmtPctStr(p.fgm, p.fga);
-    return p.fga > 0 ? `${pct} <span class="td-muted" style="font-size:11px">(${p.fga} FGA)</span>` : pct;
+    return p.fga > 0 ? `${pct} <span class="td-muted text-[11px]">(${p.fga} FGA)</span>` : pct;
   };
   const fmtTsCell = p => {
     const pct = p.tsPctVal != null ? `${p.tsPctVal.toFixed(1)}%` : '—';
-    return p.fga > 0 ? `${pct} <span class="td-muted" style="font-size:11px">(${p.fga} FGA)</span>` : pct;
+    return p.fga > 0 ? `${pct} <span class="td-muted text-[11px]">(${p.fga} FGA)</span>` : pct;
   };
 
   const medalStyles = [
     {
-      label: 'Gold',
-      border: '1px solid rgba(250,204,21,.55)',
-      accent: 'border-left:4px solid #facc15',
-      bg: 'background:linear-gradient(135deg, rgba(250,204,21,.14), rgba(11,17,32,.96) 65%)',
-      badge: 'background:rgba(250,204,21,.2);color:#fde047;border:1px solid rgba(250,204,21,.4)',
+      card: 'border border-yellow-400/55 border-l-4 border-l-yellow-400 bg-gradient-to-br from-yellow-400/15 via-surface to-surface',
+      badge: 'border border-yellow-400/40 bg-yellow-400/20 text-yellow-300',
     },
     {
-      label: 'Silver',
-      border: '1px solid rgba(148,163,184,.5)',
-      accent: 'border-left:4px solid #cbd5e1',
-      bg: 'background:linear-gradient(135deg, rgba(148,163,184,.14), rgba(11,17,32,.96) 65%)',
-      badge: 'background:rgba(148,163,184,.2);color:#e2e8f0;border:1px solid rgba(148,163,184,.4)',
+      card: 'border border-slate-400/50 border-l-4 border-l-slate-300 bg-gradient-to-br from-slate-400/15 via-surface to-surface',
+      badge: 'border border-slate-400/40 bg-slate-400/20 text-slate-200',
     },
     {
-      label: 'Bronze',
-      border: '1px solid rgba(217,119,6,.55)',
-      accent: 'border-left:4px solid #f59e0b',
-      bg: 'background:linear-gradient(135deg, rgba(217,119,6,.15), rgba(11,17,32,.96) 65%)',
-      badge: 'background:rgba(217,119,6,.2);color:#fcd34d;border:1px solid rgba(217,119,6,.4)',
+      card: 'border border-amber-court/55 border-l-4 border-l-amber-court bg-gradient-to-br from-amber-court/15 via-surface to-surface',
+      badge: 'border border-amber-court/40 bg-amber-court/20 text-amber-300',
     },
   ];
 
   const top3 = displayRows.slice(0, 3);
   const podiumHtml = `
-    <div class="grid-3" style="margin-bottom:16px">
+    <div class="grid-3 mb-4">
       ${top3.map((p, idx) => {
         const m = medalStyles[idx] || medalStyles[2];
         const fgPct = fmtPctStr(p.fgm, p.fga);
@@ -286,44 +281,44 @@ export function renderLeaderboardTab(ctx) {
           .map(([, text]) => text);
         const secondaryLine = secondaryParts.join(' · ');
         return `
-          <div class="stat-tile" style="${m.border};${m.accent};${m.bg};cursor:pointer" onclick="openLeaderboardPlayer(${idx})">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-              <span class="badge" style="${m.badge}">#${idx + 1} ${cat.label}</span>
-              <span style="font-size:11px;color:var(--text-muted)">${p.gp} GP</span>
+          <div class="stat-tile cursor-pointer tabular-nums transition-transform hover:-translate-y-0.5 ${m.card}" onclick="openLeaderboardPlayer(${idx})">
+            <div class="mb-1.5 flex items-center justify-between">
+              <span class="badge ${m.badge}">#${idx + 1} ${cat.label}</span>
+              <span class="text-[11px] text-slate-400">${p.gp} GP</span>
             </div>
-            <div style="font-size:15px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(p.name)}</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(p.team || '—')}</div>
+            <div class="truncate text-[15px] font-bold text-slate-100">${_esc(p.name)}</div>
+            <div class="mb-1.5 truncate text-xs text-slate-400">${_esc(p.team || '—')}</div>
             <div class="stat-tile-value">${cat.fmt(p)}</div>
-            <div style="font-size:11px;color:var(--text-muted);margin-top:4px">${isEfg ? `${p.fga} FGA · ` : ''}${secondaryLine}</div>
+            <div class="mt-1 text-[11px] text-slate-400">${isEfg ? `${p.fga} FGA · ` : ''}${secondaryLine}</div>
           </div>`;
       }).join('')}
     </div>`;
 
   const fmtCatCell = (c, p) => (c.id === 'efg' ? fmtEfgCell(p) : c.id === 'ts' ? fmtTsCell(p) : c.fmt(p));
   const tableHtml = `
-    <div class="card">
+    <div class="card rounded-2xl border border-border-subtle bg-surface">
       <div class="card-header">
         <span class="card-title">Competition Leaderboard — ${cat.title}</span>
-        ${isPctQualified ? `<span style="font-size:12px;color:var(--text-muted)">Min. ${minEfgFga} FGA</span>` : isAstTo ? `<span style="font-size:12px;color:var(--text-muted)">Min. ${minAst} AST</span>` : ''}
+        ${isPctQualified ? `<span class="text-xs text-slate-400">Min. ${minEfgFga} FGA</span>` : isAstTo ? `<span class="text-xs text-slate-400">Min. ${minAst} AST</span>` : ''}
       </div>
-      <div class="tbl-wrap" style="overflow-x:auto"><table class="bs-tbl ys-lb-tbl">
+      <div class="tbl-wrap overflow-x-auto"><table class="bs-tbl">
         <thead><tr>
-          <th style="padding:8px 8px">#</th>
-          <th class="col-name ys-lb-sticky-col" style="position:sticky;left:0;z-index:3;padding:8px 10px">Player</th>
-          <th style="padding:8px 9px;text-align:left">Team</th>
-          <th style="padding:8px 8px">GP</th>
-          ${cats.map(c => `<th style="padding:8px 8px;white-space:nowrap${c.id === cat.id ? ';color:var(--accent-primary)' : ''}">${c.label}</th>`).join('')}
+          <th class="px-2 py-2">#</th>
+          <th class="col-name sticky left-0 z-[3] bg-elevated px-2.5 py-2 text-left">Player</th>
+          <th class="px-2.5 py-2 text-left">Team</th>
+          <th class="px-2 py-2">GP</th>
+          ${cats.map(c => `<th class="whitespace-nowrap px-2 py-2 ${c.id === cat.id ? 'text-brand-light' : ''}">${c.label}</th>`).join('')}
         </tr></thead>
         <tbody>
           ${displayRows.map((p, idx) => `
-            <tr>
-              <td style="padding:8px 8px;font-weight:700;color:${idx < 3 ? 'var(--accent-primary)' : 'var(--text-muted)'}">${idx + 1}</td>
-              <td class="col-name ys-lb-sticky-col" style="position:sticky;left:0;z-index:2;padding:8px 10px;font-weight:600;white-space:nowrap">
-                <button type="button" onclick="openLeaderboardPlayer(${idx})" style="background:none;border:none;padding:0;color:var(--accent-primary-text);font:inherit;font-weight:600;cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:rgba(96,165,250,.35);text-underline-offset:3px">${_esc(p.name)}</button>
+            <tr class="group">
+              <td class="px-2 py-2 font-bold tabular-nums ${idx < 3 ? 'text-brand-light' : 'text-slate-400'}">${idx + 1}</td>
+              <td class="col-name sticky left-0 z-[2] whitespace-nowrap bg-surface px-2.5 py-2 font-semibold group-hover:bg-elevated">
+                <button type="button" onclick="openLeaderboardPlayer(${idx})" class="cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-brand-light underline decoration-brand-light/35 underline-offset-[3px]">${_esc(p.name)}</button>
               </td>
-              <td class="td-muted" style="padding:8px 9px;text-align:left;white-space:nowrap">${_esc(p.teams.join(', ') || p.team || '—')}</td>
-              <td class="td-num" style="padding:8px 8px">${p.gp}</td>
-              ${cats.map(c => `<td class="td-num" style="padding:8px 8px;white-space:nowrap${c.id === cat.id ? ';font-weight:700;color:var(--accent-primary)' : ''}">${fmtCatCell(c, p)}</td>`).join('')}
+              <td class="td-muted whitespace-nowrap px-2.5 py-2 text-left">${_esc(p.teams.join(', ') || p.team || '—')}</td>
+              <td class="td-num px-2 py-2 tabular-nums">${p.gp}</td>
+              ${cats.map(c => `<td class="td-num whitespace-nowrap px-2 py-2 tabular-nums ${c.id === cat.id ? 'font-bold text-brand-light' : ''}">${fmtCatCell(c, p)}</td>`).join('')}
             </tr>
           `).join('')}
         </tbody>

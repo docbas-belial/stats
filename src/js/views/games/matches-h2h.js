@@ -11,6 +11,7 @@ import {
   buildHexHeatmapMarkup,
   extractShotHalfCourtPoint,
 } from '../../services/shot-heatmap.js';
+import { iconCourt, iconFilter, iconSwap } from '../../core/icons.js';
 
 const _CATEGORY_KEYS = new Set(['regular', 'friendly', 'playoff', 'tournament']);
 
@@ -58,6 +59,11 @@ function _num(v) {
   return Number.isFinite(n) ? n : null;
 }
 
+const _SEG_BASE_CLS = 'h-7 cursor-pointer whitespace-nowrap rounded-[7px] border-0 px-2.5 text-xs font-bold transition-colors';
+function _segBtnClass(isActive) {
+  return `${_SEG_BASE_CLS} ${isActive ? 'active bg-brand text-white' : 'bg-transparent text-slate-400 hover:text-slate-200'}`;
+}
+
 function _cmpRow(label, valA, valB, { lowerBetter = false, neutral = false } = {}) {
   const a = _num(valA);
   const b = _num(valB);
@@ -67,12 +73,12 @@ function _cmpRow(label, valA, valB, { lowerBetter = false, neutral = false } = {
     winA = lowerBetter ? a < b : a > b;
     winB = lowerBetter ? b < a : b > a;
   }
-  const styleA = winA ? 'font-weight:700;color:var(--accent-success)' : '';
-  const styleB = winB ? 'font-weight:700;color:var(--accent-success)' : '';
+  const clsA = winA ? 'font-bold text-emerald-400' : '';
+  const clsB = winB ? 'font-bold text-emerald-400' : '';
   return `<tr>
-    <td class="td-num" style="text-align:center;${styleA}">${_esc(valA)}</td>
-    <td style="text-align:center;color:var(--text-muted);font-size:12px;font-weight:600">${_esc(label)}</td>
-    <td class="td-num" style="text-align:center;${styleB}">${_esc(valB)}</td>
+    <td class="td-num text-center tabular-nums ${clsA}">${_esc(valA)}</td>
+    <td class="text-center text-xs font-semibold text-slate-400">${_esc(label)}</td>
+    <td class="td-num text-center tabular-nums ${clsB}">${_esc(valB)}</td>
   </tr>`;
 }
 
@@ -112,44 +118,44 @@ function _renderTopPlayers(teamA, teamB, playersAgg) {
   const topA = topFor(teamA);
   const topB = topFor(teamB);
   const playerCell = p => p
-    ? `<div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${_esc(p.name)}">${_esc(p.name)}</div><div style="font-size:11px;color:var(--text-muted)">${p.gp} GP</div>`
+    ? `<div class="truncate font-semibold" title="${_esc(p.name)}">${_esc(p.name)}</div><div class="text-[11px] text-slate-400">${p.gp} GP</div>`
     : '—';
   const statCell = (p, key, digits = 1) => p ? Number(p[key] || 0).toFixed(digits) : '—';
   const pctCell = (p, made, attempted) => p ? fmtPctStr(p[made], p[attempted]) : '—';
   const metricCell = (p, peer, key, formatter, lowerBetter = false) => {
-    if (!p) return '<td class="td-num" style="text-align:center">—</td>';
+    if (!p) return '<td class="td-num text-center tabular-nums">—</td>';
     const value = Number(p[key]);
     const peerValue = peer ? Number(peer[key]) : null;
     const better = Number.isFinite(value) && Number.isFinite(peerValue) && value !== peerValue
       && (lowerBetter ? value < peerValue : value > peerValue);
-    return `<td class="td-num" style="text-align:center;${better ? 'font-weight:700;color:var(--accent-success)' : ''}">${formatter(p)}</td>`;
+    return `<td class="td-num text-center tabular-nums ${better ? 'font-bold text-emerald-400' : ''}">${formatter(p)}</td>`;
   };
-  const rankCell = rank => `<td class="td-num" style="text-align:center;font-weight:700;color:var(--text-muted)">${rank}</td>`;
-  const renderTeamTable = (team, players, peers) => `<div style="min-width:0">
-    <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin:0 0 8px 2px">${_esc(team)}</div>
-    <div class="tbl-wrap"><table style="table-layout:fixed;font-size:12px"><colgroup><col style="width:30px"><col style="width:32%"><col span="5" style="width:auto"></colgroup><thead><tr>
-      <th style="text-align:center">#</th><th>Player</th><th style="text-align:center">PTS/G</th><th style="text-align:center">REB/G</th><th style="text-align:center">AST/G</th><th style="text-align:center">FG%</th><th style="text-align:center">EFF/G</th>
+  const rankCell = rank => `<td class="td-num text-center font-bold tabular-nums text-slate-400">${rank}</td>`;
+  const renderTeamTable = (team, players, peers) => `<div class="min-w-0">
+    <div class="mb-2 ml-0.5 text-xs font-bold text-slate-400">${_esc(team)}</div>
+    <div class="tbl-wrap"><table class="w-full table-fixed text-xs"><colgroup><col class="w-[30px]"><col class="w-[32%]"><col span="5" class="w-auto"></colgroup><thead><tr>
+      <th class="text-center">#</th><th>Player</th><th class="text-center">PTS/G</th><th class="text-center">REB/G</th><th class="text-center">AST/G</th><th class="text-center">FG%</th><th class="text-center">EFF/G</th>
     </tr></thead><tbody>${players.map((p, i) => `<tr>
       ${rankCell(i + 1)}<td>${playerCell(p)}</td>${metricCell(p, peers[i], 'ppg', q => statCell(q, 'ppg'))}${metricCell(p, peers[i], 'rpg', q => statCell(q, 'rpg'))}${metricCell(p, peers[i], 'apg', q => statCell(q, 'apg'))}${metricCell(p, peers[i], 'fgPctVal', q => pctCell(q, 'fgm', 'fga'))}${metricCell(p, peers[i], 'effPg', q => statCell(q, 'effPg'))}
-    </tr>`).join('') || '<tr><td colspan="7" class="td-muted" style="text-align:center">No player stats in scope</td></tr>'}</tbody></table></div>
+    </tr>`).join('') || '<tr><td colspan="7" class="td-muted text-center">No player stats in scope</td></tr>'}</tbody></table></div>
   </div>`;
-  return `<div class="card" style="margin-bottom:16px">
+  return `<div class="card mb-4 rounded-2xl border border-border-subtle bg-surface">
     <div class="card-header"><span class="card-title">Top 5 Players</span></div>
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">${renderTeamTable(teamA, topA, topB)}${renderTeamTable(teamB, topB, topA)}</div>
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">${renderTeamTable(teamA, topA, topB)}${renderTeamTable(teamB, topB, topA)}</div>
   </div>`;
 }
 
 function _renderTeamHistoryCard(teamName, views) {
   const sorted = [...views].sort((a, b) => new Date(b.m.date || 0) - new Date(a.m.date || 0));
   return `
-    <div class="card">
+    <div class="card rounded-2xl border border-border-subtle bg-surface">
       <div class="card-header">
         <span class="card-title">Match History — ${_esc(teamName)} (${sorted.length})</span>
-        <span style="font-size:12px;color:var(--text-muted)">Click row for Box Score</span>
+        <span class="text-xs text-slate-400">Click row for Box Score</span>
       </div>
       ${sorted.length ? `
         <div class="tbl-wrap"><table>
-          <thead><tr><th>Date</th><th>Opponent</th><th>Score</th><th style="text-align:center">Result</th></tr></thead>
+          <thead><tr><th>Date</th><th>Opponent</th><th>Score</th><th class="text-center">Result</th></tr></thead>
           <tbody>
             ${sorted.map(v => {
               const hasScore = v.myScore != null && v.oppScore != null;
@@ -166,15 +172,15 @@ function _renderTeamHistoryCard(teamName, views) {
                   resLabel = 'D';
                 }
               }
-              return `<tr style="cursor:pointer" onclick="openBoxScore('${_esc(v.m.id)}')">
-                <td style="white-space:nowrap">${v.m.date ? _esc(v.m.date.split('T')[0]) : '—'}</td>
+              return `<tr class="cursor-pointer transition-colors hover:bg-brand/10" onclick="openBoxScore('${_esc(v.m.id)}')">
+                <td class="whitespace-nowrap">${v.m.date ? _esc(v.m.date.split('T')[0]) : '—'}</td>
                 <td>${_esc(v.oppLabel)}</td>
-                <td style="font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap">${v.myScore ?? '—'}–${v.oppScore ?? '—'}</td>
-                <td style="text-align:center"><span class="badge ${resClass}">${resLabel}</span></td>
+                <td class="whitespace-nowrap font-bold tabular-nums">${v.myScore ?? '—'}–${v.oppScore ?? '—'}</td>
+                <td class="text-center"><span class="badge ${resClass}">${resLabel}</span></td>
               </tr>`;
             }).join('')}
           </tbody>
-        </table></div>` : `<div class="empty-state" style="padding:20px"><div class="empty-state-title">No matches in scope</div></div>`}
+        </table></div>` : `<div class="empty-state p-5"><div class="empty-state-title">No matches in scope</div></div>`}
     </div>`;
 }
 
@@ -197,26 +203,26 @@ function _renderTapeBanner(teamA, aggA, teamB, aggB, direct) {
     : 'Not yet played in scope';
 
   return `
-    <section class="ys-tape-banner" style="margin-bottom:16px">
-      <div style="min-width:0">
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#60a5fa">Team A</div>
-        <div style="font-size:18px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(teamA)}</div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:#cbd5e1;justify-content:inherit">
-          <span><strong>${aggA.wins}–${aggA.losses}</strong> W–L</span>
-          <span>Net Rtg <strong>${_esc(netA)}</strong></span>
+    <section class="mb-4 grid grid-cols-1 items-center gap-4 rounded-2xl border border-border-subtle bg-gradient-to-br from-brand/15 via-surface to-emerald-500/12 p-4.5 text-center sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:px-5 sm:py-4.5 sm:text-left">
+      <div class="min-w-0">
+        <div class="text-[11px] font-bold uppercase tracking-[0.06em] text-brand-light">Team A</div>
+        <div class="truncate text-lg font-extrabold text-white">${_esc(teamA)}</div>
+        <div class="mt-1.5 flex flex-wrap justify-center gap-2.5 text-xs text-slate-300 sm:justify-start">
+          <span><strong class="tabular-nums">${aggA.wins}–${aggA.losses}</strong> W–L</span>
+          <span>Net Rtg <strong class="tabular-nums">${_esc(netA)}</strong></span>
         </div>
       </div>
-      <div style="text-align:center;padding:8px 18px;border-radius:12px;border:1px solid #334155;background:rgba(15,23,42,.8)">
-        <div style="font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8">Tale of the Tape</div>
-        <div style="font-size:22px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;margin-top:2px">${seriesLabel}</div>
-        <div style="font-size:11px;color:#94a3b8">${seriesSub}</div>
+      <div class="rounded-xl border border-slate-700 bg-elevated/80 px-4.5 py-2 text-center">
+        <div class="text-[10px] font-extrabold uppercase tracking-[0.08em] text-slate-400">Tale of the Tape</div>
+        <div class="mt-0.5 text-[22px] font-black tabular-nums text-white">${seriesLabel}</div>
+        <div class="text-[11px] text-slate-400">${seriesSub}</div>
       </div>
-      <div style="min-width:0;text-align:right">
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#34d399">Team B</div>
-        <div style="font-size:18px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(teamB)}</div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:#cbd5e1;justify-content:flex-end">
-          <span>Net Rtg <strong>${_esc(netB)}</strong></span>
-          <span><strong>${aggB.wins}–${aggB.losses}</strong> W–L</span>
+      <div class="min-w-0 sm:text-right">
+        <div class="text-[11px] font-bold uppercase tracking-[0.06em] text-emerald-400">Team B</div>
+        <div class="truncate text-lg font-extrabold text-white">${_esc(teamB)}</div>
+        <div class="mt-1.5 flex flex-wrap justify-center gap-2.5 text-xs text-slate-300 sm:justify-end">
+          <span>Net Rtg <strong class="tabular-nums">${_esc(netB)}</strong></span>
+          <span><strong class="tabular-nums">${aggB.wins}–${aggB.losses}</strong> W–L</span>
         </div>
       </div>
     </section>`;
@@ -234,8 +240,8 @@ function _renderTeamComparison(ctx, scoped) {
   if (_h2h.teamB && !teamSet.has(_h2h.teamB)) _h2h.teamB = '';
 
   const selectorsHtml = `
-    <section class="ys-games-selector-panel">
-      <div class="ys-h2h-team-grid">
+    <section class="rounded-2xl border border-border-subtle bg-surface p-3.5 sm:p-5">
+      <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div>
           <label class="form-label">Team A</label>
           <select class="form-select w-full" onchange="setH2hField('teamA', this.value)">
@@ -243,8 +249,8 @@ function _renderTeamComparison(ctx, scoped) {
             ${teams.map(t => `<option value="${_esc(t)}" ${_h2h.teamA === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
           </select>
         </div>
-        <div class="ys-h2h-vs-col">
-          <button type="button" class="ys-h2h-swap-btn" title="Swap Team A and Team B" aria-label="Swap Team A and Team B" onclick="swapH2hTeams()">⇄</button>
+        <div class="flex flex-row items-center justify-center gap-1 py-0 sm:flex-col sm:pb-0.5">
+          <button type="button" class="inline-flex h-[34px] w-[34px] cursor-pointer items-center justify-center rounded-full border border-slate-700 bg-elevated text-slate-200 transition-colors hover:border-brand hover:bg-brand/20 hover:text-white" title="Swap Team A and Team B" aria-label="Swap Team A and Team B" onclick="swapH2hTeams()">${iconSwap(15)}</button>
         </div>
         <div>
           <label class="form-label">Team B</label>
@@ -258,10 +264,10 @@ function _renderTeamComparison(ctx, scoped) {
 
   if (!_h2h.teamA || !_h2h.teamB) {
     return selectorsHtml + `
-      <section class="ys-games-selector-panel empty-state text-center">
-        <div class="empty-state-icon">⚔️</div>
+      <section class="empty-state flex flex-col items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center">
+        <div class="mb-1 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-elevated/70 text-slate-400">${iconSwap(22)}</div>
         <div class="empty-state-title">Select Team A &amp; Team B</div>
-        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">Choose two teams above to compare Ratings, Four Factors, and Match History.</div>
+        <div class="mt-1 text-[13px] text-slate-400">Choose two teams above to compare Ratings, Four Factors, and Match History.</div>
       </section>`;
   }
 
@@ -291,10 +297,10 @@ function _renderTeamComparison(ctx, scoped) {
     .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
   const directHtml = direct.length ? `
-    <div class="card" style="margin-bottom:16px">
+    <div class="card mb-4 rounded-2xl border border-border-subtle bg-surface">
       <div class="card-header">
         <span class="card-title">Direct Head-to-Head (${direct.length})</span>
-        <span style="font-size:12px;color:var(--text-muted)">Click a match to open Box Score</span>
+        <span class="text-xs text-slate-400">Click a match to open Box Score</span>
       </div>
       <div class="tbl-wrap"><table>
         <thead><tr><th>Date</th><th>Competition</th><th>Matchup</th><th>Score</th><th>Winner</th></tr></thead>
@@ -305,11 +311,11 @@ function _renderTeamComparison(ctx, scoped) {
             const winner = hs != null && as != null
               ? (hs > as ? m.home_team : as > hs ? m.opponent : 'Draw')
               : '—';
-            return `<tr style="cursor:pointer" onclick="openBoxScore('${_esc(m.id)}')">
-              <td style="white-space:nowrap">${m.date ? _esc(m.date.split('T')[0]) : '—'}</td>
+            return `<tr class="cursor-pointer transition-colors hover:bg-brand/10" onclick="openBoxScore('${_esc(m.id)}')">
+              <td class="whitespace-nowrap">${m.date ? _esc(m.date.split('T')[0]) : '—'}</td>
               <td class="td-muted">${_esc(m.competition || '—')}</td>
-              <td style="font-weight:600">${_esc(m.home_team || '—')} vs ${_esc(m.opponent || '—')}</td>
-              <td style="font-weight:700;font-variant-numeric:tabular-nums">${hs ?? '—'}–${as ?? '—'}</td>
+              <td class="font-semibold">${_esc(m.home_team || '—')} vs ${_esc(m.opponent || '—')}</td>
+              <td class="font-bold tabular-nums">${hs ?? '—'}–${as ?? '—'}</td>
               <td><span class="badge ${winner === _h2h.teamA ? 'badge-blue' : winner === _h2h.teamB ? 'badge-green' : 'badge-gray'}">${_esc(winner)}</span></td>
             </tr>`;
           }).join('')}
@@ -318,14 +324,14 @@ function _renderTeamComparison(ctx, scoped) {
     </div>` : '';
 
   return selectorsHtml + _renderTapeBanner(_h2h.teamA, aggA, _h2h.teamB, aggB, direct) + `
-    <div class="grid-2" style="margin-bottom:16px">
-      <div class="card">
+    <div class="grid-2 mb-4">
+      <div class="card rounded-2xl border border-border-subtle bg-surface">
         <div class="card-header"><span class="card-title">Ratings &amp; Scoring</span></div>
         <div class="tbl-wrap"><table>
           <thead><tr>
-            <th style="text-align:center;width:34%">${_esc(_h2h.teamA)}</th>
-            <th style="text-align:center;width:32%">Metric</th>
-            <th style="text-align:center;width:34%">${_esc(_h2h.teamB)}</th>
+            <th class="w-[34%] text-center">${_esc(_h2h.teamA)}</th>
+            <th class="w-[32%] text-center">Metric</th>
+            <th class="w-[34%] text-center">${_esc(_h2h.teamB)}</th>
           </tr></thead>
           <tbody>
             ${_cmpRow('GP', aggA.gp, aggB.gp, { neutral: true })}
@@ -340,13 +346,13 @@ function _renderTeamComparison(ctx, scoped) {
         </table></div>
       </div>
 
-      <div class="card">
+      <div class="card rounded-2xl border border-border-subtle bg-surface">
         <div class="card-header"><span class="card-title">Four Factors</span></div>
         <div class="tbl-wrap"><table>
           <thead><tr>
-            <th style="text-align:center;width:34%">${_esc(_h2h.teamA)}</th>
-            <th style="text-align:center;width:32%">Factor</th>
-            <th style="text-align:center;width:34%">${_esc(_h2h.teamB)}</th>
+            <th class="w-[34%] text-center">${_esc(_h2h.teamA)}</th>
+            <th class="w-[32%] text-center">Factor</th>
+            <th class="w-[34%] text-center">${_esc(_h2h.teamB)}</th>
           </tr></thead>
           <tbody>
             ${_cmpRow('eFG%', _factorValue(aggA.ts, aggA.os, 'efg'), _factorValue(aggB.ts, aggB.os, 'efg'))}
@@ -432,12 +438,12 @@ function _shotsForPlayer(eventShots, player) {
 
 function _renderSinglePlayerCourt(player, shots, eventShots, infoId) {
   if (!shots.length) {
-    return `<div style="min-width:0">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <span style="font-size:13px;font-weight:700;color:#fff">${_esc(player.name)}</span>
-        <span style="font-size:11px;color:var(--text-muted)">0 shots</span>
+    return `<div class="min-w-0">
+      <div class="mb-2 flex items-center justify-between">
+        <span class="text-[13px] font-bold text-white">${_esc(player.name)}</span>
+        <span class="text-[11px] text-slate-400">0 shots</span>
       </div>
-      <div style="border-radius:12px;background:#131c31;border:1px solid #1e293b;padding:28px 16px;text-align:center;color:var(--text-muted);font-size:12px">
+      <div class="rounded-xl border border-border-subtle bg-elevated px-4 py-7 text-center text-xs text-slate-400">
         No shot coordinates recorded in this scope.
       </div>
     </div>`;
@@ -447,12 +453,12 @@ function _renderSinglePlayerCourt(player, shots, eventShots, infoId) {
   const fgPct = ((made / shots.length) * 100).toFixed(1);
 
   if (_h2h.shotMode === 'heatmap') {
-    return `<div style="min-width:0">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <span style="font-size:13px;font-weight:700;color:#fff">${_esc(player.name)}</span>
-        <span style="font-size:12px;font-weight:700;color:#34d399;font-variant-numeric:tabular-nums">${made}/${shots.length} FG (${fgPct}%)</span>
+    return `<div class="min-w-0">
+      <div class="mb-2 flex items-center justify-between">
+        <span class="text-[13px] font-bold text-white">${_esc(player.name)}</span>
+        <span class="text-xs font-bold tabular-nums text-emerald-400">${made}/${shots.length} FG (${fgPct}%)</span>
       </div>
-      <div style="border-radius:12px;background:#131c31;border:1px solid #1e293b;padding:10px">
+      <div class="rounded-xl border border-border-subtle bg-elevated p-2.5">
         ${buildHexHeatmapMarkup({
           shots,
           baselineShots: eventShots,
@@ -470,18 +476,18 @@ function _renderSinglePlayerCourt(player, shots, eventShots, infoId) {
     return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="26" fill="${fill}" fill-opacity="0.92" stroke="#0b1120" stroke-width="6"/>`;
   }).join('');
 
-  return `<div style="min-width:0">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-      <span style="font-size:13px;font-weight:700;color:#fff">${_esc(player.name)}</span>
-      <span style="font-size:12px;font-weight:700;color:#34d399;font-variant-numeric:tabular-nums">${made}/${shots.length} FG (${fgPct}%)</span>
+  return `<div class="min-w-0">
+    <div class="mb-2 flex items-center justify-between">
+      <span class="text-[13px] font-bold text-white">${_esc(player.name)}</span>
+      <span class="text-xs font-bold tabular-nums text-emerald-400">${made}/${shots.length} FG (${fgPct}%)</span>
     </div>
-    <div style="border-radius:12px;background:#131c31;border:1px solid #1e293b;padding:10px">
-      <div style="width:100%;max-width:380px;margin:0 auto;border-radius:10px;overflow:hidden;border:1px solid #1e293b;background:#131c2e">
+    <div class="rounded-xl border border-border-subtle bg-elevated p-2.5">
+      <div class="mx-auto w-full max-w-[380px] overflow-hidden rounded-[10px] border border-border-subtle bg-elevated">
         ${buildHalfCourtSvgMarkup({ shotDotsMarkup: dots, svgStyle: 'width:100%;height:auto;display:block' })}
       </div>
-      <div style="display:flex;justify-content:center;gap:16px;margin-top:8px;font-size:11px;font-weight:700;color:#94a3b8">
-        <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-right:5px"></span>MADE (${made})</span>
-        <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f43f5e;margin-right:5px"></span>MISSED (${shots.length - made})</span>
+      <div class="mt-2 flex justify-center gap-4 text-[11px] font-bold text-slate-400">
+        <span class="inline-flex items-center gap-1.5"><span class="inline-block h-2 w-2 rounded-full bg-emerald-500"></span>MADE (${made})</span>
+        <span class="inline-flex items-center gap-1.5"><span class="inline-block h-2 w-2 rounded-full bg-rose-500"></span>MISSED (${shots.length - made})</span>
       </div>
     </div>
   </div>`;
@@ -497,18 +503,18 @@ function _renderShotComparisonCard(ctx, scoped, pA, pB) {
   const shotsB = allShots ? _shotsForPlayer(eventShots, pB) : [];
 
   return `
-    <div class="card" style="margin-top:16px">
-      <div class="card-header" style="flex-wrap:wrap;gap:10px">
+    <div class="card mt-4 rounded-2xl border border-border-subtle bg-surface">
+      <div class="card-header flex-wrap gap-2.5">
         <span class="card-title">Shot Location Comparison</span>
-        <div class="ys-segmented" role="group" aria-label="Shot Map Mode">
-          <button type="button" class="ys-seg-btn ${_h2h.shotMode === 'dots' ? 'active' : ''}" onclick="setH2hField('shotMode', 'dots')">Dots</button>
-          <button type="button" class="ys-seg-btn ${_h2h.shotMode === 'heatmap' ? 'active' : ''}" onclick="setH2hField('shotMode', 'heatmap')">Heatmap + %</button>
+        <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-slate-700 bg-elevated/85 p-0.5" role="group" aria-label="Shot Map Mode">
+          <button type="button" class="${_segBtnClass(_h2h.shotMode === 'dots')}" onclick="setH2hField('shotMode', 'dots')">Dots</button>
+          <button type="button" class="${_segBtnClass(_h2h.shotMode === 'heatmap')}" onclick="setH2hField('shotMode', 'heatmap')">Heatmap + %</button>
         </div>
       </div>
       ${!allShots ? `
-        <div style="padding:24px;text-align:center;color:var(--text-muted);font-size:13px">Loading shot locations…</div>
+        <div class="p-6 text-center text-[13px] text-slate-400">Loading shot locations…</div>
       ` : `
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
           ${_renderSinglePlayerCourt(pA, shotsA, eventShots, 'h2h-shot-info-a')}
           ${_renderSinglePlayerCourt(pB, shotsB, eventShots, 'h2h-shot-info-b')}
         </div>
@@ -518,9 +524,9 @@ function _renderShotComparisonCard(ctx, scoped, pA, pB) {
 
 function _playerHeaderHtml(p) {
   const nameHtml = p.id
-    ? `<button type="button" onclick="openH2hPlayer('${_esc(p.id)}')" style="background:none;border:none;padding:0;color:var(--accent-primary-text);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(96,165,250,.35);text-underline-offset:3px">${_esc(p.name)}</button>`
+    ? `<button type="button" onclick="openH2hPlayer('${_esc(p.id)}')" class="cursor-pointer border-0 bg-transparent p-0 font-bold text-brand-light underline decoration-brand-light/35 underline-offset-[3px]">${_esc(p.name)}</button>`
     : `<span>${_esc(p.name)}</span>`;
-  return `${nameHtml}<div style="font-size:11px;font-weight:400;color:var(--text-muted)">${_esc(p.team || '')}</div>`;
+  return `${nameHtml}<div class="text-[11px] font-normal text-slate-400">${_esc(p.team || '')}</div>`;
 }
 
 function _renderPlayerComparison(ctx, scoped) {
@@ -557,28 +563,28 @@ function _renderPlayerComparison(ctx, scoped) {
   const optLabel = p => `${p.name}${p.team ? ` (${p.team})` : ''} — ${p.gp} GP`;
 
   const selectorsHtml = `
-    <section class="ys-games-selector-panel">
-      <div class="ys-h2h-team-grid">
+    <section class="rounded-2xl border border-border-subtle bg-surface p-3.5 sm:p-5">
+      <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div>
           <label class="form-label">Team A</label>
-          <select class="form-select w-full" style="margin-bottom:8px" onchange="setH2hField('playerTeamA', this.value)">
+          <select class="form-select mb-2 w-full" onchange="setH2hField('playerTeamA', this.value)">
             <option value="">All Teams</option>
             ${teams.map(t => `<option value="${_esc(t)}" ${_h2h.playerTeamA === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
           </select>
-          <label class="form-label" style="margin-bottom:4px">Player A</label>
+          <label class="form-label mb-1">Player A</label>
           <select class="form-select w-full" onchange="setH2hField('playerA', this.value)">
             <option value="">— Select Player A —</option>
             ${playersA.map(p => `<option value="${_esc(p.key)}" ${_h2h.playerA === p.key ? 'selected' : ''}>${_esc(optLabel(p))}</option>`).join('')}
           </select>
         </div>
-        <div class="ys-h2h-vs-col" style="font-weight:800;color:var(--text-muted);font-size:13px;padding-bottom:10px">VS</div>
+        <div class="flex flex-row items-center justify-center gap-1 py-0 text-[13px] font-extrabold text-slate-400 sm:flex-col sm:pb-2.5">VS</div>
         <div>
           <label class="form-label">Team B</label>
-          <select class="form-select w-full" style="margin-bottom:8px" onchange="setH2hField('playerTeamB', this.value)">
+          <select class="form-select mb-2 w-full" onchange="setH2hField('playerTeamB', this.value)">
             <option value="">All Teams</option>
             ${teams.map(t => `<option value="${_esc(t)}" ${_h2h.playerTeamB === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
           </select>
-          <label class="form-label" style="margin-bottom:4px">Player B</label>
+          <label class="form-label mb-1">Player B</label>
           <select class="form-select w-full" onchange="setH2hField('playerB', this.value)">
             <option value="">— Select Player B —</option>
             ${playersB.map(p => `<option value="${_esc(p.key)}" ${_h2h.playerB === p.key ? 'selected' : ''}>${_esc(optLabel(p))}</option>`).join('')}
@@ -592,22 +598,22 @@ function _renderPlayerComparison(ctx, scoped) {
 
   if (!pA || !pB) {
     return selectorsHtml + `
-      <section class="ys-games-selector-panel empty-state text-center">
-        <div class="empty-state-icon">🏀</div>
+      <section class="empty-state flex flex-col items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center">
+        <div class="mb-1 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-elevated/70 text-slate-400">${iconCourt(22)}</div>
         <div class="empty-state-title">Select Player A &amp; Player B</div>
-        <div style="font-size:13px;color:var(--text-muted);margin-top:4px">${playersAgg.length ? 'Choose any two players in scope (same or different teams) to compare side by side.' : 'No player stats found in the selected filter scope.'}</div>
+        <div class="mt-1 text-[13px] text-slate-400">${playersAgg.length ? 'Choose any two players in scope (same or different teams) to compare side by side.' : 'No player stats found in the selected filter scope.'}</div>
       </section>`;
   }
 
   const avg = v => v.toFixed(1);
   return selectorsHtml + `
-    <div class="card">
+    <div class="card rounded-2xl border border-border-subtle bg-surface">
       <div class="card-header"><span class="card-title">Player Scouting Comparison</span></div>
       <div class="tbl-wrap"><table>
         <thead><tr>
-          <th style="text-align:center;width:35%">${_playerHeaderHtml(pA)}</th>
-          <th style="text-align:center;width:30%">Stat (Per Game)</th>
-          <th style="text-align:center;width:35%">${_playerHeaderHtml(pB)}</th>
+          <th class="w-[35%] text-center">${_playerHeaderHtml(pA)}</th>
+          <th class="w-[30%] text-center">Stat (Per Game)</th>
+          <th class="w-[35%] text-center">${_playerHeaderHtml(pB)}</th>
         </tr></thead>
         <tbody>
           ${_cmpRow('GP', pA.gp, pB.gp, { neutral: true })}
@@ -634,18 +640,16 @@ function _renderPlayerComparison(ctx, scoped) {
     </div>` + _renderShotComparisonCard(ctx, scoped, pA, pB);
 }
 
-const _FILTER_PROMPT_ICON = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>`;
-
 function _hasActiveScope() {
   const s = state.gamesScope || {};
   return Boolean(s.year || s.competition || s.level || s.ageGroup || s.gender);
 }
 
 function _renderScopePromptCard(helperText) {
-  return `<div class="card empty-state ys-matches-empty text-center" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
-    <div style="width:48px;height:48px;border-radius:14px;border:1px solid #1e293b;background:rgba(30,41,59,.45);color:#64748b;display:inline-flex;align-items:center;justify-content:center;margin-bottom:4px">${_FILTER_PROMPT_ICON}</div>
+  return `<div class="card empty-state flex flex-col items-center justify-center gap-2 rounded-2xl border border-border-subtle bg-surface px-6 py-11 text-center">
+    <div class="mb-1 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-border-subtle bg-elevated/70 text-slate-400">${iconFilter(24)}</div>
     <div class="empty-state-title">Select a Competition or Filter Above</div>
-    <div style="font-size:13px;color:var(--text-muted)">${_esc(helperText)}</div>
+    <div class="text-[13px] text-slate-400">${_esc(helperText)}</div>
   </div>`;
 }
 
@@ -658,11 +662,11 @@ export function renderHeadToHeadTab(ctx) {
   const scoped = filterMatchesByScope(completed, metaByMatch, _getActiveScope());
 
   const headerBar = `
-    <section class="ys-games-hero">
+    <section class="rounded-b-2xl border border-border-subtle bg-card px-4 py-3.5 sm:px-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="ys-segmented" role="group" aria-label="Comparison Mode">
-          <button type="button" class="ys-seg-btn ${_h2h.mode === 'teams' ? 'active' : ''}" onclick="setH2hField('mode', 'teams')">Compare Teams</button>
-          <button type="button" class="ys-seg-btn ${_h2h.mode === 'players' ? 'active' : ''}" onclick="setH2hField('mode', 'players')">Compare Players</button>
+        <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-slate-700 bg-elevated/85 p-0.5" role="group" aria-label="Comparison Mode">
+          <button type="button" class="${_segBtnClass(_h2h.mode === 'teams')}" onclick="setH2hField('mode', 'teams')">Compare Teams</button>
+          <button type="button" class="${_segBtnClass(_h2h.mode === 'players')}" onclick="setH2hField('mode', 'players')">Compare Players</button>
         </div>
         <span class="text-xs text-slate-400">${scoped.length} completed matches in scope</span>
       </div>

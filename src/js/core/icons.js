@@ -57,3 +57,13 @@ export function iconCard(size = 14) {
 export function iconCourt(size = 14) {
   return makeIcon('<rect x="2" y="4" width="20" height="16" rx="1.5"/><path d="M12 4v16"/><circle cx="12" cy="12" r="3"/><path d="M2 9h3a3 3 0 010 6H2M22 9h-3a3 3 0 000 6h3"/>', size);
 }
+
+/** @param {number} [size=14] */
+export function iconFilter(size = 14) {
+  return makeIcon('<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>', size);
+}
+
+/** @param {number} [size=14] */
+export function iconPlay(size = 14) {
+  return makeIcon('<polygon points="6 4 20 12 6 20 6 4"/>', size);
+}

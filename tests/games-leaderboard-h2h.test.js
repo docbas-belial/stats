@@ -146,10 +146,10 @@ describe('Competition Leaderboard (Per Game vs Total & eFG% min FGA)', () => {
     expect(tsHtml).toContain('Competition Leaderboard — True Shooting %');
     expect(tsHtml).toContain('min 5 FGA');
     expect(globalThis.window._lbRows.some(p => p.name === 'Bench1')).toBe(false);
-    expect(tsHtml).toContain('position:sticky;left:0');
+    expect(tsHtml).toContain('sticky left-0');
     expect(tsHtml).toContain('>Player<');
     expect(tsHtml).not.toContain('(Sticky)');
-    expect(tsHtml).toContain('#facc15');
+    expect(tsHtml).toContain('border-l-yellow-400');
     expect(tsHtml).toContain('EFF/G');
 
     setLeaderboardField('category', 'ast_to');
