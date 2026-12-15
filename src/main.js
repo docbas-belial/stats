@@ -1,11 +1,3 @@
-import './css/base.css';
-import './css/buttons.css';
-import './css/cards.css';
-import './css/tables.css';
-import './css/forms.css';
-import './css/feedback.css';
-import './css/utilities.css';
-import './css/visualizations.css';
 import './css/tailwind.css';
 
 import { registerSW } from 'virtual:pwa-register';
