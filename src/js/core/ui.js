@@ -393,3 +393,157 @@ export async function renderPage(pageId) {
       </div>`;
   }
 }
+
+// ============================================================
+// REUSABLE TAILWIND UI HELPERS
+// ============================================================
+const UI_BUTTON_VARIANTS = {
+  primary: 'bg-brand hover:bg-blue-500 text-white border border-transparent',
+  secondary: 'bg-elevated hover:bg-slate-800 text-slate-100 border border-border-subtle',
+  ghost: 'bg-transparent hover:bg-elevated text-slate-300 border border-transparent',
+  danger: 'bg-red-600/90 hover:bg-red-500 text-white border border-transparent',
+};
+
+const UI_BUTTON_SIZES = {
+  sm: 'px-2.5 py-1 text-xs gap-1.5 rounded-md',
+  md: 'px-3.5 py-2 text-sm gap-2 rounded-lg',
+  lg: 'px-4 py-2.5 text-sm gap-2 rounded-lg',
+};
+
+/**
+ * Render a styled Tailwind button HTML string.
+ * @param {object} options
+ * @param {string} options.label - Visible button text.
+ * @param {string} [options.icon=''] - Optional trusted inline SVG icon HTML.
+ * @param {'primary'|'secondary'|'ghost'|'danger'} [options.variant='secondary']
+ * @param {'sm'|'md'|'lg'} [options.size='md']
+ * @param {string} [options.type='button']
+ * @param {string} [options.onclick='']
+ * @param {string} [options.className='']
+ * @param {string} [options.attrs=''] - Extra raw HTML attributes.
+ * @param {boolean} [options.disabled=false]
+ * @returns {string}
+ */
+export function uiButton({
+  label,
+  icon = '',
+  variant = 'secondary',
+  size = 'md',
+  type = 'button',
+  onclick = '',
+  className = '',
+  attrs = '',
+  disabled = false,
+} = {}) {
+  const variantCls = UI_BUTTON_VARIANTS[variant] || UI_BUTTON_VARIANTS.secondary;
+  const sizeCls = UI_BUTTON_SIZES[size] || UI_BUTTON_SIZES.md;
+  const onclickAttr = onclick ? ` onclick="${escapeHtml(onclick)}"` : '';
+  const disabledAttr = disabled ? ' disabled' : '';
+  const extraAttrs = attrs ? ` ${attrs}` : '';
+  return `<button type="${escapeHtml(type)}" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${variantCls} ${sizeCls} ${escapeHtml(className)}"${onclickAttr}${disabledAttr}${extraAttrs}>${icon}<span>${escapeHtml(label)}</span></button>`;
+}
+
+const UI_BADGE_TONES = {
+  neutral: 'bg-elevated text-slate-300 border-border-subtle',
+  brand: 'bg-brand/15 text-brand-light border-brand/30',
+  amber: 'bg-amber-court/15 text-amber-court border-amber-court/30',
+  success: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+  danger: 'bg-red-500/15 text-red-400 border-red-500/30',
+};
+
+/**
+ * Render a compact Tailwind pill badge HTML string.
+ * @param {string} label - Visible badge text.
+ * @param {object} [options]
+ * @param {'neutral'|'brand'|'amber'|'success'|'danger'} [options.tone='neutral']
+ * @param {string} [options.icon=''] - Optional trusted inline SVG icon HTML.
+ * @param {string} [options.className='']
+ * @returns {string}
+ */
+export function uiBadge(label, { tone = 'neutral', icon = '', className = '' } = {}) {
+  const toneCls = UI_BADGE_TONES[tone] || UI_BADGE_TONES.neutral;
+  return `<span class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-full border whitespace-nowrap ${toneCls} ${escapeHtml(className)}">${icon}<span>${escapeHtml(label)}</span></span>`;
+}
+
+/**
+ * Render a Tailwind card container HTML string.
+ * @param {string} bodyHtml - Trusted HTML content inside the card.
+ * @param {object} [options]
+ * @param {string} [options.title=''] - Optional escaped header title.
+ * @param {string} [options.subtitle=''] - Optional escaped header subtitle.
+ * @param {string} [options.actionsHtml=''] - Optional trusted right-aligned header HTML.
+ * @param {string} [options.className='']
+ * @param {string} [options.bodyClassName='']
+ * @returns {string}
+ */
+export function uiCard(bodyHtml, {
+  title = '',
+  subtitle = '',
+  actionsHtml = '',
+  className = '',
+  bodyClassName = 'p-4',
+} = {}) {
+  const hasHeader = Boolean(title || subtitle || actionsHtml);
+  const headerHtml = hasHeader
+    ? `<div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-border-subtle">
+        <div class="min-w-0">
+          ${title ? `<h3 class="text-sm font-semibold text-slate-100 truncate">${escapeHtml(title)}</h3>` : ''}
+          ${subtitle ? `<p class="text-xs text-slate-400 truncate mt-0.5">${escapeHtml(subtitle)}</p>` : ''}
+        </div>
+        ${actionsHtml ? `<div class="flex items-center gap-2 shrink-0">${actionsHtml}</div>` : ''}
+      </div>`
+    : '';
+  return `<div class="bg-card border border-border-subtle rounded-xl ${escapeHtml(className)}">${headerHtml}<div class="${escapeHtml(bodyClassName)}">${bodyHtml}</div></div>`;
+}
+
+/**
+ * Render a Tailwind empty state block HTML string.
+ * @param {object} options
+ * @param {string} options.title - Short empty state heading.
+ * @param {string} [options.description=''] - Optional supporting copy.
+ * @param {string} [options.icon=''] - Optional trusted inline SVG icon HTML.
+ * @param {string} [options.actionHtml=''] - Optional trusted CTA HTML.
+ * @param {string} [options.className='']
+ * @returns {string}
+ */
+export function uiEmptyState({
+  title,
+  description = '',
+  icon = '',
+  actionHtml = '',
+  className = '',
+} = {}) {
+  return `<div class="flex flex-col items-center justify-center text-center py-10 px-4 ${escapeHtml(className)}">
+    ${icon ? `<div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-elevated border border-border-subtle text-slate-400 mb-3">${icon}</div>` : ''}
+    <div class="text-sm font-semibold text-slate-200">${escapeHtml(title)}</div>
+    ${description ? `<div class="text-xs text-slate-400 mt-1 max-w-sm">${escapeHtml(description)}</div>` : ''}
+    ${actionHtml ? `<div class="mt-4">${actionHtml}</div>` : ''}
+  </div>`;
+}
+
+/**
+ * Render a segmented pill switcher HTML string.
+ * @param {Array<{value: string, label: string, icon?: string, onclick?: string}>} items
+ * @param {string} activeValue - Currently active item value.
+ * @param {object} [options]
+ * @param {string} [options.onSelect=''] - Optional JS handler name called with item value.
+ * @param {string} [options.ariaLabel='Options']
+ * @param {string} [options.className='']
+ * @returns {string}
+ */
+export function uiSegmentedPills(items = [], activeValue = '', {
+  onSelect = '',
+  ariaLabel = 'Options',
+  className = '',
+} = {}) {
+  const buttons = items.map(item => {
+    const isActive = item.value === activeValue;
+    const activeCls = isActive
+      ? 'bg-brand text-white shadow-sm'
+      : 'text-slate-300 hover:text-white hover:bg-elevated/80';
+    const handler = item.onclick || (onSelect ? `${onSelect}('${escapeHtml(item.value)}')` : '');
+    const onclickAttr = handler ? ` onclick="${handler}"` : '';
+    return `<button type="button" role="tab" aria-selected="${isActive ? 'true' : 'false'}" data-value="${escapeHtml(item.value)}" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${activeCls}"${onclickAttr}>${item.icon || ''}<span>${escapeHtml(item.label)}</span></button>`;
+  }).join('');
+  return `<div role="tablist" aria-label="${escapeHtml(ariaLabel)}" class="inline-flex items-center gap-1 p-1 rounded-lg bg-surface border border-border-subtle ${escapeHtml(className)}">${buttons}</div>`;
+}
