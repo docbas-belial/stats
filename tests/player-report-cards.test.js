@@ -3,6 +3,9 @@ import {
   percentileRank,
   percentileToRating,
   ratingToGrade,
+  applyBayesianShrinkage,
+  computeAtRimFreq,
+  derivePlayerArchetype,
   buildPlayerReportData,
 } from '../src/js/services/player-report-cards.js';
 
@@ -61,5 +64,43 @@ describe('player-report-cards', () => {
     expect(report.gameRows).toHaveLength(2);
     expect(report.insights.cards).toHaveLength(4);
     expect(report.stageSplit).toBeNull();
+    expect(report.stats.hybrid.usgPctVal).toBeGreaterThan(0);
+    expect(report.stats.hybrid.astToRatio).toBeCloseTo(1 / 2, 2);
+    expect(report.stats.hybrid.ftr).toBeCloseTo(6 / 20, 2);
+    expect(report.stats.hybrid.threePar).toBeCloseTo(4 / 20, 2);
+    expect(report.stats.hybrid.ptsPer40).toBeGreaterThan(0);
+    expect(report.stats.archetype).toBeTruthy();
+    expect(report.stats.archetype.startsWith('+')).toBe(false);
+  });
+
+  it('applies Bayesian shrinkage to prevent low-minute rating inflation', () => {
+    const lowMin = applyBayesianShrinkage(98, 5, 35);
+    const highMin = applyBayesianShrinkage(98, 140, 35);
+    expect(lowMin).toBeLessThan(60);
+    expect(highMin).toBeGreaterThan(85);
+    expect(applyBayesianShrinkage(80, 0, 35)).toBe(50);
+  });
+
+  it('computes At-Rim Freq from shot coordinates and falls back to 2PA/FGA', () => {
+    expect(computeAtRimFreq([], 8, 10)).toBeCloseTo(80, 1);
+    expect(computeAtRimFreq([], 0, 0)).toBeNull();
+
+    // Basket at (750, 1242.5) -> nx=5.625, ny=50 maps near rim; nx=25, ny=50 is perimeter
+    const shots = [
+      { nx: 5.6, ny: 50, made: true, shotDesc: '2PT' },
+      { nx: 5.6, ny: 50, made: false, shotDesc: '2PT' },
+      { nx: 25, ny: 50, made: true, shotDesc: '3PT' },
+    ];
+    expect(computeAtRimFreq(shots, 2, 3)).toBeCloseTo((2 / 3) * 100, 1);
+  });
+
+  it('derives clean archetype tags without leading plus signs', () => {
+    const arch = derivePlayerArchetype({
+      percentiles: { scoring: 75, playmaking: 78, defense: 50, rebound: 40, efficiency: 60 },
+      ratings: { finishing: 72, shooting: 70 },
+      hybrid: { usgPctVal: 25, astToRatio: 2.1, threePar: 0.3, atRimFreq: 40 },
+    });
+    expect(arch).toBe('PRIMARY CREATOR');
+    expect(arch.startsWith('+')).toBe(false);
   });
 });

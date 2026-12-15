@@ -137,8 +137,8 @@ const SHOT_ZONES = [
     { id: 'right_midrange', label: 'Right Mid-Range', ax: 1215, ay: 1140 },
     { id: 'left_elbow', label: 'Left High Post / Elbow', ax: 455, ay: 785 },
     { id: 'right_elbow', label: 'Right High Post / Elbow', ax: 1045, ay: 785 },
-    { id: 'left_corner_3', label: 'Left Corner 3', ax: 45, ay: 1270 },
-    { id: 'right_corner_3', label: 'Right Corner 3', ax: 1455, ay: 1270 },
+    { id: 'left_corner_3', label: 'Left Corner 3', ax: 68, ay: 1265 },
+    { id: 'right_corner_3', label: 'Right Corner 3', ax: 1432, ay: 1265 },
     { id: 'right_wing_3', label: 'Right Wing 3', ax: 1355, ay: 760 },
     { id: 'top_key_3', label: 'Top of Key 3', ax: 750, ay: 455 },
     { id: 'left_wing_3', label: 'Left Wing 3', ax: 145, ay: 760 },
@@ -191,25 +191,33 @@ export function computeShotZones(pts = []) {
 }
 
 function _buildZoneLabelsMarkup(zones, infoElementId) {
+    const haloAttrs = 'text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#0b1120" stroke-width="9" stroke-linejoin="round" style="pointer-events:none;font-variant-numeric:tabular-nums"';
     return zones
         .filter(z => z.att > 0)
         .map(z => {
             const exactPct = (z.made / z.att) * 100;
-            const pctText = `${z.pct}%`;
-            const w = pctText.length >= 4 ? 124 : 104;
-            const h = 54;
-            const rx = (z.ax - w / 2).toFixed(1);
-            const ry = (z.ay - h / 2).toFixed(1);
-            const tip = `${z.label}: ${z.made}/${z.att} FG (${exactPct.toFixed(1)}%)`;
+            const fgText = `${z.made}/${z.att}`;
+            const pctText = `${exactPct.toFixed(1)}%`;
+            const tip = `${z.label}: ${fgText} FG (${pctText})`;
             const tipEsc = tip.replace(/"/g, '&quot;');
+
+            const isPaint = z.id === 'restricted_paint';
+            const hitBox = isPaint
+                ? '<rect x="590" y="1315" width="320" height="60" fill="transparent" />'
+                : `<rect x="${(z.ax - 70).toFixed(1)}" y="${(z.ay - 38).toFixed(1)}" width="140" height="76" fill="transparent" />`;
+            const textMarkup = isPaint
+                ? `<text x="660" y="1345" fill="#e2e8f0" font-size="30" font-weight="800" ${haloAttrs}>${fgText}</text>
+      <text x="845" y="1345" fill="#ffffff" font-size="30" font-weight="800" ${haloAttrs}>${pctText}</text>`
+                : `<text x="${z.ax}" y="${z.ay}" dy="-18" fill="#e2e8f0" font-size="27" font-weight="700" ${haloAttrs}>${fgText}</text>
+      <text x="${z.ax}" y="${z.ay}" dy="20" fill="#ffffff" font-size="34" font-weight="900" ${haloAttrs}>${pctText}</text>`;
 
             return `<g style="cursor:pointer"
       onmouseenter="var el=document.getElementById('${infoElementId}');if(el)el.textContent=this.getAttribute('data-tip')"
       onclick="var el=document.getElementById('${infoElementId}');if(el)el.textContent=this.getAttribute('data-tip')"
       data-tip="${tipEsc}">
       <title>${tipEsc}</title>
-      <rect x="${rx}" y="${ry}" width="${w}" height="${h}" rx="14" fill="rgba(15, 23, 42, 0.86)" stroke="rgba(148, 163, 184, 0.45)" stroke-width="2.5" />
-      <text x="${z.ax}" y="${z.ay}" fill="#f8fafc" font-size="36" font-weight="800" text-anchor="middle" dominant-baseline="central" style="pointer-events:none">${pctText}</text>
+      ${hitBox}
+      ${textMarkup}
     </g>`;
         })
         .join('');

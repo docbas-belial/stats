@@ -79,18 +79,27 @@ describe('SVG zone label overlay', () => {
     expect(zoneIdx).toBeGreaterThan(dotsIdx);
   });
 
-  it('renders pill badges only for zones with attempts and respects showZonePct', () => {
+  it('renders floating 2-line halo zone labels only for zones with attempts and respects showZonePct', () => {
     const shots = [
-      // Paint / Rim: 1/2 -> 50%
+      // Paint / Rim: 1/2 -> 50.0% (side-by-side at x=660 & x=845, y=1345)
       { nx: 7.2, ny: 50, made: true, shotDesc: '2PT' },
       { nx: 7.2, ny: 50, made: false, shotDesc: '2PT' },
-      // Left Corner 3: 1/1 -> 100% (tests edge anchor at x=45 within viewBox -60..1560)
+      // Left Corner 3: 1/1 -> 100.0% (stacked at x=68, y=1265 within viewBox -60..1560)
       { nx: 5, ny: 97, made: true, shotDesc: '3PT' },
     ];
 
     const withZones = buildHexHeatmapMarkup({ shots, infoElementId: 'test-info' });
-    expect(withZones).toContain('50%');
-    expect(withZones).toContain('100%');
+    expect(withZones).toContain('1/2');
+    expect(withZones).toContain('50.0%');
+    expect(withZones).toContain('1/1');
+    expect(withZones).toContain('100.0%');
+    expect(withZones).toContain('paint-order="stroke"');
+    expect(withZones).toContain('stroke="#0b1120"');
+    expect(withZones).toContain('stroke-width="9"');
+    expect(withZones).toContain('tabular-nums');
+    expect(withZones).toContain('x="660" y="1345"');
+    expect(withZones).toContain('x="845" y="1345"');
+    expect(withZones).toContain('x="68" y="1265" dy="-18"');
     expect(withZones).toContain('Paint / Rim: 1/2 FG (50.0%)');
     expect(withZones).toContain('Left Corner 3: 1/1 FG (100.0%)');
     expect(withZones).not.toContain('NaN%');
@@ -98,11 +107,11 @@ describe('SVG zone label overlay', () => {
 
     const withoutZones = buildHexHeatmapMarkup({ shots, infoElementId: 'test-info', showZonePct: false });
     expect(withoutZones).not.toContain('Paint / Rim:');
-    expect(withoutZones).not.toContain('font-size="36"');
+    expect(withoutZones).not.toContain('paint-order="stroke"');
     expect(withoutZones).toContain('Hover or tap a hexagon zone');
 
     const exportClean = buildHexHeatmapMarkup({ shots, infoElementId: 'test-info', showZonePct: true, showInfoText: false });
-    expect(exportClean).toContain('50%');
+    expect(exportClean).toContain('50.0%');
     expect(exportClean).not.toContain('Hover or tap a hexagon zone');
   });
 });

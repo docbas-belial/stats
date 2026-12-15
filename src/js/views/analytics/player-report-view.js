@@ -4,13 +4,23 @@ import { txGetAll, getSetting } from '../../core/db.js';
 import { escapeHtml, toast } from '../../core/ui.js';
 import { loadMatchMetaMap, filterMatchesByScope, aggregatePlayerStats, fmtMinutesAvg, dedupeMatchesBySourceId } from '../../core/match-utils.js';
 import { downloadElementAsJpg } from '../../services/player-report.js';
-import { buildPlayerReportData } from '../../services/player-report-cards.js';
+import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../../services/player-report-cards.js';
 import { buildHexHeatmapMarkup, buildHalfCourtSvgMarkup, extractShotHalfCourtPoint } from '../../services/shot-heatmap.js';
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 
 const fmt1 = v => (v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(1));
 const fmtPct = v => (v == null || Number.isNaN(v) ? '—' : `${Math.round(v)}%`);
+const fmtPct1 = v => (v == null || Number.isNaN(v) ? '—' : `${Number(v).toFixed(1)}%`);
+const formatShortTeamCode = (name) => {
+  const clean = String(name || 'OPP').trim().replace(/[^a-zA-Z0-9\s]/g, '');
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    const code = words.map(w => w[0]).join('').toUpperCase().slice(0, 4);
+    if (code.length >= 3) return code;
+  }
+  return (clean.replace(/\s+/g, '').toUpperCase().slice(0, 4)) || 'OPP';
+};
 let _playerCardCourtMode = 'dots'; // 'dots' | 'heatmap'
 
 // Inject scoped styles for Player Report so typography, cards, segmented tabs,
@@ -906,9 +916,9 @@ function _buildCardRadarSvg(percentiles = {}) {
     { key: 'defense', label: 'DEF' },
     { key: 'impact', label: 'IMPACT' },
   ];
-  const cx = 190;
-  const cy = 165;
-  const maxR = 108;
+  const cx = 220;
+  const cy = 205;
+  const maxR = 136;
   const n = axes.length;
   const pt = (i, r) => {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
@@ -927,16 +937,16 @@ function _buildCardRadarSvg(percentiles = {}) {
     return pt(i, (v / 100) * maxR).map(nVal => nVal.toFixed(1)).join(',');
   }).join(' ');
   const labels = axes.map((ax, i) => {
-    const [x, y] = pt(i, maxR + 27);
+    const [x, y] = pt(i, maxR + 30);
     const val = Math.round(percentiles[ax.key] ?? 50);
     return `
-      <text x="${x.toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11" font-weight="800">${ax.label}</text>
-      <text x="${x.toFixed(1)}" y="${(y + 12).toFixed(1)}" text-anchor="middle" fill="#60a5fa" font-family="'JetBrains Mono', monospace" font-size="12" font-weight="800">${val}</text>
+      <text x="${x.toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11.5" font-weight="800">${ax.label}</text>
+      <text x="${x.toFixed(1)}" y="${(y + 12).toFixed(1)}" text-anchor="middle" fill="#60a5fa" font-family="'JetBrains Mono', monospace" font-size="12.5" font-weight="800">${val}</text>
     `;
   }).join('');
 
   return `
-    <svg width="380" height="330" viewBox="0 0 380 330" style="display:block;margin:0 auto">
+    <svg viewBox="0 0 440 410" style="width:100%;max-width:440px;height:auto;display:block;margin:0 auto">
       ${rings}
       ${spokes}
       <polygon points="${polyPts}" fill="rgba(59,130,246,0.3)" stroke="#3b82f6" stroke-width="2.6"/>
@@ -1023,10 +1033,14 @@ function _buildCardMiniCourtHtml(d, { maxWidth = '340px' } = {}) {
 function _buildProTradingCardHtml(d) {
   const { player, stats, share, teamRanks, badges, gameRows } = d;
   const r = stats.ratings;
+  const h = stats.hybrid || {};
+  const archetype = stats.archetype || 'ROTATION PLAYER';
   const scopeLabel = [state.prCompetition, state.prYear].filter(Boolean).join(' · ') || 'SEASON PERFORMANCE';
   const jerseyTxt = player.number != null ? `#${player.number}` : 'PLAYER';
   const watermarkTxt = player.number != null ? `${player.number}` : 'YS';
   const recentGames = gameRows.slice(-5);
+  const maxGamePts = Math.max(1, ...recentGames.map(g => g.pts || 0));
+  const astToStr = h.astToRatio != null ? h.astToRatio.toFixed(2) : (stats.ast / Math.max(1, stats.tov)).toFixed(2);
 
   const shootingBars = [
     { label: 'FG%', made: stats.fgm, att: stats.fga, pct: stats.fgPctVal, color: '#3b82f6' },
@@ -1050,7 +1064,6 @@ function _buildProTradingCardHtml(d) {
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px;position:relative;z-index:2">
       <div style="min-width:0;flex:1">
         <div style="display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:9px;background:rgba(59,130,246,0.18);border:1px solid rgba(59,130,246,0.45)">
-          <span style="width:8px;height:8px;border-radius:50%;background:#3b82f6"></span>
           <span style="font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#60a5fa">${escapeHtml(scopeLabel)}</span>
         </div>
 
@@ -1112,7 +1125,7 @@ function _buildProTradingCardHtml(d) {
 
       <div style="border-radius:20px;background:#131c31;border:1px solid #1e293b;padding:24px;display:flex;flex-direction:column;justify-content:space-between">
         <div style="font-size:13px;font-weight:800;letter-spacing:.08em;color:#94a3b8">RATING PROFILE</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0">
           ${subRatings.map(sr => `
             <div style="border-radius:14px;background:#0b1120;border:1px solid #1e293b;padding:14px 16px;display:flex;align-items:center;justify-content:space-between">
               <span style="font-size:14px;font-weight:800;letter-spacing:.06em;color:#94a3b8">${sr.label}</span>
@@ -1120,9 +1133,16 @@ function _buildProTradingCardHtml(d) {
             </div>
           `).join('')}
         </div>
-        <div style="border-top:1px solid #1e293b;padding-top:14px;display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:14px;color:#94a3b8">
-          <span>TEAM RANK: <strong style="color:#ffffff">#${teamRanks.ppg}</strong></span>
-          <span>PTS SHARE: <strong style="color:#60a5fa">${share.pts.toFixed(1)}%</strong></span>
+        <div style="border-top:1px solid #1e293b;padding-top:12px;display:flex;flex-direction:column;gap:8px;font-family:'JetBrains Mono',monospace">
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;color:#cbd5e1">
+            <span>eFG% <strong style="color:#ffffff">${fmtPct1(stats.efgPctVal)}</strong></span>
+            <span>TS% <strong style="color:#34d399">${fmtPct1(stats.tsPctVal)}</strong></span>
+            <span>AST/TO <strong style="color:#fbbf24">${astToStr}</strong></span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13.5px;color:#94a3b8">
+            <span>TEAM RANK: <strong style="color:#ffffff">#${teamRanks.ppg}</strong></span>
+            <span>PTS SHARE: <strong style="color:#60a5fa">${share.pts.toFixed(1)}%</strong></span>
+          </div>
         </div>
       </div>
     </div>
@@ -1131,18 +1151,28 @@ function _buildProTradingCardHtml(d) {
     ${(recentGames.length || d.playerShots?.length) ? `
     <div style="display:grid;grid-template-columns:${recentGames.length && d.playerShots?.length ? '1fr 310px' : '1fr'};gap:20px;align-items:stretch;position:relative;z-index:2">
       ${recentGames.length ? `
-      <div style="border-radius:20px;background:#131c31;border:1px solid #1e293b;padding:20px 22px;display:flex;flex-direction:column;justify-content:space-between">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap">
+      <div style="border-radius:20px;background:#131c31;border:1px solid #1e293b;padding:20px 22px;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
           <span style="font-size:13px;font-weight:800;letter-spacing:.08em;color:#94a3b8">GAME LOG SNAPSHOT</span>
-          <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#64748b">STL ${fmt1(stats.spg)} · BLK ${(stats.blk / Math.max(1, player.gp)).toFixed(1)} · eFG% ${fmtPct(stats.efgPctVal)}</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#64748b">STL ${fmt1(stats.spg)} · BLK ${(stats.blk / Math.max(1, player.gp)).toFixed(1)} · STOCKS ${fmt1(stats.stocksPg)}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(${recentGames.length},1fr);gap:8px;align-items:end;height:70px;padding:8px 4px 4px;border-radius:12px;background:#0b1120;border:1px solid #1e293b">
+          ${recentGames.map(g => {
+    const barH = g.hasBoxScore ? Math.max(8, Math.round(((g.pts || 0) / maxGamePts) * 40)) : 4;
+    const barColor = g.isWin ? '#10b981' : '#3b82f6';
+    return `<div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px">
+              <span style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:800;color:#cbd5e1;line-height:1">${g.hasBoxScore ? g.pts : '—'}</span>
+              <div style="width:26px;height:${barH}px;border-radius:5px 5px 2px 2px;background:${barColor}"></div>
+            </div>`;
+  }).join('')}
         </div>
         <div style="display:grid;grid-template-columns:repeat(${recentGames.length},1fr);gap:8px">
           ${recentGames.map(g => {
-    const shortOpp = g.opponent.length > 10 ? `${g.opponent.slice(0, 9)}…` : g.opponent;
-    return `<div style="border-radius:12px;background:#0b1120;border:1px solid #1e293b;padding:12px 6px;text-align:center">
+    const teamCode = formatShortTeamCode(g.opponent);
+    return `<div style="border-radius:12px;background:#0b1120;border:1px solid #1e293b;padding:10px 6px;text-align:center">
               <div style="font-size:11px;font-weight:800;color:#60a5fa">${escapeHtml(g.gameLabel)}</div>
-              <div style="font-family:'JetBrains Mono',monospace;font-size:19px;font-weight:900;color:#ffffff;margin:4px 0">${g.hasBoxScore ? `${g.pts} PTS` : '—'}</div>
-              <div style="font-size:10.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">vs ${escapeHtml(shortOpp)}</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:900;color:#ffffff;margin:4px 0">${g.hasBoxScore ? `${g.pts} PTS` : '—'}</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:700;color:#94a3b8">vs ${escapeHtml(teamCode)} · ${g.trb}R/${g.eff}E</div>
             </div>`;
   }).join('')}
         </div>
@@ -1153,9 +1183,8 @@ function _buildProTradingCardHtml(d) {
     <!-- Footer Badges & Branding -->
     <div style="border-top:1px solid #1e293b;padding-top:22px;display:flex;align-items:center;justify-content:space-between;gap:16px;position:relative;z-index:2">
       <div style="display:flex;flex-wrap:wrap;gap:10px">
-        ${badges.length
-      ? badges.slice(0, 3).map(b => `<span style="padding:8px 14px;border-radius:10px;background:#131c31;border:1px solid #334155;font-size:13px;font-weight:800;color:#e2e8f0">★ ${escapeHtml(b.title.toUpperCase())}</span>`).join('')
-      : `<span style="padding:8px 14px;border-radius:10px;background:#131c31;border:1px solid #334155;font-size:13px;font-weight:800;color:#cbd5e1">VERIFIED MATCH STATS</span>`}
+        <span style="padding:8px 14px;border-radius:10px;background:rgba(59,130,246,0.16);border:1px solid rgba(59,130,246,0.42);font-size:13px;font-weight:800;letter-spacing:.05em;color:#60a5fa">${escapeHtml(archetype)}</span>
+        ${badges.slice(0, 2).map(b => `<span style="padding:8px 14px;border-radius:10px;background:#131c31;border:1px solid #334155;font-size:13px;font-weight:800;color:#e2e8f0">${escapeHtml(b.title.toUpperCase())}</span>`).join('')}
       </div>
       <div style="text-align:right;flex-shrink:0">
         <div style="font-size:16px;font-weight:900;letter-spacing:.08em;color:#ffffff">YOUR STATS</div>
@@ -1167,107 +1196,133 @@ function _buildProTradingCardHtml(d) {
 
 // Option 3: Scouting One-Pager (16:9 Landscape — 1600 x 900 px)
 function _buildScoutingOnePagerHtml(d) {
-  const { player, stats, share, teamRanks, eventRanks, eventSize, badges, insights, scoringSources } = d;
+  const { player, stats, share, teamRanks, eventRanks, eventSize, insights, scoringSources } = d;
   const r = stats.ratings;
+  const h = stats.hybrid || {};
+  const archetype = stats.archetype || 'ROTATION PLAYER';
   const scopeLabel = [state.prCompetition, state.prYear].filter(Boolean).join(' · ') || 'SCOUTING PROFILE';
   const jerseyTxt = player.number != null ? `#${player.number}` : 'PLAYER';
+  const astToStr = h.astToRatio != null ? h.astToRatio.toFixed(2) : (stats.ast / Math.max(1, stats.tov)).toFixed(2);
+  const usgStr = h.usgPctVal != null ? `${h.usgPctVal.toFixed(1)}%` : '—';
+  const atRimStr = h.atRimFreq != null ? `${Math.round(h.atRimFreq)}%` : '—';
+  const ftrStr = h.ftr != null ? h.ftr.toFixed(2) : '—';
+
+  const splits = [
+    { label: 'FG%', made: stats.fgm, att: stats.fga, pct: stats.fgPctVal, color: '#60a5fa' },
+    { label: '2P%', made: stats.pm2, att: stats.pa2, pct: stats.p2PctVal, color: '#93c5fd' },
+    { label: '3P%', made: stats.pm3, att: stats.pa3, pct: stats.p3PctVal, color: '#fbbf24' },
+    { label: 'FT%', made: stats.ftm, att: stats.fta, pct: stats.ftPctVal, color: '#34d399' },
+  ];
 
   return `
-  <div style="width:1600px;height:900px;box-sizing:border-box;padding:44px 48px;background-color:#0b1120;background-image:radial-gradient(circle at 90% 8%, rgba(59,130,246,0.2), transparent 45%),linear-gradient(to right, rgba(255,255,255,0.022) 1px, transparent 1px),linear-gradient(to bottom, rgba(255,255,255,0.022) 1px, transparent 1px);background-size:100% 100%, 32px 32px, 32px 32px;color:#f8fafc;font-family:'Inter',system-ui,-apple-system,sans-serif;display:grid;grid-template-columns:1fr 1.06fr 1fr;gap:34px;border:2px solid #1e293b">
+  <div style="width:1600px;height:900px;box-sizing:border-box;padding:42px 46px;background-color:#0b1120;background-image:radial-gradient(circle at 90% 8%, rgba(59,130,246,0.2), transparent 45%),linear-gradient(to right, rgba(255,255,255,0.022) 1px, transparent 1px),linear-gradient(to bottom, rgba(255,255,255,0.022) 1px, transparent 1px);background-size:100% 100%, 32px 32px, 32px 32px;color:#f8fafc;font-family:'Inter',system-ui,-apple-system,sans-serif;display:grid;grid-template-columns:1fr 1.06fr 1fr;gap:34px;border:2px solid #1e293b">
 
-    <!-- COLUMN 1: Identity, OVR, 3 Pillar Grades & Scouting Verdict -->
-    <div style="display:flex;flex-direction:column;justify-content:space-between;border-right:1px solid #1e293b;padding-right:34px;min-width:0">
-      <div>
-        <div style="display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:8px;background:rgba(59,130,246,0.18);border:1px solid rgba(59,130,246,0.45);font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#60a5fa">
-          ${escapeHtml(scopeLabel)}
+    <!-- COLUMN 1: Identity, OVR, 3 Pillar Grades, Shooting Splits & Scouting Verdict -->
+    <div style="display:flex;flex-direction:column;gap:16px;border-right:1px solid #1e293b;padding-right:34px;min-width:0">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;flex-shrink:0">
+        <span style="display:inline-flex;align-items:center;padding:5px 12px;border-radius:8px;background:rgba(59,130,246,0.18);border:1px solid rgba(59,130,246,0.45);font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#60a5fa">${escapeHtml(scopeLabel)}</span>
+        <span style="display:inline-flex;align-items:center;padding:5px 12px;border-radius:8px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.4);font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#34d399">${escapeHtml(archetype)}</span>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:18px;flex-shrink:0">
+        <div style="width:94px;height:94px;border-radius:20px;background:#131c31;border:2.5px solid #3b82f6;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0">
+          <span style="font-size:11px;font-weight:800;letter-spacing:.1em;color:#94a3b8">OVR</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:40px;font-weight:900;line-height:1;color:#60a5fa;margin:2px 0">${r.ovr}</span>
+          <span style="font-size:11px;font-weight:800;color:#34d399">${escapeHtml(r.ovrGrade)}</span>
         </div>
-
-        <div style="display:flex;align-items:center;gap:18px;margin-top:22px">
-          <div style="width:94px;height:94px;border-radius:20px;background:#131c31;border:2.5px solid #3b82f6;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0">
-            <span style="font-size:11px;font-weight:800;letter-spacing:.1em;color:#94a3b8">OVR</span>
-            <span style="font-family:'JetBrains Mono',monospace;font-size:40px;font-weight:900;line-height:1;color:#60a5fa;margin:2px 0">${r.ovr}</span>
-            <span style="font-size:11px;font-weight:800;color:#34d399">${escapeHtml(r.ovrGrade)}</span>
-          </div>
-          <div style="min-width:0">
-            <div style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:800;color:#60a5fa">${escapeHtml(jerseyTxt)} · ${escapeHtml(player.position || 'ROSTER')}</div>
-            <div style="font-size:28px;font-weight:900;line-height:1.15;color:#ffffff;margin-top:4px;word-break:break-word">${escapeHtml(player.name)}</div>
-            <div style="font-size:14px;color:#94a3b8;margin-top:4px">${escapeHtml(player.team)} · ${player.gp}/${player.teamGp} GP</div>
-          </div>
-        </div>
-
-        <!-- 3 Pillar Grades -->
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:24px;text-align:center">
-          <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px 8px">
-            <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:#94a3b8">OFFENSE</div>
-            <div style="font-size:26px;font-weight:900;color:#ffffff;margin-top:4px">${escapeHtml(r.offenseGrade)}</div>
-          </div>
-          <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px 8px">
-            <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:#94a3b8">IMPACT</div>
-            <div style="font-size:26px;font-weight:900;color:#34d399;margin-top:4px">${escapeHtml(r.impactGrade)}</div>
-          </div>
-          <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px 8px">
-            <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:#94a3b8">DEFENSE</div>
-            <div style="font-size:26px;font-weight:900;color:#fbbf24;margin-top:4px">${escapeHtml(r.defenseGrade)}</div>
-          </div>
-        </div>
-
-        <!-- Scouting Verdict -->
-        <div style="margin-top:22px;border-radius:16px;background:#131c31;border:1px solid #1e293b;padding:20px">
-          <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#60a5fa;margin-bottom:6px">SCOUTING VERDICT</div>
-          <div style="font-size:19px;font-weight:900;line-height:1.25;color:#ffffff">${escapeHtml(insights.verdictTitle)}</div>
-          <div style="font-size:13.5px;color:#cbd5e1;line-height:1.55;margin-top:8px">${escapeHtml(insights.verdictDesc)}</div>
+        <div style="min-width:0">
+          <div style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:800;color:#60a5fa">${escapeHtml(jerseyTxt)} · ${escapeHtml(player.position || 'ROSTER')}</div>
+          <div style="font-size:28px;font-weight:900;line-height:1.15;color:#ffffff;margin-top:4px;word-break:break-word">${escapeHtml(player.name)}</div>
+          <div style="font-size:14px;color:#94a3b8;margin-top:4px">${escapeHtml(player.team)} · ${player.gp}/${player.teamGp} GP</div>
         </div>
       </div>
 
-      <div style="border-top:1px solid #1e293b;padding-top:16px;display:flex;justify-content:space-between;align-items:center;font-size:12px">
+      <!-- 3 Pillar Grades -->
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center;flex-shrink:0">
+        <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:12px 8px">
+          <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:#94a3b8">OFFENSE</div>
+          <div style="font-size:26px;font-weight:900;color:#ffffff;margin-top:4px">${escapeHtml(r.offenseGrade)}</div>
+        </div>
+        <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:12px 8px">
+          <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:#94a3b8">IMPACT</div>
+          <div style="font-size:26px;font-weight:900;color:#34d399;margin-top:4px">${escapeHtml(r.impactGrade)}</div>
+        </div>
+        <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:12px 8px">
+          <div style="font-size:11px;font-weight:800;letter-spacing:.06em;color:#94a3b8">DEFENSE</div>
+          <div style="font-size:26px;font-weight:900;color:#fbbf24;margin-top:4px">${escapeHtml(r.defenseGrade)}</div>
+        </div>
+      </div>
+
+      <!-- Compact 4-Column Shooting Splits -->
+      <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px 16px;flex-shrink:0">
+        <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin-bottom:10px">SHOOTING SPLITS</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center">
+          ${splits.map(sp => `
+            <div style="border-radius:10px;background:#0b1120;border:1px solid #1e293b;padding:10px 4px">
+              <div style="font-size:10.5px;font-weight:800;color:#94a3b8">${sp.label}</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:900;color:${sp.color};margin:3px 0">${fmtPct1(sp.pct)}</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:#64748b">${sp.made}/${sp.att}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+
+      <!-- Scouting Verdict (fills remaining height cleanly) -->
+      <div style="flex:1;border-radius:16px;background:#131c31;border:1px solid #1e293b;padding:20px;display:flex;flex-direction:column;justify-content:center">
+        <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#60a5fa;margin-bottom:8px">SCOUTING VERDICT</div>
+        <div style="font-size:18px;font-weight:900;line-height:1.25;color:#ffffff">${escapeHtml(insights.verdictTitle)}</div>
+        <div style="font-size:13.5px;color:#cbd5e1;line-height:1.6;margin-top:8px">${escapeHtml(insights.verdictDesc)}</div>
+      </div>
+
+      <div style="border-top:1px solid #1e293b;padding-top:14px;display:flex;justify-content:space-between;align-items:center;font-size:12px;flex-shrink:0">
         <span style="font-weight:900;letter-spacing:.08em;color:#ffffff">YOUR STATS</span>
         <span style="font-family:'JetBrains Mono',monospace;color:#94a3b8">TEAM #${teamRanks.ovr} · EVENT #${eventRanks.ovr}/${eventSize}</span>
       </div>
     </div>
 
-    <!-- COLUMN 2: 7-Axis Skill Percentile Radar & Advanced Efficiency -->
-    <div style="display:flex;flex-direction:column;justify-content:space-between;border-right:1px solid #1e293b;padding-right:34px;min-width:0">
-      <div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+    <!-- COLUMN 2: 7-Axis Skill Percentile Radar & Hybrid Efficiency -->
+    <div style="display:flex;flex-direction:column;gap:16px;border-right:1px solid #1e293b;padding-right:34px;min-width:0">
+      <div style="flex:1;display:flex;flex-direction:column;min-height:0">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-shrink:0">
           <span style="font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#cbd5e1">SKILL PERCENTILE RADAR</span>
           <span style="font-size:12px;color:#64748b">vs Event Pool</span>
         </div>
-        <div style="border-radius:18px;background:#131c31;border:1px solid #1e293b;padding:18px 10px">
+        <div style="flex:1;border-radius:18px;background:#131c31;border:1px solid #1e293b;padding:16px 12px;display:flex;align-items:center;justify-content:center">
           ${_buildCardRadarSvg(stats.percentiles)}
         </div>
       </div>
 
-      <div>
-        <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin-bottom:10px">ADVANCED EFFICIENCY &amp; ROLE SHARE</div>
+      <div style="flex-shrink:0">
+        <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin-bottom:10px">HYBRID EFFICIENCY &amp; ROLE</div>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center">
           <div style="border-radius:12px;background:#131c31;border:1px solid #1e293b;padding:14px 8px">
             <div style="font-size:11px;font-weight:700;color:#94a3b8">eFG%</div>
-            <div style="font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:900;color:#ffffff;margin-top:4px">${fmtPct(stats.efgPctVal)}</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:900;color:#ffffff;margin-top:4px">${fmtPct1(stats.efgPctVal)}</div>
           </div>
           <div style="border-radius:12px;background:#131c31;border:1px solid #1e293b;padding:14px 8px">
             <div style="font-size:11px;font-weight:700;color:#94a3b8">TS%</div>
-            <div style="font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:900;color:#ffffff;margin-top:4px">${fmtPct(stats.tsPctVal)}</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:900;color:#34d399;margin-top:4px">${fmtPct1(stats.tsPctVal)}</div>
           </div>
           <div style="border-radius:12px;background:#131c31;border:1px solid #1e293b;padding:14px 8px">
-            <div style="font-size:11px;font-weight:700;color:#94a3b8">PPP</div>
-            <div style="font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:900;color:#34d399;margin-top:4px">${stats.pppVal != null ? stats.pppVal.toFixed(2) : '—'}</div>
+            <div style="font-size:11px;font-weight:700;color:#94a3b8">USG%</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:900;color:#60a5fa;margin-top:4px">${usgStr}</div>
           </div>
           <div style="border-radius:12px;background:#131c31;border:1px solid #1e293b;padding:14px 8px">
-            <div style="font-size:11px;font-weight:700;color:#94a3b8">PTS SHARE</div>
-            <div style="font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:900;color:#60a5fa;margin-top:4px">${share.pts.toFixed(1)}%</div>
+            <div style="font-size:11px;font-weight:700;color:#94a3b8">AST/TO</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:900;color:#fbbf24;margin-top:4px">${astToStr}</div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- COLUMN 3: Per-Game Averages, Shot Profile & Badges -->
-    <div style="display:flex;flex-direction:column;justify-content:space-between;min-width:0">
-      <div>
+    <!-- COLUMN 3: Per-Game Averages, Shot Map & Scoring Mix -->
+    <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+      <div style="flex-shrink:0">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
           <span style="font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#cbd5e1">PER GAME AVERAGES</span>
-          <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#94a3b8">${escapeHtml(player.minPerGame)} MIN/G</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#94a3b8">${escapeHtml(player.minPerGame)} MIN/G · ${share.pts.toFixed(1)}% PTS</span>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center;margin-bottom:20px">
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center">
           <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px 6px">
             <div style="font-family:'JetBrains Mono',monospace;font-size:26px;font-weight:900;color:#60a5fa">${fmt1(stats.ppg)}</div>
             <div style="font-size:11px;font-weight:800;color:#94a3b8;margin-top:4px">PTS</div>
@@ -1285,27 +1340,37 @@ function _buildScoutingOnePagerHtml(d) {
             <div style="font-size:11px;font-weight:800;color:#94a3b8;margin-top:4px">EFF</div>
           </div>
         </div>
-
-        ${_buildCardMiniCourtHtml(d)}
-
-        <!-- Scoring Breakdown Bar -->
-        <div style="margin-top:16px;border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px">
-          <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:#94a3b8;margin-bottom:8px">
-            <span>SCORING MIX</span>
-            <span style="font-family:'JetBrains Mono',monospace;color:#cbd5e1">2P ${Math.round(scoringSources.pct2)}% · 3P ${Math.round(scoringSources.pct3)}% · FT ${Math.round(scoringSources.pctFt)}%</span>
-          </div>
-          <div style="height:10px;border-radius:999px;overflow:hidden;display:flex;background:#0b1120">
-            <div style="width:${scoringSources.pct2.toFixed(1)}%;background:#3b82f6"></div>
-            <div style="width:${scoringSources.pct3.toFixed(1)}%;background:#f59e0b"></div>
-            <div style="width:${scoringSources.pctFt.toFixed(1)}%;background:#cbd5e1"></div>
-          </div>
-        </div>
       </div>
 
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">
-        ${badges.length
-      ? badges.slice(0, 3).map(b => `<span style="padding:6px 12px;border-radius:9px;background:#131c31;border:1px solid #334155;font-size:11.5px;font-weight:800;color:#e2e8f0">★ ${escapeHtml(b.title.toUpperCase())}</span>`).join('')
-      : `<span style="padding:6px 12px;border-radius:9px;background:#131c31;border:1px solid #334155;font-size:11.5px;font-weight:800;color:#94a3b8">WIN RATE ${player.winPct}% · ${stats.eff} TOTAL EFF</span>`}
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0">
+        ${_buildCardMiniCourtHtml(d)}
+      </div>
+
+      <!-- Scoring Breakdown Bar + Compact Footer Strip -->
+      <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:14px 16px;flex-shrink:0">
+        <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:#94a3b8;margin-bottom:8px">
+          <span>SCORING MIX</span>
+          <span style="font-family:'JetBrains Mono',monospace;color:#cbd5e1">2P ${Math.round(scoringSources.pct2)}% · 3P ${Math.round(scoringSources.pct3)}% · FT ${Math.round(scoringSources.pctFt)}%</span>
+        </div>
+        <div style="height:10px;border-radius:999px;overflow:hidden;display:flex;background:#0b1120">
+          <div style="width:${scoringSources.pct2.toFixed(1)}%;background:#3b82f6"></div>
+          <div style="width:${scoringSources.pct3.toFixed(1)}%;background:#f59e0b"></div>
+          <div style="width:${scoringSources.pctFt.toFixed(1)}%;background:#cbd5e1"></div>
+        </div>
+        <div style="border-top:1px solid #1e293b;margin-top:12px;padding-top:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;font-family:'JetBrains Mono',monospace">
+          <div>
+            <div style="font-size:10px;color:#94a3b8;font-weight:700">AT-RIM FREQ</div>
+            <div style="font-size:14px;font-weight:900;color:#60a5fa;margin-top:2px">${atRimStr}</div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#94a3b8;font-weight:700">FTr</div>
+            <div style="font-size:14px;font-weight:900;color:#ffffff;margin-top:2px">${ftrStr}</div>
+          </div>
+          <div>
+            <div style="font-size:10px;color:#94a3b8;font-weight:700">STOCKS/G</div>
+            <div style="font-size:14px;font-weight:900;color:#34d399;margin-top:2px">${fmt1(stats.stocksPg)}</div>
+          </div>
+        </div>
       </div>
     </div>
   </div>`;
@@ -1665,6 +1730,10 @@ export async function renderPlayerReportPage() {
     if (targetNo && s.player_number != null && String(s.player_number).trim() === targetNo) return true;
     return normName(s.player_name) === targetPlayer;
   });
+  if (report.stats?.hybrid) {
+    report.stats.hybrid.atRimFreq = computeAtRimFreq(report.playerShots, report.stats.pa2, report.stats.fga);
+    report.stats.archetype = derivePlayerArchetype(report.stats);
+  }
   _latestPlayerReport = report;
 
   const tabs = [
