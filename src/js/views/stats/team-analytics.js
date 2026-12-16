@@ -284,15 +284,15 @@ async function renderAnalytics() {
 
   content.innerHTML = `<div class="flex flex-col gap-5">
     <!-- Hero Header & Cascading Filter Bar -->
-    <section class="p-4 sm:px-6 sm:py-5.5 rounded-2xl border border-subtle bg-gradient-to-br from-surface via-[#0e1629] to-[#090e1c] shadow-xl">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <section class="p-4 sm:px-5 sm:py-4 rounded-xl border border-subtle bg-surface">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2 py-0.5 rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
             <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">TEAM ANALYTICS</span>
             ${readyToShow ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-bold font-mono tabular-nums">${wins}–${losses}</span>` : ''}
           </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1.5 mb-0">${escapeHtml(selectedTeam || 'Team Analytics')}</h1>
+          <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-1 mb-0">${escapeHtml(selectedTeam || 'Team Analytics')}</h1>
           <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-1">
             ${readyToShow ? `
               <span class="font-semibold text-slate-200">${escapeHtml(state.taCompetition || 'All Competitions')}</span>

@@ -272,20 +272,26 @@ function _scopeMatches(matches, metaByMatch, filters) {
 function _renderFilterBar(years, competitions, filters, ongoingCount, matchCount) {
   const options = getCompetitionFilterOptions(filters.level);
   const filterColumnsClass = options.showAgeGroup
-    ? 'mt-4 pt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 border-t border-border-subtle/80'
-    : 'mt-4 pt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3 border-t border-border-subtle/80';
+    ? 'mt-3 pt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 border-t border-border-subtle/80'
+    : 'mt-3 pt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3 border-t border-border-subtle/80';
   return `
-  <section class="p-4 sm:px-6 sm:py-5 border border-border-subtle rounded-2xl bg-gradient-to-br from-surface via-card to-surface">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+  <section class="p-4 sm:px-5 sm:py-4 border border-border-subtle rounded-xl bg-surface">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
         <div class="flex flex-wrap items-center gap-2">
           <span class="rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase px-2 py-0.5">YOUR STATS</span>
           <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">LIVE COMPETITIONS</span>
         </div>
-        <h1 class="mt-1.5 text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Competition Center</h1>
-        <div class="mt-1 text-xs text-slate-400">Track schedules, standings and player leaders</div>
+        <h1 class="mt-1 text-lg sm:text-xl font-extrabold text-white tracking-tight">Competition Center</h1>
+        <div class="mt-0.5 text-xs text-slate-400">Track schedules, standings and player leaders</div>
       </div>
-      <span class="text-xs text-slate-400 tabular-nums">${ongoingCount} ongoing · ${matchCount} matches in scope</span>
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="text-xs text-slate-400 tabular-nums">${ongoingCount} ongoing · ${matchCount} matches in scope</span>
+        <button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-brand hover:bg-blue-500 text-white border border-transparent px-3 py-1.5 text-xs gap-1.5 rounded-lg" onclick="syncAllOngoingCompetitions()"
+          ${_runtime.syncingAll ? 'disabled' : ''}>
+          ${_runtime.syncingAll ? `${iconClock(14)} Syncing All…` : `${iconSync(14)} Sync All Ongoing`}
+        </button>
+      </div>
     </div>
     <div class="${filterColumnsClass}">
       <label class="flex flex-col gap-1.5">
@@ -627,13 +633,7 @@ async function openCompetitionPlayerReport(encodedName, encodedTeam) {
 export async function renderCompetitions() {
   const content = document.getElementById('content');
   const actions = document.getElementById('topbar-actions');
-  if (actions) {
-    actions.innerHTML = `
-      <button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-brand hover:bg-blue-500 text-white border border-transparent px-3.5 py-2 text-sm gap-1.5 rounded-lg" onclick="syncAllOngoingCompetitions()"
-        ${_runtime.syncingAll ? 'disabled' : ''}>
-        ${_runtime.syncingAll ? `${iconClock(14)} Syncing All…` : `${iconSync(14)} Sync All Ongoing`}
-      </button>`;
-  }
+  if (actions) actions.innerHTML = '';
 
   const [competitions, matches, players, rosters, pmsList, defaultTeamName] = await Promise.all([
     getSetting('gs_competitions', []),

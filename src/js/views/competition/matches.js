@@ -158,7 +158,10 @@ function _renderSharedScopeBar(allMatches, metaByMatch) {
           <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400">FILTER</span>
           ${uiBadge(activeBadge, { tone: hasScope ? 'brand' : 'neutral' })}
         </div>
-        ${hasScope ? uiButton({ label: 'Reset', icon: iconReset(13), variant: 'secondary', size: 'sm', onclick: 'resetGamesScope()' }) : ''}
+        <div class="flex flex-wrap items-center gap-2">
+          ${hasScope ? uiButton({ label: 'Reset', icon: iconReset(13), variant: 'secondary', size: 'sm', onclick: 'resetGamesScope()' }) : ''}
+          ${uiButton({ label: '+ New Match', variant: 'primary', size: 'sm', onclick: 'showNewMatchModal()' })}
+        </div>
       </div>
       <div class="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] items-end gap-x-3 gap-y-2.5 border-t border-border-subtle/70 pt-2.5">
         <label class="flex flex-col gap-1.5">
@@ -347,7 +350,8 @@ function setMatchResultFilter(val) {
 
 async function renderMatches() {
   const content = document.getElementById('content');
-  document.getElementById('topbar-actions').innerHTML = uiButton({ label: '+ New Match', variant: 'primary', onclick: 'showNewMatchModal()' });
+  const topbarActions = document.getElementById('topbar-actions');
+  if (topbarActions) topbarActions.innerHTML = '';
   const matches = await txGetAll('matches');
   matches.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 

@@ -1397,15 +1397,15 @@ export async function renderPlayerReportPage() {
     : 'mt-4 pt-4 gap-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 border-t border-border-subtle';
   const selectClass = 'h-9 px-3 text-[13px] rounded-[10px] bg-elevated border border-border-subtle text-slate-100 w-full focus:outline-none focus:border-brand disabled:opacity-50';
   const filterBar = `
-    <section class="p-5 sm:p-6 rounded-2xl border border-border-subtle bg-surface bg-[radial-gradient(circle_at_92%_8%,rgba(59,130,246,0.15),transparent_42%),linear-gradient(165deg,#0b1120_0%,#0e1629_60%,#090e1c_100%)] shadow-xl">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <section class="p-4 sm:px-5 sm:py-4 rounded-xl border border-border-subtle bg-surface">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2 py-0.5 rounded-md bg-blue-600/20 border border-blue-500/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
             <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">PLAYER REPORT</span>
           </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1.5 mb-0">Player Performance</h1>
-          <div class="text-xs text-slate-400 mt-1">Filter by season, competition, team &amp; player</div>
+          <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-1 mb-0">Player Performance</h1>
+          <div class="text-xs text-slate-400 mt-0.5">Filter by season, competition, team &amp; player</div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           ${hasActiveFilter ? `<button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-elevated hover:bg-card border border-border-subtle text-slate-200 transition-colors" onclick="resetPlayerReportFilters()">${iconReset(14)} Reset Filters</button>` : ''}

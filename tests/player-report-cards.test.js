@@ -126,4 +126,65 @@ describe('player-report-cards', () => {
     expect(report.gameRows).toHaveLength(2);
     expect(report.player.team).toBe('Team A / Team C');
   });
+
+  it('does not match an opposing player by jersey number when teamName is omitted', () => {
+    const matches = [
+      { id: 'm5', date: '2026-12-26', home_team: 'SIDOARJO BASKETBALL', opponent: 'HEROES SURABAYA', home_score: 52, away_score: 49, status: 'completed' },
+    ];
+    const gsMap = {
+      m5: {
+        homeBox: [{ name: 'Budi Santoso', number: 7, minutes: 28, pts: 16, pm2: 6, pa2: 10, ast: 3, drb: 4 }],
+        awayBox: [{ name: 'Lawannya Budi', number: 7, minutes: 32, pts: 4, pm2: 2, pa2: 12, ast: 1, drb: 2 }],
+      },
+    };
+
+    const report = buildPlayerReportData({
+      scopedMatches: matches,
+      teamName: '',
+      playerName: 'Budi Santoso',
+      playerObj: { name: 'Budi Santoso', number: 7, team: 'SIDOARJO BASKETBALL' },
+      gsMap,
+    });
+
+    expect(report).not.toBeNull();
+    expect(report.gameRows).toHaveLength(1);
+    expect(report.gameRows[0].opponent).toBe('HEROES SURABAYA');
+    expect(report.gameRows[0].pts).toBe(16);
+  });
+
+  it('surfaces hot and cold shooting zones in insights when shot coordinates exist', () => {
+    const matches = [
+      { id: 'm1', date: '2026-11-05', home_team: 'Surabaya', opponent: 'Malang', home_score: 54, away_score: 24, status: 'completed' },
+    ];
+    const gsMap = {
+      m1: {
+        homeBox: [{ name: 'Rayina', number: 21, minutes: 24, pts: 15, pm2: 4, pa2: 5, pm3: 2, pa3: 5, ftm: 1, fta: 2, orb: 1, drb: 3, ast: 2, stl: 1, blk: 0, tov: 1, pf: 1 }],
+        awayBox: [],
+      },
+    };
+    const playerShots = [
+      // Restricted paint: 4/4 (100% -> hot)
+      { nx: 5.6, ny: 50, made: true, shotDesc: '2PT' },
+      { nx: 5.6, ny: 50, made: true, shotDesc: '2PT' },
+      { nx: 5.6, ny: 50, made: true, shotDesc: '2PT' },
+      { nx: 5.6, ny: 50, made: true, shotDesc: '2PT' },
+      // Left corner 3: 0/4 (0% -> cold)
+      { nx: 4.0, ny: 96, made: false, shotDesc: '3PT' },
+      { nx: 4.0, ny: 96, made: false, shotDesc: '3PT' },
+      { nx: 4.0, ny: 96, made: false, shotDesc: '3PT' },
+      { nx: 4.0, ny: 96, made: false, shotDesc: '3PT' },
+    ];
+
+    const report = buildPlayerReportData({
+      scopedMatches: matches,
+      teamName: 'Surabaya',
+      playerName: 'Rayina',
+      gsMap,
+      playerShots,
+    });
+
+    expect(report.insights.shotZones.hot?.id).toBe('restricted_paint');
+    expect(report.insights.shotZones.cold?.id).toBe('left_corner_3');
+    expect(report.insights.verdictDesc).toContain('Hot zone:');
+  });
 });

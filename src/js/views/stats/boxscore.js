@@ -402,10 +402,7 @@ async function renderBoxScore() {
     return;
   }
 
-  actionsEl.innerHTML = `
-    ${uiButton({ label: '← Matches', variant: 'secondary', size: 'sm', onclick: 'backToBoxScoreList()' })}
-    <button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer px-2.5 py-1 text-xs gap-1.5 rounded-md bg-amber-court/15 text-amber-court border border-amber-court/30 hover:bg-amber-court/25" onclick="showManualStatsModal('${state.selectedMatchId}')">${iconEdit(13)} Edit Stats</button>
-    ${uiButton({ label: 'CSV', variant: 'secondary', size: 'sm', onclick: 'exportBoxScoreCSV()' })}`;
+  if (actionsEl) actionsEl.innerHTML = '';
 
   const [players, roster, gsData, pmStats] = await Promise.all([
     txGetAll('players'),
@@ -687,19 +684,28 @@ async function renderBoxScore() {
 
   content.innerHTML = `
   <div class="flex flex-col gap-5">
-  <section class="p-4 sm:px-6 sm:py-5 rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface shadow-xl">
-    <div class="flex flex-wrap items-center gap-2">
-      <span class="rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase px-2 py-0.5">YOUR STATS</span>
-      <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">MATCH BOX SCORE</span>
-      ${match.status === 'live' ? uiBadge('LIVE', { tone: 'danger' }) : ''}
-    </div>
-    <h1 class="mt-1.5 text-2xl sm:text-3xl font-extrabold text-white tracking-tight">${_escHtml(homeDisplay)} vs ${_escHtml(match.opponent)}</h1>
-    <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-      <span class="font-semibold text-slate-200">${_escHtml(match.competition || '—')}</span>
-      ${match.category ? `<span>•</span><span>${_escHtml(match.category)}</span>` : ''}
-      <span>•</span>
-      <span>${match.date?.split('T')[0] || '—'}</span>
-      ${match.venue ? `<span>•</span><span>${_escHtml(match.venue)}</span>` : ''}
+  <section class="p-4 sm:px-5 sm:py-4 rounded-xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface">
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase px-2 py-0.5">YOUR STATS</span>
+          <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">MATCH BOX SCORE</span>
+          ${match.status === 'live' ? uiBadge('LIVE', { tone: 'danger' }) : ''}
+        </div>
+        <h1 class="mt-1 text-xl sm:text-2xl font-extrabold text-white tracking-tight">${_escHtml(homeDisplay)} vs ${_escHtml(match.opponent)}</h1>
+        <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+          <span class="font-semibold text-slate-200">${_escHtml(match.competition || '—')}</span>
+          ${match.category ? `<span>•</span><span>${_escHtml(match.category)}</span>` : ''}
+          <span>•</span>
+          <span>${match.date?.split('T')[0] || '—'}</span>
+          ${match.venue ? `<span>•</span><span>${_escHtml(match.venue)}</span>` : ''}
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        ${uiButton({ label: '← Matches', variant: 'secondary', size: 'sm', onclick: 'backToBoxScoreList()' })}
+        <button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer px-2.5 py-1 text-xs gap-1.5 rounded-md bg-amber-court/15 text-amber-court border border-amber-court/30 hover:bg-amber-court/25" onclick="showManualStatsModal('${state.selectedMatchId}')">${iconEdit(13)} Edit Stats</button>
+        ${uiButton({ label: 'CSV', variant: 'secondary', size: 'sm', onclick: 'exportBoxScoreCSV()' })}
+      </div>
     </div>
 
     ${!scoreMatch && match.home_score !== null

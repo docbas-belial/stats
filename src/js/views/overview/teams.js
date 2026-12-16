@@ -254,14 +254,14 @@ async function renderTeams() {
     : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5';
 
   const heroHeader = `
-  <section class="rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface p-5 sm:p-6 shadow-xl">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+  <section class="rounded-xl border border-border-subtle bg-surface p-4 sm:px-5 sm:py-4">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
         <div class="flex flex-wrap items-center gap-2">
           <span class="px-2 py-0.5 rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
           <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">TEAM PROFILE</span>
         </div>
-        <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1.5 mb-0">${safeHtml(selectedTeam || 'Team Overview')}</h1>
+        <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-1 mb-0">${safeHtml(selectedTeam || 'Team Overview')}</h1>
         <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-1">
           ${selectedTeam ? `
             <span class="font-semibold text-slate-200">${safeHtml(state.teamsComp || 'All Competitions')}</span>
@@ -281,7 +281,7 @@ async function renderTeams() {
       </div>
     </div>
 
-    <div class="mt-4 pt-4 gap-3 ${filterColumnsClass} ys-shared-filter-grid border-t border-border-subtle/80">
+    <div class="mt-3 pt-3 gap-2.5 sm:gap-3 ${filterColumnsClass} ys-shared-filter-grid border-t border-border-subtle/80">
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
         <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="teams-year-filter" onchange="changeTeamsFilter('year', this.value)">

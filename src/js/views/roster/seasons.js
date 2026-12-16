@@ -6,7 +6,8 @@ import { UI_FIELD_CLS, UI_FORM_GROUP_CLS, UI_FORM_ROW_CLS, UI_LABEL_CLS, uiButto
 // ============================================================
 async function renderSeasons() {
   const content = document.getElementById('content');
-  document.getElementById('topbar-actions').innerHTML = uiButton({ label: 'Add Season', icon: iconPlus(14), variant: 'primary', onclick: 'showSeasonModal()' });
+  const actionsEl = document.getElementById('topbar-actions');
+  if (actionsEl) actionsEl.innerHTML = '';
   const seasons = await txGetAll('seasons');
   seasons.sort((a,b) => b.start_year - a.start_year);
 
@@ -17,7 +18,10 @@ async function renderSeasons() {
     if (m.season_id) matchCount[m.season_id] = (matchCount[m.season_id] || 0) + 1;
   }
 
-  content.innerHTML = seasons.length ? `
+  content.innerHTML = `<div class="mb-4 flex items-center justify-between gap-3">
+    <h1 class="text-lg font-extrabold text-white tracking-tight">Seasons</h1>
+    ${uiButton({ label: 'Add Season', icon: iconPlus(14), variant: 'primary', size: 'sm', onclick: 'showSeasonModal()' })}
+  </div>` + (seasons.length ? `
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
     ${seasons.map(s => {
       const mc = matchCount[s.id] || 0;
@@ -50,7 +54,7 @@ async function renderSeasons() {
     <div class="text-base font-extrabold text-white">No seasons yet</div>
     <div class="text-xs text-slate-400 mt-1">Create your first season to organize matches.</div>
     ${uiButton({ label: 'Add Season', icon: iconPlus(14), variant: 'primary', className: 'mt-3', onclick: 'showSeasonModal()' })}
-  </section>`;
+  </section>`);
 }
 
 async function showSeasonModal(id = null) {

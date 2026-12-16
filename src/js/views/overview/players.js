@@ -476,16 +476,16 @@ async function renderPlayers() {
 
   content.innerHTML = `<div class="flex flex-col gap-5">
     <!-- Hero Header & Cascading Filter Bar -->
-    <section class="rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface p-5 sm:p-6 shadow-xl">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <section class="rounded-xl border border-border-subtle bg-surface p-4 sm:px-5 sm:py-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2 py-0.5 rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
             <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">PLAYERS</span>
             <span class="px-2.5 py-0.5 rounded-full bg-elevated border border-border-subtle text-slate-300 text-[11px] font-bold font-mono tabular-nums">${players.length} Total</span>
           </div>
-          <h1 id="ys-pl-hero-title" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1.5 mb-0">Player Directory</h1>
-          <div id="ys-pl-hero-sub" class="text-xs text-slate-400 mt-1">
+          <h1 id="ys-pl-hero-title" class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-1 mb-0">Player Directory</h1>
+          <div id="ys-pl-hero-sub" class="text-xs text-slate-400 mt-0.5">
             Filter by year, competition, level, gender &amp; team or search players across all rosters
           </div>
         </div>

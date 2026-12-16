@@ -6,7 +6,7 @@ import { iconSave, iconCheck, iconAlert, iconUpload, iconDownload, iconCopy, ico
 async function renderBackup(target = document.getElementById('content')) {
   const content = target;
   const actionsEl = document.getElementById('topbar-actions');
-  actionsEl.innerHTML = `<button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-blue-500" onclick="createManualBackup()">${iconSave(14)}<span>Backup Now</span></button>`;
+  if (actionsEl) actionsEl.innerHTML = '';
 
   const backups = await txGetAll('backup_history');
   backups.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
@@ -20,6 +20,7 @@ async function renderBackup(target = document.getElementById('content')) {
     <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
       <div class="mb-4 flex items-center justify-between gap-2">
         <span class="text-sm font-bold text-slate-100">Backup Status</span>
+        <button type="button" class="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-500" onclick="createManualBackup()">${iconSave(13)}<span>Backup Now</span></button>
       </div>
       <div class="flex flex-col gap-2 text-[13px]">
         <div class="flex items-center justify-between gap-3">

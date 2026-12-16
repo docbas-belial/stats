@@ -8,13 +8,13 @@ export async function renderSettings() {
   const activeTab = state.settingsTab === 'backup' ? 'backup' : 'general';
   content.innerHTML = `
   <div class="flex flex-col gap-5">
-    <section class="rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface p-4 sm:px-6 sm:py-5">
+    <section class="rounded-xl border border-border-subtle bg-surface p-4 sm:px-5 sm:py-4">
       <div class="flex flex-wrap items-center gap-2">
         <span class="rounded-md border border-blue-500/40 bg-brand/20 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-brand-light uppercase">YOUR STATS</span>
         <span class="text-xs font-extrabold tracking-wider text-slate-300 uppercase">SETTINGS</span>
       </div>
-      <h1 class="mt-1.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">System Settings</h1>
-      <div class="mt-1 text-xs text-slate-400">Manage your team profile, data backup and application storage</div>
+      <h1 class="mt-1 text-lg font-extrabold tracking-tight text-white sm:text-xl">System Settings</h1>
+      <div class="mt-0.5 text-xs text-slate-400">Manage your team profile, data backup and application storage</div>
     </section>
     <div class="flex gap-1 overflow-x-auto border-b border-border-subtle" role="tablist" aria-label="Settings sections">
       <button type="button" class="cursor-pointer border-b-2 px-4 py-2.5 text-[13px] whitespace-nowrap transition-colors ${activeTab === 'general' ? 'border-brand font-semibold text-brand-light' : 'border-transparent font-medium text-slate-400 hover:text-slate-100'}" role="tab" aria-selected="${activeTab === 'general'}" onclick="switchSettingsTab('general')">General</button>

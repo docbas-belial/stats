@@ -348,19 +348,19 @@ async function renderPlayerAnalytics() {
   );
 
   const filterColumnsClass = state.paLevel === 'Club'
-    ? 'mt-4 pt-4 gap-2.5 sm:gap-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
-    : 'mt-4 pt-4 gap-2.5 sm:gap-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5';
+    ? 'mt-3 pt-3 gap-2.5 sm:gap-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+    : 'mt-3 pt-3 gap-2.5 sm:gap-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5';
 
   const filterBar = `
-    <section class="p-4 sm:px-6 sm:py-5.5 rounded-2xl border border-subtle bg-gradient-to-br from-surface via-[#0e1629] to-[#090e1c] shadow-xl">
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <section class="p-4 sm:px-5 sm:py-4 rounded-xl border border-subtle bg-surface">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2 py-0.5 rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
             <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">PLAYER ANALYTICS</span>
             ${state.paTeam ? `<span class="px-2.5 py-0.5 rounded-full bg-slate-800/90 border border-subtle text-slate-300 text-[11px] font-bold font-mono tabular-nums">${filteredMatches.length} ${filteredMatches.length === 1 ? 'Match' : 'Matches'}</span>` : ''}
           </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1.5 mb-0">${safeHtml(state.paTeam || 'Player Analytics')}</h1>
+          <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-1 mb-0">${safeHtml(state.paTeam || 'Player Analytics')}</h1>
           <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-1">
             ${state.paTeam ? `
               <span class="font-semibold text-slate-200">${safeHtml(state.paCompetition || 'All Competitions')}</span>

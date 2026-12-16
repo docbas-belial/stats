@@ -498,10 +498,17 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
 
   const homeTeamName = resolveTeamAlias(swapped ? mMeta.awayName : mMeta.homeName);
   const awayTeamName = resolveTeamAlias(swapped ? mMeta.homeName : mMeta.awayName);
-  const homeScore = swapped ? mMeta.awayScore : mMeta.homeScore;
-  const awayScore = swapped ? mMeta.homeScore : mMeta.awayScore;
   const homeBox = swapped ? rawBox.awayPlayers : rawBox.homePlayers;
   const awayBox = swapped ? rawBox.homePlayers : rawBox.awayPlayers;
+  const sumBoxPts = box => (
+    Array.isArray(box) && box.some(p => Number.isFinite(Number(p?.pts)))
+      ? box.reduce((sum, p) => sum + (Number(p?.pts) || 0), 0)
+      : null
+  );
+  const rawHomeScore = swapped ? mMeta.awayScore : mMeta.homeScore;
+  const rawAwayScore = swapped ? mMeta.homeScore : mMeta.awayScore;
+  const homeScore = rawHomeScore != null ? rawHomeScore : sumBoxPts(homeBox);
+  const awayScore = rawAwayScore != null ? rawAwayScore : sumBoxPts(awayBox);
 
   for (const bp of [...homeBox, ...awayBox]) {
     if (!bp?.name?.trim()) continue;
@@ -746,19 +753,19 @@ async function renderSync() {
   content.innerHTML = `
   <div class="flex flex-col gap-5">
   ${_renderSyncFailureBanner(_syncRuntime.lastSyncSummary)}
-  <section class="rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface p-4 sm:px-6 sm:py-5">
+  <section class="rounded-xl border border-border-subtle bg-surface p-4 sm:px-5 sm:py-4">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <div class="flex flex-wrap items-center gap-2">
           <span class="rounded-md border border-blue-500/40 bg-brand/20 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-brand-light uppercase">YOUR STATS</span>
           <span class="text-xs font-extrabold tracking-wider text-slate-300 uppercase">SYNC COMPETITIONS</span>
         </div>
-        <h1 class="mt-1.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">Genius Sports Sync</h1>
-        <div class="mt-1 text-xs text-slate-400">Load schedules, select matches and sync stats into Your Stats</div>
+        <h1 class="mt-1 text-lg font-extrabold tracking-tight text-white sm:text-xl">Genius Sports Sync</h1>
+        <div class="mt-0.5 text-xs text-slate-400">Load schedules, select matches and sync stats into Your Stats</div>
       </div>
       <span class="inline-flex w-fit items-center rounded-md border border-blue-500/30 bg-brand/15 px-2.5 py-1 text-xs font-semibold text-brand-light">Box Score · Shot Chart</span>
     </div>
-    <div class="mt-4 grid grid-cols-1 items-end gap-3 border-t border-border-subtle/80 pt-4 md:grid-cols-[minmax(260px,1fr)_minmax(170px,220px)_auto]">
+    <div class="mt-3 grid grid-cols-1 items-end gap-3 border-t border-border-subtle/80 pt-3 md:grid-cols-[minmax(260px,1fr)_minmax(170px,220px)_auto]">
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Genius Sports Competition URL</span>
         <input class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 placeholder-slate-500 outline-none transition focus:border-brand" id="gs-comp-url" placeholder="https://hosted.dcd.shared.geniussports.com/IBF/en/competition/49607/teams?"

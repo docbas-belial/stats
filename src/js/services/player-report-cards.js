@@ -18,17 +18,26 @@ function normName(name) {
   return String(name || '').trim().toLowerCase();
 }
 
-function playerRowMatches(row, player, targetName) {
+function playerRowMatchesStrong(row, player, targetName) {
+  if (player?.id != null && [row.player_id, row.playerId, row.id].some(id => id != null && String(id) === String(player.id))) {
+    return true;
+  }
   const rowName = normName(row.name);
+  if (!rowName || !targetName) return false;
   if (rowName === targetName) return true;
   const targetTokens = targetName.split(/\s+/).filter(Boolean);
   const rowTokens = rowName.split(/\s+/).filter(Boolean);
   const sharedTokens = targetTokens.filter(token => rowTokens.includes(token));
-  if (sharedTokens.length >= Math.min(2, targetTokens.length)) return true;
-  if (player.number != null && [row.number, row.player_number, row.playerNumber, row.no, row.jersey].some(number => (
-    number != null && String(number).trim() === String(player.number).trim()
-  ))) return true;
-  return false;
+  return targetTokens.length > 0 && sharedTokens.length >= Math.min(2, targetTokens.length);
+}
+
+function playerRowMatchesNumber(row, player) {
+  if (player?.number == null) return false;
+  const targetNum = String(player.number).trim();
+  if (!targetNum) return false;
+  return [row.number, row.player_number, row.playerNumber, row.no, row.jersey].some(number => (
+    number != null && String(number).trim() === targetNum
+  ));
 }
 
 function pctVal(m, a) {
@@ -334,9 +343,29 @@ function buildBadges(playerAgg, teamRanks, eventRanks, eventSize, gameRows) {
   return badges.slice(0, 3);
 }
 
-function buildInsights({ playerAgg, teamRanks, eventRanks, eventSize, gameRows, share, wins, gp }) {
+function buildZoneInsights(playerShots = []) {
+  if (!Array.isArray(playerShots) || !playerShots.length) return { hot: null, cold: null };
+  const pts = playerShots.map(extractShotHalfCourtPoint).filter(p => p && !p.isFt);
+  if (!pts.length) return { hot: null, cold: null };
+  const qualified = computeShotZones(pts).filter(z => z.att >= 3 && z.pct != null);
+  if (!qualified.length) return { hot: null, cold: null };
+
+  const hotCandidates = [...qualified]
+    .filter(z => z.pct >= (z.id.includes('3') ? 36 : 45))
+    .sort((a, b) => b.pct - a.pct || b.att - a.att);
+  const coldCandidates = [...qualified]
+    .filter(z => z.pct < (z.id.includes('3') ? 25 : 30))
+    .sort((a, b) => a.pct - b.pct || b.att - a.att);
+
+  const hot = hotCandidates[0] || null;
+  const cold = coldCandidates[0] && coldCandidates[0].id !== hot?.id ? coldCandidates[0] : null;
+  return { hot, cold };
+}
+
+function buildInsights({ playerAgg, teamRanks, eventRanks, eventSize, gameRows, share, wins, gp, playerShots = [] }) {
   const pct = playerAgg.percentiles;
   const bestGame = [...gameRows].sort((a, b) => b.eff - a.eff || b.pts - a.pts)[0];
+  const shotZones = buildZoneInsights(playerShots);
 
   // 01 Strength
   const strengths = [
@@ -387,6 +416,14 @@ function buildInsights({ playerAgg, teamRanks, eventRanks, eventSize, gameRows, 
       unit: 'AST/TO',
     });
   }
+  if (shotZones.cold) {
+    weaknesses.push({
+      title: `COLD ZONE: ${shotZones.cold.label.toUpperCase()}`,
+      desc: `${shotZones.cold.made}/${shotZones.cold.att} FG (${shotZones.cold.pct}%) from ${shotZones.cold.label} — improve shot selection & reps.`,
+      metric: `${shotZones.cold.pct}%`,
+      unit: shotZones.cold.label.toUpperCase(),
+    });
+  }
   if (!weaknesses.length) {
     weaknesses.push({
       title: 'EFFICIENCY & DISCIPLINE',
@@ -405,11 +442,15 @@ function buildInsights({ playerAgg, teamRanks, eventRanks, eventSize, gameRows, 
 
   const tsStr = playerAgg.tsPctVal != null ? `${playerAgg.tsPctVal.toFixed(1)}% TS` : 'steady efficiency';
   const usgStr = playerAgg.hybrid?.usgPctVal != null ? ` on ${playerAgg.hybrid.usgPctVal.toFixed(1)}% USG` : '';
-  const verdictDesc = `${playerAgg.name} profiles as a ${archLabel.toLowerCase()} averaging ${playerAgg.ppg.toFixed(1)} PTS, ${playerAgg.rpg.toFixed(1)} REB, and ${playerAgg.effPg.toFixed(1)} EFF/G (#${eventRanks.eff} in event) with ${tsStr}${usgStr}, accounting for ${share.pts.toFixed(1)}% of ${playerAgg.team}'s scoring.`;
+  const hotZoneStr = shotZones.hot
+    ? ` Hot zone: ${shotZones.hot.label} (${shotZones.hot.made}/${shotZones.hot.att}, ${shotZones.hot.pct}% FG).`
+    : '';
+  const verdictDesc = `${playerAgg.name} profiles as a ${archLabel.toLowerCase()} averaging ${playerAgg.ppg.toFixed(1)} PTS, ${playerAgg.rpg.toFixed(1)} REB, and ${playerAgg.effPg.toFixed(1)} EFF/G (#${eventRanks.eff} in event) with ${tsStr}${usgStr}, accounting for ${share.pts.toFixed(1)}% of ${playerAgg.team}'s scoring.${hotZoneStr}`;
 
   return {
     verdictTitle,
     verdictDesc,
+    shotZones,
     cards: [
       { num: '01', tag: 'STRENGTH', title: topStrength.label, desc: topStrength.text, metric: topStrength.metric, unit: topStrength.unit },
       { num: '02', tag: 'ROLE', title: roleLabel, desc: roleSub, metric: `${playerAgg.effPg.toFixed(1)}`, unit: `EFF / G · #${eventRanks.eff} EVENT` },
@@ -513,16 +554,17 @@ export function buildPlayerReportData({
   for (let i = 0; i < teamMatches.length; i++) {
     const m = teamMatches[i];
     const gs = gsMap[m.id];
-    const matchesPlayerRow = r => {
-      if (playerRowMatches(r, playerObj, targetLower)) return true;
-      if (playerObj.id != null && [r.player_id, r.playerId, r.id].some(id => id != null && String(id) === String(playerObj.id))) return true;
-      return false;
-    };
+    const matchesStrong = r => playerRowMatchesStrong(r, playerObj, targetLower);
+    const matchesNumber = r => playerRowMatchesNumber(r, playerObj);
     let matchTeamName = teamName;
     if (!matchTeamName) {
       if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
-        if ((gs.awayBox || []).some(matchesPlayerRow)) matchTeamName = m.opponent || 'Opponent';
-        else if ((gs.homeBox || []).some(matchesPlayerRow)) matchTeamName = m.home_team || 'My Team';
+        if ((gs.homeBox || []).some(matchesStrong)) matchTeamName = m.home_team || 'My Team';
+        else if ((gs.awayBox || []).some(matchesStrong)) matchTeamName = m.opponent || 'Opponent';
+        else if (playerObj.team && (m.home_team || '').toLowerCase() === playerObj.team.toLowerCase()) matchTeamName = m.home_team || 'My Team';
+        else if (playerObj.team && (m.opponent || '').toLowerCase() === playerObj.team.toLowerCase()) matchTeamName = m.opponent || 'Opponent';
+        else if ((gs.homeBox || []).some(matchesNumber)) matchTeamName = m.home_team || 'My Team';
+        else if ((gs.awayBox || []).some(matchesNumber)) matchTeamName = m.opponent || 'Opponent';
       }
       if (!matchTeamName) {
         const rec = rowsForMatch(pmsByMatch, m, gs).find(row => matchesPlayerRow({ ...row, name: row.player_name || row.name }));
@@ -582,19 +624,16 @@ export function buildPlayerReportData({
       if (nr.pts > maxPtsInGame) maxPtsInGame = nr.pts;
     }
 
-    const matchesPlayer = r => {
-      if (playerRowMatches(r, playerObj, targetLower)) return true;
-      if (playerObj.id != null && [r.player_id, r.playerId, r.id].some(id => id != null && String(id) === String(playerObj.id))) return true;
-      if (playerObj.number != null && [r.number, r.player_number, r.playerNumber].some(number => number != null && String(number) === String(playerObj.number))) return true;
-      return false;
-    };
-    const pmsCandidates = rowsForMatch(pmsByMatch, m, gs).filter(row => {
+    const pmsRows = rowsForMatch(pmsByMatch, m, gs).filter(row => {
       const roster = rosters.find(r => matchRecordKeys(m, gs).includes(String(r.match_id))
         && String(r.player_id || '') === String(row.player_id || ''));
-      if (normName(resolvePmsTeam(m, row, roster, 'My Team')) !== normName(matchTeamName)) return false;
-      return matchesPlayer({ ...row, name: row.player_name || row.name });
-    });
-    const candidates = [...myBox.filter(matchesPlayer), ...pmsCandidates];
+      return normName(resolvePmsTeam(m, row, roster, 'My Team')) === normName(matchTeamName);
+    }).map(row => ({ ...row, name: row.player_name || row.name }));
+    const strongBox = myBox.filter(matchesStrong);
+    const strongPms = pmsRows.filter(matchesStrong);
+    const candidates = (strongBox.length || strongPms.length)
+      ? [...strongBox, ...strongPms]
+      : [...myBox.filter(matchesNumber), ...pmsRows.filter(matchesNumber)];
     const rowQuality = row => {
       const nr = normalizeBoxRow(row);
       return (Number(nr.minutes) || 0) * 1000
@@ -714,6 +753,7 @@ export function buildPlayerReportData({
     share,
     wins,
     gp: teamMatches.length,
+    playerShots,
   });
 
   // 7. Stage split (Group vs Knockout if stage is populated)
