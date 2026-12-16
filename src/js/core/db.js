@@ -351,8 +351,8 @@ function _sig(m) {
 }
 function _refreshUI() {
   if (!state.dbReady) return;
-  if (document.querySelector('#modal-root .modal-overlay')) return; // jangan ganggu modal
-  if (state.currentPage === 'live' || state.currentPage === 'sync') return; // jangan ganggu live / sync
+  if ((document.getElementById('modal-root')?.children.length || 0) > 0) return; // keep active modal intact
+  if (state.currentPage === 'live' || state.currentPage === 'video-analysis' || state.currentPage === 'sync') return; // keep live / sync intact
   const contentEl = document.getElementById('content');
   if (contentEl && document.activeElement && contentEl.contains(document.activeElement)) return;
   renderPage(state.currentPage).catch(e => console.warn('[BSM] refresh failed', e));

@@ -9,5 +9,5 @@ export function getFacetedFilterOptions(rows, filters, fields = ['year', 'compet
 }
 
 export function filterRowsBySelection(rows, filters, fields = ['year', 'competition', 'level', 'gender', 'team']) {
-  return rows.filter(row => fields.every(field => !filters[field] || row[field] === filters[field]));
+  return rows.filter(row => fields.every(field => !filters[field] || String(row[field] ?? '') === String(filters[field])));
 }

@@ -241,6 +241,9 @@ export function buildRouteHash(routeState) {
   if (routeState.pageId === 'boxscore' && routeState.bsView === 'detail' && routeState.selectedMatchId) {
     return `#boxscore?match=${encodeURIComponent(routeState.selectedMatchId)}`;
   }
+  if (routeState.pageId === 'settings' && routeState.settingsTab === 'backup') {
+    return '#settings?tab=backup';
+  }
   return `#${routeState.pageId}`;
 }
 
@@ -265,7 +268,8 @@ function isSameHistoryState(current, next) {
   return Boolean(current)
     && current.pageId === next.pageId
     && current.bsView === next.bsView
-    && current.selectedMatchId === next.selectedMatchId;
+    && current.selectedMatchId === next.selectedMatchId
+    && (current.settingsTab || 'general') === (next.settingsTab || 'general');
 }
 
 function syncBrowserHistory(routeState, historyMode) {
@@ -567,7 +571,7 @@ export function uiSegmentedPills(items = [], activeValue = '', {
       ? 'bg-brand text-white shadow-sm'
       : 'text-slate-300 hover:text-white hover:bg-elevated/80';
     const handler = item.onclick || (onSelect ? `${onSelect}('${escapeHtml(item.value)}')` : '');
-    const onclickAttr = handler ? ` onclick="${handler}"` : '';
+    const onclickAttr = handler ? ` onclick="${escapeHtml(handler)}"` : '';
     return `<button type="button" role="tab" aria-selected="${isActive ? 'true' : 'false'}" data-value="${escapeHtml(item.value)}" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${activeCls}"${onclickAttr}>${item.icon || ''}<span>${escapeHtml(item.label)}</span></button>`;
   }).join('');
   return `<div role="tablist" aria-label="${escapeHtml(ariaLabel)}" class="inline-flex items-center gap-1 p-1 rounded-lg bg-surface border border-border-subtle ${escapeHtml(className)}">${buttons}</div>`;
