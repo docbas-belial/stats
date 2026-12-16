@@ -5,7 +5,7 @@ import { UI_CARD_CLS, UI_CARD_HEADER_CLS, UI_CARD_TITLE_CLS, escapeHtml, toast }
 import { loadMatchMetaMap, filterMatchesByScope, filterMatchesByPlayer, aggregatePlayerStats, fmtMinutesAvg, dedupeMatchesBySourceId } from '../../core/match-utils.js';
 import { downloadElementAsJpg } from '../../services/player-report.js';
 import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../../services/player-report-cards.js';
-import { buildHexHeatmapMarkup, buildHalfCourtSvgMarkup, extractShotHalfCourtPoint } from '../../services/shot-heatmap.js';
+import { buildHexHeatmapMarkup, buildHalfCourtSvgMarkup, buildZoneBreakdownHtml, extractShotHalfCourtPoint } from '../../services/shot-heatmap.js';
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 import {
@@ -255,12 +255,17 @@ function renderDetailTab(d) {
         <span class="${UI_CARD_TITLE_CLS}">Shot Heatmap vs Event Average (Half Court)</span>
         <span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:#94a3b8">${d.playerShots.filter(s => s.made).length}/${d.playerShots.length} FG (${((d.playerShots.filter(s => s.made).length / d.playerShots.length) * 100).toFixed(1)}%)</span>
       </div>
-      ${buildHexHeatmapMarkup({
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,500px)_1fr] gap-5 items-start">
+        <div>
+          ${buildHexHeatmapMarkup({
     shots: d.playerShots,
     baselineShots: d.eventShots,
     infoElementId: 'pr-heatmap-info',
-    maxWidth: '520px',
+    maxWidth: '500px',
   })}
+        </div>
+        ${buildZoneBreakdownHtml(d.playerShots, d.eventShots)}
+      </div>
     </div>` : ''}
 
     <div class="${UI_CARD_CLS} rounded-2xl bg-surface">

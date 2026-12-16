@@ -166,7 +166,7 @@ function _classifyShotZone(p) {
 export function computeShotZones(pts = []) {
     const map = new Map();
     const zones = SHOT_ZONES.map(z => {
-        const entry = { ...z, att: 0, made: 0, pct: null };
+        const entry = { ...z, att: 0, made: 0, pct: null, sumX: 0, sumY: 0, cx: z.ax, cy: z.ay };
         map.set(z.id, entry);
         return entry;
     });
@@ -182,34 +182,59 @@ export function computeShotZones(pts = []) {
         if (!z) continue;
         z.att++;
         if (p.made) z.made++;
+        z.sumX += p.x;
+        z.sumY += p.y;
     }
 
     for (const z of zones) {
-        z.pct = z.att > 0 ? Math.round((z.made / z.att) * 100) : null;
+        if (z.att > 0) {
+            z.pct = Math.round((z.made / z.att) * 100);
+            z.cx = _clamp(Math.round(z.sumX / z.att), 90, 1410);
+            z.cy = _clamp(Math.round(z.sumY / z.att), 110, 1340);
+        } else {
+            z.pct = null;
+        }
     }
     return zones;
 }
 
 function _buildZoneLabelsMarkup(zones, infoElementId) {
-    const haloAttrs = 'text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#0b1120" stroke-width="9" stroke-linejoin="round" style="pointer-events:none;font-variant-numeric:tabular-nums"';
-    return zones
+    const haloAttrs = 'text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#0b1120" stroke-width="12" stroke-linejoin="round" style="pointer-events:none;font-variant-numeric:tabular-nums"';
+    const items = zones
         .filter(z => z.att > 0)
-        .map(z => {
+        .map(z => ({ z, lx: z.cx ?? z.ax, ly: z.cy ?? z.ay }));
+
+    // Nudge close labels apart so neighboring zones never overlap
+    for (let pass = 0; pass < 3; pass++) {
+        for (let i = 0; i < items.length; i++) {
+            for (let j = i + 1; j < items.length; j++) {
+                const a = items[i];
+                const b = items[j];
+                const dx = b.lx - a.lx;
+                const dy = b.ly - a.ly;
+                if (Math.abs(dx) < 115 && Math.abs(dy) < 58) {
+                    const pushX = dx === 0 ? 45 : Math.sign(dx) * 42;
+                    const pushY = dy === 0 ? 22 : Math.sign(dy) * 20;
+                    a.lx = _clamp(Math.round(a.lx - pushX), 90, 1410);
+                    b.lx = _clamp(Math.round(b.lx + pushX), 90, 1410);
+                    a.ly = _clamp(Math.round(a.ly - pushY), 110, 1340);
+                    b.ly = _clamp(Math.round(b.ly + pushY), 110, 1340);
+                }
+            }
+        }
+    }
+
+    return items
+        .map(({ z, lx, ly }) => {
             const exactPct = (z.made / z.att) * 100;
             const fgText = `${z.made}/${z.att}`;
             const pctText = `${exactPct.toFixed(1)}%`;
+            const shortPct = `${Math.round(exactPct)}%`;
             const tip = `${z.label}: ${fgText} FG (${pctText})`;
             const tipEsc = tip.replace(/"/g, '&quot;');
 
-            const isPaint = z.id === 'restricted_paint';
-            const hitBox = isPaint
-                ? '<rect x="590" y="1315" width="320" height="60" fill="transparent" />'
-                : `<rect x="${(z.ax - 70).toFixed(1)}" y="${(z.ay - 38).toFixed(1)}" width="140" height="76" fill="transparent" />`;
-            const textMarkup = isPaint
-                ? `<text x="660" y="1345" fill="#e2e8f0" font-size="30" font-weight="800" ${haloAttrs}>${fgText}</text>
-      <text x="845" y="1345" fill="#ffffff" font-size="30" font-weight="800" ${haloAttrs}>${pctText}</text>`
-                : `<text x="${z.ax}" y="${z.ay}" dy="-18" fill="#e2e8f0" font-size="27" font-weight="700" ${haloAttrs}>${fgText}</text>
-      <text x="${z.ax}" y="${z.ay}" dy="20" fill="#ffffff" font-size="34" font-weight="900" ${haloAttrs}>${pctText}</text>`;
+            const hitBox = `<rect x="${(lx - 65).toFixed(1)}" y="${(ly - 34).toFixed(1)}" width="130" height="68" fill="transparent" />`;
+            const textMarkup = `<text x="${lx}" y="${ly}" fill="#ffffff" font-size="42" font-weight="900" ${haloAttrs}>${shortPct}</text>`;
 
             return `<g style="cursor:pointer"
       onmouseenter="var el=document.getElementById('${infoElementId}');if(el)el.textContent=this.getAttribute('data-tip')"
@@ -294,9 +319,9 @@ export function buildHexHeatmapMarkup({
         .filter(Boolean);
     const baselines = _computeBaselines(basePts);
 
-    // Adaptive grid radius based on shot sample size so sparse and dense competitions both read clearly
+    // Adaptive grid radius: finer honeycomb with wider volume-to-size contrast
     const n = pts.length;
-    const gridRadius = n < 60 ? 64 : (n < 180 ? 52 : (n < 500 ? 44 : 36));
+    const gridRadius = n < 60 ? 48 : (n < 180 ? 40 : (n < 500 ? 34 : 28));
 
     const bins = new Map();
     for (const p of pts) {
@@ -328,14 +353,14 @@ export function buildHexHeatmapMarkup({
         const shrinkage = b.att / (b.att + 2.5);
         const fill = _fibaHeatColor(rawDiff * shrinkage);
 
-        // Fuller honeycomb sizing (0.64..0.94 of grid radius) capped at 90th percentile
+        // Honeycomb sizing (0.40..0.95 of grid radius) capped at 90th percentile
         const ratio = _clamp(b.att / volumeCap, 0, 1);
-        const drawR = gridRadius * (0.64 + 0.30 * Math.sqrt(ratio));
+        const drawR = gridRadius * (0.40 + 0.55 * Math.sqrt(ratio));
         const poly = _hexPolygonPoints(b.cx, b.cy, drawR);
         const diffStr = `${rawDiff >= 0 ? '+' : ''}${rawDiff.toFixed(1)}%`;
         const tip = `${b.made}/${b.att} FG (${fgPct.toFixed(1)}%) · ${diffStr} vs Avg (${is3Zone ? '3PT' : '2PT'})`;
 
-        return `<polygon points="${poly}" fill="${fill}" fill-opacity="0.82" stroke="#0f172a" stroke-width="2"
+        return `<polygon points="${poly}" fill="${fill}" fill-opacity="0.86" stroke="#0f172a" stroke-width="1.5"
       style="cursor:pointer;transition:opacity .15s"
       onmouseenter="var el=document.getElementById('${infoElementId}');if(el)el.textContent=this.getAttribute('data-tip')"
       onclick="var el=document.getElementById('${infoElementId}');if(el)el.textContent=this.getAttribute('data-tip')"
@@ -376,6 +401,74 @@ export function buildHexHeatmapMarkup({
             <polygon points="37,1 43,4.5 43,11.5 37,15 31,11.5 31,4.5" fill="#94a3b8" />
           </svg>
           <span>High</span>
+        </div>
+      </div>
+    </div>`;
+}
+
+/**
+ * Render a 10-zone FG% breakdown panel (3PT + 2PT) to pair alongside the half-court heatmap.
+ */
+export function buildZoneBreakdownHtml(shots = [], baselineShots = null) {
+    const pts = shots.map(extractShotHalfCourtPoint).filter(Boolean);
+    if (!pts.length) return '';
+
+    const basePts = (baselineShots && baselineShots.length ? baselineShots : shots)
+        .map(extractShotHalfCourtPoint)
+        .filter(Boolean);
+    const baselines = _computeBaselines(basePts);
+    const zones = computeShotZones(pts);
+    const byId = new Map(zones.map(z => [z.id, z]));
+
+    const threeIds = ['left_corner_3', 'right_corner_3', 'left_wing_3', 'right_wing_3', 'top_key_3'];
+    const twoIds = ['restricted_paint', 'left_midrange', 'right_midrange', 'left_elbow', 'right_elbow'];
+
+    const renderRow = (id, is3) => {
+        const z = byId.get(id);
+        if (!z) return '';
+        const ref = is3 ? baselines.fg3 : baselines.fg2;
+        const hasAtt = z.att > 0;
+        const pctVal = hasAtt ? (z.made / z.att) * 100 : 0;
+        const diff = hasAtt ? pctVal - ref : 0;
+        const color = !hasAtt
+            ? '#475569'
+            : _fibaHeatColor(diff * (z.att / (z.att + 2.5)));
+        const pctText = hasAtt ? `${z.pct}%` : '—';
+        const attText = hasAtt ? `${z.made}/${z.att}` : '0/0';
+        const diffText = hasAtt ? `${diff >= 0 ? '+' : ''}${diff.toFixed(0)}%` : '';
+
+        return `
+      <div class="flex items-center justify-between gap-2 rounded-lg border border-slate-800/90 bg-slate-900/55 px-3 py-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background:${color}"></span>
+          <span class="truncate text-xs font-medium text-slate-200">${z.label}</span>
+        </div>
+        <div class="flex items-center gap-2.5 shrink-0 font-mono tabular-nums">
+          <span class="text-[11px] text-slate-400">${attText}</span>
+          <span class="w-10 text-right text-xs font-bold ${hasAtt ? 'text-white' : 'text-slate-500'}">${pctText}</span>
+          ${diffText ? `<span class="w-10 text-right text-[10px] font-semibold ${diff >= 0 ? 'text-emerald-400' : 'text-sky-400'}">${diffText}</span>` : '<span class="w-10"></span>'}
+        </div>
+      </div>`;
+    };
+
+    return `
+    <div class="flex flex-col gap-3">
+      <div>
+        <div class="mb-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <span>3-Point Zones</span>
+          <span>Event Avg ${baselines.fg3.toFixed(1)}%</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5">
+          ${threeIds.map(id => renderRow(id, true)).join('')}
+        </div>
+      </div>
+      <div>
+        <div class="mb-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <span>2-Point Zones</span>
+          <span>Event Avg ${baselines.fg2.toFixed(1)}%</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-1.5">
+          ${twoIds.map(id => renderRow(id, false)).join('')}
         </div>
       </div>
     </div>`;

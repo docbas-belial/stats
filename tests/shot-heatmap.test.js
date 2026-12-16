@@ -79,27 +79,26 @@ describe('SVG zone label overlay', () => {
     expect(zoneIdx).toBeGreaterThan(dotsIdx);
   });
 
-  it('renders floating 2-line halo zone labels only for zones with attempts and respects showZonePct', () => {
+  it('renders honeycomb-anchored halo zone labels only for zones with attempts and respects showZonePct', () => {
     const shots = [
-      // Paint / Rim: 1/2 -> 50.0% (side-by-side at x=660 & x=845, y=1345)
+      // Paint / Rim: 1/2 -> 50% anchored at cluster centroid (x=750, y=1198)
       { nx: 7.2, ny: 50, made: true, shotDesc: '2PT' },
       { nx: 7.2, ny: 50, made: false, shotDesc: '2PT' },
-      // Left Corner 3: 1/1 -> 100.0% (stacked at x=68, y=1265 within viewBox -60..1560)
+      // Left Corner 3: 1/1 -> 100% anchored at cluster centroid (x=90, y=1260)
       { nx: 5, ny: 97, made: true, shotDesc: '3PT' },
     ];
 
     const withZones = buildHexHeatmapMarkup({ shots, infoElementId: 'test-info' });
     expect(withZones).toContain('1/2');
-    expect(withZones).toContain('50.0%');
+    expect(withZones).toContain('>50%<');
     expect(withZones).toContain('1/1');
-    expect(withZones).toContain('100.0%');
+    expect(withZones).toContain('>100%<');
     expect(withZones).toContain('paint-order="stroke"');
     expect(withZones).toContain('stroke="#0b1120"');
-    expect(withZones).toContain('stroke-width="9"');
+    expect(withZones).toContain('stroke-width="12"');
     expect(withZones).toContain('tabular-nums');
-    expect(withZones).toContain('x="660" y="1345"');
-    expect(withZones).toContain('x="845" y="1345"');
-    expect(withZones).toContain('x="68" y="1265" dy="-18"');
+    expect(withZones).toContain('x="750" y="1198"');
+    expect(withZones).toContain('x="90" y="1260"');
     expect(withZones).toContain('Paint / Rim: 1/2 FG (50.0%)');
     expect(withZones).toContain('Left Corner 3: 1/1 FG (100.0%)');
     expect(withZones).not.toContain('NaN%');
