@@ -120,7 +120,7 @@ export async function initApp() {
   } catch (err) {
     console.error('[BSM] Init error:', err);
     if (statusEl) statusEl.textContent = 'Error — ' + err.message;
-    if (progressEl) progressEl.style.background = 'var(--accent-danger)';
+    if (progressEl) progressEl.style.background = '#ef4444';
     setTimeout(async () => {
       state.dbReady = true;
       document.getElementById('db-init').style.display = 'none';

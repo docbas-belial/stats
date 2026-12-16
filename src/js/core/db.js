@@ -331,7 +331,6 @@ async function _flush() {
 // --- Tarik data dari Supabase (latar belakang / pertama kali) ---
 let _pulledOnce = false;
 let _lastPullAt = 0;
-const VISIBILITY_PULL_COOLDOWN_MS = 30 * 60 * 1000; // 30 menit
 
 function _applyToMem(mem, o) {
   const k = keyOf(o.store);

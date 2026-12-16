@@ -407,8 +407,8 @@ export async function renderPage(pageId) {
     console.error(`[BSM] Failed to load page "${pageId}":`, err);
     content.innerHTML = `
       <div class="${UI_CARD_CLS} max-w-[460px] mx-auto my-8 text-center p-7">
-        <div style="font-size:16px;font-weight:700;color:var(--text-primary);margin-bottom:8px">Failed to load page</div>
-        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:16px">${escapeHtml(err?.message || 'Check your connection and try again.')}</div>
+        <div class="text-base font-bold text-slate-100 mb-2">Failed to load page</div>
+        <div class="text-[13px] text-slate-400 mb-4">${escapeHtml(err?.message || 'Check your connection and try again.')}</div>
         ${uiButton({ label: 'Retry', variant: 'primary', onclick: `navigate('${escapeHtml(pageId)}')` })}
       </div>`;
   }

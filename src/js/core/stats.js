@@ -52,8 +52,8 @@ export function calcTeamBoxScore(events, teamSide='home') {
   return { pts, fgm, fga, pm2, pa2, pm3, pa3, ftm, fta, orb, drb, trb, ast, stl, blk, tov, pf };
 }
 export function calcAdvanced(teamStats, oppStats, minutes = 40) {
-  const { pts: tp, fgm, fga, pm3, pa3, ftm, fta, orb, drb: tdrb, ast, tov, pf } = teamStats;
-  const { pts: op, drb: odrb, orb: oorb, tov: otov, fga: ofga, fta: ofta, ftm: oftm } = oppStats;
+  const { pts: tp, fgm, fga, pm3, fta, orb, ast, tov } = teamStats;
+  const { pts: op, drb: odrb, orb: oorb, tov: otov, fga: ofga, fta: ofta } = oppStats;
   const odrb2 = odrb || 1;
   const orbPct = orb + odrb2 > 0 ? (orb / (orb + odrb2) * 100).toFixed(1) : 'N/A';
   const tsDenom = 2 * (fga + 0.44 * fta);
