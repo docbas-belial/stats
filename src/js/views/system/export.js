@@ -594,11 +594,11 @@ async function buildVrcShotChart(games, team) {
   }));
   const svg = _vrcCourtMode === 'dots'
     ? fullCourtSvg(shots)
-    : `<div class="grid grid-cols-1 lg:grid-cols-[minmax(0,520px)_1fr] gap-5 items-start text-left">
+    : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:20px;align-items:start;text-align:left">
         <div>${buildHexHeatmapMarkup({
           shots,
           infoElementId: 'vrc-heatmap-info',
-          maxWidth: '520px',
+          maxWidth: '440px',
           showZonePct: true,
           showInfoText: false,
         })}</div>
