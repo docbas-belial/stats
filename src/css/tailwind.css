@@ -16,21 +16,21 @@
 
 @layer base {
   :root {
-    --bg-base: #0b1120;
-    --bg-surface: #111827;
-    --bg-elevated: #182235;
-    --bg-card: #1b273d;
+    --bg-base: var(--color-surface);
+    --bg-surface: var(--color-surface);
+    --bg-elevated: var(--color-elevated);
+    --bg-card: var(--color-card);
     --bg-card-hover: #21304a;
 
     --accent-primary: #3b82f6;
-    --accent-primary-hover: #2563eb;
+    --accent-primary-hover: var(--color-brand);
     --accent-primary-text: #60a5fa;
-    --accent-secondary: #f59e0b;
+    --accent-secondary: var(--color-amber-court);
     --accent-success: #10b981;
     --accent-success-text: #34d399;
     --accent-danger: #ef4444;
     --accent-danger-text: #f87171;
-    --accent-warning: #f59e0b;
+    --accent-warning: var(--color-amber-court);
     --accent-muted: #94a3b8;
 
     --text-primary: #f1f5f9;
@@ -38,7 +38,7 @@
     --text-muted: #94a3b8;
 
     --border: #26354d;
-    --border-subtle: #1b273b;
+    --border-subtle: var(--color-border-subtle);
     --border-strong: #334766;
     --radius-sm: 6px;
     --radius-md: 10px;
@@ -211,15 +211,6 @@
   .bs-tbl thead th.sep, .bs-tbl tbody td.sep, .bs-tbl tfoot td.sep { border-left: 1px solid var(--border); }
 
   /* Toast */
-  #toast-container {
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
-    z-index: 9999;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
   .toast {
     background: var(--bg-elevated);
     border: 1px solid var(--border-strong);

@@ -33,271 +33,6 @@ const formatShortTeamCode = (name) => {
 };
 let _playerCardCourtMode = 'dots'; // 'dots' | 'heatmap'
 
-// Inject scoped styles for Player Report so typography, cards, segmented tabs,
-// and tables match the unified dark slate design across Your Stats.
-function ensurePlayerReportStyles() {
-  if (document.getElementById('ys-pr-page-css')) return;
-  if (!document.head || !document.createElement) return;
-  const style = document.createElement('style');
-  style.id = 'ys-pr-page-css';
-  style.textContent = `
-    .ys-pr-page { display: flex; flex-direction: column; gap: 16px; }
-    .ys-pr-hero {
-      padding: 22px 24px;
-      background:
-        radial-gradient(circle at 92% 8%, rgba(59, 130, 246, 0.15), transparent 42%),
-        linear-gradient(165deg, #0b1120 0%, #0e1629 60%, #090e1c 100%);
-    }
-    .ys-pr-hero-filters { margin-top: 16px; padding-top: 16px; gap: 12px; }
-    .ys-pr-hero-filters select { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
-    .ys-pr-empty { padding: 44px 24px; }
-
-    /* Player Header Banner & Segmented Tabs */
-    .ys-pr-player-card {
-      margin-bottom: 16px;
-      padding: 16px 20px;
-      border: 1px solid #1e293b;
-      border-radius: 16px;
-      background: #0b1120;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 14px;
-    }
-    .ys-pr-jersey-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 44px;
-      height: 44px;
-      padding: 0 10px;
-      border-radius: 12px;
-      background: rgba(37, 99, 235, 0.16);
-      border: 1px solid rgba(59, 130, 246, 0.4);
-      color: #60a5fa;
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-      font-size: 16px;
-      font-weight: 800;
-      flex-shrink: 0;
-    }
-    .ys-pr-ovr-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 2px 8px;
-      border-radius: 6px;
-      background: rgba(16, 185, 129, 0.14);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      color: #34d399;
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-      font-size: 11px;
-      font-weight: 800;
-    }
-    .ys-pr-tabs {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px;
-      border-radius: 12px;
-      background: #131c31;
-      border: 1px solid #1e293b;
-      max-width: 100%;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-    .ys-pr-tab-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 7px 13px;
-      border-radius: 9px;
-      font-size: 12.5px;
-      font-weight: 700;
-      white-space: nowrap;
-      color: #94a3b8;
-      background: transparent;
-      border: 1px solid transparent;
-      cursor: pointer;
-      transition: all .15s ease;
-    }
-    .ys-pr-tab-btn:hover { color: #f8fafc; background: rgba(30, 41, 59, 0.65); }
-    .ys-pr-tab-btn.active {
-      color: #93c5fd;
-      background: rgba(37, 99, 235, 0.2);
-      border-color: rgba(59, 130, 246, 0.45);
-    }
-
-    /* KPI Strip */
-    .ys-pr-kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-    .ys-pr-kpi-card {
-      background: #131c31;
-      border: 1px solid #1e293b;
-      border-radius: 12px;
-      padding: 13px 10px;
-      text-align: center;
-      transition: border-color .15s ease;
-    }
-    .ys-pr-kpi-card:hover { border-color: rgba(59, 130, 246, 0.45); }
-    .ys-pr-kpi-val {
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-      font-size: 21px;
-      font-weight: 800;
-      line-height: 1.15;
-      font-variant-numeric: tabular-nums;
-      color: #60a5fa;
-    }
-    .ys-pr-kpi-lbl {
-      font-size: 10px;
-      font-weight: 700;
-      color: #94a3b8;
-      letter-spacing: .06em;
-      text-transform: uppercase;
-      margin-top: 4px;
-    }
-
-    /* Section Cards inside Export Root */
-    #pr-export-root .ys-pr-section-card {
-      border: 1px solid #1e293b;
-      border-radius: 16px;
-      background: #0b1120;
-    }
-
-    /* Table Styling (matching Box Score & Export Preview) */
-    .ys-pr-table-shell {
-      border: 1px solid #1e293b;
-      border-radius: 12px;
-      background: #131c31;
-      overflow: hidden;
-    }
-    .ys-pr-table-shell .overflow-x-auto {
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-    .ys-pr-table-shell .bs-tbl {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 11.5px;
-      font-variant-numeric: tabular-nums;
-    }
-    .ys-pr-table-shell .bs-tbl thead tr {
-      background: rgba(15, 23, 42, 0.9);
-      border-bottom: 1px solid #1e293b;
-      color: #94a3b8;
-    }
-    .ys-pr-table-shell .bs-tbl th {
-      padding: 9px 10px;
-      font-size: 10.5px;
-      font-weight: 700;
-      letter-spacing: .04em;
-      text-transform: uppercase;
-      white-space: nowrap;
-      border-right: 1px solid rgba(30, 41, 59, 0.9);
-    }
-    .ys-pr-table-shell .bs-tbl td {
-      padding: 8px 10px;
-      border-right: 1px solid rgba(30, 41, 59, 0.85);
-      border-bottom: 1px solid rgba(30, 41, 59, 0.7);
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-    }
-    .ys-pr-table-shell .bs-tbl th:last-child,
-    .ys-pr-table-shell .bs-tbl td:last-child { border-right: none; }
-    .ys-pr-table-shell .bs-tbl tbody tr:nth-child(even) { background: rgba(15, 23, 42, 0.35); }
-    .ys-pr-table-shell .bs-tbl tbody tr:hover { background: rgba(59, 130, 246, 0.08); }
-    .ys-pr-table-shell .bs-tbl td.col-name,
-    .ys-pr-table-shell .bs-tbl th.col-name {
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      text-align: left;
-    }
-    .ys-pr-table-shell .bs-tbl tfoot tr.ys-row-total {
-      background: #0f172a;
-      color: #ffffff;
-      font-weight: 800;
-      border-top: 2px solid #334155;
-    }
-    .ys-pr-table-shell .bs-tbl tfoot tr.ys-row-avg {
-      background: rgba(23, 37, 84, 0.45);
-      color: #dbeafe;
-      font-weight: 700;
-      border-top: 1px solid #1e293b;
-    }
-
-    @media (max-width: 900px) {
-      .ys-pr-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-    }
-    @media (max-width: 640px) {
-      .ys-pr-hero, .ys-pr-player-card { padding: 16px; }
-      .ys-pr-hero-filters { gap: 10px; }
-      .ys-pr-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    }
-
-    /* Export Format Controls & Card Preview Modal */
-    .ys-pr-export-group {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .ys-pr-format-select {
-      height: 32px;
-      padding: 0 10px;
-      font-size: 12px;
-      font-weight: 700;
-      border-radius: 9px;
-      background: #131c31;
-      border: 1px solid #334155;
-      color: #e2e8f0;
-    }
-    .ys-pr-card-modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      background: rgba(2, 6, 23, 0.84);
-      backdrop-filter: blur(6px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .ys-pr-card-modal {
-      width: 100%;
-      max-width: 980px;
-      max-height: 92vh;
-      display: flex;
-      flex-direction: column;
-      border-radius: 18px;
-      border: 1px solid #1e293b;
-      background: #0b1120;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);
-      overflow: hidden;
-    }
-    .ys-pr-card-modal-head {
-      padding: 14px 18px;
-      border-bottom: 1px solid #1e293b;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .ys-pr-card-stage {
-      flex: 1;
-      overflow: auto;
-      padding: 20px;
-      display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      background: #060a14;
-    }
-  `;
-  document.head.append(style);
-}
-
 // Render donut gauge comparing player shooting percentage against event average
 function renderDonutSvg(label, made, att, pct, eventPct) {
   const val = pct == null ? 0 : Math.max(0, Math.min(100, pct));
@@ -444,22 +179,22 @@ function renderDetailTab(d) {
   const gpDiv = Math.max(1, Number(player.gp) || gameRows.filter(g => g.hasBoxScore).length || 1);
 
   return `
-    <div class="ys-pr-kpi-grid">
+    <div class="mb-4 grid grid-cols-2 gap-2 sm:gap-2.5 md:grid-cols-4 min-[900px]:grid-cols-7">
       ${kpis.map(({ label, val, color }) => `
-        <div class="ys-pr-kpi-card">
-          <div class="ys-pr-kpi-val" style="color:${color}">${val}</div>
-          <div class="ys-pr-kpi-lbl">${label}</div>
+        <div class="rounded-xl border border-border-subtle bg-[#131c31] px-2.5 py-[13px] text-center transition-colors hover:border-blue-500/45">
+          <div class="font-mono text-[21px] font-extrabold leading-[1.15] tabular-nums text-blue-400" style="color:${color}">${val}</div>
+          <div class="mt-1 text-[10px] font-bold tracking-[0.06em] uppercase text-slate-400">${label}</div>
         </div>
       `).join('')}
     </div>
 
-    <div class="${UI_CARD_CLS} ys-pr-section-card" style="margin-bottom:16px">
+    <div class="${UI_CARD_CLS} rounded-2xl bg-surface" style="margin-bottom:16px">
       <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Game by Game — Points, Rebounds &amp; EFF</span></div>
       ${renderGameByGameChart(gameRows)}
     </div>
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px">
-      <div class="${UI_CARD_CLS} ys-pr-section-card">
+      <div class="${UI_CARD_CLS} rounded-2xl bg-surface">
         <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Shooting Accuracy vs Event Average</span></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           ${renderDonutSvg('FG%', stats.fgm, stats.fga, stats.fgPctVal, eventAvgs.fgPct)}
@@ -469,7 +204,7 @@ function renderDetailTab(d) {
         </div>
       </div>
 
-      <div class="${UI_CARD_CLS} ys-pr-section-card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+      <div class="${UI_CARD_CLS} rounded-2xl bg-surface" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
         <div>
           <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Points Breakdown</span></div>
           <div style="display:flex;height:22px;border-radius:8px;overflow:hidden;background:#131c31;border:1px solid #1e293b;margin-bottom:12px">
@@ -515,7 +250,7 @@ function renderDetailTab(d) {
     </div>
 
     ${d.playerShots?.length ? `
-    <div class="${UI_CARD_CLS} ys-pr-section-card" style="margin-bottom:16px">
+    <div class="${UI_CARD_CLS} rounded-2xl bg-surface" style="margin-bottom:16px">
       <div class="${UI_CARD_HEADER_CLS}" style="flex-wrap:wrap;gap:8px">
         <span class="${UI_CARD_TITLE_CLS}">Shot Heatmap vs Event Average (Half Court)</span>
         <span style="font-family:'JetBrains Mono', monospace;font-size:12px;color:#94a3b8">${d.playerShots.filter(s => s.made).length}/${d.playerShots.length} FG (${((d.playerShots.filter(s => s.made).length / d.playerShots.length) * 100).toFixed(1)}%)</span>
@@ -528,12 +263,12 @@ function renderDetailTab(d) {
   })}
     </div>` : ''}
 
-    <div class="${UI_CARD_CLS} ys-pr-section-card">
+    <div class="${UI_CARD_CLS} rounded-2xl bg-surface">
       <div class="${UI_CARD_HEADER_CLS}">
         <span class="${UI_CARD_TITLE_CLS}">Box Score Per Game</span>
         <span style="font-size:11px;color:#94a3b8">${gameRows.length} ${gameRows.length === 1 ? 'game' : 'games'}</span>
       </div>
-      <div class="ys-pr-table-shell">
+      <div class="rounded-xl border border-border-subtle bg-[#131c31] overflow-hidden [&_table.bs-tbl]:text-[11.5px] [&_table.bs-tbl]:tabular-nums [&_thead_tr]:bg-slate-900/90 [&_thead_tr]:border-b [&_thead_tr]:border-border-subtle [&_thead_tr]:text-slate-400 [&_th]:px-2.5 [&_th]:py-[9px] [&_th]:text-[10.5px] [&_th]:font-bold [&_th]:tracking-[0.04em] [&_th]:uppercase [&_th]:whitespace-nowrap [&_th]:border-r [&_th]:border-slate-800/90 [&_td]:px-2.5 [&_td]:py-2 [&_td]:border-r [&_td]:border-slate-800/85 [&_td]:border-b [&_td]:border-slate-800/70 [&_td]:font-mono [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0 [&_tbody_tr:nth-child(even)]:bg-slate-900/35 [&_tbody_tr:hover]:bg-blue-500/8 [&_td.col-name]:font-sans [&_td.col-name]:text-left [&_th.col-name]:font-sans [&_th.col-name]:text-left [&_tfoot_tr.ys-row-total]:bg-slate-900 [&_tfoot_tr.ys-row-total]:text-white [&_tfoot_tr.ys-row-total]:font-extrabold [&_tfoot_tr.ys-row-total]:border-t-2 [&_tfoot_tr.ys-row-total]:border-slate-700 [&_tfoot_tr.ys-row-avg]:bg-blue-950/45 [&_tfoot_tr.ys-row-avg]:text-blue-100 [&_tfoot_tr.ys-row-avg]:font-bold [&_tfoot_tr.ys-row-avg]:border-t [&_tfoot_tr.ys-row-avg]:border-border-subtle">
         <div class="overflow-x-auto">
           <table class="bs-tbl">
             <thead>
@@ -659,7 +394,7 @@ function renderTeamContributionTab(d) {
 
   return `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-bottom:16px">
-      <div class="${UI_CARD_CLS} ys-pr-section-card" style="display:flex;flex-direction:column;justify-content:center">
+      <div class="${UI_CARD_CLS} rounded-2xl bg-surface" style="display:flex;flex-direction:column;justify-content:center">
         <div style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em">Team Points Share</div>
         <div style="font-family:'JetBrains Mono', monospace;font-size:44px;font-weight:900;color:#60a5fa;line-height:1.1;margin:8px 0">${share.pts.toFixed(1)}%</div>
         <div style="font-size:12px;color:#cbd5e1">
@@ -667,7 +402,7 @@ function renderTeamContributionTab(d) {
         </div>
       </div>
 
-      <div class="${UI_CARD_CLS} ys-pr-section-card">
+      <div class="${UI_CARD_CLS} rounded-2xl bg-surface">
         <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Team Rank</span></div>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
           ${rankTiles.map(([label, rk]) => {
@@ -682,7 +417,7 @@ function renderTeamContributionTab(d) {
     </div>
 
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px">
-      <div class="${UI_CARD_CLS} ys-pr-section-card">
+      <div class="${UI_CARD_CLS} rounded-2xl bg-surface">
         <div class="${UI_CARD_HEADER_CLS}">
           <span class="${UI_CARD_TITLE_CLS}">Share of Team Total</span>
           <span style="font-size:10.5px;color:#94a3b8">| Equal share (${share.equalShare.toFixed(1)}%)</span>
@@ -701,7 +436,7 @@ function renderTeamContributionTab(d) {
         </div>
       </div>
 
-      <div class="${UI_CARD_CLS} ys-pr-section-card">
+      <div class="${UI_CARD_CLS} rounded-2xl bg-surface">
         <div class="${UI_CARD_HEADER_CLS}">
           <span class="${UI_CARD_TITLE_CLS}">PTS &amp; REB / G — ${escapeHtml(player.team)}</span>
           <span style="font-size:10.5px;color:#94a3b8">
@@ -727,7 +462,7 @@ function renderTeamContributionTab(d) {
       </div>
     </div>
 
-    <div class="${UI_CARD_CLS} ys-pr-section-card">
+    <div class="${UI_CARD_CLS} rounded-2xl bg-surface">
       <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Team Journey</span></div>
       <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:6px">
         ${gameRows.map(g => `
@@ -759,7 +494,7 @@ function renderRatingTab(d) {
 
   return `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px">
-      <div class="${UI_CARD_CLS} ys-pr-section-card">
+      <div class="${UI_CARD_CLS} rounded-2xl bg-surface">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px">
           <div>
             <div style="font-size:12px;font-weight:700;color:#60a5fa">${player.number != null ? `#${player.number}` : 'PLAYER'} · ${escapeHtml(player.position || 'Roster')}</div>
@@ -805,7 +540,7 @@ function renderRatingTab(d) {
         </div>
       </div>
 
-      <div class="${UI_CARD_CLS} ys-pr-section-card">
+      <div class="${UI_CARD_CLS} rounded-2xl bg-surface">
         <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Badges &amp; Attributes</span></div>
         <div style="display:flex;flex-direction:column;gap:8px">
           ${badges.length ? badges.map(b => `
@@ -821,7 +556,7 @@ function renderRatingTab(d) {
       </div>
     </div>
 
-    <div class="${UI_CARD_CLS} ys-pr-section-card">
+    <div class="${UI_CARD_CLS} rounded-2xl bg-surface">
       <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">OVR Roster — ${escapeHtml(player.team)}</span></div>
       <div style="display:flex;flex-direction:column;gap:6px">
         ${ovrRoster.map((rp, idx) => {
@@ -844,18 +579,18 @@ function renderRecapTab(d) {
   const { stats, insights } = d;
   return `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-bottom:16px">
-      <div class="${UI_CARD_CLS} ys-pr-section-card">
+      <div class="${UI_CARD_CLS} rounded-2xl bg-surface">
         <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Skill Profile</span></div>
         ${renderRadarSvg(stats.percentiles)}
       </div>
-      <div class="${UI_CARD_CLS} ys-pr-section-card" style="display:flex;flex-direction:column;justify-content:center;background:linear-gradient(145deg,#0b1120 0%,#131c31 100%)">
+      <div class="${UI_CARD_CLS} rounded-2xl bg-surface" style="display:flex;flex-direction:column;justify-content:center;background:linear-gradient(145deg,#0b1120 0%,#131c31 100%)">
         <div style="font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#60a5fa;margin-bottom:6px">SCOUTING VERDICT</div>
         <div style="font-size:26px;font-weight:900;line-height:1.18;color:#f8fafc;margin-bottom:12px">${escapeHtml(insights.verdictTitle)}</div>
         <div style="font-size:13px;color:#cbd5e1;line-height:1.6">${escapeHtml(insights.verdictDesc)}</div>
       </div>
     </div>
 
-    <div class="${UI_CARD_CLS} ys-pr-section-card">
+    <div class="${UI_CARD_CLS} rounded-2xl bg-surface">
       <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">4 Key Insights</span></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px">
         ${insights.cards.map(c => `
@@ -1534,7 +1269,6 @@ async function _loadMatchShotsCached() {
 
 export async function renderPlayerReportPage() {
   syncActiveTeam('prTeam');
-  ensurePlayerReportStyles();
   const content = document.getElementById('content');
   const [players, matches, rosters, pmsList, matchShots] = await Promise.all([
     txGetAll('players'),
@@ -1817,22 +1551,22 @@ export async function renderPlayerReportPage() {
 
   content.innerHTML = `<div class="flex flex-col gap-5">${filterBar}
     <div id="pr-export-root">
-      <div class="ys-pr-player-card">
+      <div class="mb-4 p-4 sm:px-5 sm:py-4 border border-border-subtle rounded-2xl bg-surface flex justify-between items-center flex-wrap gap-3.5">
         <div style="display:flex;align-items:center;gap:12px;min-width:0">
-          <div class="ys-pr-jersey-badge">${report.player.number != null ? `#${report.player.number}` : 'PL'}</div>
+          <div class="inline-flex items-center justify-center min-w-[44px] h-11 px-2.5 rounded-xl bg-brand/16 border border-blue-500/40 text-blue-400 font-mono text-base font-extrabold shrink-0">${report.player.number != null ? `#${report.player.number}` : 'PL'}</div>
           <div style="min-width:0">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <span style="font-size:19px;font-weight:900;color:#f8fafc;line-height:1.2">${escapeHtml(report.player.name)}</span>
-              ${ovrVal != null ? `<span class="ys-pr-ovr-pill">OVR ${ovrVal}</span>` : ''}
+              ${ovrVal != null ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 font-mono text-[11px] font-extrabold">OVR ${ovrVal}</span>` : ''}
             </div>
             <div style="font-size:12px;color:#94a3b8;margin-top:3px">
               <strong style="color:#cbd5e1">${escapeHtml(report.player.team)}</strong>${state.prCompetition ? ` · ${escapeHtml(state.prCompetition)}` : ''}${state.prYear ? ` · ${escapeHtml(state.prYear)}` : ''} · ${report.player.gp} GP
             </div>
           </div>
         </div>
-        <div class="ys-pr-tabs" role="tablist" data-export-ignore="true">
+        <div class="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#131c31] border border-border-subtle max-w-full overflow-x-auto" role="tablist" data-export-ignore="true">
           ${tabs.map(([id, label]) => `
-            <button type="button" class="ys-pr-tab-btn ${activeTab === id ? 'active' : ''}" onclick="changePlayerReportTab('${id}')">${label}</button>
+            <button type="button" class="inline-flex items-center gap-1.5 px-[13px] py-[7px] rounded-[9px] text-[12.5px] font-bold whitespace-nowrap cursor-pointer border transition-all ${activeTab === id ? 'text-blue-300 bg-brand/20 border-blue-500/45' : 'text-slate-400 bg-transparent border-transparent hover:text-slate-50 hover:bg-slate-800/65'}" onclick="changePlayerReportTab('${id}')">${label}</button>
           `).join('')}
         </div>
       </div>
