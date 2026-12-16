@@ -702,7 +702,7 @@ export function setH2hField(field, value) {
 export async function openH2hPlayer(playerId) {
   if (!playerId) return;
   if (typeof window.showPlayerStats !== 'function') {
-    await import('../roster/players.js');
+    await import('../overview/players.js');
   }
   if (typeof window.showPlayerStats === 'function') {
     await window.showPlayerStats(playerId);

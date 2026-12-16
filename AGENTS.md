@@ -12,7 +12,7 @@
   - `src/js/config/` — `state.js`, `constants.js`
   - `src/js/core/` — `db.js`, `ui.js`, `match-utils.js`
   - `src/js/services/` — `competition-sync.js`, `shot-heatmap.js`, `player-report*.js`
-  - `src/js/views/` — `overview/`, `roster/`, `games/`, `analytics/`, `reports/`, `public/`, `system/`
+  - `src/js/views/` — `overview/`, `competition/`, `stats/`, `system/`, `public/`
   - `tests/` — Vitest unit tests
 
 ## Domain & Data Guardrails

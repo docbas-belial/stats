@@ -341,7 +341,7 @@ export async function openLeaderboardPlayer(idx) {
   if (!p) return;
   if (p.id) {
     if (typeof window.showPlayerStats !== 'function') {
-      await import('../roster/players.js');
+      await import('../overview/players.js');
     }
     if (typeof window.showPlayerStats === 'function') {
       await window.showPlayerStats(p.id);

@@ -370,22 +370,22 @@ export async function openPlayerReport({
 }
 
 export async function showManualStatsModal(matchId) {
-  const m = await import('../views/games/manual-stats.js');
+  const m = await import('../views/competition/manual-stats.js');
   return m.showManualStatsModal(matchId);
 }
 
 const VIEW_LOADERS = {
-  team: () => import('../views/roster/teams.js').then(m => m.renderTeams()),
-  players: () => import('../views/roster/players.js').then(m => m.renderPlayers()),
-  matches: () => import('../views/games/matches.js').then(m => m.renderMatches()),
-  'live-competition': () => import('../views/games/competitions.js').then(m => m.renderCompetitions()),
-  'video-analysis': () => import('../views/games/live.js').then(m => m.renderLive()),
-  boxscore: () => import('../views/games/boxscore.js').then(m => m.renderBoxScore()),
-  shotchart: () => import('../views/analytics/shot-chart.js').then(m => m.renderShotChartPage()),
-  'team-analytics': () => import('../views/analytics/team-analytics.js').then(m => m.renderAnalytics()),
-  'player-analytics': () => import('../views/analytics/player-analytics.js').then(m => m.renderPlayerAnalytics()),
-  'player-report': () => import('../views/analytics/player-report-view.js').then(m => m.renderPlayerReportPage()),
-  export: () => import('../views/reports/export.js').then(m => m.renderReports()),
+  team: () => import('../views/overview/teams.js').then(m => m.renderTeams()),
+  players: () => import('../views/overview/players.js').then(m => m.renderPlayers()),
+  matches: () => import('../views/competition/matches.js').then(m => m.renderMatches()),
+  'live-competition': () => import('../views/competition/competitions.js').then(m => m.renderCompetitions()),
+  'video-analysis': () => import('../views/competition/live.js').then(m => m.renderLive()),
+  boxscore: () => import('../views/stats/boxscore.js').then(m => m.renderBoxScore()),
+  shotchart: () => import('../views/stats/shot-chart.js').then(m => m.renderShotChartPage()),
+  'team-analytics': () => import('../views/stats/team-analytics.js').then(m => m.renderAnalytics()),
+  'player-analytics': () => import('../views/stats/player-analytics.js').then(m => m.renderPlayerAnalytics()),
+  'player-report': () => import('../views/overview/player-report-view.js').then(m => m.renderPlayerReportPage()),
+  export: () => import('../views/system/export.js').then(m => m.renderReports()),
   sync: () => import('../views/system/sync.js').then(m => m.renderSync()),
   settings: () => import('../views/system/settings.js').then(m => m.renderSettings()),
 };

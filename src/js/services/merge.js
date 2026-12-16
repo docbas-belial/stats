@@ -362,7 +362,7 @@ async function autoMergeObviousDuplicates() {
   }
 
   // Also merge obvious same-team player duplicates (e.g. "Faustino Archangelo LOVATYA" -> "Faustino Archangelo lovatya WINDIYANA")
-  const { _buildPlayerDirectoryData } = await import('../views/roster/players.js');
+  const { _buildPlayerDirectoryData } = await import('../views/overview/players.js');
   const data = await _buildPlayerDirectoryData();
   const playerSuggs = _suggestPlayerDuplicates(data.players || [], data.careerByPid || {});
   const mergedIds = new Set();

@@ -74,7 +74,7 @@ describe('boxscore per-match jersey number (setPlayerNumber)', () => {
       }
     });
 
-    await import('../src/js/views/games/boxscore.js');
+    await import('../src/js/views/stats/boxscore.js');
   });
 
   it('rejects duplicate number within the same match roster', async () => {
