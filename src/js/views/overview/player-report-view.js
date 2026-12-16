@@ -5,7 +5,7 @@ import { UI_CARD_CLS, UI_CARD_HEADER_CLS, UI_CARD_TITLE_CLS, escapeHtml, toast }
 import { loadMatchMetaMap, filterMatchesByScope, filterMatchesByPlayer, aggregatePlayerStats, fmtMinutesAvg, dedupeMatchesBySourceId } from '../../core/match-utils.js';
 import { downloadElementAsJpg } from '../../services/player-report.js';
 import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../../services/player-report-cards.js';
-import { buildHexHeatmapMarkup, buildHalfCourtSvgMarkup, buildZoneBreakdownHtml, extractShotHalfCourtPoint } from '../../services/shot-heatmap.js';
+import { buildHexHeatmapMarkup, buildHalfCourtSvgMarkup, buildZoneBreakdownHtml, buildCompactZoneGridHtml, extractShotHalfCourtPoint } from '../../services/shot-heatmap.js';
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
 import {
@@ -711,6 +711,8 @@ function _buildCardMiniCourtHtml(d, { maxWidth = '340px' } = {}) {
   if (shots.length) {
     const made = shots.filter(s => s.made).length;
     const fgPct = ((made / shots.length) * 100).toFixed(1);
+    const courtMaxW = maxWidth === '340px' ? '265px' : maxWidth;
+    const zoneGrid = buildCompactZoneGridHtml(shots);
 
     if (_playerCardCourtMode === 'heatmap') {
       return `
@@ -723,10 +725,11 @@ function _buildCardMiniCourtHtml(d, { maxWidth = '340px' } = {}) {
         shots,
         baselineShots: d.eventShots,
         infoElementId: 'pr-card-heatmap-info',
-        maxWidth,
+        maxWidth: courtMaxW,
         showZonePct: true,
         showInfoText: false,
       })}
+          ${zoneGrid}
         </div>`;
     }
 
@@ -742,13 +745,14 @@ function _buildCardMiniCourtHtml(d, { maxWidth = '340px' } = {}) {
         <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:800;color:#34d399">${made}/${shots.length} FG (${fgPct}%)</span>
       </div>
       <div style="border-radius:14px;background:#131c31;border:1px solid #1e293b;padding:10px">
-        <div style="width:100%;max-width:${maxWidth};margin:0 auto;border-radius:10px;overflow:hidden;border:1px solid #1e293b;background:#131c2e">
+        <div style="width:100%;max-width:${courtMaxW};margin:0 auto;border-radius:10px;overflow:hidden;border:1px solid #1e293b;background:#131c2e">
           ${buildHalfCourtSvgMarkup({ shotDotsMarkup: dots, svgStyle: 'width:100%;height:auto;display:block' })}
         </div>
         <div style="display:flex;justify-content:center;gap:16px;margin-top:6px;font-size:11px;font-weight:700;color:#94a3b8">
           <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-right:5px"></span>MADE (${made})</span>
           <span><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#f43f5e;margin-right:5px"></span>MISSED (${shots.length - made})</span>
         </div>
+        ${zoneGrid}
       </div>`;
   }
 

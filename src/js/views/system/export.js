@@ -2,7 +2,7 @@ import { aggregatePlayerStats } from '../../core/match-utils.js';
 import { loadMatchMetaMap, filterMatchesByScope, aggregateTeamMatches, rowsForMatch, resolvePmsTeam, pmsRowsByMatch } from '../../core/match-utils.js';
 import { renderReportStage, exportReportStage, ensureReportStyles } from '../../services/tab-export.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
-import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
+import { buildHexHeatmapMarkup, buildZoneBreakdownHtml } from '../../services/shot-heatmap.js';
 import { iconDownload, iconStats } from '../../core/icons.js';
 
 let _reportsSubtab = 'visual';
@@ -594,13 +594,16 @@ async function buildVrcShotChart(games, team) {
   }));
   const svg = _vrcCourtMode === 'dots'
     ? fullCourtSvg(shots)
-    : buildHexHeatmapMarkup({
-      shots,
-      infoElementId: 'vrc-heatmap-info',
-      maxWidth: '520px',
-      showZonePct: true,
-      showInfoText: false,
-    });
+    : `<div class="grid grid-cols-1 lg:grid-cols-[minmax(0,520px)_1fr] gap-5 items-start text-left">
+        <div>${buildHexHeatmapMarkup({
+          shots,
+          infoElementId: 'vrc-heatmap-info',
+          maxWidth: '520px',
+          showZonePct: true,
+          showInfoText: false,
+        })}</div>
+        ${buildZoneBreakdownHtml(shots)}
+      </div>`;
   return { type: 'shotchart', summary, shotSummary: summary, court: svg, courtMode: _vrcCourtMode };
 }
 

@@ -473,3 +473,31 @@ export function buildZoneBreakdownHtml(shots = [], baselineShots = null) {
       </div>
     </div>`;
 }
+
+/**
+ * Compact 2-column inline-styled zone strip for fixed-dimension JPG export cards.
+ */
+export function buildCompactZoneGridHtml(shots = []) {
+    const pts = shots.map(extractShotHalfCourtPoint).filter(Boolean);
+    if (!pts.length) return '';
+    const byId = new Map(computeShotZones(pts).map(z => [z.id, z]));
+    const items = [
+        ['left_corner_3', 'L.Corner 3'],
+        ['right_corner_3', 'R.Corner 3'],
+        ['left_wing_3', 'L.Wing 3'],
+        ['right_wing_3', 'R.Wing 3'],
+        ['top_key_3', 'Top 3PT'],
+        ['restricted_paint', 'Paint/Rim'],
+    ];
+    const cells = items.map(([id, shortLabel]) => {
+        const z = byId.get(id);
+        const hasAtt = z && z.att > 0;
+        const pct = hasAtt ? `${z.pct}%` : '—';
+        const att = hasAtt ? `${z.made}/${z.att}` : '0/0';
+        return `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 7px;border-radius:6px;background:#0f172a;border:1px solid #1e293b;font-size:10px;line-height:1.2">
+          <span style="color:#94a3b8;font-weight:600">${shortLabel}</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-weight:800;color:${hasAtt ? '#f8fafc' : '#475569'}">${pct} <span style="color:#64748b;font-weight:600;font-size:9px">(${att})</span></span>
+        </div>`;
+    }).join('');
+    return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:8px">${cells}</div>`;
+}
