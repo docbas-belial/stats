@@ -1,4 +1,4 @@
-import { buildHexHeatmapMarkup } from '../../services/shot-heatmap.js';
+import { buildHexHeatmapMarkup, buildZoneBreakdownHtml } from '../../services/shot-heatmap.js';
 import { loadMatchMetaMap, extractMatchYear, normalizeGender } from '../../core/match-utils.js';
 import { getFacetedFilterOptions } from '../../core/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
@@ -850,13 +850,20 @@ function filterGlobalShotChart() {
     layer.replaceChildren(frag);
   } else if (heatWrap) {
     if (hoverInfo) hoverInfo.textContent = 'Hover or tap a hexagon zone to inspect FG% vs Event Average.';
-    heatWrap.innerHTML = buildHexHeatmapMarkup({
-      shots: filtered,
-      baselineShots: competitionScope.length ? competitionScope : allShots,
-      infoElementId: 'gsc-heatmap-info',
-      maxWidth: '480px',
-      showZonePct: _shotChartShowZonePct,
-    });
+    const baseShots = competitionScope.length ? competitionScope : allShots;
+    heatWrap.innerHTML = `
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,480px)_1fr] gap-5 items-start">
+        <div>
+          ${buildHexHeatmapMarkup({
+            shots: filtered,
+            baselineShots: baseShots,
+            infoElementId: 'gsc-heatmap-info',
+            maxWidth: '480px',
+            showZonePct: _shotChartShowZonePct,
+          })}
+        </div>
+        ${buildZoneBreakdownHtml(filtered, baseShots)}
+      </div>`;
   }
 }
 
