@@ -88,6 +88,15 @@
     cursor: pointer;
   }
 
+  a,
+  button,
+  select,
+  input,
+  [role="button"],
+  [role="tab"] {
+    touch-action: manipulation;
+  }
+
   button:disabled,
   select:disabled,
   input:disabled,

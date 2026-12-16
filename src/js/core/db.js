@@ -138,7 +138,6 @@ function scheduleSave() {
 function _persistNow() {
   _idbSet(LS_KEY, _mem);
   _idbSet(OUTBOX_KEY, _outbox);
-  try { localStorage.setItem(LS_KEY, JSON.stringify(_mem)); } catch (e) { /* quota 5MB */ }
   try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(_outbox)); } catch (e) { /* abaikan */ }
 }
 async function _loadFromStorage() {

@@ -27,12 +27,15 @@ const _matchYear = extractMatchYear;
 const _matchAgeGroup = extractMatchAgeGroup;
 const _CATEGORY_KEYS = new Set(['regular', 'friendly', 'playoff', 'tournament']);
 
+const MATCH_PAGE_SIZE = 40;
+
 // Tab-local match center controls (not shared with H2H / Leaderboard)
 const _matchUi = {
   search: '',
   team: '',
   status: 'all',
   result: '',
+  limit: MATCH_PAGE_SIZE,
 };
 
 function _esc(s) {
@@ -450,11 +453,14 @@ function renderMatchesTable(matches, metaByMatch = {}, selectedTeam = '') {
 
   const thCls = 'px-2.5 py-2 text-[11px] sm:px-3.5 sm:py-2.5';
   const tdCls = 'px-2.5 py-2 text-[13px] sm:px-3.5 sm:py-2.5';
+  const limit = _matchUi.limit || MATCH_PAGE_SIZE;
+  const visible = matches.slice(0, limit);
+  const remaining = matches.length - visible.length;
 
   return `<table><thead><tr>
     <th class="${thCls}">Date</th><th class="${thCls}">Matchup</th><th class="${thCls}">Competition</th><th class="${thCls}">Level</th><th class="${thCls}">Score</th><th class="${thCls}">Status</th><th class="${thCls}">Actions</th>
   </tr></thead>
-  <tbody>${matches.map(m => {
+  <tbody>${visible.map(m => {
     const isAway = Boolean(selectedTeam && m.opponent === selectedTeam && m.home_team !== selectedTeam);
     const myScore = isAway ? m.away_score : m.home_score;
     const oppScore = isAway ? m.home_score : m.away_score;
@@ -488,10 +494,19 @@ function renderMatchesTable(matches, metaByMatch = {}, selectedTeam = '') {
         </div>
       </td>
     </tr>`;
-  }).join('')}</tbody></table>`;
+  }).join('')}</tbody></table>${remaining > 0 ? `
+    <div class="flex items-center justify-center gap-2 border-t border-border-subtle px-3 py-3">
+      ${uiButton({ label: `Show ${Math.min(MATCH_PAGE_SIZE, remaining)} more (${remaining} left)`, variant: 'secondary', size: 'sm', onclick: 'loadMoreMatches()' })}
+    </div>` : ''}`;
 }
 
-async function filterMatches() {
+async function loadMoreMatches() {
+  _matchUi.limit += MATCH_PAGE_SIZE;
+  await filterMatches({ keepLimit: true });
+}
+
+async function filterMatches(opts = {}) {
+  if (!opts?.keepLimit) _matchUi.limit = MATCH_PAGE_SIZE;
   const scope = getGamesScope();
   const searchEl = document.getElementById('match-search');
   const teamEl = document.getElementById('match-team-filter');
@@ -701,6 +716,7 @@ Object.assign(window, {
   onMatchLevelChange,
   updateMatchCountLabel,
   renderMatchesTable,
+  loadMoreMatches,
   filterMatches,
   deleteMatch,
   showNewMatchModal,

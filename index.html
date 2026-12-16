@@ -24,8 +24,8 @@
   <div id="init-error" style="color:var(--accent-danger-text);font-size:12px;max-width:400px;display:none"></div>
 </div>
 
-<div id="app" class="h-screen h-dvh overflow-hidden" style="display:none">
-  <div id="sidebar-backdrop" class="hidden fixed inset-0 z-30 bg-slate-950/70 backdrop-blur-xs md:hidden" onclick="toggleSidebar(false)"></div>
+<div id="app" class="h-dvh overflow-hidden" style="display:none">
+  <div id="sidebar-backdrop" class="hidden fixed inset-0 z-30 bg-slate-950/80 md:hidden" onclick="toggleSidebar(false)"></div>
   <nav id="sidebar" aria-label="Main navigation" class="fixed inset-y-0 left-0 z-40 flex w-[260px] -translate-x-full flex-col overflow-hidden border-r border-border-subtle bg-surface shadow-xl transition-transform duration-200 ease-out md:static md:z-10 md:w-[232px] md:shrink-0 md:translate-x-0 md:shadow-none">
     <div class="flex h-14 shrink-0 items-center border-b border-border-subtle px-4">
       <div class="flex items-center gap-2.5 text-sm font-extrabold tracking-wider text-slate-100">
@@ -54,7 +54,7 @@
       </div>
       <div class="flex shrink-0 items-center gap-2" id="topbar-actions"></div>
     </header>
-    <div id="content" class="min-h-0 flex-1 overflow-y-auto px-3.5 pt-4 pb-[calc(56px+env(safe-area-inset-bottom,0px))] md:px-7 md:pt-6"></div>
+    <div id="content" class="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3.5 pt-4 pb-[calc(72px+env(safe-area-inset-bottom,0px))] md:px-7 md:pt-6"></div>
   </main>
 </div>
 
