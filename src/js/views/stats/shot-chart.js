@@ -242,6 +242,14 @@ async function renderShotChartPage() {
   }
 
   const resolvedNameCache = new Map();
+  const teamCandidatesCache = new Map();
+  const getTeamCandidates = (teamName) => {
+    const teamKey = _normTokenStr(teamName);
+    if (teamCandidatesCache.has(teamKey)) return teamCandidatesCache.get(teamKey);
+    const list = canonicalPlayers.filter(p => !p.team || !teamName || _isSameTeamName(p.team, teamName));
+    teamCandidatesCache.set(teamKey, list);
+    return list;
+  };
   function resolveCanonicalPlayerName(matchId, teamName, playerNo, rawName) {
     const cleanRaw = _cleanPlayerLabel(rawName);
     if (!cleanRaw) return '';
@@ -259,7 +267,7 @@ async function renderShotChartPage() {
     }
 
     if (resolved === cleanRaw) {
-      const teamCandidates = canonicalPlayers.filter(p => !p.team || !teamName || _isSameTeamName(p.team, teamName));
+      const teamCandidates = getTeamCandidates(teamName);
       if (noStr) {
         const byNoAndName = teamCandidates.find(p => p.no === noStr && _arePlayerNamesCompatible(cleanRaw, p.name, true));
         if (byNoAndName) resolved = byNoAndName.name;
@@ -318,9 +326,9 @@ async function renderShotChartPage() {
   const shotChartCache = window._shotChartCache;
   const cacheHit = shotChartCache?.key === shotChartCacheKey;
   const allShots = cacheHit ? shotChartCache.normalizedShots : [];
-  const compSet = new Set();
-  const teamSet = new Set();
-  const yearSet = new Set();
+  const compSet = cacheHit ? new Set(shotChartCache.comps) : new Set();
+  const teamSet = cacheHit ? new Set(shotChartCache.teams) : new Set();
+  const yearSet = cacheHit ? new Set(shotChartCache.years) : new Set();
 
   if (!cacheHit) for (const s of matchShots) {
     const gid = String(s.gs_match_id || '');
@@ -401,12 +409,22 @@ async function renderShotChartPage() {
     for (const bucket of Object.values(competitionFgAverages)) {
       bucket.fgPct = bucket.attempts ? (bucket.made / bucket.attempts) * 100 : 0;
     }
-    window._shotChartCache = { key: shotChartCacheKey, normalizedShots: allShots, competitionFgAverages };
-  }
-  for (const shot of allShots) {
-    compSet.add(shot.competition);
-    if (shot.teamName) teamSet.add(shot.teamName);
-    if (shot.year) yearSet.add(shot.year);
+    const facetRows = allShots.map(s => ({
+      year: s.year || '',
+      competition: s.competition || '',
+      level: s.level || '',
+      gender: s.gender || '',
+      team: s.teamName || '',
+    }));
+    window._shotChartCache = {
+      key: shotChartCacheKey,
+      normalizedShots: allShots,
+      competitionFgAverages,
+      facetRows,
+      comps: [...compSet],
+      teams: [...teamSet],
+      years: [...yearSet],
+    };
   }
 
   if (!allShots.length) {
@@ -647,7 +665,10 @@ function onGlobalShotChartScopeChange() {
   const matchSel = document.getElementById('gsc-match');
   const playerSel = document.getElementById('gsc-player');
 
-  const facetRows = allShots.map(s => ({ year: s.year || '', competition: s.competition || '', level: s.level || '', gender: s.gender || '', team: s.teamName || '' }));
+  const cached = window._shotChartCache;
+  const facetRows = cached?.normalizedShots === allShots && Array.isArray(cached.facetRows)
+    ? cached.facetRows
+    : allShots.map(s => ({ year: s.year || '', competition: s.competition || '', level: s.level || '', gender: s.gender || '', team: s.teamName || '' }));
   const facetOptions = getFacetedFilterOptions(facetRows, { year: yearF, competition: compF, level: levelF, gender: genderF, team: teamF });
   const syncFacet = (id, field, selected, label, display = value => value) => {
     const select = document.getElementById(id);

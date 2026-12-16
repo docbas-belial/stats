@@ -179,7 +179,17 @@ export async function loadMatchMetaMap(matches, getSettingFn) {
     getSettingFn('gs_competitions', []),
     getSettingFn('gs_match_index', {}),
   ]);
-  const remoteMeta = await getMatchFilterMetadata(matches.map(m => m.id));
+  const missingIds = matches
+    .filter((_, i) => {
+      const entry = gsEntries[i];
+      if (!entry || typeof entry !== 'object') return true;
+      const hasMeta = Boolean(entry.year && entry.level && entry.gender);
+      const hasBoxes = Array.isArray(entry.homeBox) && entry.homeBox.length > 0
+        && Array.isArray(entry.awayBox) && entry.awayBox.length > 0;
+      return !(hasMeta && hasBoxes);
+    })
+    .map(m => m.id);
+  const remoteMeta = missingIds.length ? await getMatchFilterMetadata(missingIds) : {};
   const mergedGsEntries = gsEntries.map((entry, i) => {
     const remote = remoteMeta[String(matches[i]?.id)] || {};
     const merged = { ...remote, ...(entry || {}) };
@@ -473,7 +483,7 @@ export function computePlayerDerived(s) {
     efgPctVal: s.fga > 0 ? ((s.fgm + 0.5 * s.pm3) / s.fga) * 100 : null,
     tsPctVal: (s.fga + 0.44 * s.fta) > 0 ? (s.pts / (2 * (s.fga + 0.44 * s.fta))) * 100 : null,
     pppVal: poss > 0 ? s.pts / poss : null,
-    astTovVal: s.tov > 0 ? s.ast / s.tov : (s.ast > 0 ? null : null),
+    astTovVal: s.tov > 0 ? s.ast / s.tov : null,
   };
 }
 
