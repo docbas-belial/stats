@@ -151,11 +151,11 @@ function showPlayerAnalyticsFibaModal(idx) {
 
   const pct = (m, a) => (a > 0 ? `${((m / a) * 100).toFixed(1)}%` : '—');
   const avg = v => (gp > 0 ? (v / gp).toFixed(1) : '0.0');
-  const eff = (s.pts + s.trb + s.ast + s.stl + s.blk) - (s.fga - s.fgm) - (s.fta - s.ftm) - s.tov;
-  const efg = s.fga > 0 ? `${(((s.fgm + 0.5 * s.pm3) / s.fga) * 100).toFixed(1)}%` : '—';
-  const ts = (s.fga + 0.44 * s.fta) > 0 ? `${((s.pts / (2 * (s.fga + 0.44 * s.fta))) * 100).toFixed(1)}%` : '—';
-  const poss = s.fga + 0.44 * s.fta + s.tov;
-  const ppp = poss > 0 ? (s.pts / poss).toFixed(2) : '—';
+  const derived = computePlayerDerived(s);
+  const eff = derived.eff;
+  const efg = derived.efgPctVal != null ? `${derived.efgPctVal.toFixed(1)}%` : '—';
+  const ts = derived.tsPctVal != null ? `${derived.tsPctVal.toFixed(1)}%` : '—';
+  const ppp = derived.pppVal != null ? derived.pppVal.toFixed(2) : '—';
   const minTotal = fmtMinutesTotal(s.minsSum, s.minsGp > 0);
   const minAvg = fmtMinutesAvg(s.minsSum, s.minsGp);
 

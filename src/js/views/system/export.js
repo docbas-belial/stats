@@ -1,4 +1,4 @@
-import { aggregatePlayerStats } from '../../core/match-utils.js';
+import { aggregatePlayerStats, computePlayerDerived } from '../../core/match-utils.js';
 import { loadMatchMetaMap, filterMatchesByScope, aggregateTeamMatches, rowsForMatch, resolvePmsTeam, pmsRowsByMatch } from '../../core/match-utils.js';
 import { renderReportStage, exportReportStage, ensureReportStyles } from '../../services/tab-export.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
@@ -456,9 +456,9 @@ async function buildVrcReport() {
     const totMinSum = enrichedPlayers.reduce((s, p) => s + (Number(p.minsSum) || 0), 0);
     const totMinGp = enrichedPlayers.some(p => (p.minsGp || 0) > 0) ? gp : 0;
     const totEff = enrichedPlayers.reduce((s, p) => s + (p.eff || 0), 0);
-    const totEfg = agg.ts.fga > 0 ? `${(((agg.ts.fgm + 0.5 * agg.ts.pm3) / agg.ts.fga) * 100).toFixed(1)}%` : '—';
-    const tsDenom = 2 * (agg.ts.fga + 0.44 * agg.ts.fta);
-    const totTs = tsDenom > 0 ? `${((agg.ts.pts / tsDenom) * 100).toFixed(1)}%` : '—';
+    const totDerived = computePlayerDerived({ ...agg.ts, gp });
+    const totEfg = totDerived.efgPctVal != null ? `${totDerived.efgPctVal.toFixed(1)}%` : '—';
+    const totTs = totDerived.tsPctVal != null ? `${totDerived.tsPctVal.toFixed(1)}%` : '—';
     const totPoss = agg.ts.fga + 0.44 * agg.ts.fta + agg.ts.tov;
     report.paTotal = {
       gp: agg.gp,

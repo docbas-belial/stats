@@ -1,4 +1,4 @@
-import { matchRecordKeys, normalizeBoxRow, resolvePmsTeam } from '../core/match-utils.js';
+import { computePlayerDerived, matchRecordKeys, normalizeBoxRow, resolvePmsTeam } from '../core/match-utils.js';
 
 export function fmtMinutesAvg(totalMins, gp) {
   if (!gp || totalMins == null || totalMins <= 0) return '—';
@@ -89,10 +89,11 @@ export function computePlayerScopeStats(entries, compFilter = '', teamFilter = '
 
   const avg = v => gp > 0 ? (v / gp).toFixed(1) : '0.0';
   const pct = (m, a) => a > 0 ? (m / a * 100).toFixed(1) + '%' : '—';
-  const eff = s.pts + s.trb + s.ast + s.stl + s.blk - s.tov - (s.fga - s.fgm) - (s.fta - s.ftm);
-  const effAvg = gp > 0 ? (eff / gp).toFixed(1) : '—';
-  const efgPct = s.fga > 0 ? ((s.fgm + 0.5 * s.pm3) / s.fga * 100).toFixed(1) + '%' : '—';
-  const tsPct = (s.fga + 0.44 * s.fta) > 0 ? (s.pts / (2 * (s.fga + 0.44 * s.fta)) * 100).toFixed(1) + '%' : '—';
+  const derived = computePlayerDerived({ ...s, gp, minsSum, minsGp });
+  const eff = derived.eff;
+  const effAvg = gp > 0 ? derived.effPg.toFixed(1) : '—';
+  const efgPct = derived.efgPctVal != null ? derived.efgPctVal.toFixed(1) + '%' : '—';
+  const tsPct = derived.tsPctVal != null ? derived.tsPctVal.toFixed(1) + '%' : '—';
   const compCount = new Set(filtered.map(x => x.m.competition).filter(Boolean)).size;
   const minPerGame = fmtMinutesAvg(minsSum, minsGp);
   const minTotal = minsGp > 0 ? fmtMinutesAvg(minsSum, 1) : '—';

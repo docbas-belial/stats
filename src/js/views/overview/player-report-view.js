@@ -1219,11 +1219,41 @@ async function changePlayerReportFilter(type, value) {
     }
   }
   if (type === 'player') state.prPlayer = decodeURIComponent(value);
+  if ((type === 'player' && state.prPlayer) || (type === 'team' && state.prTeam)) {
+    const loaderHtml = '<div class="rounded-2xl border border-border-subtle bg-surface px-6 py-12 flex items-center justify-center"><div class="loading"><div class="spinner"></div> Loading player report…</div></div>';
+    const exportRoot = document.getElementById('pr-export-root');
+    if (exportRoot) {
+      exportRoot.innerHTML = loaderHtml;
+    } else {
+      const container = document.querySelector('#content > div');
+      if (container && container.lastElementChild) {
+        container.lastElementChild.outerHTML = loaderHtml;
+      }
+    }
+    await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+  }
   await renderPlayerReportPage();
+}
+
+function _renderPlayerReportTabBody(report, activeTab) {
+  if (activeTab === 'detail') return renderDetailTab(report);
+  if (activeTab === 'team') return renderTeamContributionTab(report);
+  if (activeTab === 'rating') return renderRatingTab(report);
+  return renderRecapTab(report);
 }
 
 async function changePlayerReportTab(tab) {
   state.prTab = tab;
+  const bodyEl = document.getElementById('pr-tab-body');
+  if (_latestPlayerReport && bodyEl) {
+    const activeTab = ['detail', 'team', 'rating', 'recap'].includes(tab) ? tab : 'detail';
+    document.querySelectorAll('[data-pr-tab]').forEach(btn => {
+      const isActive = btn.getAttribute('data-pr-tab') === activeTab;
+      btn.className = `inline-flex items-center gap-1.5 px-[13px] py-[7px] rounded-[9px] text-[12.5px] font-bold whitespace-nowrap cursor-pointer border transition-all ${isActive ? 'text-blue-300 bg-brand/20 border-blue-500/45' : 'text-slate-400 bg-transparent border-transparent hover:text-slate-50 hover:bg-slate-800/65'}`;
+    });
+    bodyEl.innerHTML = _renderPlayerReportTabBody(_latestPlayerReport, activeTab);
+    return;
+  }
   await renderPlayerReportPage();
 }
 
@@ -1279,21 +1309,30 @@ async function _loadMatchShotsCached() {
   return rows;
 }
 
-export async function renderPlayerReportPage() {
-  syncActiveTeam('prTeam');
-  const content = document.getElementById('content');
-  const [players, matches, rosters, pmsList, matchShots] = await Promise.all([
+let _prBaseCache = { rev: -1, data: null };
+let _prRosterAggCache = { key: '', rows: null };
+let _prScopedShotsCache = { key: '', rows: null };
+const _prReportCache = new Map();
+
+async function _getPlayerReportBaseData() {
+  const rev = (typeof window !== 'undefined' && typeof window.getDbRevision === 'function')
+    ? window.getDbRevision()
+    : -1;
+  if (rev >= 0 && _prBaseCache.rev === rev && _prBaseCache.data) {
+    return _prBaseCache.data;
+  }
+
+  const [players, matches, rosters, pmsList] = await Promise.all([
     txGetAll('players'),
     txGetAll('matches'),
     txGetAll('match_rosters'),
     txGetAll('player_match_stats'),
-    _loadMatchShotsCached(),
   ]);
-
   const done = matches.filter(m => m.status === 'completed' || m.status === 'archived');
   if (!done.length) {
-    content.innerHTML = `<div class="flex flex-col gap-5"><section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center"><div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-elevated border border-border-subtle text-brand-light mb-3">${iconStats(24)}</div><div class="text-base font-bold text-slate-100">No completed matches yet</div></section></div>`;
-    return;
+    const empty = { empty: true, players, rosters, pmsMap: {}, gsMap: {}, metaByMatch: {}, reportMatches: [], filterRows: [] };
+    if (rev >= 0) _prBaseCache = { rev, data: empty };
+    return empty;
   }
 
   const { gsMap, metaByMatch } = await loadMatchMetaMap(done, getSetting);
@@ -1303,8 +1342,26 @@ export async function renderPlayerReportPage() {
     const base = { year: meta.year || '', competition: meta.competition || m.competition || '', level: meta.level || m.level || '', gender: meta.gender || '' };
     return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
   });
-  const filterOptions = getFacetedFilterOptions(filterRows, { year: state.prYear, competition: state.prCompetition, level: state.prLevel, gender: state.prGender, team: state.prTeam });
   const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
+
+  const data = { empty: false, players, rosters, pmsMap, gsMap, metaByMatch, reportMatches, filterRows };
+  if (rev >= 0) _prBaseCache = { rev, data };
+  return data;
+}
+
+export async function renderPlayerReportPage() {
+  syncActiveTeam('prTeam');
+  const content = document.getElementById('content');
+  const {
+    empty, players, rosters, pmsMap, gsMap, metaByMatch, reportMatches, filterRows,
+  } = await _getPlayerReportBaseData();
+
+  if (empty) {
+    content.innerHTML = `<div class="flex flex-col gap-5"><section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center"><div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-elevated border border-border-subtle text-brand-light mb-3">${iconStats(24)}</div><div class="text-base font-bold text-slate-100">No completed matches yet</div></section></div>`;
+    return;
+  }
+
+  const filterOptions = getFacetedFilterOptions(filterRows, { year: state.prYear, competition: state.prCompetition, level: state.prLevel, gender: state.prGender, team: state.prTeam });
 
   const years = filterOptions.year.sort((a, b) => b.localeCompare(a));
   if (state.prYear && !years.includes(state.prYear)) state.prYear = '';
@@ -1340,12 +1397,22 @@ export async function renderPlayerReportPage() {
     _autoPickPlayer = true;
   }
 
-  const rawTeamPlayers = state.prTeam
-    ? aggregatePlayerStats(
-      scoped.filter(m => m.home_team === state.prTeam || m.opponent === state.prTeam),
-      { gsMap, players, rosters, pmsMap, teamFilter: state.prTeam },
-    )
-    : aggregatePlayerStats(scoped, { gsMap, players, rosters, pmsMap });
+  const rev = (typeof window !== 'undefined' && typeof window.getDbRevision === 'function')
+    ? window.getDbRevision()
+    : -1;
+  const rosterAggKey = `${rev}:${state.prYear}|${state.prCompetition}|${state.prLevel}|${state.prAgeGroup}|${state.prGender}|${state.prTeam}`;
+  let rawTeamPlayers;
+  if (rev >= 0 && _prRosterAggCache.key === rosterAggKey && _prRosterAggCache.rows) {
+    rawTeamPlayers = _prRosterAggCache.rows;
+  } else {
+    rawTeamPlayers = state.prTeam
+      ? aggregatePlayerStats(
+        scoped.filter(m => m.home_team === state.prTeam || m.opponent === state.prTeam),
+        { gsMap, players, rosters, pmsMap, teamFilter: state.prTeam },
+      )
+      : aggregatePlayerStats(scoped, { gsMap, players, rosters, pmsMap });
+    if (rev >= 0) _prRosterAggCache = { key: rosterAggKey, rows: rawTeamPlayers };
+  }
   const teamPlayersByName = new Map();
   for (const p of rawTeamPlayers) {
     const key = String(p.name || '').trim().toLowerCase();
@@ -1498,6 +1565,46 @@ export async function renderPlayerReportPage() {
     return;
   }
 
+  const scopeKey = `${rev}:${state.prYear}|${state.prCompetition}|${state.prLevel}|${state.prAgeGroup}|${state.prGender}|${state.prTeam}`;
+  const playerCacheKey = `${scopeKey}|${String(state.prPlayer || '').trim().toLowerCase()}`;
+  if (rev >= 0 && _prReportCache.has(playerCacheKey)) {
+    const cachedReport = _prReportCache.get(playerCacheKey);
+    _latestPlayerReport = cachedReport;
+    const tabs = [
+      ['detail', `${iconStats(14)} Performance Detail`],
+      ['team', `${iconUsers(14)} Team Contribution`],
+      ['rating', `${iconTrophy(14)} Player Rating`],
+      ['recap', `${iconTarget(14)} Recap & Insights`],
+    ];
+    const activeTab = tabs.some(([id]) => id === state.prTab) ? state.prTab : 'detail';
+    const body = _renderPlayerReportTabBody(cachedReport, activeTab);
+    const ovrVal = cachedReport.stats?.ratings?.ovr;
+    content.innerHTML = `<div class="flex flex-col gap-5">${filterBar}
+    <div id="pr-export-root">
+      <div class="mb-4 p-4 sm:px-5 sm:py-4 border border-border-subtle rounded-2xl bg-surface flex justify-between items-center flex-wrap gap-3.5">
+        <div style="display:flex;align-items:center;gap:12px;min-width:0">
+          <div class="inline-flex items-center justify-center min-w-[44px] h-11 px-2.5 rounded-xl bg-brand/16 border border-blue-500/40 text-blue-400 font-mono text-base font-extrabold shrink-0">${cachedReport.player.number != null ? `#${cachedReport.player.number}` : 'PL'}</div>
+          <div style="min-width:0">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span style="font-size:19px;font-weight:900;color:#f8fafc;line-height:1.2">${escapeHtml(cachedReport.player.name)}</span>
+              ${ovrVal != null ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 font-mono text-[11px] font-extrabold">OVR ${ovrVal}</span>` : ''}
+            </div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:3px">
+              <strong style="color:#cbd5e1">${escapeHtml(cachedReport.player.team)}</strong>${state.prCompetition ? ` · ${escapeHtml(state.prCompetition)}` : ''}${state.prYear ? ` · ${escapeHtml(state.prYear)}` : ''} · ${cachedReport.player.gp} GP
+            </div>
+          </div>
+        </div>
+        <div class="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#131c31] border border-border-subtle max-w-full overflow-x-auto" role="tablist" data-export-ignore="true">
+          ${tabs.map(([id, label]) => `
+            <button type="button" data-pr-tab="${id}" class="inline-flex items-center gap-1.5 px-[13px] py-[7px] rounded-[9px] text-[12.5px] font-bold whitespace-nowrap cursor-pointer border transition-all ${activeTab === id ? 'text-blue-300 bg-brand/20 border-blue-500/45' : 'text-slate-400 bg-transparent border-transparent hover:text-slate-50 hover:bg-slate-800/65'}" onclick="changePlayerReportTab('${id}')">${label}</button>
+          `).join('')}
+        </div>
+      </div>
+      <div id="pr-tab-body">${body}</div>
+    </div></div>`;
+    return;
+  }
+
   const report = buildPlayerReportData({
     scopedMatches: scoped,
     teamName: state.prTeam,
@@ -1514,19 +1621,28 @@ export async function renderPlayerReportPage() {
     return;
   }
 
-  const scopedMatchIds = new Set(scoped.map(m => String(m.id || '')).filter(Boolean));
-  const scopedGsIds = new Set(
-    scoped.map(m => {
-      const gs = gsMap[m.id];
-      const raw = m?.gs_match_id ?? m?.external_id ?? gs?.gsMatchId ?? gs?.matchId ?? '';
-      if (raw !== '' && raw != null) return String(raw).trim();
-      const hit = String(m?.id || '').match(/(\d{5,})$/);
-      return hit ? hit[1] : '';
-    }).filter(Boolean),
-  );
-  const eventShots = matchShots.filter(s =>
-    scopedGsIds.has(String(s.gs_match_id || '')) || scopedMatchIds.has(String(s.match_id || s.matchId || '')),
-  );
+  const matchShots = await _loadMatchShotsCached();
+
+  const scopedShotsKey = `${scopeKey}:${matchShots.length}`;
+  let eventShots;
+  if (_prScopedShotsCache.key === scopedShotsKey && _prScopedShotsCache.rows) {
+    eventShots = _prScopedShotsCache.rows;
+  } else {
+    const scopedMatchIds = new Set(scoped.map(m => String(m.id || '')).filter(Boolean));
+    const scopedGsIds = new Set(
+      scoped.map(m => {
+        const gs = gsMap[m.id];
+        const raw = m?.gs_match_id ?? m?.external_id ?? gs?.gsMatchId ?? gs?.matchId ?? '';
+        if (raw !== '' && raw != null) return String(raw).trim();
+        const hit = String(m?.id || '').match(/(\d{5,})$/);
+        return hit ? hit[1] : '';
+      }).filter(Boolean),
+    );
+    eventShots = matchShots.filter(s =>
+      scopedGsIds.has(String(s.gs_match_id || '')) || scopedMatchIds.has(String(s.match_id || s.matchId || '')),
+    );
+    _prScopedShotsCache = { key: scopedShotsKey, rows: eventShots };
+  }
   const normName = str => String(str || '').trim().toLowerCase().replace(/\s+/g, ' ');
   const targetTeam = normName(state.prTeam);
   const targetPlayer = normName(report.player.name);
@@ -1544,6 +1660,10 @@ export async function renderPlayerReportPage() {
     report.stats.archetype = derivePlayerArchetype(report.stats);
   }
   _latestPlayerReport = report;
+  if (rev >= 0) {
+    if (_prReportCache.size >= 20) _prReportCache.delete(_prReportCache.keys().next().value);
+    _prReportCache.set(playerCacheKey, report);
+  }
 
   const tabs = [
     ['detail', `${iconStats(14)} Performance Detail`],
@@ -1553,11 +1673,7 @@ export async function renderPlayerReportPage() {
   ];
   const activeTab = tabs.some(([id]) => id === state.prTab) ? state.prTab : 'detail';
 
-  let body = '';
-  if (activeTab === 'detail') body = renderDetailTab(report);
-  else if (activeTab === 'team') body = renderTeamContributionTab(report);
-  else if (activeTab === 'rating') body = renderRatingTab(report);
-  else body = renderRecapTab(report);
+  const body = _renderPlayerReportTabBody(report, activeTab);
 
   const ovrVal = report.stats?.ratings?.ovr;
 
@@ -1578,11 +1694,11 @@ export async function renderPlayerReportPage() {
         </div>
         <div class="inline-flex items-center gap-1.5 p-1 rounded-xl bg-[#131c31] border border-border-subtle max-w-full overflow-x-auto" role="tablist" data-export-ignore="true">
           ${tabs.map(([id, label]) => `
-            <button type="button" class="inline-flex items-center gap-1.5 px-[13px] py-[7px] rounded-[9px] text-[12.5px] font-bold whitespace-nowrap cursor-pointer border transition-all ${activeTab === id ? 'text-blue-300 bg-brand/20 border-blue-500/45' : 'text-slate-400 bg-transparent border-transparent hover:text-slate-50 hover:bg-slate-800/65'}" onclick="changePlayerReportTab('${id}')">${label}</button>
+            <button type="button" data-pr-tab="${id}" class="inline-flex items-center gap-1.5 px-[13px] py-[7px] rounded-[9px] text-[12.5px] font-bold whitespace-nowrap cursor-pointer border transition-all ${activeTab === id ? 'text-blue-300 bg-brand/20 border-blue-500/45' : 'text-slate-400 bg-transparent border-transparent hover:text-slate-50 hover:bg-slate-800/65'}" onclick="changePlayerReportTab('${id}')">${label}</button>
           `).join('')}
         </div>
       </div>
-      ${body}
+      <div id="pr-tab-body">${body}</div>
     </div></div>`;
 }
 

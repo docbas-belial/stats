@@ -7,6 +7,7 @@ import {
   downloadElementAsJpg,
 } from '../../services/player-report.js';
 import {
+  computePlayerDerived,
   dedupeMatchesBySourceId,
   extractMatchMeta,
   loadMatchMetaMap,
@@ -733,10 +734,14 @@ function renderPlayersGrid(active, inactive, careerByPid = {}) {
     const totEff = totPts + totTrb + totAst + totStl + totBlk - totTov - (totFga - totFgm) - (totFta - totFtm);
     const maxGp = Math.max(1, ...statsList.map(c => c.gp));
 
-    const fgPct = totFga > 0 ? `${((totFgm / totFga) * 100).toFixed(1)}%` : '—';
-    const p3Pct = totPa3 > 0 ? `${((totPm3 / totPa3) * 100).toFixed(1)}%` : '—';
-    const ftPct = totFta > 0 ? `${((totFtm / totFta) * 100).toFixed(1)}%` : '—';
-    const efgPct = totFga > 0 ? `${(((totFgm + 0.5 * totPm3) / totFga) * 100).toFixed(1)}%` : '—';
+    const totDerived = computePlayerDerived({
+      pts: totPts, fgm: totFgm, fga: totFga, pm3: totPm3, pa3: totPa3, ftm: totFtm, fta: totFta,
+      orb: totOrb, drb: 0, trb: 0, ast: 0, stl: 0, blk: 0, tov: 0, pf: 0, gp: maxGp,
+    });
+    const fgPct = totDerived.fgPctVal != null ? `${totDerived.fgPctVal.toFixed(1)}%` : '—';
+    const p3Pct = totDerived.p3PctVal != null ? `${totDerived.p3PctVal.toFixed(1)}%` : '—';
+    const ftPct = totDerived.ftPctVal != null ? `${totDerived.ftPctVal.toFixed(1)}%` : '—';
+    const efgPct = totDerived.efgPctVal != null ? `${totDerived.efgPctVal.toFixed(1)}%` : '—';
 
     return `<tfoot class="border-t-2 border-border-subtle bg-surface font-extrabold text-white">
       <tr>
@@ -825,13 +830,14 @@ function playerRow(p, c) {
 
   const minVal = c && c.minsGp > 0 ? _fmtMinutes(c.minsSum, isTotal ? 1 : c.minsGp) : '—';
   const ptsVal = fmtStat(c?.pts || 0);
+  const cardDerived = c ? computePlayerDerived(c) : null;
   const fgPair = fmtPair(c?.fgm || 0, c?.fga || 0);
-  const fgPct = c && c.fga > 0 ? ((c.fgm / c.fga) * 100).toFixed(1) + '%' : '—';
+  const fgPct = cardDerived?.fgPctVal != null ? `${cardDerived.fgPctVal.toFixed(1)}%` : '—';
   const p3Pair = fmtPair(c?.pm3 || 0, c?.pa3 || 0);
-  const p3Pct = c && c.pa3 > 0 ? ((c.pm3 / c.pa3) * 100).toFixed(1) + '%' : '—';
+  const p3Pct = cardDerived?.p3PctVal != null ? `${cardDerived.p3PctVal.toFixed(1)}%` : '—';
   const ftPair = fmtPair(c?.ftm || 0, c?.fta || 0);
-  const ftPct = c && c.fta > 0 ? ((c.ftm / c.fta) * 100).toFixed(1) + '%' : '—';
-  const efgPct = c && c.fga > 0 ? (((c.fgm + 0.5 * (c.pm3 || 0)) / c.fga) * 100).toFixed(1) + '%' : '—';
+  const ftPct = cardDerived?.ftPctVal != null ? `${cardDerived.ftPctVal.toFixed(1)}%` : '—';
+  const efgPct = cardDerived?.efgPctVal != null ? `${cardDerived.efgPctVal.toFixed(1)}%` : '—';
 
   const orbVal = fmtStat(c?.orb || 0);
   const drbVal = fmtStat(c?.drb || 0);
@@ -842,7 +848,7 @@ function playerRow(p, c) {
   const tovVal = fmtStat(c?.tov || 0);
   const pfVal = fmtStat(c?.pf || 0);
 
-  const effTotal = c ? (c.pts + c.trb + c.ast + c.stl + c.blk - c.tov - (c.fga - c.fgm) - (c.fta - c.ftm)) : 0;
+  const effTotal = cardDerived ? cardDerived.eff : 0;
   const effVal = gp > 0 ? (isTotal ? String(Math.round(effTotal)) : (effTotal / gp).toFixed(1)) : '—';
   const effColorClass = gp > 0 ? (effTotal >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-400';
 
