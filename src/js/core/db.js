@@ -358,9 +358,21 @@ function _refreshUI() {
 }
 
 const PULL_CONCURRENCY = 2;
+const PULL_COOLDOWN_MS = 5 * 60 * 1000;
+const LAST_PULL_ISO_KEY = 'bsm_last_pull_iso_v1';
 const LOG_STORE_LIMITS = { backup_history: 20 };
 const SKIP_PULL_STORES = new Set(['audit_log', 'game_events']);
-const HEAVY_BG_PULL_STORES = new Set();
+const HEAVY_BG_PULL_STORES = new Set(['match_shots', 'player_match_stats', 'match_rosters']);
+const LAZY_PULL_STORES = new Set(['match_shots']);
+const DELTA_SYNC_STORES = new Set([
+  'match_rosters',
+  'period_scores',
+  'player_match_stats',
+  'team_match_stats',
+  'settings',
+]);
+let _matchShotsLoaded = false;
+let _matchShotsPromise = null;
 
 async function mapWithConcurrency(items, limit, fn) {
   const results = new Array(items.length);
@@ -376,7 +388,7 @@ async function mapWithConcurrency(items, limit, fn) {
   return results;
 }
 
-async function _fetchTable(s, sb = _sb) {
+async function _fetchTable(s, sb = _sb, sinceIso = null) {
   const k = keyOf(s);
   const logLimit = LOG_STORE_LIMITS[s];
   if (logLimit) {
@@ -391,6 +403,7 @@ async function _fetchTable(s, sb = _sb) {
   const rows = [];
   let lastKey = null;
   const pageSize = s === 'settings' ? 100 : 1000;
+  const useDelta = Boolean(sinceIso && DELTA_SYNC_STORES.has(s));
   while (true) {
     let query = sb
       .from(s)
@@ -399,6 +412,9 @@ async function _fetchTable(s, sb = _sb) {
       .limit(pageSize);
     if (lastKey !== null) {
       query = query.gt(k, lastKey);
+    }
+    if (useDelta) {
+      query = query.gt('updated_at', sinceIso);
     }
     if (s === 'settings') {
       query = query.not('key', 'like', 'gs_match_%').not('key', 'like', 'share_token_%');
@@ -417,23 +433,33 @@ async function _fetchTable(s, sb = _sb) {
 
 async function _pullAll({ silent = false, includeHeavy = false } = {}) {
   if (!_useSupabase || !_sb || _pulling) return false;
+  if (!includeHeavy && _pulledOnce && _lastPullAt && (Date.now() - _lastPullAt < PULL_COOLDOWN_MS)) {
+    return true;
+  }
   if (!navigator.onLine) { _setSync('offline'); return false; }
   _pulling = true;
   if (!silent) _setSync('syncing');
   let ok = false;
   let partialError = '';
+  const pullStartedIso = new Date().toISOString();
+  let lastPullIso = null;
+  if (!includeHeavy && _pulledOnce) {
+    try { lastPullIso = localStorage.getItem(LAST_PULL_ISO_KEY); } catch { /* ignore */ }
+  }
   try {
-    // Tarik tabel dengan batas konkurensi agar Supabase Free/Nano tidak timeout;
-    // lewati audit_log, dan lewati game_events saat background pull jika sudah pernah pull.
+    // Pull stores with bounded concurrency to avoid Supabase Free/Nano timeouts;
+    // skip audit_log, game_events, lazy stores, and heavy stores after initial pull.
     const pullStores = STORE_NAMES.filter(s => {
       if (SKIP_PULL_STORES.has(s)) return false;
+      if (!includeHeavy && LAZY_PULL_STORES.has(s)) return false;
       if (_pulledOnce && !includeHeavy && HEAVY_BG_PULL_STORES.has(s)) return false;
       return true;
     });
     const settled = await mapWithConcurrency(pullStores, PULL_CONCURRENCY, async (s) => {
+      const sinceIso = (lastPullIso && DELTA_SYNC_STORES.has(s)) ? lastPullIso : null;
       try {
-        const [, rows] = await _fetchTable(s);
-        return { store: s, ok: true, rows };
+        const [, rows] = await _fetchTable(s, _sb, sinceIso);
+        return { store: s, ok: true, rows, isDelta: Boolean(sinceIso) };
       } catch (err) {
         const msg = (err && err.message) ? err.message : String(err);
         console.error(`[BSM pull] ${s}:`, msg);
@@ -465,9 +491,9 @@ async function _pullAll({ silent = false, includeHeavy = false } = {}) {
     }
     const fresh = {};
     for (const s of STORE_NAMES) fresh[s] = { ..._mem[s] };
-    for (const { store: s, rows } of succeeded) {
+    for (const { store: s, rows, isDelta } of succeeded) {
       const k = keyOf(s);
-      fresh[s] = {};
+      if (!isDelta) fresh[s] = {};
       for (const r of rows) fresh[s][r[k]] = r;
     }
     // Pending local changes remain only when they are not stale data from an empty first sync.
@@ -484,10 +510,13 @@ async function _pullAll({ silent = false, includeHeavy = false } = {}) {
     if (failed.length === 0) {
       _pulledOnce = true;
       ok = true;
+      try { localStorage.setItem(LAST_PULL_ISO_KEY, pullStartedIso); } catch { /* ignore */ }
+      if (includeHeavy) _matchShotsLoaded = true;
     } else {
       partialError = failed.map(f => f.error).join('; ');
     }
     if (changed) {
+      _dbRevision++;
       setTimeout(async () => {
         if (typeof autoMergeObviousDuplicates === 'function') await autoMergeObviousDuplicates();
         _refreshUI();
@@ -576,12 +605,19 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 
 // --- CRUD helpers — semua instan dari cache, tulis diteruskan ke antrean ---
 
+let _dbRevision = 0;
+function getDbRevision() {
+  return _dbRevision;
+}
+if (typeof window !== 'undefined') window.getDbRevision = getDbRevision;
+
 async function txGet(storeName, id) {
   return _mem[storeName]?.[id] ?? null;
 }
 
 async function txPut(storeName, obj) {
   _mem[storeName][obj[keyOf(storeName)]] = obj;
+  _dbRevision++;
   _enqueue({ op: 'upsert', store: storeName, rows: [_clone(obj)] });
   scheduleSave();
   return obj;
@@ -589,6 +625,7 @@ async function txPut(storeName, obj) {
 
 async function txDelete(storeName, id) {
   delete _mem[storeName][id];
+  _dbRevision++;
   _enqueue({ op: 'delete', store: storeName, id });
   scheduleSave();
 }
@@ -596,6 +633,7 @@ async function txDelete(storeName, id) {
 async function txMultiDelete(storeName, ids) {
   if (!ids || !ids.length) return;
   for (const id of ids) delete _mem[storeName][id];
+  _dbRevision++;
   for (let i = 0; i < ids.length; i += 500) {
     _enqueue({ op: 'delete', store: storeName, ids: ids.slice(i, i + 500) });
   }
@@ -614,6 +652,7 @@ async function txMultiPut(storeName, objs) {
   if (!objs || !objs.length) return;
   const k = keyOf(storeName);
   for (const obj of objs) _mem[storeName][obj[k]] = obj;
+  _dbRevision++;
   for (let i = 0; i < objs.length; i += 500) {
     _enqueue({ op: 'upsert', store: storeName, rows: objs.slice(i, i + 500).map(_clone) });
   }
@@ -622,6 +661,7 @@ async function txMultiPut(storeName, objs) {
 
 async function txClear(storeName) {
   _mem[storeName] = {};
+  _dbRevision++;
   _enqueue({ op: 'clear', store: storeName });
   scheduleSave();
 }
@@ -713,6 +753,37 @@ async function audit(entity_type, entity_id, action, data = {}) {
   await txPut('audit_log', { id: uuid(), entity_type, entity_id, action, data, created_at: now() });
 }
 
+async function ensureMatchShotsLoaded() {
+  if (!_useSupabase || !_sb) return false;
+  if (_matchShotsLoaded || Object.keys(_mem.match_shots || {}).length > 0) {
+    _matchShotsLoaded = true;
+    return true;
+  }
+  if (_matchShotsPromise) return _matchShotsPromise;
+  _matchShotsPromise = (async () => {
+    try {
+      const [, rows] = await _fetchTable('match_shots', _sb, null);
+      const k = keyOf('match_shots');
+      const next = { ..._mem.match_shots };
+      for (const r of rows) next[r[k]] = r;
+      if (_sig(next) !== _sig(_mem.match_shots)) {
+        _mem.match_shots = next;
+        _dbRevision++;
+        _persistNow();
+      }
+      _matchShotsLoaded = true;
+      return true;
+    } catch (err) {
+      console.warn('[BSM lazy match_shots]', err?.message || err);
+      return false;
+    } finally {
+      _matchShotsPromise = null;
+    }
+  })();
+  return _matchShotsPromise;
+}
+if (typeof window !== 'undefined') window.ensureMatchShotsLoaded = ensureMatchShotsLoaded;
+
 export const isSupabaseEnabled = () => _useSupabase;
 export const getMem = () => _mem;
 
@@ -720,7 +791,7 @@ export {
   STORE_NAMES, STORES, KEY_OF, keyOf, uuid, now,
   _initSupabase, _loadFromStorage, _pullAll, _fetchTable, _bgSync, _scheduleFlush,
   _renderSyncStatus, forceSyncNow, scheduleSave,
-  txGet, txPut, txDelete, txMultiDelete, txGetAll, txMultiPut, txClear,
+  txGet, txPut, txDelete, txMultiDelete, txGetAll, txMultiPut, txClear, getDbRevision,
   collectOutboxBatch, mapWithConcurrency, nextBackoffDelay,
-  getSetting, getMatchFilterMetadata, setSetting, audit, saveMatchShots,
+  getSetting, getMatchFilterMetadata, setSetting, audit, saveMatchShots, ensureMatchShotsLoaded,
 };

@@ -173,13 +173,30 @@ export function buildMatchMetaMap(matches, gsEntries = [], compList = [], matchS
   return { gsMap, metaByMatch };
 }
 
+const MATCH_META_CACHE_TTL_MS = 20_000;
+let _matchMetaCache = new WeakMap();
+
+export function invalidateMatchMetaCache() {
+  _matchMetaCache = new WeakMap();
+}
+
 export async function loadMatchMetaMap(matches, getSettingFn) {
+  const list = Array.isArray(matches) ? matches : [];
+  const cacheKey = `${list.length}:${list.map(m => `${m?.id ?? ''}:${m?.updated_at ?? ''}`).join(',')}`;
+  let fnCache = typeof getSettingFn === 'function' ? _matchMetaCache.get(getSettingFn) : null;
+  if (fnCache) {
+    const hit = fnCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < MATCH_META_CACHE_TTL_MS) {
+      return hit.value;
+    }
+  }
+
   const [gsEntries, compList, matchIndex] = await Promise.all([
-    Promise.all(matches.map(m => getSettingFn(`gs_match_${m.id}`, null))),
+    Promise.all(list.map(m => getSettingFn(`gs_match_${m.id}`, null))),
     getSettingFn('gs_competitions', []),
     getSettingFn('gs_match_index', {}),
   ]);
-  const missingIds = matches
+  const missingIds = list
     .filter((_, i) => {
       const entry = gsEntries[i];
       if (!entry || typeof entry !== 'object') return true;
@@ -191,20 +208,29 @@ export async function loadMatchMetaMap(matches, getSettingFn) {
     .map(m => m.id);
   const remoteMeta = missingIds.length ? await getMatchFilterMetadata(missingIds) : {};
   const mergedGsEntries = gsEntries.map((entry, i) => {
-    const remote = remoteMeta[String(matches[i]?.id)] || {};
+    const remote = remoteMeta[String(list[i]?.id)] || {};
     const merged = { ...remote, ...(entry || {}) };
     for (const side of ['homeBox', 'awayBox']) {
       if ((!Array.isArray(merged[side]) || !merged[side].length) && remote[side]?.length) merged[side] = remote[side];
     }
     return merged;
   });
-  return buildMatchMetaMap(
-    matches,
+  const result = buildMatchMetaMap(
+    list,
     mergedGsEntries,
     Array.isArray(compList) ? compList : [],
     [],
     matchIndex && typeof matchIndex === 'object' ? matchIndex : {},
   );
+  if (typeof getSettingFn === 'function') {
+    if (!fnCache) {
+      fnCache = new Map();
+      _matchMetaCache.set(getSettingFn, fnCache);
+    }
+    if (fnCache.size >= 4) fnCache.clear();
+    fnCache.set(cacheKey, { at: Date.now(), value: result });
+  }
+  return result;
 }
 
 export function filterMatchesByScope(matches, metaMap = {}, filters = {}) {

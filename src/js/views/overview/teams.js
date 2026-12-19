@@ -135,10 +135,15 @@ function getTeamMatchLevel(match, gs, compMeta = null) {
   );
 }
 
-async function renderTeams() {
-  const content = document.getElementById('content');
-  _restoreTeamsFiltersIfNeeded();
-  syncActiveTeam('teamsTeam');
+let _teamsBaseCache = { rev: -1, data: null };
+
+async function _getTeamsBaseData() {
+  const rev = (typeof window !== 'undefined' && typeof window.getDbRevision === 'function')
+    ? window.getDbRevision()
+    : -1;
+  if (rev >= 0 && _teamsBaseCache.rev === rev && _teamsBaseCache.data) {
+    return _teamsBaseCache.data;
+  }
 
   const [matches, players, rosters, pmsList, competitionMetadata] = await Promise.all([
     txGetAll('matches'),
@@ -178,6 +183,20 @@ async function renderTeams() {
     };
     return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
   });
+
+  const data = { players, rosters, pmsMap, gsByMatch, metaByMatch, uniqueCompleted, filterRows, getMatchCompetition };
+  if (rev >= 0) _teamsBaseCache = { rev, data };
+  return data;
+}
+
+async function renderTeams() {
+  const content = document.getElementById('content');
+  _restoreTeamsFiltersIfNeeded();
+  syncActiveTeam('teamsTeam');
+
+  const {
+    players, rosters, pmsMap, gsByMatch, metaByMatch, uniqueCompleted, filterRows, getMatchCompetition,
+  } = await _getTeamsBaseData();
   const filterOptions = getFacetedFilterOptions(filterRows, { year: state.teamsYear, competition: state.teamsComp, level: state.teamsLevel, gender: normalizeGender(state.teamsGender), team: state.teamsTeam });
 
   const yearByMatch = {};

@@ -200,6 +200,10 @@ async function renderShotChartPage() {
   const content = document.getElementById('content');
   content.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
 
+  if (typeof window !== 'undefined' && typeof window.ensureMatchShotsLoaded === 'function') {
+    await window.ensureMatchShotsLoaded();
+  }
+
   const [matches, matchShots, competitions, savedCompetitions, playersList, matchRosters, playerMatchStats] = await Promise.all([
     txGetAll('matches'),
     txGetAll('match_shots').catch(() => []),

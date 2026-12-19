@@ -1270,6 +1270,9 @@ async function _loadMatchShotsCached() {
   if (_cachedMatchShots && now - _cachedMatchShotsAt < MATCH_SHOTS_CACHE_TTL_MS) {
     return _cachedMatchShots;
   }
+  if (typeof window !== 'undefined' && typeof window.ensureMatchShotsLoaded === 'function') {
+    await window.ensureMatchShotsLoaded();
+  }
   const rows = await txGetAll('match_shots').catch(() => []);
   _cachedMatchShots = rows;
   _cachedMatchShotsAt = now;

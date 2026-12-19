@@ -119,6 +119,13 @@ function exportActivePlayersBoxScore() {
 }
 
 async function _buildPlayerDirectoryData() {
+  const rev = (typeof window !== 'undefined' && typeof window.getDbRevision === 'function')
+    ? window.getDbRevision()
+    : -1;
+  if (rev >= 0 && window._playerDirCache && window._playerDirCache._rev === rev) {
+    return window._playerDirCache;
+  }
+
   const [players, matches, rosters, pmStats] = await Promise.all([
     txGetAll('players'),
     txGetAll('matches'),
@@ -333,7 +340,8 @@ async function _buildPlayerDirectoryData() {
     }
   }
 
-  return {
+  const result = {
+    _rev: rev,
     players,
     careerByPid,
     allTeams: [...allTeamsSet].sort((a, b) => a.localeCompare(b)),
@@ -344,6 +352,8 @@ async function _buildPlayerDirectoryData() {
     rosters,
     pmsMap,
   };
+  if (rev >= 0 && typeof window !== 'undefined') window._playerDirCache = result;
+  return result;
 }
 
 // Older syncs accidentally created opponent box-score players in the roster
@@ -502,7 +512,7 @@ async function renderPlayers() {
       <div id="ys-pl-filters-grid" class="${filterColumnsClass} ys-shared-filter-grid border-t border-border-subtle/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Search</span>
-          <input class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="player-search" placeholder="Name or #…" value="${escAttr(state.playersSearch || '')}" oninput="filterPlayers()">
+          <input class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="player-search" placeholder="Name or #…" value="${escAttr(state.playersSearch || '')}" oninput="debouncedFilterPlayers()">
         </label>
 
         <label class="flex flex-col gap-1.5">
@@ -968,6 +978,14 @@ function _aggregateScopedEntries(entries, { year = '', comp = '', level = '', ag
     if (e.competition) agg.competitions.add(e.competition);
   }
   return agg;
+}
+
+let _filterPlayersTimer = null;
+function debouncedFilterPlayers() {
+  clearTimeout(_filterPlayersTimer);
+  _filterPlayersTimer = setTimeout(() => {
+    filterPlayers();
+  }, 200);
 }
 
 async function filterPlayers() {
@@ -1444,6 +1462,9 @@ let _statsModalCourtMode = 'dots'; // 'dots' | 'heatmap'
 async function _loadModalMatchShotsCached() {
   const now = Date.now();
   if (_cachedModalShots && now - _cachedModalShotsAt < 60_000) return _cachedModalShots;
+  if (typeof window !== 'undefined' && typeof window.ensureMatchShotsLoaded === 'function') {
+    await window.ensureMatchShotsLoaded();
+  }
   const rows = await txGetAll('match_shots').catch(() => []);
   _cachedModalShots = rows;
   _cachedModalShotsAt = now;
@@ -1769,6 +1790,7 @@ Object.assign(window, {
   showStatusPopup,
   setPlayerStatus,
   filterPlayers,
+  debouncedFilterPlayers,
   showPlayerModal,
   syncPlayerFormMixGenderOption,
   deletePlayer,

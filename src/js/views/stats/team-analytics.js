@@ -98,10 +98,15 @@ function exportActiveTeamAnalytics() {
   navigate('export');
 }
 
-async function renderAnalytics() {
-  const content = document.getElementById('content');
-  _restoreTeamAnalyticsFiltersIfNeeded();
-  syncActiveTeam('taTeam');
+let _taBaseCache = { rev: -1, data: null };
+
+async function _getTeamAnalyticsBaseData() {
+  const rev = (typeof window !== 'undefined' && typeof window.getDbRevision === 'function')
+    ? window.getDbRevision()
+    : -1;
+  if (rev >= 0 && _taBaseCache.rev === rev && _taBaseCache.data) {
+    return _taBaseCache.data;
+  }
 
   const [matches, players, rosters, pmsList, defaultTeamName] = await Promise.all([
     txGetAll('matches'),
@@ -111,10 +116,10 @@ async function renderAnalytics() {
     getSetting('team_name', 'My Team'),
   ]);
   const rawCompleted = matches.filter(m => m.status === 'completed' || m.status === 'archived');
-
   if (!rawCompleted.length) {
-    content.innerHTML = `<div class="flex flex-col gap-5"><section class="px-6 py-11 rounded-2xl border border-subtle bg-surface text-center"><div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">${iconStats(24)}</div><h2 class="text-base font-extrabold text-white m-0">No Completed Matches</h2><div class="text-xs text-slate-400 mt-1">Record or sync completed matches first to unlock team analytics.</div></section></div>`;
-    return;
+    const empty = { empty: true, players, rosters, pmsList, defaultTeamName, gsMap: {}, metaByMatch: {}, completed: [], filterRows: [] };
+    if (rev >= 0) _taBaseCache = { rev, data: empty };
+    return empty;
   }
 
   const { gsMap, metaByMatch } = await loadMatchMetaMap(rawCompleted, getSetting);
@@ -124,6 +129,26 @@ async function renderAnalytics() {
     const base = { year: meta.year || '', competition: meta.competition || m.competition || '', level: meta.level || m.level || '', gender: meta.gender || '' };
     return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
   });
+
+  const data = { empty: false, players, rosters, pmsList, defaultTeamName, gsMap, metaByMatch, completed, filterRows };
+  if (rev >= 0) _taBaseCache = { rev, data };
+  return data;
+}
+
+async function renderAnalytics() {
+  const content = document.getElementById('content');
+  _restoreTeamAnalyticsFiltersIfNeeded();
+  syncActiveTeam('taTeam');
+
+  const {
+    empty, players, rosters, pmsList, defaultTeamName, gsMap, metaByMatch, completed, filterRows,
+  } = await _getTeamAnalyticsBaseData();
+
+  if (empty) {
+    content.innerHTML = `<div class="flex flex-col gap-5"><section class="px-6 py-11 rounded-2xl border border-subtle bg-surface text-center"><div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">${iconStats(24)}</div><h2 class="text-base font-extrabold text-white m-0">No Completed Matches</h2><div class="text-xs text-slate-400 mt-1">Record or sync completed matches first to unlock team analytics.</div></section></div>`;
+    return;
+  }
+
   const filterOptions = getFacetedFilterOptions(filterRows, { year: state.taYear, competition: state.taCompetition, level: state.taLevel, gender: state.taGender, team: state.taTeam });
 
   // List of years & cascading competitions from deduplicated completed matches

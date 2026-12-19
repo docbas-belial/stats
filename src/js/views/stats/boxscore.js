@@ -147,7 +147,7 @@ async function _getMatchShotChartData(match, players = [], gsData = null) {
     for (const source of [dbMod, window]) {
       if (!source) continue;
       for (const [key, val] of Object.entries(source)) {
-        if (typeof val === 'function' && /shot/i.test(key) && !/render|filter|chart|clear|delete|save|put|upsert/i.test(key)) {
+        if (typeof val === 'function' && /shot/i.test(key) && !/render|filter|chart|clear|delete|save|put|upsert|ensure/i.test(key)) {
           dynamicShotLoaders.push(val);
         }
       }

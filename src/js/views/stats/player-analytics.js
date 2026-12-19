@@ -255,11 +255,16 @@ function showPlayerAnalyticsFibaModal(idx) {
   </div>`;
 }
 
-async function renderPlayerAnalytics() {
-  _restorePlayerAnalyticsFiltersIfNeeded();
-  syncActiveTeam('paTeam');
+let _paBaseCache = { rev: -1, data: null };
 
-  const content = document.getElementById('content');
+async function _getPlayerAnalyticsBaseData() {
+  const rev = (typeof window !== 'undefined' && typeof window.getDbRevision === 'function')
+    ? window.getDbRevision()
+    : -1;
+  if (rev >= 0 && _paBaseCache.rev === rev && _paBaseCache.data) {
+    return _paBaseCache.data;
+  }
+
   const [players, matches, rosters, pmsList] = await Promise.all([
     txGetAll('players'),
     txGetAll('matches'),
@@ -267,8 +272,36 @@ async function renderPlayerAnalytics() {
     txGetAll('player_match_stats'),
   ]);
   const rawDone = matches.filter(m => m.status === 'completed' || m.status === 'archived');
-
   if (!rawDone.length) {
+    const empty = { empty: true, players, rosters, pmsMap: {}, gsMap: {}, metaByMatch: {}, done: [], filterRows: [] };
+    if (rev >= 0) _paBaseCache = { rev, data: empty };
+    return empty;
+  }
+
+  const { gsMap, metaByMatch } = await loadMatchMetaMap(rawDone, getSetting);
+  const done = dedupeMatchesBySourceId(rawDone, gsMap, metaByMatch);
+  const filterRows = done.flatMap(m => {
+    const meta = metaByMatch[m.id] || {};
+    const base = { year: meta.year || '', competition: meta.competition || m.competition || '', level: meta.level || m.level || '', gender: meta.gender || '' };
+    return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
+  });
+  const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
+
+  const data = { empty: false, players, rosters, pmsMap, gsMap, metaByMatch, done, filterRows };
+  if (rev >= 0) _paBaseCache = { rev, data };
+  return data;
+}
+
+async function renderPlayerAnalytics() {
+  _restorePlayerAnalyticsFiltersIfNeeded();
+  syncActiveTeam('paTeam');
+
+  const content = document.getElementById('content');
+  const {
+    empty, players, rosters, pmsMap, gsMap, metaByMatch, done, filterRows,
+  } = await _getPlayerAnalyticsBaseData();
+
+  if (empty) {
     content.innerHTML = `<div class="flex flex-col gap-5">
       <section class="px-6 py-11 rounded-2xl border border-subtle bg-surface text-center">
         <div class="w-12 h-12 rounded-2xl bg-brand/15 border border-brand/30 text-brand-light flex items-center justify-center mx-auto mb-3">
@@ -281,15 +314,7 @@ async function renderPlayerAnalytics() {
     return;
   }
 
-  const { gsMap, metaByMatch } = await loadMatchMetaMap(rawDone, getSetting);
-  const done = dedupeMatchesBySourceId(rawDone, gsMap, metaByMatch);
-  const filterRows = done.flatMap(m => {
-    const meta = metaByMatch[m.id] || {};
-    const base = { year: meta.year || '', competition: meta.competition || m.competition || '', level: meta.level || m.level || '', gender: meta.gender || '' };
-    return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
-  });
   const filterOptions = getFacetedFilterOptions(filterRows, { year: state.paYear, competition: state.paCompetition, level: state.paLevel, gender: state.paGender, team: state.paTeam });
-  const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
 
   // Build available years & cascading competitions
   const years = filterOptions.year.sort((a, b) => b.localeCompare(a));

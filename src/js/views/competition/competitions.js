@@ -669,23 +669,38 @@ export async function renderCompetitions() {
 
   const ongoing = filterCompetitions(comps, { ...filters, status: 'ongoing' });
   const scoped = _scopeMatches(allMatches, metaByMatch, filters);
-  const completed = scoped.filter(m => m.status === 'completed' || m.status === 'archived');
-  const pmsMap = Object.fromEntries((pmsList || []).map(s => [`${s.match_id}_${s.player_id}`, s]));
-  const playersAgg = aggregatePlayerStats(completed, {
-    gsMap,
-    players: players || [],
-    rosters: rosters || [],
-    pmsMap,
-    defaultTeamName,
-  });
+  const hasFilter = Boolean(filters.year || filters.competition || filters.level || filters.ageGroup || filters.gender);
+  const completed = hasFilter
+    ? scoped.filter(m => m.status === 'completed' || m.status === 'archived')
+    : [];
+  const pmsMap = hasFilter
+    ? Object.fromEntries((pmsList || []).map(s => [`${s.match_id}_${s.player_id}`, s]))
+    : {};
+  const playersAgg = hasFilter
+    ? aggregatePlayerStats(completed, {
+        gsMap,
+        players: players || [],
+        rosters: rosters || [],
+        pmsMap,
+        defaultTeamName,
+      })
+    : [];
+
+  const tablesHtml = hasFilter
+    ? `${_renderStandings(completed, metaByMatch)}
+       ${_renderLeaders(playersAgg)}`
+    : `<div class="rounded-2xl border border-border-subtle bg-surface px-6 py-10 text-center flex flex-col items-center justify-center">
+        <div class="mb-2 text-brand-light">${iconTrophy(26)}</div>
+        <div class="text-sm font-bold text-slate-100">Select a filter to view standings &amp; leaders</div>
+        <div class="mt-1 text-xs text-slate-400">Choose a Year, Competition, Level, or Gender above to load standings tables and player leaders.</div>
+      </div>`;
 
   content.innerHTML = `<div class="flex flex-col gap-5">
     ${_renderFilterBar(years, [...optionNames].sort((a, b) => a.localeCompare(b)), filters, ongoing.length, scoped.length)}
     <h2 class="m-0 text-base font-extrabold text-white">Ongoing Competitions</h2>
     ${_renderOngoingCards(ongoing)}
     ${_renderScheduleSection(ongoing)}
-    ${_renderStandings(completed, metaByMatch)}
-    ${_renderLeaders(playersAgg)}
+    ${tablesHtml}
   </div>`;
 }
 

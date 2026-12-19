@@ -278,6 +278,11 @@
   }
   .db-init-logo { font-size: 36px; font-weight: 800; color: var(--accent-primary); margin-bottom: 8px; }
 
+  #players-grid > * {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 160px;
+  }
+
   /* Shot Chart */
   .sc-court-wrap {
     position: relative;

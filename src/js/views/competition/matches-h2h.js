@@ -392,7 +392,10 @@ function _ensureH2hShotsLoaded() {
   if (_h2hShotsLoading) return;
   if (_cachedH2hShots && Date.now() - _cachedH2hShotsAt < H2H_SHOTS_CACHE_TTL_MS) return;
   _h2hShotsLoading = true;
-  txGetAll('match_shots')
+  const loader = (typeof window !== 'undefined' && typeof window.ensureMatchShotsLoaded === 'function')
+    ? window.ensureMatchShotsLoaded().catch(() => false)
+    : Promise.resolve();
+  loader.then(() => txGetAll('match_shots'))
     .then(rows => {
       _cachedH2hShots = Array.isArray(rows) ? rows : [];
       _cachedH2hShotsAt = Date.now();
