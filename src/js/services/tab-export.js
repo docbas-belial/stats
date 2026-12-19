@@ -323,7 +323,7 @@ function renderBoxScore(d, isPdf) {
             <tr class="${isPdf ? 'bg-slate-200 text-slate-900' : 'bg-slate-900/90 text-white'} font-extrabold">
               <td colspan="2" class="${namePad} text-left whitespace-nowrap ${colBdr}">TEAM TOTAL</td>
               <td class="${cellPad} text-center font-mono-num ${colBdr}"></td>
-              <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(totMinText)}</td>
+              <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}"></td>
               <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.pts)}</td>
               <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(tot.fg)}</td>
               <td class="${cellPad} text-center font-mono-num ${isPdf ? 'text-blue-700' : 'text-blue-400'} ${colBdr}">${esc(tot.fgPct || '')}</td>
@@ -343,7 +343,7 @@ function renderBoxScore(d, isPdf) {
             <tr class="${isPdf ? 'bg-blue-100/90 text-slate-900 border-t border-slate-400' : 'bg-blue-950/40 text-blue-100 border-t border-slate-800'} font-bold">
               <td colspan="2" class="${namePad} text-left whitespace-nowrap ${colBdr}">TEAM AVERAGE</td>
               <td class="${cellPad} text-center font-mono-num ${colBdr}"></td>
-              <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(avgMinText)}</td>
+              <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}"></td>
               <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(avg.pts)}</td>
               <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(avg.fg)}</td>
               <td class="${cellPad} text-center font-mono-num ${isPdf ? 'text-blue-700' : 'text-blue-400'} ${colBdr}">${esc(avg.fgPct || tot.fgPct || '')}</td>
@@ -484,8 +484,8 @@ function renderPlayerAnalyticsReport(d, isPdf) {
               <tfoot class="border-t-2 ${isPdf ? 'border-slate-400 bg-slate-200 text-slate-900' : 'border-slate-700 bg-slate-900/90 text-white'} font-extrabold">
                 <tr>
                   <td colspan="2" class="${namePad} text-left whitespace-nowrap ${colBdr}">TEAM TOTAL (${(d.paRows || []).length} PL)</td>
-                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.gp)}</td>
-                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.minAvg)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${colBdr}"></td>
+                  <td class="${cellPad} text-center font-mono-num ${colBdr}"></td>
                   <td class="${cellPad} text-center font-mono-num ${isPdf ? 'text-blue-700' : 'text-blue-400'} ${colBdr}">${esc(tot.ppg)}</td>
                   <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.fgPct)}</td>
                   <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.p2Pct)}</td>
@@ -748,7 +748,7 @@ const reportCss = String.raw`
   }
 }
 .pdf-sheet {
-  max-width: 794px;
+  max-width: 920px;
   width: 100%;
   margin: 0 auto;
   background: #ffffff;
@@ -1009,10 +1009,12 @@ const reportCss = String.raw`
   width: 100%;
   table-layout: fixed;
 }
-.png-card.report-boxscore {
+.png-card.report-boxscore,
+.pdf-sheet.report-boxscore {
   max-width: 1130px;
 }
-.png-card.report-boxscore.is-per-game {
+.png-card.report-boxscore.is-per-game,
+.pdf-sheet.report-boxscore.is-per-game {
   max-width: 1300px;
 }
 .ys-vrc-report [data-vrc-box-score] table {
@@ -1053,7 +1055,8 @@ const reportCss = String.raw`
 }
 
 /* Equal-width column layout for Player Analytics (18 columns) */
-.png-card.report-playeranalytics {
+.png-card.report-playeranalytics,
+.pdf-sheet.report-playeranalytics {
   max-width: 1180px;
 }
 .ys-vrc-report [data-vrc-player-analytics] table {
@@ -1147,19 +1150,19 @@ const reportCss = String.raw`
 
 const pdfA4Css = String.raw`
 .pdf-sheet {
-  width: 210mm;
-  max-width: 100%;
+  width: 100%;
+  max-width: 920px;
   min-height: 0;
-  aspect-ratio: 210 / 297;
+  aspect-ratio: auto;
   margin: 0 auto;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   overflow: visible;
-  border-radius: 12px;
+  border-radius: 18px;
 }
 .pdf-sheet > div.p-6 {
-  padding: 6mm !important;
+  padding: 28px !important;
   flex: 1;
 }
 .pdf-sheet .ys-report-header {
@@ -1195,32 +1198,9 @@ const pdfA4Css = String.raw`
   color: #334155 !important;
   background: #ffffff !important;
 }
-.pdf-sheet [data-vrc-box-score] table {
-  width: 100%;
-  min-width: 0;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: 7.8px;
-  line-height: 1.2;
-}
 .pdf-sheet [data-vrc-box-score] th,
 .pdf-sheet [data-vrc-box-score] td {
-  padding: 2px 1px !important;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-.pdf-sheet [data-vrc-box-score] th:nth-child(1),
-.pdf-sheet [data-vrc-box-score] td:nth-child(1) {
-  width: 3.5%;
-}
-.pdf-sheet [data-vrc-box-score] th:nth-child(2),
-.pdf-sheet [data-vrc-box-score] td:nth-child(2) {
-  width: 20%;
-  text-align: left;
-}
-.pdf-sheet [data-vrc-box-score] th:nth-child(n+3),
-.pdf-sheet [data-vrc-box-score] td:nth-child(n+3) {
-  width: 4.25%;
+  white-space: nowrap;
 }
 .pdf-sheet [data-vrc-box-score] td {
   color: #334155 !important;
@@ -1229,29 +1209,8 @@ const pdfA4Css = String.raw`
 .pdf-sheet [data-vrc-box-score] tbody tr:nth-child(even) td {
   background: #f1f5f9 !important;
 }
-.pdf-sheet [data-vrc-box-score] td:nth-child(2) {
-  font-size: 7.5px;
-  font-weight: 600;
-}
-.pdf-sheet [data-vrc-box-score] th {
-  font-size: 7px;
-  line-height: 1.1;
-}
-.pdf-sheet [data-vrc-box-score] td:nth-child(6),
-.pdf-sheet [data-vrc-box-score] td:nth-child(8),
-.pdf-sheet [data-vrc-box-score] td:nth-child(10) {
-  font-size: 7px;
-  letter-spacing: -0.2px;
-}
-.pdf-sheet [data-vrc-box-score="Per Game"] td:nth-child(6),
-.pdf-sheet [data-vrc-box-score="Per Game"] td:nth-child(8),
-.pdf-sheet [data-vrc-box-score="Per Game"] td:nth-child(10) {
-  font-size: 6.3px;
-  letter-spacing: -0.3px;
-}
 .pdf-sheet [data-vrc-box-score] [colspan="2"] {
   white-space: nowrap;
-  font-size: 6.5px;
 }
 .pdf-sheet [data-vrc-box-score] tfoot td {
   background: #e2e8f0 !important;
@@ -1267,38 +1226,9 @@ const pdfA4Css = String.raw`
   break-inside: avoid;
   page-break-inside: avoid;
 }
-.pdf-sheet [data-vrc-player-analytics] table {
-  width: 100%;
-  min-width: 0;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: 7.4px;
-  line-height: 1.15;
-}
 .pdf-sheet [data-vrc-player-analytics] th,
 .pdf-sheet [data-vrc-player-analytics] td {
-  padding: 3px 1.5px !important;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-.pdf-sheet [data-vrc-player-analytics] th:nth-child(1),
-.pdf-sheet [data-vrc-player-analytics] td:nth-child(1) {
-  width: 3.2%;
-}
-.pdf-sheet [data-vrc-player-analytics] th:nth-child(2),
-.pdf-sheet [data-vrc-player-analytics] td:nth-child(2) {
-  width: 18.8%;
-  text-align: left;
-  font-size: 7.4px;
-  font-weight: 600;
-}
-.pdf-sheet [data-vrc-player-analytics] th:nth-child(n+3),
-.pdf-sheet [data-vrc-player-analytics] td:nth-child(n+3) {
-  width: 4.875%;
-}
-.pdf-sheet [data-vrc-player-analytics] th {
-  font-size: 6.8px;
-  line-height: 1.1;
+  white-space: nowrap;
 }
 .pdf-sheet [data-vrc-player-analytics] td {
   color: #334155 !important;
@@ -1309,7 +1239,7 @@ const pdfA4Css = String.raw`
 }
 .pdf-sheet [data-vrc-player-analytics] [colspan="2"] {
   white-space: nowrap;
-  font-size: 6.5px;
+  font-size: 9.5px;
 }
 .pdf-sheet [data-vrc-player-analytics] tfoot td {
   background: #e2e8f0 !important;
@@ -1317,9 +1247,9 @@ const pdfA4Css = String.raw`
 }
 @media print {
   .pdf-sheet {
-    width: 190mm !important;
+    width: auto !important;
     max-width: none !important;
-    min-height: 277mm !important;
+    min-height: 0 !important;
     aspect-ratio: auto;
     flex: none;
     border: 0 !important;
@@ -1366,7 +1296,7 @@ function renderHeader(isPdf, section, data) {
           </div>
           <div class="sm:text-right text-xs">
             <div class="font-mono-num text-slate-300">Generated: <span class="font-semibold text-white">${generated}</span></div>
-            <div class="text-[11px] text-blue-300 mt-0.5">Official Team Evaluation Sheet (A4)</div>
+            <div class="text-[11px] text-blue-300 mt-0.5">Official Team Evaluation Sheet</div>
           </div>
         </div>
       </header>
@@ -1431,7 +1361,7 @@ export function renderReportStage(stage, section, data, format = 'png') {
   const type = section === 'Team Trends' ? 'trends' : data.type;
   const isPdf = format === 'pdf';
   const isPerGame = type === 'boxscore' && data.mode === 'Per Game';
-  const cardClass = isPdf ? 'pdf-sheet' : `png-card${isPerGame ? ' is-per-game' : ''}`;
+  const cardClass = `${isPdf ? 'pdf-sheet' : 'png-card'}${isPerGame ? ' is-per-game' : ''}`;
   stage.innerHTML = `<article class="ys-vrc-report report-${type} ${cardClass} ${isPdf ? '' : 'p-6 sm:p-7'}">${renderHeader(isPdf, title, data)}<div class="${isPdf ? 'p-6' : ''}">${renderBody(type, { ...data, courtMode: data.courtMode || 'dots' }, isPdf)}${renderFooter(isPdf, data)}</div></article>`;
   stage.dataset.reportTitle = String(data.team + '_' + title + '_' + data.year).replace(/[^\w-]+/g, '_');
 }
@@ -1439,7 +1369,11 @@ export function renderReportStage(stage, section, data, format = 'png') {
 export async function exportReportStage(stage, format) {
   const source = stage?.firstElementChild;
   if (!source) return;
-  const exportWidth = Math.max(source.offsetWidth, source.scrollWidth);
+  const innerScrollWidth = Math.max(
+    0,
+    ...[...source.querySelectorAll('.overflow-x-auto, table')].map(el => el.scrollWidth + 64),
+  );
+  const exportWidth = Math.max(source.offsetWidth, source.scrollWidth, innerScrollWidth);
   const clone = source.cloneNode(true);
   const originals = [source, ...source.querySelectorAll('*')];
   const copies = [clone, ...clone.querySelectorAll('*')];
@@ -1450,15 +1384,28 @@ export async function exportReportStage(stage, format) {
       copy.style.setProperty(property, styles.getPropertyValue(property));
     }
   });
-  if (format === 'pdf') {
-    clone.style.setProperty('height', 'auto', 'important');
-    clone.style.setProperty('aspect-ratio', 'auto', 'important');
-  }
+  clone.style.setProperty('width', `${exportWidth}px`, 'important');
+  clone.style.setProperty('max-width', 'none', 'important');
+  clone.style.setProperty('height', 'auto', 'important');
+  clone.style.setProperty('min-height', '0', 'important');
+  clone.style.setProperty('aspect-ratio', 'auto', 'important');
+  clone.style.setProperty('overflow', 'visible', 'important');
+  clone.querySelectorAll('.overflow-x-auto, [data-vrc-box-score], [data-vrc-player-analytics]').forEach(el => {
+    el.style.setProperty('overflow', 'visible', 'important');
+    el.style.setProperty('max-width', 'none', 'important');
+  });
   const name = stage.dataset.reportTitle || 'Team_Report';
   if (format === 'pdf') {
+    const measureHost = document.createElement('div');
+    measureHost.style.cssText = 'position:fixed;left:-12000px;top:0;width:' + exportWidth + 'px;z-index:-1';
+    measureHost.append(clone);
+    document.body.append(measureHost);
+    const pdfWidth = Math.max(exportWidth, clone.scrollWidth, clone.offsetWidth);
+    const pdfHeight = Math.max(clone.scrollHeight, clone.offsetHeight);
+    measureHost.remove();
     const popup = window.open('', '_blank');
     if (!popup) return;
-    popup.document.write('<!doctype html><html><head><title>' + esc(name) + '</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"><style>' + css + reportCss + pdfA4Css + 'body{margin:0;background:#fff}@page{size:A4 portrait;margin:10mm}@media print{body{margin:0}}</style></head><body>' + clone.outerHTML + '<script>window.onload=()=>window.print()<\/script></body></html>');
+    popup.document.write('<!doctype html><html><head><title>' + esc(name) + '</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"><style>' + css + reportCss + pdfA4Css + 'body{margin:0;background:#fff}@page{size:' + (pdfWidth + 24) + 'px ' + (pdfHeight + 24) + 'px;margin:3mm}@media print{body{margin:0}}</style></head><body>' + clone.outerHTML + '<script>window.onload=()=>window.print()<\/script></body></html>');
     popup.document.close();
     return;
   }

@@ -1,4 +1,5 @@
 import { aggregatePlayerStats, computePlayerDerived } from '../../core/match-utils.js';
+import { BSM_CLUB_AGES } from '../../config/constants.js';
 import { loadMatchMetaMap, filterMatchesByScope, aggregateTeamMatches, rowsForMatch, resolvePmsTeam, pmsRowsByMatch } from '../../core/match-utils.js';
 import { renderReportStage, exportReportStage, ensureReportStyles } from '../../services/tab-export.js';
 import { setActiveTeam, syncActiveTeam } from '../../core/active-team.js';
@@ -108,20 +109,24 @@ function filterOptions(matches, field) {
 
 function renderVisualReportView() {
   const data = _vrcData;
-  const select = (field, label, options) => `
+  const select = (field, label, options, allLabel = `All ${label}s`) => `
     <label class="flex flex-col gap-1">
       <span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">${label}</span>
       <select data-vrc-filter="${field}" class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none transition focus:border-brand">
-        <option value="">All ${label}s</option>
+        <option value="">${allLabel}</option>
         ${options.map(value => `<option value="${safe(value)}" ${_vrcFilters[field] === value ? 'selected' : ''}>${safe(value)}</option>`).join('')}
       </select>
     </label>
   `;
 
+  if (_vrcFilters.level !== 'Club') _vrcFilters.ageGroup = '';
   const available = {};
   let scoped = data.completed;
-  for (const field of ['year', 'competition', 'level', 'gender', 'team']) {
-    available[field] = filterOptions(scoped, field);
+  const filterFields = _vrcFilters.level === 'Club'
+    ? ['year', 'competition', 'level', 'ageGroup', 'gender', 'team']
+    : ['year', 'competition', 'level', 'gender', 'team'];
+  for (const field of filterFields) {
+    available[field] = field === 'ageGroup' ? BSM_CLUB_AGES : filterOptions(scoped, field);
     if (_vrcFilters[field]) {
       scoped = scoped.filter(match => {
         const meta = data.metaByMatch[match.id] || {};
@@ -134,13 +139,15 @@ function renderVisualReportView() {
   const pill = (label, key, active) => `
     <button type="button" data-vrc-section="${key}" class="cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${active ? 'border-blue-500/60 bg-brand text-white' : 'border-border-subtle bg-elevated text-slate-300 hover:border-slate-600 hover:text-white'}">${label}</button>
   `;
+  const gridColsClass = _vrcFilters.level === 'Club' ? 'lg:grid-cols-6' : 'lg:grid-cols-5';
 
   return `
     <section class="flex flex-col gap-5">
-      <div class="grid grid-cols-1 gap-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 sm:grid-cols-2 lg:grid-cols-5">
+      <div class="grid grid-cols-1 gap-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 sm:grid-cols-2 ${gridColsClass}">
         ${select('year', 'Year', available.year)}
         ${select('competition', 'Competition', available.competition)}
         ${select('level', 'Level', available.level)}
+        ${_vrcFilters.level === 'Club' ? select('ageGroup', 'Age Group', available.ageGroup, 'All U8–U18') : ''}
         ${select('gender', 'Gender', available.gender)}
         ${select('team', 'Team', available.team)}
       </div>
@@ -380,7 +387,7 @@ async function buildVrcReport() {
   const report = {
     team,
     competition: _vrcFilters.competition || 'All Competitions',
-    level: _vrcFilters.level || 'All Levels',
+    level: _vrcFilters.level === 'Club' && _vrcFilters.ageGroup ? `Club (${_vrcFilters.ageGroup})` : (_vrcFilters.level || 'All Levels'),
     gender: _vrcFilters.gender || 'All Genders',
     year: _vrcFilters.year || new Date().getFullYear(),
     type: 'overview',
@@ -725,13 +732,14 @@ async function updateVrcStage(content) {
 function handleVrcChange(event) {
   const field = event.target.dataset.vrcFilter;
   if (!field) return;
-  const order = ['year', 'competition', 'level', 'gender', 'team'];
+  const order = ['year', 'competition', 'level', 'ageGroup', 'gender', 'team'];
   const index = order.indexOf(field);
   if (field === 'team') {
     const team = setActiveTeam(event.target.value);
     _vrcFilters = { year: '', competition: '', level: '', ageGroup: '', gender: '', team };
   } else {
     _vrcFilters[field] = event.target.value;
+    if (field === 'level' && _vrcFilters.level !== 'Club') _vrcFilters.ageGroup = '';
   }
   for (const next of order.slice(index + 1)) _vrcFilters[next] = '';
   renderReports();
