@@ -11,12 +11,71 @@ import {
   getSetting,
   setSetting,
 } from './db.js';
-import { buildNav, initHistory, navigate, parseLocationHash, updateStatusBar } from './ui.js';
+import { getAuthSession, getUserRole, isAdminRole, signOutUser } from './auth.js';
+import { buildNav, initHistory, navigate, parseLocationHash, toast, updateStatusBar } from './ui.js';
 import { autoMergeObviousDuplicates } from '../services/merge.js';
 
 const AUTO_SYNC_INTERVAL_MS = 30 * 60 * 1000;
+let _bootstrapped = false;
+
+function showUserBadge(user) {
+  const row = document.getElementById('auth-user-row');
+  const emailEl = document.getElementById('auth-user-email');
+  const roleEl = document.getElementById('auth-user-role');
+  const role = getUserRole(user);
+  state.userRole = role;
+  if (!row || !emailEl) return;
+  if (user?.email) {
+    emailEl.textContent = user.email;
+    emailEl.title = user.email;
+    if (roleEl) {
+      roleEl.textContent = role === 'admin' ? 'Admin' : 'User';
+      roleEl.className = role === 'admin'
+        ? 'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-amber-court/20 text-amber-court'
+        : 'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-slate-700/80 text-slate-300';
+    }
+    row.classList.remove('hidden');
+    row.classList.add('flex');
+  } else {
+    row.classList.add('hidden');
+    row.classList.remove('flex');
+  }
+}
+
+async function showLoginGate() {
+  const dbInit = document.getElementById('db-init');
+  const appEl = document.getElementById('app');
+  const authEl = document.getElementById('auth-screen');
+  if (dbInit) dbInit.style.display = 'none';
+  if (appEl) appEl.style.display = 'none';
+  if (!authEl) return;
+  authEl.classList.remove('hidden');
+  const { renderLoginScreen } = await import('../views/auth/login.js');
+  renderLoginScreen(authEl, {
+    onSuccess: async (user) => {
+      authEl.classList.add('hidden');
+      authEl.innerHTML = '';
+      if (dbInit) dbInit.style.display = 'flex';
+      showUserBadge(user);
+      await bootAuthenticatedApp();
+    },
+  });
+}
+
+export async function signOutApp() {
+  try {
+    await signOutUser();
+    showUserBadge(null);
+    await showLoginGate();
+    toast('Signed out', 'info');
+  } catch (err) {
+    toast(err?.message || 'Failed to sign out', 'error');
+  }
+}
+if (typeof window !== 'undefined') window.signOutApp = signOutApp;
 
 function triggerCompetitionAutoSync() {
+  if (!isAdminRole()) return;
   import('../views/system/sync.js')
     .then(m => m.autoSyncOngoingCompetitions?.())
     .catch(e => console.warn('[BSM] Auto-sync ongoing skipped:', e));
@@ -45,6 +104,24 @@ export async function initApp() {
     return;
   }
 
+  try {
+    await _initSupabase();
+    if (isSupabaseEnabled()) {
+      const { session, user } = await getAuthSession();
+      if (!session) {
+        await showLoginGate();
+        return;
+      }
+      showUserBadge(user);
+    }
+  } catch (err) {
+    console.warn('[BSM] Auth gate check failed:', err);
+  }
+
+  await bootAuthenticatedApp();
+}
+
+async function bootAuthenticatedApp() {
   const progressEl = document.getElementById('init-progress');
   const statusEl   = document.getElementById('init-status');
 
@@ -93,8 +170,19 @@ export async function initApp() {
       state.bsView = initialRoute.bsView;
       state.selectedMatchId = initialRoute.selectedMatchId;
     }
-    initHistory();
-    buildNav();
+    if (!_bootstrapped) {
+      _bootstrapped = true;
+      initHistory();
+      buildNav();
+      // 4) Auto-check ringan kompetisi Genius Sports yang masih Ongoing
+      //    (startup + online + every 30 minutes, throttled by the same cooldown)
+      triggerCompetitionAutoSync();
+      setInterval(() => {
+        if (navigator.onLine) triggerCompetitionAutoSync();
+      }, AUTO_SYNC_INTERVAL_MS);
+    } else {
+      buildNav();
+    }
     await navigate(initialRoute.pageId, { historyMode: 'replace' });
     await updateStatusBar();
 
@@ -109,13 +197,6 @@ export async function initApp() {
         _bgSync();
       }
     });
-
-    // 4) Auto-check ringan kompetisi Genius Sports yang masih Ongoing
-    //    (startup + online + every 30 minutes, throttled by the same cooldown)
-    triggerCompetitionAutoSync();
-    setInterval(() => {
-      if (navigator.onLine) triggerCompetitionAutoSync();
-    }, AUTO_SYNC_INTERVAL_MS);
 
   } catch (err) {
     console.error('[BSM] Init error:', err);

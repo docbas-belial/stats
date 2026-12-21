@@ -63,6 +63,7 @@ export const state = {
   competitionsGender: '',  // Competitions: gender filter (Men/Women/MIX)
   competitionsMinGp: 1,    // Competitions: minimum games for Top Performers
   lastBackup: null,
+  userRole: 'user',
   dbReady: false,
   dbError: null,
 };

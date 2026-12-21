@@ -1,4 +1,5 @@
 import { state } from '../config/state.js';
+import { isPageAllowed } from './auth.js';
 import { _renderSyncStatus, getSetting } from './db.js';
 
 // ============================================================
@@ -205,7 +206,8 @@ const NAV_INACTIVE_CLASSES = ['bg-transparent', 'border-transparent', 'text-slat
 export function buildNav() {
   const nav = document.getElementById('nav-menu');
   let lastSection = '';
-  nav.innerHTML = PAGES.map(p => {
+  const visiblePages = PAGES.filter(p => isPageAllowed(p.id, state.userRole));
+  nav.innerHTML = visiblePages.map(p => {
     let sectionHtml = '';
     if (p.section !== lastSection) {
       sectionHtml = `<div class="px-2.5 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 first:pt-1">${p.section}</div>`;
@@ -227,7 +229,8 @@ export async function navigateFromMenu(pageId) {
 }
 
 export function buildRouteState(pageId) {
-  const validPageId = PAGES.some(p => p.id === pageId) ? pageId : 'team';
+  const candidate = PAGES.some(p => p.id === pageId) ? pageId : 'team';
+  const validPageId = isPageAllowed(candidate, state.userRole) ? candidate : 'team';
   const isBoxScoreDetail = validPageId === 'boxscore' && state.bsView === 'detail' && Boolean(state.selectedMatchId);
   return {
     pageId: validPageId,
@@ -319,6 +322,10 @@ export function initHistory() {
 
 export async function navigate(pageId, options = {}) {
   const historyMode = options.historyMode || 'push';
+  const isKnownPage = PAGES.some(p => p.id === pageId);
+  if (isKnownPage && !isPageAllowed(pageId, state.userRole)) {
+    toast('Access restricted to administrators.', 'error');
+  }
   const routeState = buildRouteState(pageId);
   const resolvedPageId = routeState.pageId;
 

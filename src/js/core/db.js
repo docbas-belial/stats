@@ -785,6 +785,7 @@ async function ensureMatchShotsLoaded() {
 if (typeof window !== 'undefined') window.ensureMatchShotsLoaded = ensureMatchShotsLoaded;
 
 export const isSupabaseEnabled = () => _useSupabase;
+export const getSupabaseClient = () => _sb;
 export const getMem = () => _mem;
 
 export {
