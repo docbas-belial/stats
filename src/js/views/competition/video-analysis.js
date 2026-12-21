@@ -1,0 +1,1728 @@
+// ============================================================
+// VIDEO ANALYSIS VIEW (YouTube IFrame + Local Cut List)
+// ============================================================
+import { idbGet, idbSet } from '../../core/db.js';
+import {
+  iconCopy,
+  iconDownload,
+  iconEdit,
+  iconLink,
+  iconPause,
+  iconPlay,
+  iconTrash,
+  iconUpload,
+  iconVideo,
+  iconX,
+} from '../../core/icons.js';
+import { escapeHtml, toast } from '../../core/ui.js';
+import { exportLocalMp4Clips } from '../../services/video-export.js';
+
+const IDB_VIDEO_KEY = 'bsm_video_analysis_v1';
+
+const SAMPLE_CUTS = [
+  { id: 'c1', jersey: '12', tag: 'PnR', note: 'Andi · PnR mid-range pull up', start: 42, end: 56, selected: true },
+  { id: 'c2', jersey: '7', tag: '3PT', note: 'Bima · Catch & shoot corner 3', start: 108, end: 121, selected: true },
+  { id: 'c3', jersey: '10', tag: 'Defense', note: 'Rafi · Help defense & block', start: 185, end: 202, selected: true },
+  { id: 'c4', jersey: '12', tag: 'Transition', note: 'Andi · Fast break coast-to-coast', start: 264, end: 278, selected: false },
+  { id: 'c5', jersey: '4', tag: 'Turnover', note: 'Dika · Entry pass turnover', start: 342, end: 356, selected: false },
+];
+
+const TAG_OPTIONS = ['PnR', '3PT', 'Transition', 'Defense', 'Turnover', 'Rebound', 'Highlight'];
+
+const TAG_BADGE_CLASSES = {
+  PnR: 'bg-amber-court/15 text-amber-court border-amber-court/30',
+  '3PT': 'bg-brand-light/15 text-brand-light border-brand-light/30',
+  Transition: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+  Defense: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
+  Turnover: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+  Rebound: 'bg-amber-400/15 text-amber-300 border-amber-400/30',
+  Highlight: 'bg-yellow-400/15 text-yellow-300 border-yellow-400/30',
+};
+
+const MARKER_COLORS = {
+  PnR: '#f59e0b',
+  '3PT': '#38bdf8',
+  Transition: '#10b981',
+  Defense: '#818cf8',
+  Turnover: '#fb7185',
+  Rebound: '#fbbf24',
+  Highlight: '#fde047',
+};
+
+/** Parse a 11-char YouTube video ID from standard, short, live, embed, or shorts URLs. */
+export function parseYouTubeId(url) {
+  if (!url || typeof url !== 'string') return null;
+  const clean = url.trim();
+  const patterns = [
+    /(?:youtube\.com\/watch\?(?:.*&)?v=)([a-zA-Z0-9_-]{11})/,
+    /(?:youtu\.be\/)([a-zA-Z0-9_-]{11})/,
+    /(?:youtube\.com\/live\/)([a-zA-Z0-9_-]{11})/,
+    /(?:youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
+    /(?:youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+  ];
+  for (const p of patterns) {
+    const m = clean.match(p);
+    if (m && m[1]) return m[1];
+  }
+  return null;
+}
+
+/** Format seconds as MM:SS. */
+export function fmtTime(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+/** Format seconds as MM:SS.d for tenths-of-second display. */
+export function fmtTimeFull(sec) {
+  const s = Math.max(0, Number(sec) || 0);
+  const m = Math.floor(s / 60);
+  const r = Math.floor(s % 60);
+  const d = Math.floor((s - Math.floor(s)) * 10);
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}.${d}`;
+}
+
+/** Format seconds as HH:MM:SS for ffmpeg timestamps. */
+export function fmtFFmpegTime(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+/** Build a PowerShell yt-dlp + ffmpeg export script for the selected cuts. */
+export function buildExportScript({ youtubeUrl, selectedCuts, exportRes = '1080p', exportMode = 'merge' }) {
+  const url = (youtubeUrl || '').trim() || 'https://www.youtube.com/watch?v=VIDEO_ID';
+  const resScale = exportRes === '720p' ? '1280:720' : '1920:1080';
+  const heightLimit = exportRes === '720p' ? '720' : '1080';
+  const lines = [
+    `# Your Stats - Export Script (${exportRes} 60 FPS)`,
+    '# Requires yt-dlp and ffmpeg on your Windows PATH',
+    '',
+    `yt-dlp -f "bestvideo[height<=${heightLimit}][ext=mp4]+bestaudio[ext=m4a]/best" --merge-output-format mp4 -o "source_match.mp4" "${url}"`,
+    '',
+  ];
+
+  if (!selectedCuts || !selectedCuts.length) {
+    lines.push('# No cuts selected for export.');
+    return lines.join('\n');
+  }
+
+  const clipFiles = [];
+  selectedCuts.forEach((c, idx) => {
+    const safeTag = String(c.tag || 'clip').replace(/[^a-zA-Z0-9_-]/g, '');
+    const safeJersey = String(c.jersey || '0').replace(/[^a-zA-Z0-9_-]/g, '');
+    const outName = `cut_${String(idx + 1).padStart(2, '0')}_no${safeJersey}_${safeTag}.mp4`;
+    clipFiles.push(outName);
+    lines.push(
+      `ffmpeg -y -ss ${fmtFFmpegTime(c.start)} -to ${fmtFFmpegTime(c.end)} -i "source_match.mp4" -vf "scale=${resScale}:force_original_aspect_ratio=decrease,pad=${resScale}:(ow-iw)/2:(oh-ih)/2" -r 60 -c:v libx264 -preset fast -crf 20 -c:a aac "${outName}"`,
+    );
+  });
+
+  if (exportMode === 'merge' && clipFiles.length > 1) {
+    lines.push('');
+    lines.push('# Merge all exported clips into a single MP4');
+    const concatEntries = clipFiles.map(name => `file '${name}'`).join('`n');
+    lines.push(`"${concatEntries}" | Set-Content -Path "concat_list.txt" -Encoding ASCII`);
+    lines.push(`ffmpeg -y -f concat -safe 0 -i "concat_list.txt" -c copy "yourstats_export_${exportRes}_60fps.mp4"`);
+  }
+
+  return lines.join('\n');
+}
+
+let _cleanupActiveView = null;
+
+/** Render the Video Analysis studio view inside #content. */
+export async function renderVideoAnalysis() {
+  if (_cleanupActiveView) {
+    _cleanupActiveView();
+    _cleanupActiveView = null;
+  }
+
+  const content = document.getElementById('content');
+  const topbarActions = document.getElementById('topbar-actions');
+  if (topbarActions) topbarActions.innerHTML = '';
+
+  // Load persisted local state from IndexedDB (0 bytes on Supabase)
+  const stored = (await idbGet(IDB_VIDEO_KEY)) || {};
+  const cutsByVideo = stored.cutsByVideo && typeof stored.cutsByVideo === 'object' ? { ...stored.cutsByVideo } : {};
+  const initialUrl = typeof stored.youtubeUrl === 'string' ? stored.youtubeUrl : '';
+  const initialYtId = parseYouTubeId(initialUrl);
+  const initialKey = initialYtId || 'demo';
+
+  if (!Array.isArray(cutsByVideo.demo) || !cutsByVideo.demo.length) {
+    cutsByVideo.demo = SAMPLE_CUTS.map(c => ({ ...c }));
+  }
+  if (!Array.isArray(cutsByVideo[initialKey])) {
+    cutsByVideo[initialKey] = [];
+  }
+
+  const vaState = {
+    viewMode: 'active', // 'active' | 'empty'
+    youtubeUrl: initialUrl,
+    youtubeId: initialYtId,
+    localFile: null,
+    localObjectUrl: null,
+    isExportingMp4: false,
+    videoKey: initialKey,
+    isPlaying: false,
+    currentTime: 0,
+    duration: 480,
+    playbackRate: 1,
+    timelineZoom: 1,
+    inPoint: null,
+    outPoint: null,
+    autoPlayList: false,
+    activeClipId: null,
+    filterTag: 'ALL',
+    filterJersey: '',
+    exportRes: stored.exportRes === '720p' ? '720p' : '1080p',
+    exportMode: stored.exportMode === 'split' ? 'split' : 'merge',
+    cutsByVideo,
+  };
+
+  const getCuts = () => vaState.cutsByVideo[vaState.videoKey] || [];
+  const setCuts = (next) => {
+    vaState.cutsByVideo[vaState.videoKey] = next;
+  };
+
+  function persistLocal() {
+    idbSet(IDB_VIDEO_KEY, {
+      youtubeUrl: vaState.youtubeUrl,
+      exportRes: vaState.exportRes,
+      exportMode: vaState.exportMode,
+      cutsByVideo: vaState.cutsByVideo,
+    });
+  }
+
+  const tagOptionsHtml = TAG_OPTIONS.map(t => `<option value="${t}">${t}</option>`).join('');
+
+  content.innerHTML = `
+  <div id="va-root" class="flex flex-col gap-3">
+    <!-- Toolbar -->
+    <div class="bg-card border border-border-subtle rounded-xl p-2.5 sm:px-3.5 flex flex-wrap items-center justify-between gap-2.5">
+      <form id="va-yt-form" class="flex-1 min-w-[240px] flex items-center gap-1.5">
+        <div class="relative flex-1 min-w-0">
+          <span class="text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none inline-flex">${iconLink(14)}</span>
+          <input
+            id="va-yt-input"
+            type="text"
+            value="${escapeHtml(vaState.youtubeUrl)}"
+            placeholder="Paste YouTube match link…"
+            class="w-full h-8 pl-8 pr-2.5 rounded-md bg-surface border border-border-subtle text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand transition-colors"
+          />
+        </div>
+        <button
+          type="submit"
+          class="h-8 px-3 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-200 whitespace-nowrap transition-colors shrink-0"
+        >
+          Load Video
+        </button>
+        <label
+          title="Load local MP4/MOV file for browser trimming"
+          class="h-8 px-2.5 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-200 whitespace-nowrap transition-colors shrink-0 inline-flex items-center gap-1.5 cursor-pointer"
+        >
+          ${iconUpload(13)}
+          <span class="hidden sm:inline">Local File</span>
+          <input id="va-toolbar-local-file" type="file" accept="video/mp4,video/*" class="hidden" />
+        </label>
+      </form>
+
+      <div class="flex items-center gap-2 shrink-0 flex-wrap">
+        <div class="flex items-center bg-surface border border-border-subtle rounded-md p-0.5 text-[11px]">
+          <button id="va-mode-empty" type="button" class="px-2 py-1 rounded text-slate-400 hover:text-slate-200 transition-colors">Empty</button>
+          <button id="va-mode-active" type="button" class="px-2 py-1 rounded bg-elevated text-slate-100 font-medium transition-colors">Workspace</button>
+        </div>
+
+        <div class="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-medium text-emerald-400 whitespace-nowrap">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          <span>Saved locally · IndexedDB</span>
+        </div>
+
+        <button
+          id="va-btn-export-top"
+          type="button"
+          class="h-8 px-3.5 rounded-md bg-amber-court hover:bg-amber-400 text-xs font-semibold text-slate-950 transition-colors whitespace-nowrap inline-flex items-center gap-1.5"
+        >
+          ${iconDownload(14)}
+          <span>Export</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Empty State -->
+    <div id="va-empty-view" class="hidden min-h-[420px] bg-card border border-border-subtle rounded-xl flex items-center justify-center p-6">
+      <div class="w-full max-w-md text-center space-y-4">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-elevated border border-border-subtle text-slate-400">
+          ${iconVideo(22)}
+        </div>
+        <div class="space-y-1.5">
+          <h2 class="text-base font-semibold text-slate-100">No video loaded</h2>
+          <p class="text-xs text-slate-400">
+            Paste a YouTube link above or open the sample match feed to start tagging cuts.
+          </p>
+        </div>
+        <div class="flex items-center justify-center gap-2.5 pt-1">
+          <button id="va-btn-open-demo" type="button" class="h-9 px-4 rounded-md bg-amber-court hover:bg-amber-400 text-xs font-semibold text-slate-950 transition-colors">
+            Open Sample Match
+          </button>
+          <button id="va-btn-focus-yt" type="button" class="h-9 px-4 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-200 transition-colors">
+            Paste YouTube Link
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active 2-Column Studio Workspace -->
+    <div id="va-workspace" class="flex flex-col lg:flex-row gap-3 items-start">
+      <!-- Left Column: Video Stage + Transport + Quick-Cut + Timeline -->
+      <section class="flex-1 min-w-0 w-full space-y-3">
+        <!-- 16:9 Video Monitor Stage -->
+        <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-slate-950 border border-border-subtle select-none">
+          <div id="va-yt-wrapper" class="hidden absolute inset-0 w-full h-full">
+            <div id="va-yt-player" class="w-full h-full"></div>
+            <div id="va-yt-error-overlay" class="hidden absolute inset-0 z-10 bg-slate-950/95 flex items-center justify-center p-4">
+              <div class="w-full max-w-md rounded-xl bg-card border border-border-subtle p-4 space-y-3 text-center">
+                <div class="flex items-start justify-between gap-2 text-left">
+                  <div>
+                    <h4 id="va-yt-err-title" class="text-sm font-semibold text-slate-100">Embedding Disabled by Video Owner</h4>
+                    <p id="va-yt-err-desc" class="text-xs text-slate-400 mt-1">YouTube blocked playback on external sites for this video. Download it locally with yt-dlp and open it via Local File to edit and export clips in-app.</p>
+                  </div>
+                  <button id="va-yt-err-dismiss" type="button" title="Dismiss" class="p-1 rounded text-slate-400 hover:text-slate-100 hover:bg-elevated">${iconX()}</button>
+                </div>
+                <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <button id="va-yt-err-local" type="button" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-amber-court hover:bg-amber-400 text-slate-950 text-xs font-semibold transition-colors">
+                    ${iconUpload()}
+                    <span>Open Local File</span>
+                  </button>
+                  <button id="va-yt-err-copy" type="button" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-slate-100 text-xs font-medium transition-colors">
+                    ${iconCopy()}
+                    <span>Copy yt-dlp Command</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <video id="va-local-video" class="hidden absolute inset-0 w-full h-full object-contain bg-black" playsinline></video>
+
+          <!-- Demo Broadcast Simulator -->
+          <div id="va-demo-stage" class="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(30,41,59,0.55)_0%,rgba(2,6,23,0.96)_72%)] flex flex-col justify-between p-3 sm:p-5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center rounded bg-slate-950/80 border border-white/10 overflow-hidden">
+                <div class="px-2.5 py-1 flex items-center gap-2 border-r border-white/10">
+                  <span class="w-2 h-2 rounded-full bg-amber-court"></span>
+                  <span class="text-xs font-semibold tracking-wide text-slate-100">HOME</span>
+                  <span class="font-mono text-sm font-bold text-slate-100">62</span>
+                </div>
+                <div class="px-2.5 py-1 flex items-center gap-2 border-r border-white/10">
+                  <span class="font-mono text-sm font-bold text-slate-200">58</span>
+                  <span class="text-xs font-semibold tracking-wide text-slate-400">OPP</span>
+                </div>
+                <div class="px-2.5 py-1 flex items-center gap-2 bg-slate-900/80 font-mono">
+                  <span class="text-[11px] font-semibold text-amber-court">Q4</span>
+                  <span id="va-demo-game-clock" class="text-xs font-semibold text-slate-100">04:12</span>
+                  <span id="va-demo-shot-clock" class="text-[11px] px-1 rounded bg-white/10 text-slate-300">18</span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 px-2 py-1 rounded bg-slate-950/70 border border-white/10 text-[10px] font-mono text-slate-400">
+                <span id="va-demo-dot" class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+                <span id="va-demo-status">STANDBY</span>
+                <span class="text-slate-600">|</span>
+                <span>1080p · 60fps</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col items-center justify-center text-center pointer-events-none my-auto">
+              <div id="va-demo-big-time" class="font-mono text-3xl sm:text-5xl font-semibold tracking-tight text-slate-100/90 tabular-nums">
+                00:00.0
+              </div>
+              <div class="mt-2 px-3 py-1 rounded-full bg-slate-950/60 border border-white/10 text-[11px] text-slate-400">
+                Sample Feed — Paste a YouTube link above to analyze a real game
+              </div>
+            </div>
+
+            <div class="flex items-end justify-between gap-3">
+              <div class="flex-1 h-1 bg-white/10 rounded-full overflow-hidden">
+                <div id="va-demo-progress" class="h-full bg-amber-court rounded-full" style="width: 0%"></div>
+              </div>
+              <div id="va-demo-frame" class="font-mono text-[10px] text-slate-400 shrink-0 tabular-nums">FRAME 00000</div>
+            </div>
+          </div>
+
+          <!-- Active Clip Overlay -->
+          <div
+            id="va-active-chip"
+            class="hidden absolute bottom-3 left-3 z-10 flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-950/90 border border-amber-court/60 text-xs"
+          >
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-court animate-pulse"></span>
+            <span id="va-active-chip-text" class="font-mono font-medium text-slate-100"></span>
+          </div>
+        </div>
+
+        <!-- Transport & Quick-Cut Bar -->
+        <div class="bg-card border border-border-subtle rounded-xl p-2.5 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+          <div class="flex items-center flex-wrap gap-1.5">
+            <button
+              id="va-btn-play"
+              type="button"
+              title="Play / Pause (Space)"
+              class="h-8 w-8 rounded-md bg-amber-court hover:bg-amber-400 text-slate-950 flex items-center justify-center transition-colors"
+            >
+              <span id="va-icon-play" class="inline-flex">${iconPlay(14)}</span>
+              <span id="va-icon-pause" class="hidden inline-flex">${iconPause(14)}</span>
+            </button>
+            <button id="va-btn-back5" type="button" title="Back 5s (Left Arrow)" class="h-8 px-2.5 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-mono text-slate-200 transition-colors">-5s</button>
+            <button id="va-btn-fwd5" type="button" title="Forward 5s (Right Arrow)" class="h-8 px-2.5 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-mono text-slate-200 transition-colors">+5s</button>
+
+            <select id="va-speed" aria-label="Playback speed" class="h-8 px-2 rounded-md bg-elevated border border-border-subtle text-xs font-mono text-slate-200 focus:outline-none focus:border-brand">
+              <option value="0.5">0.5x</option>
+              <option value="1" selected>1x</option>
+              <option value="1.5">1.5x</option>
+              <option value="2">2x</option>
+            </select>
+
+            <div class="ml-1 pl-2 border-l border-border-subtle flex items-center gap-1 font-mono text-xs tabular-nums">
+              <span id="va-time-cur" class="text-slate-100 font-semibold">00:00</span>
+              <span class="text-slate-600">/</span>
+              <span id="va-time-tot" class="text-slate-400">08:00</span>
+            </div>
+          </div>
+
+          <div class="flex items-center flex-wrap gap-1.5">
+            <button id="va-btn-in" type="button" class="h-8 px-2.5 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-200 transition-colors flex items-center gap-1">
+              <span>Set IN</span>
+              <kbd class="text-[10px] font-mono px-1 rounded bg-surface text-slate-400">I</kbd>
+            </button>
+            <button id="va-btn-out" type="button" class="h-8 px-2.5 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-200 transition-colors flex items-center gap-1">
+              <span>Set OUT</span>
+              <kbd class="text-[10px] font-mono px-1 rounded bg-surface text-slate-400">O</kbd>
+            </button>
+            <div id="va-range-display" class="h-8 px-2.5 rounded-md bg-surface border border-border-subtle flex items-center font-mono text-[11px] text-amber-court tabular-nums">
+              --:-- → --:-- (0s)
+            </div>
+            <button id="va-btn-clear-range" type="button" title="Clear IN/OUT" class="hidden h-8 px-2 rounded-md bg-surface hover:bg-elevated border border-border-subtle text-[11px] text-slate-400 hover:text-slate-100 transition-colors items-center gap-1">
+              ${iconX(12)}
+              <span>Clear</span>
+            </button>
+            <input
+              id="va-input-jersey"
+              type="number"
+              min="0"
+              max="99"
+              placeholder="#No"
+              title="Jersey Number"
+              class="h-8 w-14 px-2 rounded-md bg-surface border border-border-subtle text-xs font-mono text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand"
+            />
+            <select id="va-input-tag" aria-label="Action tag" class="h-8 px-2 rounded-md bg-surface border border-border-subtle text-xs text-slate-200 focus:outline-none focus:border-brand">
+              ${tagOptionsHtml}
+            </select>
+            <input
+              id="va-input-note"
+              type="text"
+              placeholder="Short note…"
+              class="h-8 w-32 sm:w-36 px-2.5 rounded-md bg-surface border border-border-subtle text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand"
+            />
+            <button id="va-btn-save-cut" type="button" class="h-8 px-3 rounded-md bg-amber-court hover:bg-amber-400 text-xs font-semibold text-slate-950 transition-colors flex items-center gap-1 whitespace-nowrap">
+              <span>Save Cut</span>
+              <kbd class="text-[10px] font-mono px-1 rounded bg-slate-950/20 text-slate-950">S</kbd>
+            </button>
+          </div>
+        </div>
+
+        <!-- Visual Timeline -->
+        <div class="bg-card border border-border-subtle rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+            <span class="font-medium text-slate-300">Cut Timeline</span>
+            <div class="flex items-center gap-2 sm:gap-3 font-mono">
+              <div class="flex items-center rounded bg-surface border border-border-subtle overflow-hidden">
+                <button id="va-zoom-out" type="button" title="Zoom Out" disabled class="h-5 w-6 flex items-center justify-center text-slate-300 hover:bg-elevated disabled:opacity-35 disabled:pointer-events-none transition-colors">-</button>
+                <span id="va-zoom-level" class="px-1.5 text-[10px] text-slate-300 tabular-nums border-x border-border-subtle">1x</span>
+                <button id="va-zoom-in" type="button" title="Zoom In" class="h-5 w-6 flex items-center justify-center text-slate-300 hover:bg-elevated disabled:opacity-35 disabled:pointer-events-none transition-colors">+</button>
+              </div>
+              <span class="hidden sm:inline">Click track to seek</span>
+              <span id="va-timeline-count" class="text-slate-500">0 markers</span>
+            </div>
+          </div>
+          <div id="va-timeline-scroll" class="overflow-x-auto rounded-md border border-border-subtle bg-surface">
+            <div id="va-timeline-track" class="relative h-12 cursor-pointer overflow-hidden select-none" style="width: 100%;">
+              <div id="va-timeline-ticks" class="absolute inset-0 pointer-events-none"></div>
+              <div id="va-timeline-markers" class="absolute inset-x-0 top-1.5 h-5"></div>
+              <div id="va-timeline-selection" class="absolute top-0 bottom-0 bg-amber-court/20 border-x-2 border-amber-court pointer-events-none" style="left: 0%; width: 0%;"></div>
+              <div id="va-timeline-playhead" class="absolute top-0 bottom-0 w-0.5 bg-amber-court pointer-events-none z-10" style="left: 0%;">
+                <div class="w-2.5 h-2.5 -ml-[4px] -mt-0.5 bg-amber-court rounded-sm"></div>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center flex-wrap gap-x-4 gap-y-1 text-[10px] text-slate-500">
+            <span><kbd class="font-mono text-slate-400">Space</kbd> Play/Pause</span>
+            <span><kbd class="font-mono text-slate-400">←/→</kbd> ±5s</span>
+            <span><kbd class="font-mono text-slate-400">I</kbd> Set IN</span>
+            <span><kbd class="font-mono text-slate-400">O</kbd> Set OUT</span>
+            <span><kbd class="font-mono text-slate-400">S</kbd> Save Cut</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Cut List -->
+      <aside class="w-full lg:w-[360px] shrink-0 bg-card border border-border-subtle rounded-xl flex flex-col lg:max-h-[calc(100vh-140px)]">
+        <div class="p-3 border-b border-border-subtle space-y-2.5 shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-semibold text-slate-100">Cut List</h2>
+              <span id="va-cut-badge" class="font-mono inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full bg-elevated border border-border-subtle text-[11px] font-semibold text-slate-200">0</span>
+            </div>
+            <button id="va-btn-autoplay" type="button" class="flex items-center gap-2 text-[11px] text-slate-300 hover:text-slate-100 transition-colors" aria-pressed="false">
+              <span>Auto-Play List</span>
+              <span id="va-autoplay-track" class="relative inline-flex h-4 w-7 items-center rounded-full bg-slate-700 transition-colors">
+                <span id="va-autoplay-thumb" class="inline-block h-3 w-3 transform rounded-full bg-white translate-x-0.5 transition-transform"></span>
+              </span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <select id="va-filter-tag" aria-label="Filter by tag" class="flex-1 h-8 px-2 rounded-md bg-surface border border-border-subtle text-xs text-slate-200 focus:outline-none focus:border-brand">
+              <option value="ALL">All Tags</option>
+              ${tagOptionsHtml}
+            </select>
+            <input id="va-filter-jersey" type="text" placeholder="#Jersey" class="w-20 h-8 px-2 rounded-md bg-surface border border-border-subtle text-xs font-mono text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand" />
+          </div>
+
+          <div class="flex items-center justify-between pt-0.5">
+            <label class="inline-flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer select-none">
+              <input id="va-select-all" type="checkbox" class="w-3.5 h-3.5 rounded border-border-subtle bg-surface accent-amber-500 cursor-pointer" />
+              <span>Select All</span>
+            </label>
+            <span id="va-filter-info" class="font-mono text-[10px] text-slate-500">0 of 0 cuts</span>
+          </div>
+        </div>
+
+        <div id="va-cut-list" class="flex-1 overflow-y-auto p-2.5 space-y-2 min-h-[240px]"></div>
+
+        <div class="p-3 border-t border-border-subtle bg-card rounded-b-xl space-y-2.5 shrink-0">
+          <div class="flex items-center justify-between text-xs">
+            <span id="va-footer-summary" class="font-mono text-slate-300">0 selected · Total 00:00</span>
+            <span class="text-[10px] font-mono text-emerald-400">Local</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="va-btn-save-json" type="button" class="h-9 px-3 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-200 transition-colors">Save JSON</button>
+            <button id="va-btn-export-footer" type="button" class="h-9 px-3 rounded-md bg-amber-court hover:bg-amber-400 text-xs font-semibold text-slate-950 transition-colors">Export MP4</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Edit Cut Modal -->
+    <div id="va-edit-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4">
+      <div class="w-full max-w-md rounded-xl bg-card border border-border-subtle shadow-2xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-border-subtle flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-slate-100">Edit Video Cut</h3>
+          <button id="va-btn-close-edit" type="button" class="text-slate-400 hover:text-slate-100 p-1">${iconX(16)}</button>
+        </div>
+        <form id="va-edit-form" class="p-4 space-y-3">
+          <input type="hidden" id="va-edit-id" />
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Jersey</label>
+              <input id="va-edit-jersey" type="number" min="0" max="99" class="w-full h-9 px-2.5 rounded-md bg-surface border border-border-subtle text-xs font-mono text-center text-slate-100 focus:outline-none focus:border-brand" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-[11px] text-slate-400 mb-1">Action Tag</label>
+              <select id="va-edit-tag" class="w-full h-9 px-2.5 rounded-md bg-surface border border-border-subtle text-xs text-slate-100 focus:outline-none focus:border-brand">
+                ${tagOptionsHtml}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Title / Note</label>
+            <input id="va-edit-note" type="text" class="w-full h-9 px-2.5 rounded-md bg-surface border border-border-subtle text-xs text-slate-100 focus:outline-none focus:border-brand" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">IN (seconds)</label>
+              <input id="va-edit-start" type="number" step="0.5" min="0" class="w-full h-9 px-2.5 rounded-md bg-surface border border-border-subtle text-xs font-mono text-center text-slate-100 focus:outline-none focus:border-brand" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">OUT (seconds)</label>
+              <input id="va-edit-end" type="number" step="0.5" min="1" class="w-full h-9 px-2.5 rounded-md bg-surface border border-border-subtle text-xs font-mono text-center text-slate-100 focus:outline-none focus:border-brand" />
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <button id="va-btn-cancel-edit" type="button" class="h-8 px-3 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-300">Cancel</button>
+            <button type="submit" class="h-8 px-4 rounded-md bg-amber-court hover:bg-amber-400 text-xs font-semibold text-slate-950">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Export MP4 Modal -->
+    <div id="va-export-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4">
+      <div class="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-xl bg-card border border-border-subtle shadow-2xl overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-border-subtle flex items-center justify-between shrink-0">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-100">Export MP4</h3>
+            <p id="va-export-summary" class="font-mono text-[11px] text-slate-400 mt-0.5">0 selected · Total 00:00</p>
+          </div>
+          <button id="va-btn-close-export" type="button" class="text-slate-400 hover:text-slate-100 p-1.5 rounded-md hover:bg-elevated">${iconX(16)}</button>
+        </div>
+
+        <div class="p-5 overflow-y-auto space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1.5">
+              <label class="text-[11px] font-medium text-slate-400">Resolution &amp; Frame Rate</label>
+              <div class="grid grid-cols-2 bg-surface border border-border-subtle rounded-md p-0.5 gap-0.5">
+                <button id="va-res-720" type="button" class="h-8 rounded text-xs font-mono font-medium text-slate-400 hover:text-slate-100 transition-colors">720p · 60 FPS</button>
+                <button id="va-res-1080" type="button" class="h-8 rounded text-xs font-mono font-semibold bg-amber-court text-slate-950 transition-colors">1080p · 60 FPS</button>
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <label class="text-[11px] font-medium text-slate-400">Export Mode</label>
+              <div class="grid grid-cols-2 bg-surface border border-border-subtle rounded-md p-0.5 gap-0.5">
+                <button id="va-mode-merge" type="button" class="h-8 rounded text-xs font-medium bg-elevated text-slate-100 transition-colors">Merge 1 MP4</button>
+                <button id="va-mode-split" type="button" class="h-8 rounded text-xs font-medium text-slate-400 hover:text-slate-100 transition-colors">Separate Clips</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="border-b border-border-subtle flex items-center gap-1 overflow-x-auto">
+            <button data-va-tab="script" type="button" class="va-export-tab px-3 py-2 text-xs font-medium border-b-2 border-amber-court text-slate-100 whitespace-nowrap flex items-center gap-1.5">
+              <span>Windows Script (yt-dlp + ffmpeg)</span>
+              <span class="px-1.5 py-0.5 rounded bg-amber-court/15 text-amber-court text-[9px] font-semibold">YouTube Recommended</span>
+            </button>
+            <button data-va-tab="local" type="button" class="va-export-tab px-3 py-2 text-xs font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap">Local MP4 (Browser)</button>
+            <button data-va-tab="json" type="button" class="va-export-tab px-3 py-2 text-xs font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap">Backup Cuts (.json)</button>
+          </div>
+
+          <!-- Tab 1: PowerShell Script -->
+          <div id="va-panel-script" class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs text-slate-300">Run this PowerShell script locally to download &amp; cut MP4 clips at 60 FPS.</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button id="va-btn-download-ps1" type="button" class="h-7 px-2.5 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-[11px] font-medium text-slate-200 inline-flex items-center gap-1">
+                  ${iconDownload(12)}
+                  <span>Download .ps1</span>
+                </button>
+                <button id="va-btn-copy-script" type="button" class="h-7 px-3 rounded-md bg-amber-court hover:bg-amber-400 text-[11px] font-semibold text-slate-950 inline-flex items-center gap-1">
+                  ${iconCopy(12)}
+                  <span>Copy Command</span>
+                </button>
+              </div>
+            </div>
+            <pre id="va-script-output" class="p-3 rounded-lg bg-surface border border-border-subtle text-[11px] font-mono text-slate-300 overflow-x-auto max-h-56 leading-relaxed whitespace-pre"></pre>
+          </div>
+
+          <!-- Tab 2: Local MP4 (Browser ffmpeg.wasm) -->
+          <div id="va-panel-local" class="hidden space-y-3">
+            <div class="p-4 rounded-lg bg-surface border border-dashed border-slate-700 text-center space-y-2.5">
+              <p class="text-xs text-slate-300">Trim &amp; export selected cuts from a local video file directly in your browser (0 server cost).</p>
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <label class="inline-flex items-center justify-center h-8 px-4 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-100 cursor-pointer transition-colors">
+                  <span>Choose Local MP4</span>
+                  <input id="va-local-mp4" type="file" accept="video/mp4,video/*" class="hidden" />
+                </label>
+                <button
+                  id="va-btn-render-mp4"
+                  type="button"
+                  disabled
+                  class="h-8 px-4 rounded-md bg-amber-court hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold text-slate-950 transition-colors inline-flex items-center gap-1.5"
+                >
+                  ${iconDownload(13)}
+                  <span>Render &amp; Download MP4</span>
+                </button>
+              </div>
+              <p id="va-local-mp4-status" class="text-[11px] font-mono text-slate-500">No local file selected</p>
+              <div id="va-render-progress-wrap" class="hidden max-w-md mx-auto space-y-1 pt-1">
+                <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div id="va-render-progress-bar" class="h-full bg-amber-court transition-all duration-200" style="width: 0%"></div>
+                </div>
+                <p id="va-render-progress-text" class="text-[11px] font-mono text-slate-400">Preparing…</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Backup JSON -->
+          <div id="va-panel-json" class="hidden space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="p-3.5 rounded-lg bg-surface border border-border-subtle space-y-2">
+                <div class="text-xs font-semibold text-slate-100">Download Cut Backup</div>
+                <p class="text-[11px] text-slate-400">Export your cut list, timestamps, and tags as a local .json file.</p>
+                <button id="va-btn-download-json" type="button" class="h-8 px-3 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-100">Download .json</button>
+              </div>
+              <div class="p-3.5 rounded-lg bg-surface border border-border-subtle space-y-2">
+                <div class="text-xs font-semibold text-slate-100">Import Cut Backup</div>
+                <p class="text-[11px] text-slate-400">Restore a previously saved .json cut list for this video.</p>
+                <label class="inline-flex items-center justify-center h-8 px-3 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-100 cursor-pointer">
+                  <span>Choose .json File</span>
+                  <input id="va-import-json" type="file" accept="application/json,.json" class="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-[11px] text-slate-500 border-t border-border-subtle pt-3">
+            YouTube streams cannot be trimmed directly in the browser due to CORS/ToS restrictions. All cut metadata is stored locally in IndexedDB (0 bytes Supabase egress).
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>`;
+
+  const $ = id => document.getElementById(id);
+
+  let ytPlayer = null;
+  let rafId = null;
+  let lastFrameTs = null;
+  let isDraggingTimeline = false;
+
+  function setViewMode(mode) {
+    vaState.viewMode = mode;
+    const isEmpty = mode === 'empty';
+    $('va-empty-view').classList.toggle('hidden', !isEmpty);
+    $('va-workspace').classList.toggle('hidden', isEmpty);
+    $('va-mode-empty').className = isEmpty
+      ? 'px-2 py-1 rounded bg-elevated text-slate-100 font-medium transition-colors'
+      : 'px-2 py-1 rounded text-slate-400 hover:text-slate-200 transition-colors';
+    $('va-mode-active').className = !isEmpty
+      ? 'px-2 py-1 rounded bg-elevated text-slate-100 font-medium transition-colors'
+      : 'px-2 py-1 rounded text-slate-400 hover:text-slate-200 transition-colors';
+  }
+
+  function updatePlayButtonUI() {
+    $('va-icon-play').classList.toggle('hidden', vaState.isPlaying);
+    $('va-icon-pause').classList.toggle('hidden', !vaState.isPlaying);
+    const dot = $('va-demo-dot');
+    const status = $('va-demo-status');
+    if (vaState.isPlaying) {
+      dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-court animate-pulse';
+      status.textContent = 'PLAYING';
+    } else {
+      dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-500';
+      status.textContent = 'STANDBY';
+    }
+  }
+
+  function updateTimeUI() {
+    $('va-time-cur').textContent = fmtTime(vaState.currentTime);
+    $('va-time-tot').textContent = fmtTime(vaState.duration);
+    const pct = vaState.duration > 0 ? (vaState.currentTime / vaState.duration) * 100 : 0;
+    $('va-timeline-playhead').style.left = `${Math.min(100, Math.max(0, pct))}%`;
+
+    if (!vaState.youtubeId) {
+      $('va-demo-big-time').textContent = fmtTimeFull(vaState.currentTime);
+      $('va-demo-progress').style.width = `${Math.min(100, Math.max(0, pct))}%`;
+      const frame = Math.floor(vaState.currentTime * 60);
+      $('va-demo-frame').textContent = `FRAME ${String(frame).padStart(5, '0')}`;
+      const gameSec = Math.max(0, 252 - Math.floor(vaState.currentTime % 252));
+      $('va-demo-game-clock').textContent = fmtTime(gameSec);
+      const shot = 24 - (Math.floor(vaState.currentTime) % 24);
+      $('va-demo-shot-clock').textContent = String(shot).padStart(2, '0');
+    }
+  }
+
+  function updateRangeUI() {
+    const hasIn = vaState.inPoint !== null && vaState.inPoint !== undefined;
+    const hasOut = vaState.outPoint !== null && vaState.outPoint !== undefined;
+    const clearBtn = $('va-btn-clear-range');
+    if (clearBtn) {
+      const hasAny = hasIn || hasOut;
+      clearBtn.classList.toggle('hidden', !hasAny);
+      clearBtn.classList.toggle('inline-flex', hasAny);
+    }
+    if (!hasIn || !hasOut) {
+      const inLabel = hasIn ? fmtTime(vaState.inPoint) : '--:--';
+      const outLabel = hasOut ? fmtTime(vaState.outPoint) : '--:--';
+      $('va-range-display').textContent = `${inLabel} → ${outLabel} (0s)`;
+      $('va-timeline-selection').style.left = '0%';
+      $('va-timeline-selection').style.width = '0%';
+      return;
+    }
+    const start = Math.min(vaState.inPoint, vaState.outPoint);
+    const end = Math.max(vaState.inPoint, vaState.outPoint);
+    const dur = Math.max(0, Math.round(end - start));
+    $('va-range-display').textContent = `${fmtTime(start)} → ${fmtTime(end)} (${dur}s)`;
+
+    if (vaState.duration > 0) {
+      const left = (start / vaState.duration) * 100;
+      const width = ((end - start) / vaState.duration) * 100;
+      $('va-timeline-selection').style.left = `${left}%`;
+      $('va-timeline-selection').style.width = `${Math.max(0.5, width)}%`;
+    }
+  }
+
+  function updateActiveClipChip(cut) {
+    const chip = $('va-active-chip');
+    const text = $('va-active-chip-text');
+    if (!cut) {
+      chip.classList.add('hidden');
+      return;
+    }
+    chip.classList.remove('hidden');
+    text.textContent = `#${cut.jersey} · ${cut.tag} · ${fmtTime(cut.start)} - ${fmtTime(cut.end)}`;
+  }
+
+  function highlightActiveCutByTime() {
+    const hit = getCuts().find(c => vaState.currentTime >= c.start && vaState.currentTime <= c.end);
+    const newId = hit ? hit.id : null;
+    if (newId !== vaState.activeClipId) {
+      vaState.activeClipId = newId;
+      updateActiveClipChip(hit || null);
+      renderCutList();
+    }
+  }
+
+  function seekTo(sec) {
+    const target = Math.max(0, Math.min(vaState.duration, sec));
+    vaState.currentTime = target;
+    if (vaState.localFile) {
+      const videoEl = $('va-local-video');
+      if (videoEl && Number.isFinite(target)) videoEl.currentTime = target;
+    } else if (vaState.youtubeId && ytPlayer && typeof ytPlayer.seekTo === 'function') {
+      ytPlayer.seekTo(target, true);
+    }
+    updateTimeUI();
+    highlightActiveCutByTime();
+  }
+
+  function togglePlay() {
+    if (vaState.localFile) {
+      const videoEl = $('va-local-video');
+      if (!videoEl) return;
+      if (videoEl.paused) {
+        videoEl.play().catch(() => {});
+        vaState.isPlaying = true;
+      } else {
+        videoEl.pause();
+        vaState.isPlaying = false;
+      }
+      updatePlayButtonUI();
+    } else if (vaState.youtubeId && ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
+      if (vaState.isPlaying) ytPlayer.pauseVideo();
+      else ytPlayer.playVideo();
+    } else {
+      vaState.isPlaying = !vaState.isPlaying;
+      lastFrameTs = performance.now();
+      updatePlayButtonUI();
+    }
+  }
+
+  function playCut(cutId) {
+    const cut = getCuts().find(c => c.id === cutId);
+    if (!cut) return;
+    vaState.activeClipId = cut.id;
+    seekTo(cut.start);
+    if (!vaState.isPlaying) togglePlay();
+    updateActiveClipChip(cut);
+    renderCutList();
+  }
+
+  function setTimelineZoom(nextZoom) {
+    const levels = [1, 2, 4, 8];
+    const zoom = levels.includes(nextZoom) ? nextZoom : 1;
+    vaState.timelineZoom = zoom;
+    const track = $('va-timeline-track');
+    const scrollEl = $('va-timeline-scroll');
+    if (track) track.style.width = `${zoom * 100}%`;
+    if ($('va-zoom-level')) $('va-zoom-level').textContent = `${zoom}x`;
+    if ($('va-zoom-out')) $('va-zoom-out').disabled = zoom <= 1;
+    if ($('va-zoom-in')) $('va-zoom-in').disabled = zoom >= 8;
+    renderTimelineTicks();
+    if (scrollEl && track && vaState.duration > 0) {
+      if (zoom === 1) {
+        scrollEl.scrollLeft = 0;
+      } else {
+        const playheadX = (vaState.currentTime / vaState.duration) * track.clientWidth;
+        scrollEl.scrollLeft = Math.max(0, playheadX - scrollEl.clientWidth / 2);
+      }
+    }
+  }
+
+  function renderTimelineTicks() {
+    const container = $('va-timeline-ticks');
+    container.innerHTML = '';
+    const dur = Math.max(1, vaState.duration || 0);
+    const steps = [15, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600];
+    const maxVisibleTicks = 9 * (vaState.timelineZoom || 1);
+    const stepSec = steps.find(s => dur / s <= maxVisibleTicks) || 3600;
+    for (let t = 0; t <= dur; t += stepSec) {
+      const pct = (t / dur) * 100;
+      if (pct > 97 && t > 0) continue;
+      const tickEl = document.createElement('div');
+      tickEl.className = 'absolute bottom-0 top-0 border-l border-border-subtle/50 flex items-end pointer-events-none';
+      tickEl.style.left = `${pct}%`;
+      tickEl.innerHTML = `<span class="font-mono text-[10px] text-slate-500 pl-1.5 pb-1 select-none">${fmtTime(t)}</span>`;
+      container.appendChild(tickEl);
+    }
+  }
+
+  function renderTimelineMarkers() {
+    const container = $('va-timeline-markers');
+    container.innerHTML = '';
+    const cuts = getCuts();
+    cuts.forEach((cut) => {
+      const left = (cut.start / vaState.duration) * 100;
+      const width = Math.max(0.8, ((cut.end - cut.start) / vaState.duration) * 100);
+      const marker = document.createElement('button');
+      marker.type = 'button';
+      marker.title = `#${cut.jersey} · ${cut.tag} (${fmtTime(cut.start)}–${fmtTime(cut.end)})`;
+      marker.className = 'absolute top-0 h-5 rounded-sm opacity-85 hover:opacity-100 transition-opacity border border-slate-950/50';
+      marker.style.left = `${left}%`;
+      marker.style.width = `${width}%`;
+      marker.style.backgroundColor = MARKER_COLORS[cut.tag] || '#f59e0b';
+      marker.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playCut(cut.id);
+      });
+      container.appendChild(marker);
+    });
+    $('va-timeline-count').textContent = `${cuts.length} marker${cuts.length === 1 ? '' : 's'}`;
+  }
+
+  function getFilteredCuts() {
+    return getCuts().filter((cut) => {
+      if (vaState.filterTag !== 'ALL' && cut.tag !== vaState.filterTag) return false;
+      if (vaState.filterJersey.trim() !== '') {
+        const q = vaState.filterJersey.replace('#', '').trim();
+        if (!String(cut.jersey).includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderCutList() {
+    const cuts = getCuts();
+    const filtered = getFilteredCuts();
+    const container = $('va-cut-list');
+
+    $('va-cut-badge').textContent = String(cuts.length);
+    $('va-filter-info').textContent = `${filtered.length} of ${cuts.length} cuts`;
+
+    if (!filtered.length) {
+      container.innerHTML = '<div class="py-10 text-center text-xs text-slate-500">No cuts match the current filter.</div>';
+    } else {
+      container.innerHTML = filtered
+        .map((cut) => {
+          const isActive = cut.id === vaState.activeClipId;
+          const badgeCls = TAG_BADGE_CLASSES[cut.tag] || 'bg-slate-800 text-slate-300 border-slate-700';
+          const dur = Math.max(0, Math.round(cut.end - cut.start));
+          return `
+            <article
+              data-id="${escapeHtml(cut.id)}"
+              class="va-cut-card group rounded-lg border transition-colors p-2.5 cursor-pointer ${
+                isActive
+                  ? 'bg-elevated border-border-subtle border-l-2 border-l-amber-court'
+                  : 'bg-surface/70 hover:bg-elevated/70 border-border-subtle'
+              }"
+            >
+              <div class="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  data-action="toggle-check"
+                  data-id="${escapeHtml(cut.id)}"
+                  ${cut.selected ? 'checked' : ''}
+                  class="mt-1 w-3.5 h-3.5 rounded border-border-subtle bg-surface accent-amber-500 cursor-pointer shrink-0"
+                />
+                <div class="flex-1 min-w-0 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="font-mono inline-flex items-center justify-center min-w-[28px] h-5 px-1.5 rounded bg-elevated border border-border-subtle text-[11px] font-semibold text-slate-100 shrink-0">
+                        #${escapeHtml(cut.jersey)}
+                      </span>
+                      <span class="text-xs font-medium text-slate-100 truncate">${escapeHtml(cut.note || cut.tag)}</span>
+                    </div>
+                    <span class="inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-medium shrink-0 ${badgeCls}">
+                      ${escapeHtml(cut.tag)}
+                    </span>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="font-mono text-[11px] text-slate-400 tabular-nums">
+                      ${fmtTime(cut.start)}–${fmtTime(cut.end)}
+                      <span class="text-slate-600 mx-1">·</span>
+                      <span class="text-slate-300">${dur}s</span>
+                    </div>
+                    <div class="flex items-center gap-1 opacity-80 group-hover:opacity-100">
+                      <button type="button" data-action="play" data-id="${escapeHtml(cut.id)}" title="Play cut" class="p-1 rounded hover:bg-slate-700/70 text-slate-300 hover:text-amber-court transition-colors">${iconPlay(13)}</button>
+                      <button type="button" data-action="edit" data-id="${escapeHtml(cut.id)}" title="Edit cut" class="p-1 rounded hover:bg-slate-700/70 text-slate-400 hover:text-slate-100 transition-colors">${iconEdit(13)}</button>
+                      <button type="button" data-action="delete" data-id="${escapeHtml(cut.id)}" title="Delete cut" class="p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-colors">${iconTrash(13)}</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>`;
+        })
+        .join('');
+    }
+
+    $('va-select-all').checked = cuts.length > 0 && cuts.every(c => c.selected);
+    const selectedCuts = cuts.filter(c => c.selected);
+    const totalSec = selectedCuts.reduce((acc, c) => acc + Math.max(0, c.end - c.start), 0);
+    $('va-footer-summary').textContent = `${selectedCuts.length} selected · Total ${fmtTime(totalSec)}`;
+  }
+
+  function syncYTDuration(player) {
+    const dur = player && typeof player.getDuration === 'function' ? player.getDuration() : 0;
+    if (dur && dur > 0 && Math.abs(dur - vaState.duration) > 0.5) {
+      vaState.duration = dur;
+      $('va-time-tot').textContent = fmtTime(dur);
+      renderTimelineTicks();
+      renderTimelineMarkers();
+      updateRangeUI();
+    }
+  }
+
+  function createYTPlayer(videoId) {
+    if (!window.YT || !window.YT.Player) return;
+    if (vaState.localObjectUrl) {
+      URL.revokeObjectURL(vaState.localObjectUrl);
+      vaState.localObjectUrl = null;
+    }
+    if (ytPlayer && typeof ytPlayer.destroy === 'function') {
+      try { ytPlayer.destroy(); } catch { /* ignore */ }
+    }
+    ytPlayer = new window.YT.Player('va-yt-player', {
+      videoId,
+      playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
+      events: {
+        onReady: (e) => {
+          syncYTDuration(e.target);
+          e.target.setPlaybackRate(vaState.playbackRate);
+        },
+        onStateChange: (e) => {
+          syncYTDuration(e.target);
+          if (e.data === window.YT.PlayerState.PLAYING) {
+            vaState.isPlaying = true;
+          } else if (e.data === window.YT.PlayerState.PAUSED || e.data === window.YT.PlayerState.ENDED) {
+            vaState.isPlaying = false;
+          }
+          updatePlayButtonUI();
+        },
+        onError: (e) => {
+          vaState.isPlaying = false;
+          updatePlayButtonUI();
+          showYouTubeErrorOverlay(e.data, videoId);
+        },
+      },
+    });
+  }
+
+  function loadLocalVideoFile(file) {
+    if (!file) return;
+    if (vaState.localObjectUrl) {
+      URL.revokeObjectURL(vaState.localObjectUrl);
+      vaState.localObjectUrl = null;
+    }
+    if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+      try { ytPlayer.pauseVideo(); } catch { /* ignore */ }
+    }
+    vaState.youtubeId = null;
+    vaState.localFile = file;
+    vaState.videoKey = `local:${file.name}:${file.size}`;
+    if (!Array.isArray(vaState.cutsByVideo[vaState.videoKey])) {
+      vaState.cutsByVideo[vaState.videoKey] = [];
+    }
+    vaState.activeClipId = null;
+    vaState.currentTime = 0;
+    vaState.isPlaying = false;
+
+    const url = URL.createObjectURL(file);
+    vaState.localObjectUrl = url;
+    const videoEl = $('va-local-video');
+    videoEl.src = url;
+    videoEl.playbackRate = vaState.playbackRate;
+
+    $('va-demo-stage').classList.add('hidden');
+    $('va-yt-wrapper').classList.add('hidden');
+    videoEl.classList.remove('hidden');
+
+    const mb = (file.size / (1024 * 1024)).toFixed(1);
+    $('va-local-mp4-status').textContent = `Ready: ${file.name} (${mb} MB)`;
+    $('va-btn-render-mp4').disabled = false;
+
+    vaState.inPoint = null;
+    vaState.outPoint = null;
+    setViewMode('active');
+    updateRangeUI();
+    updatePlayButtonUI();
+    renderTimelineTicks();
+    renderTimelineMarkers();
+    renderCutList();
+    toast(`Loaded local video: ${file.name}`, 'success');
+  }
+
+  function hideYouTubeErrorOverlay() {
+    $('va-yt-error-overlay')?.classList.add('hidden');
+  }
+
+  function showYouTubeErrorOverlay(code, videoId) {
+    const overlay = $('va-yt-error-overlay');
+    if (!overlay) return;
+    const isEmbedBlocked = code === 101 || code === 150;
+    const isMissing = code === 100;
+    $('va-yt-err-title').textContent = isEmbedBlocked
+      ? 'Embedding Disabled by Video Owner'
+      : isMissing
+        ? 'Video Unavailable or Private'
+        : 'YouTube Playback Error';
+    $('va-yt-err-desc').textContent = isEmbedBlocked
+      ? 'YouTube blocked playback on external sites for this video. Download it locally with yt-dlp and open it via Local File to edit and export clips in-app.'
+      : isMissing
+        ? 'This YouTube video is private, removed, or unavailable. Try another link or open a local video file.'
+        : `YouTube player reported error code ${code}. Try another link or open a local video file.`;
+    overlay.dataset.videoId = videoId || vaState.youtubeId || '';
+    overlay.classList.remove('hidden');
+    toast(
+      isEmbedBlocked
+        ? 'YouTube blocked embedding for this video. Use Local File or another video.'
+        : 'YouTube video could not be played.',
+      'error'
+    );
+  }
+
+  function loadYouTubeVideo(videoId) {
+    hideYouTubeErrorOverlay();
+    vaState.inPoint = null;
+    vaState.outPoint = null;
+    updateRangeUI();
+    if (vaState.localObjectUrl) {
+      URL.revokeObjectURL(vaState.localObjectUrl);
+      vaState.localObjectUrl = null;
+    }
+    vaState.localFile = null;
+    const localVideoEl = $('va-local-video');
+    if (localVideoEl) {
+      localVideoEl.pause();
+      localVideoEl.removeAttribute('src');
+      localVideoEl.classList.add('hidden');
+    }
+    vaState.youtubeId = videoId;
+    vaState.videoKey = videoId;
+    if (!Array.isArray(vaState.cutsByVideo[videoId])) {
+      vaState.cutsByVideo[videoId] = [];
+    }
+    $('va-demo-stage').classList.add('hidden');
+    $('va-yt-wrapper').classList.remove('hidden');
+
+    if (window.YT && window.YT.Player) {
+      if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
+        ytPlayer.loadVideoById(videoId);
+      } else {
+        createYTPlayer(videoId);
+      }
+    } else {
+      const prevReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (typeof prevReady === 'function') prevReady();
+        if (document.getElementById('va-yt-player')) createYTPlayer(videoId);
+      };
+      if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+      }
+    }
+
+    renderTimelineTicks();
+    renderTimelineMarkers();
+    renderCutList();
+  }
+
+  function saveNewCut() {
+    if (vaState.inPoint === null || vaState.outPoint === null) {
+      toast('Set both IN and OUT points first.', 'error');
+      return;
+    }
+    const start = Math.min(vaState.inPoint, vaState.outPoint);
+    const end = Math.max(vaState.inPoint, vaState.outPoint);
+    if (end - start < 1) {
+      toast('Cut duration must be at least 1 second.', 'error');
+      return;
+    }
+    const jersey = ($('va-input-jersey').value || '0').trim();
+    const tag = $('va-input-tag').value;
+    const note = $('va-input-note').value.trim() || `#${jersey} · ${tag}`;
+    const next = [
+      ...getCuts(),
+      {
+        id: `c_${Date.now()}`,
+        jersey,
+        tag,
+        note,
+        start: Math.round(start * 10) / 10,
+        end: Math.round(end * 10) / 10,
+        selected: true,
+      },
+    ].sort((a, b) => a.start - b.start);
+
+    setCuts(next);
+    vaState.inPoint = null;
+    vaState.outPoint = null;
+    updateRangeUI();
+    $('va-input-note').value = '';
+    persistLocal();
+    renderCutList();
+    renderTimelineMarkers();
+    toast(`Saved cut (#${jersey} · ${tag})`, 'success');
+  }
+
+  function updateExportUI() {
+    const selected = getCuts().filter(c => c.selected);
+    const totalSec = selected.reduce((acc, c) => acc + Math.max(0, c.end - c.start), 0);
+    const mbPerSec = vaState.exportRes === '1080p' ? 1.25 : 0.625;
+    const estMb = Math.max(1, Math.round(totalSec * mbPerSec));
+    $('va-export-summary').textContent = `${selected.length} selected · Total ${fmtTime(totalSec)} · Est. ~${estMb} MB`;
+
+    $('va-res-720').className = vaState.exportRes === '720p'
+      ? 'h-8 rounded text-xs font-mono font-semibold bg-amber-court text-slate-950 transition-colors'
+      : 'h-8 rounded text-xs font-mono font-medium text-slate-400 hover:text-slate-100 transition-colors';
+    $('va-res-1080').className = vaState.exportRes === '1080p'
+      ? 'h-8 rounded text-xs font-mono font-semibold bg-amber-court text-slate-950 transition-colors'
+      : 'h-8 rounded text-xs font-mono font-medium text-slate-400 hover:text-slate-100 transition-colors';
+
+    $('va-mode-merge').className = vaState.exportMode === 'merge'
+      ? 'h-8 rounded text-xs font-medium bg-elevated text-slate-100 transition-colors'
+      : 'h-8 rounded text-xs font-medium text-slate-400 hover:text-slate-100 transition-colors';
+    $('va-mode-split').className = vaState.exportMode === 'split'
+      ? 'h-8 rounded text-xs font-medium bg-elevated text-slate-100 transition-colors'
+      : 'h-8 rounded text-xs font-medium text-slate-400 hover:text-slate-100 transition-colors';
+
+    $('va-script-output').textContent = buildExportScript({
+      youtubeUrl: vaState.youtubeUrl,
+      selectedCuts: selected,
+      exportRes: vaState.exportRes,
+      exportMode: vaState.exportMode,
+    });
+  }
+
+  function downloadJsonBackup() {
+    persistLocal();
+    const payload = {
+      app: 'Your Stats — Video Analysis',
+      exportedAt: new Date().toISOString(),
+      youtubeUrl: vaState.youtubeUrl,
+      cuts: getCuts(),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `yourstats-cuts-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('Downloaded cut backup (.json)', 'success');
+  }
+
+  function checkClipAutoStopAndNext() {
+    if (!vaState.activeClipId) return;
+    const cuts = getCuts();
+    const currentCut = cuts.find(c => c.id === vaState.activeClipId);
+    if (!currentCut || vaState.currentTime < currentCut.end) return;
+
+    if (vaState.autoPlayList) {
+      const checked = cuts.filter(c => c.selected);
+      const idx = checked.findIndex(c => c.id === currentCut.id);
+      const next = idx >= 0 && idx < checked.length - 1 ? checked[idx + 1] : null;
+      if (next) {
+        vaState.activeClipId = next.id;
+        seekTo(next.start);
+        updateActiveClipChip(next);
+        renderCutList();
+        return;
+      }
+    }
+
+    if (vaState.localFile) {
+      const videoEl = $('va-local-video');
+      if (videoEl) videoEl.pause();
+      vaState.isPlaying = false;
+      updatePlayButtonUI();
+    } else if (vaState.youtubeId && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+      ytPlayer.pauseVideo();
+    } else {
+      vaState.isPlaying = false;
+      updatePlayButtonUI();
+    }
+  }
+
+  function tick(now) {
+    if (!document.getElementById('va-root')) return;
+    if (vaState.viewMode === 'active') {
+      if (vaState.localFile) {
+        const videoEl = $('va-local-video');
+        if (videoEl && vaState.isPlaying) {
+          vaState.currentTime = videoEl.currentTime || 0;
+          updateTimeUI();
+          checkClipAutoStopAndNext();
+          highlightActiveCutByTime();
+        }
+      } else if (vaState.youtubeId && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
+        if (vaState.isPlaying) {
+          vaState.currentTime = ytPlayer.getCurrentTime();
+          updateTimeUI();
+          checkClipAutoStopAndNext();
+          highlightActiveCutByTime();
+        }
+      } else if (vaState.isPlaying) {
+        if (lastFrameTs !== null) {
+          const dt = (now - lastFrameTs) / 1000;
+          vaState.currentTime += dt * vaState.playbackRate;
+          if (vaState.currentTime >= vaState.duration) {
+            vaState.currentTime = vaState.duration;
+            vaState.isPlaying = false;
+            updatePlayButtonUI();
+          }
+          updateTimeUI();
+          checkClipAutoStopAndNext();
+          highlightActiveCutByTime();
+        }
+        lastFrameTs = now;
+      } else {
+        lastFrameTs = null;
+      }
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  // Bind UI events
+  $('va-mode-empty').addEventListener('click', () => setViewMode('empty'));
+  $('va-mode-active').addEventListener('click', () => setViewMode('active'));
+  $('va-btn-open-demo').addEventListener('click', () => setViewMode('active'));
+  $('va-btn-focus-yt').addEventListener('click', () => $('va-yt-input').focus());
+
+  $('va-yt-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const url = $('va-yt-input').value.trim();
+    const id = parseYouTubeId(url);
+    if (!id) {
+      toast('Invalid YouTube URL.', 'error');
+      return;
+    }
+    vaState.youtubeUrl = url;
+    setViewMode('active');
+    loadYouTubeVideo(id);
+    persistLocal();
+    toast('YouTube video loaded', 'success');
+  });
+
+  $('va-btn-play').addEventListener('click', togglePlay);
+  $('va-btn-back5').addEventListener('click', () => seekTo(vaState.currentTime - 5));
+  $('va-btn-fwd5').addEventListener('click', () => seekTo(vaState.currentTime + 5));
+  $('va-speed').addEventListener('change', (e) => {
+    vaState.playbackRate = parseFloat(e.target.value) || 1;
+    if (vaState.localFile) {
+      const videoEl = $('va-local-video');
+      if (videoEl) videoEl.playbackRate = vaState.playbackRate;
+    } else if (vaState.youtubeId && ytPlayer && typeof ytPlayer.setPlaybackRate === 'function') {
+      ytPlayer.setPlaybackRate(vaState.playbackRate);
+    }
+  });
+
+  $('va-toolbar-local-file').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) loadLocalVideoFile(file);
+  });
+
+  const localVideoEl = $('va-local-video');
+  localVideoEl.addEventListener('loadedmetadata', () => {
+    if (Number.isFinite(localVideoEl.duration) && localVideoEl.duration > 0) {
+      vaState.duration = localVideoEl.duration;
+      $('va-time-tot').textContent = fmtTime(vaState.duration);
+      renderTimelineTicks();
+      renderTimelineMarkers();
+      updateRangeUI();
+    }
+  });
+  localVideoEl.addEventListener('ended', () => {
+    vaState.isPlaying = false;
+    updatePlayButtonUI();
+  });
+
+  $('va-btn-in').addEventListener('click', () => {
+    vaState.inPoint = Math.round(vaState.currentTime * 10) / 10;
+    if (vaState.outPoint !== null && vaState.outPoint <= vaState.inPoint) vaState.outPoint = null;
+    updateRangeUI();
+    toast(`IN set at ${fmtTime(vaState.inPoint)}`, 'info');
+  });
+  $('va-btn-out').addEventListener('click', () => {
+    vaState.outPoint = Math.round(vaState.currentTime * 10) / 10;
+    if (vaState.inPoint !== null && vaState.outPoint <= vaState.inPoint) {
+      vaState.inPoint = Math.max(0, Math.round((vaState.outPoint - 10) * 10) / 10);
+    }
+    updateRangeUI();
+    toast(`OUT set at ${fmtTime(vaState.outPoint)}`, 'info');
+  });
+  $('va-btn-save-cut').addEventListener('click', saveNewCut);
+  $('va-btn-clear-range')?.addEventListener('click', () => {
+    vaState.inPoint = null;
+    vaState.outPoint = null;
+    updateRangeUI();
+    toast('IN/OUT cleared', 'info');
+  });
+  $('va-zoom-out')?.addEventListener('click', () => {
+    const levels = [1, 2, 4, 8];
+    const idx = levels.indexOf(vaState.timelineZoom);
+    if (idx > 0) setTimelineZoom(levels[idx - 1]);
+  });
+  $('va-zoom-in')?.addEventListener('click', () => {
+    const levels = [1, 2, 4, 8];
+    const idx = levels.indexOf(vaState.timelineZoom);
+    if (idx >= 0 && idx < levels.length - 1) setTimelineZoom(levels[idx + 1]);
+  });
+
+  const scrubFromEvent = (e) => {
+    const track = $('va-timeline-track');
+    if (!track) return;
+    const rect = track.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    seekTo(pct * vaState.duration);
+  };
+  $('va-timeline-track').addEventListener('mousedown', (e) => {
+    isDraggingTimeline = true;
+    scrubFromEvent(e);
+  });
+
+  const onMouseMove = (e) => {
+    if (isDraggingTimeline) scrubFromEvent(e);
+  };
+  const onMouseUp = () => {
+    isDraggingTimeline = false;
+  };
+  window.addEventListener('mousemove', onMouseMove);
+  window.addEventListener('mouseup', onMouseUp);
+
+  $('va-btn-autoplay').addEventListener('click', () => {
+    vaState.autoPlayList = !vaState.autoPlayList;
+    $('va-btn-autoplay').setAttribute('aria-pressed', String(vaState.autoPlayList));
+    $('va-autoplay-track').className = vaState.autoPlayList
+      ? 'relative inline-flex h-4 w-7 items-center rounded-full bg-amber-court transition-colors'
+      : 'relative inline-flex h-4 w-7 items-center rounded-full bg-slate-700 transition-colors';
+    $('va-autoplay-thumb').className = vaState.autoPlayList
+      ? 'inline-block h-3 w-3 transform rounded-full bg-white translate-x-3.5 transition-transform'
+      : 'inline-block h-3 w-3 transform rounded-full bg-white translate-x-0.5 transition-transform';
+    toast(vaState.autoPlayList ? 'Auto-Play List enabled' : 'Auto-Play List disabled', 'info');
+  });
+
+  $('va-filter-tag').addEventListener('change', (e) => {
+    vaState.filterTag = e.target.value;
+    renderCutList();
+  });
+  $('va-filter-jersey').addEventListener('input', (e) => {
+    vaState.filterJersey = e.target.value;
+    renderCutList();
+  });
+  $('va-select-all').addEventListener('change', (e) => {
+    const checked = e.target.checked;
+    setCuts(getCuts().map(c => ({ ...c, selected: checked })));
+    persistLocal();
+    renderCutList();
+  });
+
+  $('va-cut-list').addEventListener('click', (e) => {
+    const actionEl = e.target.closest('[data-action]');
+    if (actionEl) {
+      e.stopPropagation();
+      const { action, id } = actionEl.dataset;
+      if (action === 'toggle-check') {
+        setCuts(getCuts().map(c => (c.id === id ? { ...c, selected: actionEl.checked } : c)));
+        persistLocal();
+        renderCutList();
+      } else if (action === 'play') {
+        playCut(id);
+      } else if (action === 'edit') {
+        const cut = getCuts().find(c => c.id === id);
+        if (!cut) return;
+        $('va-edit-id').value = cut.id;
+        $('va-edit-jersey').value = cut.jersey;
+        $('va-edit-tag').value = cut.tag;
+        $('va-edit-note').value = cut.note;
+        $('va-edit-start').value = cut.start;
+        $('va-edit-end').value = cut.end;
+        $('va-edit-modal').classList.remove('hidden');
+      } else if (action === 'delete') {
+        setCuts(getCuts().filter(c => c.id !== id));
+        if (vaState.activeClipId === id) {
+          vaState.activeClipId = null;
+          updateActiveClipChip(null);
+        }
+        persistLocal();
+        renderCutList();
+        renderTimelineMarkers();
+        toast('Cut deleted', 'info');
+      }
+      return;
+    }
+    const card = e.target.closest('.va-cut-card');
+    if (card?.dataset.id) playCut(card.dataset.id);
+  });
+
+  const closeEditModal = () => $('va-edit-modal').classList.add('hidden');
+  $('va-yt-err-dismiss')?.addEventListener('click', hideYouTubeErrorOverlay);
+  $('va-yt-err-local')?.addEventListener('click', () => {
+    $('va-toolbar-local-file')?.click();
+  });
+  $('va-yt-err-copy')?.addEventListener('click', async () => {
+    const vid = $('va-yt-error-overlay')?.dataset.videoId || vaState.youtubeId || '';
+    const url = vaState.youtubeUrl || (vid ? `https://www.youtube.com/watch?v=${vid}` : '');
+    const cmd = `yt-dlp -f "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]" "${url}"`;
+    try {
+      await navigator.clipboard.writeText(cmd);
+      toast('yt-dlp command copied to clipboard', 'success');
+    } catch {
+      toast('Failed to copy command. Copy manually from console.', 'error');
+    }
+  });
+  $('va-btn-close-edit').addEventListener('click', closeEditModal);
+  $('va-btn-cancel-edit').addEventListener('click', closeEditModal);
+  $('va-edit-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = $('va-edit-id').value;
+    const start = parseFloat($('va-edit-start').value);
+    const end = parseFloat($('va-edit-end').value);
+    if (Number.isNaN(start) || Number.isNaN(end) || end <= start) {
+      toast('OUT time must be greater than IN time.', 'error');
+      return;
+    }
+    const next = getCuts()
+      .map(c => (c.id === id
+        ? {
+            ...c,
+            jersey: ($('va-edit-jersey').value || '0').trim(),
+            tag: $('va-edit-tag').value,
+            note: $('va-edit-note').value.trim(),
+            start,
+            end,
+          }
+        : c))
+      .sort((a, b) => a.start - b.start);
+    setCuts(next);
+    persistLocal();
+    renderCutList();
+    renderTimelineMarkers();
+    closeEditModal();
+    toast('Cut updated', 'success');
+  });
+
+  const switchExportTab = (tab) => {
+    document.querySelectorAll('.va-export-tab').forEach((b) => {
+      b.className = b.dataset.vaTab === tab
+        ? 'va-export-tab px-3 py-2 text-xs font-medium border-b-2 border-amber-court text-slate-100 whitespace-nowrap flex items-center gap-1.5'
+        : 'va-export-tab px-3 py-2 text-xs font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap flex items-center gap-1.5';
+    });
+    $('va-panel-script').classList.toggle('hidden', tab !== 'script');
+    $('va-panel-local').classList.toggle('hidden', tab !== 'local');
+    $('va-panel-json').classList.toggle('hidden', tab !== 'json');
+  };
+
+  const openExportModal = () => {
+    updateExportUI();
+    if (vaState.localFile) {
+      const mb = (vaState.localFile.size / (1024 * 1024)).toFixed(1);
+      $('va-local-mp4-status').textContent = `Ready: ${vaState.localFile.name} (${mb} MB)`;
+      $('va-btn-render-mp4').disabled = vaState.isExportingMp4;
+      switchExportTab('local');
+    } else {
+      switchExportTab('script');
+    }
+    $('va-export-modal').classList.remove('hidden');
+  };
+  const closeExportModal = () => $('va-export-modal').classList.add('hidden');
+
+  $('va-btn-export-top').addEventListener('click', openExportModal);
+  $('va-btn-export-footer').addEventListener('click', openExportModal);
+  $('va-btn-close-export').addEventListener('click', closeExportModal);
+  $('va-btn-save-json').addEventListener('click', downloadJsonBackup);
+  $('va-btn-download-json').addEventListener('click', downloadJsonBackup);
+
+  $('va-res-720').addEventListener('click', () => {
+    vaState.exportRes = '720p';
+    persistLocal();
+    updateExportUI();
+  });
+  $('va-res-1080').addEventListener('click', () => {
+    vaState.exportRes = '1080p';
+    persistLocal();
+    updateExportUI();
+  });
+  $('va-mode-merge').addEventListener('click', () => {
+    vaState.exportMode = 'merge';
+    persistLocal();
+    updateExportUI();
+  });
+  $('va-mode-split').addEventListener('click', () => {
+    vaState.exportMode = 'split';
+    persistLocal();
+    updateExportUI();
+  });
+
+  document.querySelectorAll('.va-export-tab').forEach((btn) => {
+    btn.addEventListener('click', () => switchExportTab(btn.dataset.vaTab));
+  });
+
+  $('va-btn-copy-script').addEventListener('click', async () => {
+    const text = $('va-script-output').textContent || '';
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('PowerShell script copied', 'success');
+    } catch {
+      toast('Could not copy script to clipboard.', 'error');
+    }
+  });
+
+  $('va-btn-download-ps1').addEventListener('click', () => {
+    const text = $('va-script-output').textContent || '';
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `yourstats-export-${vaState.exportRes}-60fps.ps1`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('Downloaded PowerShell export script (.ps1)', 'success');
+  });
+
+  $('va-local-mp4').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      loadLocalVideoFile(file);
+    }
+  });
+
+  $('va-btn-render-mp4').addEventListener('click', async () => {
+    if (vaState.isExportingMp4) return;
+    if (!vaState.localFile) {
+      toast('Please choose a local video file first.', 'error');
+      return;
+    }
+    const selectedCuts = getCuts().filter(c => c.selected);
+    if (!selectedCuts.length) {
+      toast('Select at least one cut to export.', 'error');
+      return;
+    }
+
+    vaState.isExportingMp4 = true;
+    $('va-btn-render-mp4').disabled = true;
+    $('va-render-progress-wrap').classList.remove('hidden');
+    const barEl = $('va-render-progress-bar');
+    const textEl = $('va-render-progress-text');
+
+    try {
+      const outputs = await exportLocalMp4Clips({
+        file: vaState.localFile,
+        cuts: selectedCuts,
+        exportRes: vaState.exportRes,
+        exportMode: vaState.exportMode,
+        onProgress: ({ message, percent, rawProgress }) => {
+          if (typeof percent === 'number') barEl.style.width = `${percent}%`;
+          if (message) textEl.textContent = message;
+          else if (typeof rawProgress === 'number') {
+            textEl.textContent = `Encoding… ${Math.round(rawProgress * 100)}%`;
+          }
+        },
+      });
+
+      for (const item of outputs) {
+        const dlUrl = URL.createObjectURL(item.blob);
+        const a = document.createElement('a');
+        a.href = dlUrl;
+        a.download = item.filename;
+        a.click();
+        URL.revokeObjectURL(dlUrl);
+      }
+      toast(`Exported ${outputs.length} MP4 file${outputs.length > 1 ? 's' : ''}`, 'success');
+    } catch (err) {
+      textEl.textContent = `Export failed: ${err?.message || 'Unknown error'}`;
+      toast(err?.message || 'MP4 export failed.', 'error');
+    } finally {
+      vaState.isExportingMp4 = false;
+      $('va-btn-render-mp4').disabled = !vaState.localFile;
+    }
+  });
+
+  $('va-import-json').addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result));
+        if (Array.isArray(data.cuts)) {
+          setCuts(data.cuts);
+          persistLocal();
+          renderCutList();
+          renderTimelineMarkers();
+          updateExportUI();
+          toast(`Imported ${data.cuts.length} cuts`, 'success');
+        } else {
+          toast('Invalid JSON backup format.', 'error');
+        }
+      } catch {
+        toast('Failed to read JSON file.', 'error');
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  const onKeyDown = (e) => {
+    if (!document.getElementById('va-root')) return;
+    const activeTag = document.activeElement?.tagName.toLowerCase() || '';
+    if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') return;
+    if (vaState.viewMode !== 'active') return;
+    if (!$('va-export-modal').classList.contains('hidden') || !$('va-edit-modal').classList.contains('hidden')) {
+      if (e.key === 'Escape') {
+        closeExportModal();
+        closeEditModal();
+      }
+      return;
+    }
+
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      seekTo(vaState.currentTime - 5);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      seekTo(vaState.currentTime + 5);
+    } else if (e.key.toLowerCase() === 'i') {
+      e.preventDefault();
+      $('va-btn-in').click();
+    } else if (e.key.toLowerCase() === 'o') {
+      e.preventDefault();
+      $('va-btn-out').click();
+    } else if (e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      saveNewCut();
+    }
+  };
+  window.addEventListener('keydown', onKeyDown);
+
+  _cleanupActiveView = () => {
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    window.removeEventListener('mousemove', onMouseMove);
+    window.removeEventListener('mouseup', onMouseUp);
+    window.removeEventListener('keydown', onKeyDown);
+    if (vaState.localObjectUrl) {
+      URL.revokeObjectURL(vaState.localObjectUrl);
+      vaState.localObjectUrl = null;
+    }
+    if (ytPlayer && typeof ytPlayer.destroy === 'function') {
+      try { ytPlayer.destroy(); } catch { /* ignore */ }
+    }
+  };
+
+  // Initial render
+  if (initialYtId) {
+    loadYouTubeVideo(initialYtId);
+  } else {
+    renderTimelineTicks();
+    renderTimelineMarkers();
+    renderCutList();
+  }
+  updateRangeUI();
+  updateTimeUI();
+  rafId = requestAnimationFrame(tick);
+}

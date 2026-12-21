@@ -383,7 +383,7 @@ const VIEW_LOADERS = {
   players: () => import('../views/overview/players.js').then(m => m.renderPlayers()),
   matches: () => import('../views/competition/matches.js').then(m => m.renderMatches()),
   'live-competition': () => import('../views/competition/competitions.js').then(m => m.renderCompetitions()),
-  'video-analysis': () => import('../views/competition/live.js').then(m => m.renderLive()),
+  'video-analysis': () => import('../views/competition/video-analysis.js').then(m => m.renderVideoAnalysis()),
   boxscore: () => import('../views/stats/boxscore.js').then(m => m.renderBoxScore()),
   shotchart: () => import('../views/stats/shot-chart.js').then(m => m.renderShotChartPage()),
   'team-analytics': () => import('../views/stats/team-analytics.js').then(m => m.renderAnalytics()),

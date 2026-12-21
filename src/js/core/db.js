@@ -791,6 +791,7 @@ export {
   STORE_NAMES, STORES, KEY_OF, keyOf, uuid, now,
   _initSupabase, _loadFromStorage, _pullAll, _fetchTable, _bgSync, _scheduleFlush,
   _renderSyncStatus, forceSyncNow, scheduleSave,
+  _idbGet as idbGet, _idbSet as idbSet,
   txGet, txPut, txDelete, txMultiDelete, txGetAll, txMultiPut, txClear, getDbRevision,
   collectOutboxBatch, mapWithConcurrency, nextBackoffDelay,
   getSetting, getMatchFilterMetadata, setSetting, audit, saveMatchShots, ensureMatchShotsLoaded,

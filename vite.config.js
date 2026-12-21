@@ -49,6 +49,9 @@ export default defineConfig({
     outDir: 'dist',
     target: 'es2020',
   },
+  optimizeDeps: {
+    exclude: ['@ffmpeg/ffmpeg', '@ffmpeg/util'],
+  },
 
   server: {
     proxy: {

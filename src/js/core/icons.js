@@ -147,3 +147,13 @@ export function iconUpload(size = 14) {
 export function iconCopy(size = 14) {
   return makeIcon('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>', size);
 }
+
+/** @param {number} [size=14] */
+export function iconVideo(size = 14) {
+  return makeIcon('<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>', size);
+}
+
+/** @param {number} [size=14] */
+export function iconPause(size = 14) {
+  return makeIcon('<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>', size);
+}
