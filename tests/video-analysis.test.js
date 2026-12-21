@@ -8,6 +8,7 @@ import {
 } from '../src/js/views/competition/video-analysis.js';
 import {
   buildCutFilename,
+  buildFFmpegFastTrimArgs,
   buildFFmpegTrimArgs,
   fmtFFmpegSeek,
 } from '../src/js/services/video-export.js';
@@ -82,5 +83,16 @@ describe('video-analysis helpers', () => {
       exportRes: '720p',
     });
     expect(args720.join(' ')).toContain('scale=1280:720');
+
+    const fastArgs = buildFFmpegFastTrimArgs({
+      inputName: '/work/match.mp4',
+      outputName: 'clip.mp4',
+      start: 426,
+      end: 431,
+    });
+    expect(fastArgs).toContain('-c');
+    expect(fastArgs).toContain('copy');
+    expect(fastArgs).toContain('00:07:06.00');
+    expect(fastArgs).toContain('00:07:11.00');
   });
 });

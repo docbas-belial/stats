@@ -118,7 +118,7 @@ export function buildExportScript({ youtubeUrl, selectedCuts, exportRes = '1080p
     const outName = `cut_${String(idx + 1).padStart(2, '0')}_no${safeJersey}_${safeTag}.mp4`;
     clipFiles.push(outName);
     lines.push(
-      `ffmpeg -y -ss ${fmtFFmpegTime(c.start)} -to ${fmtFFmpegTime(c.end)} -i "source_match.mp4" -vf "scale=${resScale}:force_original_aspect_ratio=decrease,pad=${resScale}:(ow-iw)/2:(oh-ih)/2" -r 60 -c:v libx264 -preset fast -crf 20 -c:a aac "${outName}"`,
+      `ffmpeg -y -ss ${fmtFFmpegTime(c.start)} -to ${fmtFFmpegTime(c.end)} -i "source_match.mp4" -vf "scale=${resScale}:force_original_aspect_ratio=decrease,pad=${resScale}:(ow-iw)/2:(oh-ih)/2" -r 60 -c:v libx264 -pix_fmt yuv420p -preset fast -crf 20 -c:a aac -movflags +faststart "${outName}"`,
     );
   });
 
@@ -127,7 +127,7 @@ export function buildExportScript({ youtubeUrl, selectedCuts, exportRes = '1080p
     lines.push('# Merge all exported clips into a single MP4');
     const concatEntries = clipFiles.map(name => `file '${name}'`).join('`n');
     lines.push(`"${concatEntries}" | Set-Content -Path "concat_list.txt" -Encoding ASCII`);
-    lines.push(`ffmpeg -y -f concat -safe 0 -i "concat_list.txt" -c copy "yourstats_export_${exportRes}_60fps.mp4"`);
+    lines.push(`ffmpeg -y -f concat -safe 0 -i "concat_list.txt" -c copy -movflags +faststart "yourstats_export_${exportRes}_60fps.mp4"`);
   }
 
   return lines.join('\n');
@@ -176,6 +176,7 @@ export async function renderVideoAnalysis() {
     inPoint: null,
     outPoint: null,
     autoPlayList: false,
+    loopClip: false,
     activeClipId: null,
     filterTag: 'ALL',
     filterJersey: '',
@@ -375,8 +376,10 @@ export async function renderVideoAnalysis() {
               <span id="va-icon-play" class="inline-flex">${iconPlay(14)}</span>
               <span id="va-icon-pause" class="hidden inline-flex">${iconPause(14)}</span>
             </button>
-            <button id="va-btn-back5" type="button" title="Back 5s (Left Arrow)" class="h-8 px-2.5 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-mono text-slate-200 transition-colors">-5s</button>
-            <button id="va-btn-fwd5" type="button" title="Forward 5s (Right Arrow)" class="h-8 px-2.5 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-mono text-slate-200 transition-colors">+5s</button>
+            <button id="va-btn-back5" type="button" title="Back 5s (Left Arrow)" class="h-8 px-2 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-mono text-slate-200 transition-colors">-5s</button>
+            <button id="va-btn-back1" type="button" title="Back 1s (Shift+Left)" class="h-8 px-2 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-mono text-slate-300 transition-colors">-1s</button>
+            <button id="va-btn-fwd1" type="button" title="Forward 1s (Shift+Right)" class="h-8 px-2 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-mono text-slate-300 transition-colors">+1s</button>
+            <button id="va-btn-fwd5" type="button" title="Forward 5s (Right Arrow)" class="h-8 px-2 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-mono text-slate-200 transition-colors">+5s</button>
 
             <select id="va-speed" aria-label="Playback speed" class="h-8 px-2 rounded-md bg-elevated border border-border-subtle text-xs font-mono text-slate-200 focus:outline-none focus:border-brand">
               <option value="0.5">0.5x</option>
@@ -401,8 +404,11 @@ export async function renderVideoAnalysis() {
               <span>Set OUT</span>
               <kbd class="text-[10px] font-mono px-1 rounded bg-surface text-slate-400">O</kbd>
             </button>
-            <div id="va-range-display" class="h-8 px-2.5 rounded-md bg-surface border border-border-subtle flex items-center font-mono text-[11px] text-amber-court tabular-nums">
-              --:-- → --:-- (0s)
+            <div id="va-range-display" class="h-8 px-1.5 rounded-md bg-surface border border-border-subtle flex items-center gap-1 font-mono text-[11px] text-amber-court tabular-nums">
+              <input id="va-in-input" type="text" placeholder="--:--" title="Custom IN time (MM:SS or seconds)" class="w-12 bg-transparent text-center text-amber-court placeholder:text-slate-600 focus:outline-none focus:bg-elevated rounded px-0.5" />
+              <span class="text-slate-500">→</span>
+              <input id="va-out-input" type="text" placeholder="--:--" title="Custom OUT time (MM:SS or seconds)" class="w-12 bg-transparent text-center text-amber-court placeholder:text-slate-600 focus:outline-none focus:bg-elevated rounded px-0.5" />
+              <span id="va-range-dur" class="text-slate-400 pr-1">(0s)</span>
             </div>
             <button id="va-btn-clear-range" type="button" title="Clear IN/OUT" class="hidden h-8 px-2 rounded-md bg-surface hover:bg-elevated border border-border-subtle text-[11px] text-slate-400 hover:text-slate-100 transition-colors items-center gap-1">
               ${iconX(12)}
@@ -475,12 +481,15 @@ export async function renderVideoAnalysis() {
               <h2 class="text-sm font-semibold text-slate-100">Cut List</h2>
               <span id="va-cut-badge" class="font-mono inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full bg-elevated border border-border-subtle text-[11px] font-semibold text-slate-200">0</span>
             </div>
-            <button id="va-btn-autoplay" type="button" class="flex items-center gap-2 text-[11px] text-slate-300 hover:text-slate-100 transition-colors" aria-pressed="false">
-              <span>Auto-Play List</span>
-              <span id="va-autoplay-track" class="relative inline-flex h-4 w-7 items-center rounded-full bg-slate-700 transition-colors">
-                <span id="va-autoplay-thumb" class="inline-block h-3 w-3 transform rounded-full bg-white translate-x-0.5 transition-transform"></span>
-              </span>
-            </button>
+            <div class="flex items-center gap-2.5">
+              <button id="va-btn-loop" type="button" title="Loop active clip" class="h-6 px-2 rounded-md bg-surface border border-border-subtle text-[11px] text-slate-400 hover:text-slate-100 transition-colors" aria-pressed="false">Loop</button>
+              <button id="va-btn-autoplay" type="button" class="flex items-center gap-1.5 text-[11px] text-slate-300 hover:text-slate-100 transition-colors" aria-pressed="false">
+                <span>Auto-Play</span>
+                <span id="va-autoplay-track" class="relative inline-flex h-4 w-7 items-center rounded-full bg-slate-700 transition-colors">
+                  <span id="va-autoplay-thumb" class="inline-block h-3 w-3 transform rounded-full bg-white translate-x-0.5 transition-transform"></span>
+                </span>
+              </button>
+            </div>
           </div>
 
           <div class="flex items-center gap-2">
@@ -676,6 +685,7 @@ export async function renderVideoAnalysis() {
   let rafId = null;
   let lastFrameTs = null;
   let isDraggingTimeline = false;
+  let seekLockUntil = 0;
 
   function setViewMode(mode) {
     vaState.viewMode = mode;
@@ -722,19 +732,51 @@ export async function renderVideoAnalysis() {
     }
   }
 
+  function parseTimeInput(raw) {
+    const clean = String(raw || '').trim();
+    if (!clean) return null;
+    if (/^\d+(\.\d+)?$/.test(clean)) return Math.max(0, parseFloat(clean));
+    const parts = clean.split(':').map(Number);
+    if (parts.some(n => Number.isNaN(n) || n < 0)) return null;
+    if (parts.length === 2) return parts[0] * 60 + parts[1];
+    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    return null;
+  }
+
+  function getLiveCurrentTime() {
+    if (performance.now() < seekLockUntil) {
+      return vaState.currentTime;
+    }
+    if (vaState.localFile) {
+      const videoEl = $('va-local-video');
+      return videoEl ? (videoEl.currentTime || 0) : vaState.currentTime;
+    }
+    if (vaState.youtubeId && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
+      return ytPlayer.getCurrentTime() || 0;
+    }
+    return vaState.currentTime;
+  }
+
   function updateRangeUI() {
     const hasIn = vaState.inPoint !== null && vaState.inPoint !== undefined;
     const hasOut = vaState.outPoint !== null && vaState.outPoint !== undefined;
+    const inInput = $('va-in-input');
+    const outInput = $('va-out-input');
+    const durEl = $('va-range-dur');
     const clearBtn = $('va-btn-clear-range');
     if (clearBtn) {
       const hasAny = hasIn || hasOut;
       clearBtn.classList.toggle('hidden', !hasAny);
       clearBtn.classList.toggle('inline-flex', hasAny);
     }
+    if (inInput && document.activeElement !== inInput) {
+      inInput.value = hasIn ? fmtTime(vaState.inPoint) : '';
+    }
+    if (outInput && document.activeElement !== outInput) {
+      outInput.value = hasOut ? fmtTime(vaState.outPoint) : '';
+    }
     if (!hasIn || !hasOut) {
-      const inLabel = hasIn ? fmtTime(vaState.inPoint) : '--:--';
-      const outLabel = hasOut ? fmtTime(vaState.outPoint) : '--:--';
-      $('va-range-display').textContent = `${inLabel} → ${outLabel} (0s)`;
+      if (durEl) durEl.textContent = '(0s)';
       $('va-timeline-selection').style.left = '0%';
       $('va-timeline-selection').style.width = '0%';
       return;
@@ -742,13 +784,15 @@ export async function renderVideoAnalysis() {
     const start = Math.min(vaState.inPoint, vaState.outPoint);
     const end = Math.max(vaState.inPoint, vaState.outPoint);
     const dur = Math.max(0, Math.round(end - start));
-    $('va-range-display').textContent = `${fmtTime(start)} → ${fmtTime(end)} (${dur}s)`;
+    if (durEl) durEl.textContent = `(${dur}s)`;
 
     if (vaState.duration > 0) {
       const left = (start / vaState.duration) * 100;
       const width = ((end - start) / vaState.duration) * 100;
-      $('va-timeline-selection').style.left = `${left}%`;
-      $('va-timeline-selection').style.width = `${Math.max(0.5, width)}%`;
+      const selEl = $('va-timeline-selection');
+      selEl.style.left = `${left}%`;
+      selEl.style.width = `${Math.max(0.05, width)}%`;
+      selEl.style.minWidth = '4px';
     }
   }
 
@@ -776,6 +820,7 @@ export async function renderVideoAnalysis() {
   function seekTo(sec) {
     const target = Math.max(0, Math.min(vaState.duration, sec));
     vaState.currentTime = target;
+    seekLockUntil = performance.now() + 800;
     if (vaState.localFile) {
       const videoEl = $('va-local-video');
       if (videoEl && Number.isFinite(target)) videoEl.currentTime = target;
@@ -1220,6 +1265,11 @@ export async function renderVideoAnalysis() {
     const currentCut = cuts.find(c => c.id === vaState.activeClipId);
     if (!currentCut || vaState.currentTime < currentCut.end) return;
 
+    if (vaState.loopClip) {
+      seekTo(currentCut.start);
+      return;
+    }
+
     if (vaState.autoPlayList) {
       const checked = cuts.filter(c => c.selected);
       const idx = checked.findIndex(c => c.id === currentCut.id);
@@ -1251,18 +1301,24 @@ export async function renderVideoAnalysis() {
     if (vaState.viewMode === 'active') {
       if (vaState.localFile) {
         const videoEl = $('va-local-video');
-        if (videoEl && vaState.isPlaying) {
-          vaState.currentTime = videoEl.currentTime || 0;
-          updateTimeUI();
-          checkClipAutoStopAndNext();
-          highlightActiveCutByTime();
+        if (videoEl && performance.now() >= seekLockUntil) {
+          const live = videoEl.currentTime || 0;
+          if (vaState.isPlaying || (!isDraggingTimeline && Math.abs(live - vaState.currentTime) > 0.2)) {
+            vaState.currentTime = live;
+            updateTimeUI();
+            if (vaState.isPlaying) checkClipAutoStopAndNext();
+            highlightActiveCutByTime();
+          }
         }
       } else if (vaState.youtubeId && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
-        if (vaState.isPlaying) {
-          vaState.currentTime = ytPlayer.getCurrentTime();
-          updateTimeUI();
-          checkClipAutoStopAndNext();
-          highlightActiveCutByTime();
+        if (performance.now() >= seekLockUntil) {
+          const live = ytPlayer.getCurrentTime() || 0;
+          if (vaState.isPlaying || (!isDraggingTimeline && Math.abs(live - vaState.currentTime) > 0.2)) {
+            vaState.currentTime = live;
+            updateTimeUI();
+            if (vaState.isPlaying) checkClipAutoStopAndNext();
+            highlightActiveCutByTime();
+          }
         }
       } else if (vaState.isPlaying) {
         if (lastFrameTs !== null) {
@@ -1308,6 +1364,8 @@ export async function renderVideoAnalysis() {
 
   $('va-btn-play').addEventListener('click', togglePlay);
   $('va-btn-back5').addEventListener('click', () => seekTo(vaState.currentTime - 5));
+  $('va-btn-back1').addEventListener('click', () => seekTo(vaState.currentTime - 1));
+  $('va-btn-fwd1').addEventListener('click', () => seekTo(vaState.currentTime + 1));
   $('va-btn-fwd5').addEventListener('click', () => seekTo(vaState.currentTime + 5));
   $('va-speed').addEventListener('change', (e) => {
     vaState.playbackRate = parseFloat(e.target.value) || 1;
@@ -1340,19 +1398,55 @@ export async function renderVideoAnalysis() {
   });
 
   $('va-btn-in').addEventListener('click', () => {
-    vaState.inPoint = Math.round(vaState.currentTime * 10) / 10;
-    if (vaState.outPoint !== null && vaState.outPoint <= vaState.inPoint) vaState.outPoint = null;
+    const t = Math.round(getLiveCurrentTime() * 10) / 10;
+    vaState.currentTime = t;
+    vaState.inPoint = t;
+    updateTimeUI();
     updateRangeUI();
-    toast(`IN set at ${fmtTime(vaState.inPoint)}`, 'info');
+    toast(`IN set at ${fmtTime(t)}`, 'info');
   });
   $('va-btn-out').addEventListener('click', () => {
-    vaState.outPoint = Math.round(vaState.currentTime * 10) / 10;
-    if (vaState.inPoint !== null && vaState.outPoint <= vaState.inPoint) {
-      vaState.inPoint = Math.max(0, Math.round((vaState.outPoint - 10) * 10) / 10);
+    const t = Math.round(getLiveCurrentTime() * 10) / 10;
+    vaState.currentTime = t;
+    if (vaState.inPoint !== null && t <= vaState.inPoint) {
+      updateTimeUI();
+      toast('OUT must be after IN. Move forward or click Clear.', 'error');
+      return;
     }
+    vaState.outPoint = t;
+    updateTimeUI();
     updateRangeUI();
-    toast(`OUT set at ${fmtTime(vaState.outPoint)}`, 'info');
+    toast(`OUT set at ${fmtTime(t)}`, 'info');
   });
+  const bindCustomTimeInput = (inputId, field) => {
+    const el = $(inputId);
+    if (!el) return;
+    const apply = () => {
+      const val = el.value.trim();
+      if (!val) {
+        vaState[field] = null;
+        updateRangeUI();
+        return;
+      }
+      const parsed = parseTimeInput(val);
+      if (parsed === null) {
+        toast('Use MM:SS or seconds (e.g. 12:30)', 'error');
+        updateRangeUI();
+        return;
+      }
+      vaState[field] = Math.min(vaState.duration || parsed, Math.round(parsed * 10) / 10);
+      updateRangeUI();
+    };
+    el.addEventListener('change', apply);
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        el.blur();
+      }
+    });
+  };
+  bindCustomTimeInput('va-in-input', 'inPoint');
+  bindCustomTimeInput('va-out-input', 'outPoint');
   $('va-btn-save-cut').addEventListener('click', saveNewCut);
   $('va-btn-clear-range')?.addEventListener('click', () => {
     vaState.inPoint = null;
@@ -1392,6 +1486,16 @@ export async function renderVideoAnalysis() {
   };
   window.addEventListener('mousemove', onMouseMove);
   window.addEventListener('mouseup', onMouseUp);
+
+  $('va-btn-loop').addEventListener('click', () => {
+    vaState.loopClip = !vaState.loopClip;
+    const btn = $('va-btn-loop');
+    btn.setAttribute('aria-pressed', String(vaState.loopClip));
+    btn.className = vaState.loopClip
+      ? 'h-6 px-2 rounded-md bg-amber-court/15 border border-amber-court/40 text-[11px] font-medium text-amber-court transition-colors'
+      : 'h-6 px-2 rounded-md bg-surface border border-border-subtle text-[11px] text-slate-400 hover:text-slate-100 transition-colors';
+    toast(vaState.loopClip ? 'Loop Clip enabled' : 'Loop Clip disabled', 'info');
+  });
 
   $('va-btn-autoplay').addEventListener('click', () => {
     vaState.autoPlayList = !vaState.autoPlayList;
