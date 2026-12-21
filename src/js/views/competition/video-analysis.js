@@ -27,24 +27,43 @@ const SAMPLE_CUTS = [
   { id: 'c5', jersey: '4', tag: 'Turnover', note: 'Dika · Entry pass turnover', start: 342, end: 356, selected: false },
 ];
 
-const TAG_OPTIONS = ['PnR', '3PT', 'Transition', 'Defense', 'Turnover', 'Rebound', 'Highlight'];
+const TAG_OPTIONS = [
+  'Set Play', 'PnR', 'Transition', 'BLOB', 'SLOB',
+  '2PT', '3PT', 'OREB', 'DREB', 'Defense', 'Turnover', 'Foul', 'Highlight',
+];
+
+const TIMELINE_ZOOM_LEVELS = [1, 2, 4, 8, 10];
 
 const TAG_BADGE_CLASSES = {
+  'Set Play': 'bg-sky-500/15 text-sky-300 border-sky-500/30',
   PnR: 'bg-amber-court/15 text-amber-court border-amber-court/30',
-  '3PT': 'bg-brand-light/15 text-brand-light border-brand-light/30',
   Transition: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+  BLOB: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+  SLOB: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
+  '2PT': 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+  '3PT': 'bg-brand-light/15 text-brand-light border-brand-light/30',
+  OREB: 'bg-amber-400/15 text-amber-300 border-amber-400/30',
+  DREB: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
   Defense: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
   Turnover: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+  Foul: 'bg-red-500/15 text-red-300 border-red-500/30',
   Rebound: 'bg-amber-400/15 text-amber-300 border-amber-400/30',
   Highlight: 'bg-yellow-400/15 text-yellow-300 border-yellow-400/30',
 };
 
 const MARKER_COLORS = {
+  'Set Play': '#7dd3fc',
   PnR: '#f59e0b',
-  '3PT': '#38bdf8',
   Transition: '#10b981',
+  BLOB: '#a78bfa',
+  SLOB: '#e879f9',
+  '2PT': '#22d3ee',
+  '3PT': '#38bdf8',
+  OREB: '#fbbf24',
+  DREB: '#2dd4bf',
   Defense: '#818cf8',
   Turnover: '#fb7185',
+  Foul: '#f87171',
   Rebound: '#fbbf24',
   Highlight: '#fde047',
 };
@@ -365,8 +384,9 @@ export async function renderVideoAnalysis() {
         </div>
 
         <!-- Transport & Quick-Cut Bar -->
-        <div class="bg-card border border-border-subtle rounded-xl p-2.5 flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
-          <div class="flex items-center flex-wrap gap-1.5">
+        <div class="bg-card border border-border-subtle rounded-xl p-2.5 space-y-2.5">
+          <!-- Row 1: Playback Transport -->
+          <div class="flex items-center flex-wrap gap-1.5 pb-2 border-b border-border-subtle/70">
             <button
               id="va-btn-play"
               type="button"
@@ -388,54 +408,60 @@ export async function renderVideoAnalysis() {
               <option value="2">2x</option>
             </select>
 
-            <div class="ml-1 pl-2 border-l border-border-subtle flex items-center gap-1 font-mono text-xs tabular-nums">
+            <div class="ml-auto flex items-center gap-1 font-mono text-xs tabular-nums px-2.5 h-8 rounded-md bg-surface border border-border-subtle">
               <span id="va-time-cur" class="text-slate-100 font-semibold">00:00</span>
               <span class="text-slate-600">/</span>
               <span id="va-time-tot" class="text-slate-400">08:00</span>
             </div>
           </div>
 
-          <div class="flex items-center flex-wrap gap-1.5">
-            <button id="va-btn-in" type="button" class="h-8 px-2.5 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-200 transition-colors flex items-center gap-1">
-              <span>Set IN</span>
-              <kbd class="text-[10px] font-mono px-1 rounded bg-surface text-slate-400">I</kbd>
-            </button>
-            <button id="va-btn-out" type="button" class="h-8 px-2.5 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-200 transition-colors flex items-center gap-1">
-              <span>Set OUT</span>
-              <kbd class="text-[10px] font-mono px-1 rounded bg-surface text-slate-400">O</kbd>
-            </button>
-            <div id="va-range-display" class="h-8 px-1.5 rounded-md bg-surface border border-border-subtle flex items-center gap-1 font-mono text-[11px] text-amber-court tabular-nums">
-              <input id="va-in-input" type="text" placeholder="--:--" title="Custom IN time (MM:SS or seconds)" class="w-12 bg-transparent text-center text-amber-court placeholder:text-slate-600 focus:outline-none focus:bg-elevated rounded px-0.5" />
-              <span class="text-slate-500">→</span>
-              <input id="va-out-input" type="text" placeholder="--:--" title="Custom OUT time (MM:SS or seconds)" class="w-12 bg-transparent text-center text-amber-court placeholder:text-slate-600 focus:outline-none focus:bg-elevated rounded px-0.5" />
-              <span id="va-range-dur" class="text-slate-400 pr-1">(0s)</span>
+          <!-- Row 2: Cut Range & Tagging -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center flex-wrap gap-1.5">
+              <button id="va-btn-in" type="button" class="h-8 px-2.5 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-200 transition-colors flex items-center gap-1">
+                <span>Set IN</span>
+                <kbd class="text-[10px] font-mono px-1 rounded bg-surface text-slate-400">I</kbd>
+              </button>
+              <button id="va-btn-out" type="button" class="h-8 px-2.5 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-200 transition-colors flex items-center gap-1">
+                <span>Set OUT</span>
+                <kbd class="text-[10px] font-mono px-1 rounded bg-surface text-slate-400">O</kbd>
+              </button>
+              <div id="va-range-display" class="h-8 px-1.5 rounded-md bg-surface border border-border-subtle focus-within:border-brand flex items-center gap-1 font-mono text-[11px] tabular-nums transition-colors">
+                <input id="va-in-input" type="text" placeholder="--:--" title="Custom IN time (MM:SS or seconds)" class="w-12 bg-transparent text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:bg-elevated rounded px-0.5" />
+                <span class="text-slate-500">→</span>
+                <input id="va-out-input" type="text" placeholder="--:--" title="Custom OUT time (MM:SS or seconds)" class="w-12 bg-transparent text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:bg-elevated rounded px-0.5" />
+                <span id="va-range-dur" class="px-1.5 py-0.5 rounded bg-elevated text-amber-court text-[10px] font-semibold">0s</span>
+              </div>
+              <button id="va-btn-clear-range" type="button" title="Clear IN/OUT" class="hidden h-8 px-2 rounded-md bg-surface hover:bg-elevated border border-border-subtle text-[11px] text-slate-400 hover:text-slate-100 transition-colors items-center gap-1">
+                ${iconX(12)}
+                <span>Clear</span>
+              </button>
             </div>
-            <button id="va-btn-clear-range" type="button" title="Clear IN/OUT" class="hidden h-8 px-2 rounded-md bg-surface hover:bg-elevated border border-border-subtle text-[11px] text-slate-400 hover:text-slate-100 transition-colors items-center gap-1">
-              ${iconX(12)}
-              <span>Clear</span>
-            </button>
-            <input
-              id="va-input-jersey"
-              type="number"
-              min="0"
-              max="99"
-              placeholder="#No"
-              title="Jersey Number"
-              class="h-8 w-14 px-2 rounded-md bg-surface border border-border-subtle text-xs font-mono text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand"
-            />
-            <select id="va-input-tag" aria-label="Action tag" class="h-8 px-2 rounded-md bg-surface border border-border-subtle text-xs text-slate-200 focus:outline-none focus:border-brand">
-              ${tagOptionsHtml}
-            </select>
-            <input
-              id="va-input-note"
-              type="text"
-              placeholder="Short note…"
-              class="h-8 w-32 sm:w-36 px-2.5 rounded-md bg-surface border border-border-subtle text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand"
-            />
-            <button id="va-btn-save-cut" type="button" class="h-8 px-3 rounded-md bg-amber-court hover:bg-amber-400 text-xs font-semibold text-slate-950 transition-colors flex items-center gap-1 whitespace-nowrap">
-              <span>Save Cut</span>
-              <kbd class="text-[10px] font-mono px-1 rounded bg-slate-950/20 text-slate-950">S</kbd>
-            </button>
+
+            <div class="flex items-center flex-wrap gap-1.5 flex-1 sm:flex-initial justify-end">
+              <input
+                id="va-input-jersey"
+                type="number"
+                min="0"
+                max="99"
+                placeholder="#No"
+                title="Jersey Number"
+                class="h-8 w-14 px-2 rounded-md bg-surface border border-border-subtle text-xs font-mono text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand"
+              />
+              <select id="va-input-tag" aria-label="Action tag" class="h-8 px-2 rounded-md bg-surface border border-border-subtle text-xs text-slate-200 focus:outline-none focus:border-brand">
+                ${tagOptionsHtml}
+              </select>
+              <input
+                id="va-input-note"
+                type="text"
+                placeholder="Short note…"
+                class="h-8 flex-1 min-w-[120px] sm:w-36 sm:flex-initial px-2.5 rounded-md bg-surface border border-border-subtle text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand"
+              />
+              <button id="va-btn-save-cut" type="button" class="h-8 px-3 rounded-md bg-amber-court hover:bg-amber-400 text-xs font-semibold text-slate-950 transition-colors flex items-center gap-1 whitespace-nowrap">
+                <span>Save Cut</span>
+                <kbd class="text-[10px] font-mono px-1 rounded bg-slate-950/20 text-slate-950">S</kbd>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -536,7 +562,7 @@ export async function renderVideoAnalysis() {
           <div class="grid grid-cols-3 gap-2.5">
             <div>
               <label class="block text-[11px] text-slate-400 mb-1">Jersey</label>
-              <input id="va-edit-jersey" type="number" min="0" max="99" class="w-full h-9 px-2.5 rounded-md bg-surface border border-border-subtle text-xs font-mono text-center text-slate-100 focus:outline-none focus:border-brand" />
+              <input id="va-edit-jersey" type="number" min="0" max="99" placeholder="-" class="w-full h-9 px-2.5 rounded-md bg-surface border border-border-subtle text-xs font-mono text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand" />
             </div>
             <div class="col-span-2">
               <label class="block text-[11px] text-slate-400 mb-1">Action Tag</label>
@@ -548,16 +574,6 @@ export async function renderVideoAnalysis() {
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Title / Note</label>
             <input id="va-edit-note" type="text" class="w-full h-9 px-2.5 rounded-md bg-surface border border-border-subtle text-xs text-slate-100 focus:outline-none focus:border-brand" />
-          </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">IN (seconds)</label>
-              <input id="va-edit-start" type="number" step="0.5" min="0" class="w-full h-9 px-2.5 rounded-md bg-surface border border-border-subtle text-xs font-mono text-center text-slate-100 focus:outline-none focus:border-brand" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">OUT (seconds)</label>
-              <input id="va-edit-end" type="number" step="0.5" min="1" class="w-full h-9 px-2.5 rounded-md bg-surface border border-border-subtle text-xs font-mono text-center text-slate-100 focus:outline-none focus:border-brand" />
-            </div>
           </div>
           <div class="flex items-center justify-end gap-2 pt-2">
             <button id="va-btn-cancel-edit" type="button" class="h-8 px-3 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-300">Cancel</button>
@@ -776,7 +792,7 @@ export async function renderVideoAnalysis() {
       outInput.value = hasOut ? fmtTime(vaState.outPoint) : '';
     }
     if (!hasIn || !hasOut) {
-      if (durEl) durEl.textContent = '(0s)';
+      if (durEl) durEl.textContent = '0s';
       $('va-timeline-selection').style.left = '0%';
       $('va-timeline-selection').style.width = '0%';
       return;
@@ -784,7 +800,7 @@ export async function renderVideoAnalysis() {
     const start = Math.min(vaState.inPoint, vaState.outPoint);
     const end = Math.max(vaState.inPoint, vaState.outPoint);
     const dur = Math.max(0, Math.round(end - start));
-    if (durEl) durEl.textContent = `(${dur}s)`;
+    if (durEl) durEl.textContent = `${dur}s`;
 
     if (vaState.duration > 0) {
       const left = (start / vaState.duration) * 100;
@@ -804,7 +820,8 @@ export async function renderVideoAnalysis() {
       return;
     }
     chip.classList.remove('hidden');
-    text.textContent = `#${cut.jersey} · ${cut.tag} · ${fmtTime(cut.start)} - ${fmtTime(cut.end)}`;
+    const jerseyLabel = !cut.jersey || cut.jersey === '-' ? '-' : `#${cut.jersey}`;
+    text.textContent = `${jerseyLabel} · ${cut.tag} · ${fmtTime(cut.start)} - ${fmtTime(cut.end)}`;
   }
 
   function highlightActiveCutByTime() {
@@ -864,15 +881,14 @@ export async function renderVideoAnalysis() {
   }
 
   function setTimelineZoom(nextZoom) {
-    const levels = [1, 2, 4, 8];
-    const zoom = levels.includes(nextZoom) ? nextZoom : 1;
+    const zoom = TIMELINE_ZOOM_LEVELS.includes(nextZoom) ? nextZoom : 1;
     vaState.timelineZoom = zoom;
     const track = $('va-timeline-track');
     const scrollEl = $('va-timeline-scroll');
     if (track) track.style.width = `${zoom * 100}%`;
     if ($('va-zoom-level')) $('va-zoom-level').textContent = `${zoom}x`;
     if ($('va-zoom-out')) $('va-zoom-out').disabled = zoom <= 1;
-    if ($('va-zoom-in')) $('va-zoom-in').disabled = zoom >= 8;
+    if ($('va-zoom-in')) $('va-zoom-in').disabled = zoom >= TIMELINE_ZOOM_LEVELS[TIMELINE_ZOOM_LEVELS.length - 1];
     renderTimelineTicks();
     if (scrollEl && track && vaState.duration > 0) {
       if (zoom === 1) {
@@ -889,7 +905,8 @@ export async function renderVideoAnalysis() {
     container.innerHTML = '';
     const dur = Math.max(1, vaState.duration || 0);
     const steps = [15, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600];
-    const maxVisibleTicks = 9 * (vaState.timelineZoom || 1);
+    const zoom = vaState.timelineZoom || 1;
+    const maxVisibleTicks = zoom >= 10 ? 15 * zoom : 9 * zoom;
     const stepSec = steps.find(s => dur / s <= maxVisibleTicks) || 3600;
     for (let t = 0; t <= dur; t += stepSec) {
       const pct = (t / dur) * 100;
@@ -973,7 +990,7 @@ export async function renderVideoAnalysis() {
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-1.5 min-w-0">
                       <span class="font-mono inline-flex items-center justify-center min-w-[28px] h-5 px-1.5 rounded bg-elevated border border-border-subtle text-[11px] font-semibold text-slate-100 shrink-0">
-                        #${escapeHtml(cut.jersey)}
+                        ${!cut.jersey || cut.jersey === '-' ? '-' : `#${escapeHtml(cut.jersey)}`}
                       </span>
                       <span class="text-xs font-medium text-slate-100 truncate">${escapeHtml(cut.note || cut.tag)}</span>
                     </div>
@@ -1185,9 +1202,10 @@ export async function renderVideoAnalysis() {
       toast('Cut duration must be at least 1 second.', 'error');
       return;
     }
-    const jersey = ($('va-input-jersey').value || '0').trim();
+    const jersey = $('va-input-jersey').value.trim() || '-';
     const tag = $('va-input-tag').value;
-    const note = $('va-input-note').value.trim() || `#${jersey} · ${tag}`;
+    const jerseyLabel = jersey === '-' ? '' : `#${jersey} · `;
+    const note = $('va-input-note').value.trim() || `${jerseyLabel}${tag}`;
     const next = [
       ...getCuts(),
       {
@@ -1209,7 +1227,7 @@ export async function renderVideoAnalysis() {
     persistLocal();
     renderCutList();
     renderTimelineMarkers();
-    toast(`Saved cut (#${jersey} · ${tag})`, 'success');
+    toast(`Saved cut (${jersey === '-' ? '-' : `#${jersey}`} · ${tag})`, 'success');
   }
 
   function updateExportUI() {
@@ -1455,14 +1473,12 @@ export async function renderVideoAnalysis() {
     toast('IN/OUT cleared', 'info');
   });
   $('va-zoom-out')?.addEventListener('click', () => {
-    const levels = [1, 2, 4, 8];
-    const idx = levels.indexOf(vaState.timelineZoom);
-    if (idx > 0) setTimelineZoom(levels[idx - 1]);
+    const idx = TIMELINE_ZOOM_LEVELS.indexOf(vaState.timelineZoom);
+    if (idx > 0) setTimelineZoom(TIMELINE_ZOOM_LEVELS[idx - 1]);
   });
   $('va-zoom-in')?.addEventListener('click', () => {
-    const levels = [1, 2, 4, 8];
-    const idx = levels.indexOf(vaState.timelineZoom);
-    if (idx >= 0 && idx < levels.length - 1) setTimelineZoom(levels[idx + 1]);
+    const idx = TIMELINE_ZOOM_LEVELS.indexOf(vaState.timelineZoom);
+    if (idx >= 0 && idx < TIMELINE_ZOOM_LEVELS.length - 1) setTimelineZoom(TIMELINE_ZOOM_LEVELS[idx + 1]);
   });
 
   const scrubFromEvent = (e) => {
@@ -1539,11 +1555,9 @@ export async function renderVideoAnalysis() {
         const cut = getCuts().find(c => c.id === id);
         if (!cut) return;
         $('va-edit-id').value = cut.id;
-        $('va-edit-jersey').value = cut.jersey;
+        $('va-edit-jersey').value = !cut.jersey || cut.jersey === '-' ? '' : cut.jersey;
         $('va-edit-tag').value = cut.tag;
         $('va-edit-note').value = cut.note;
-        $('va-edit-start').value = cut.start;
-        $('va-edit-end').value = cut.end;
         $('va-edit-modal').classList.remove('hidden');
       } else if (action === 'delete') {
         setCuts(getCuts().filter(c => c.id !== id));
@@ -1583,24 +1597,14 @@ export async function renderVideoAnalysis() {
   $('va-edit-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const id = $('va-edit-id').value;
-    const start = parseFloat($('va-edit-start').value);
-    const end = parseFloat($('va-edit-end').value);
-    if (Number.isNaN(start) || Number.isNaN(end) || end <= start) {
-      toast('OUT time must be greater than IN time.', 'error');
-      return;
-    }
-    const next = getCuts()
-      .map(c => (c.id === id
-        ? {
-            ...c,
-            jersey: ($('va-edit-jersey').value || '0').trim(),
-            tag: $('va-edit-tag').value,
-            note: $('va-edit-note').value.trim(),
-            start,
-            end,
-          }
-        : c))
-      .sort((a, b) => a.start - b.start);
+    const next = getCuts().map(c => (c.id === id
+      ? {
+          ...c,
+          jersey: $('va-edit-jersey').value.trim() || '-',
+          tag: $('va-edit-tag').value,
+          note: $('va-edit-note').value.trim(),
+        }
+      : c));
     setCuts(next);
     persistLocal();
     renderCutList();
