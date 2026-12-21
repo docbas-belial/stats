@@ -18,6 +18,15 @@ import { autoMergeObviousDuplicates } from '../services/merge.js';
 const AUTO_SYNC_INTERVAL_MS = 30 * 60 * 1000;
 let _bootstrapped = false;
 
+/** Schedule non-critical startup work after first paint/idle to reduce TBT. */
+function runWhenIdle(fn, timeout = 1500) {
+  if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(() => fn(), { timeout });
+  } else {
+    setTimeout(fn, 250);
+  }
+}
+
 function showUserBadge(user) {
   const row = document.getElementById('auth-user-row');
   const emailEl = document.getElementById('auth-user-email');
@@ -175,8 +184,8 @@ async function bootAuthenticatedApp() {
       initHistory();
       buildNav();
       // 4) Auto-check ringan kompetisi Genius Sports yang masih Ongoing
-      //    (startup + online + every 30 minutes, throttled by the same cooldown)
-      triggerCompetitionAutoSync();
+      //    (deferred to idle + every 30 minutes, throttled by the same cooldown)
+      runWhenIdle(() => triggerCompetitionAutoSync(), 2000);
       setInterval(() => {
         if (navigator.onLine) triggerCompetitionAutoSync();
       }, AUTO_SYNC_INTERVAL_MS);
@@ -186,17 +195,17 @@ async function bootAuthenticatedApp() {
     await navigate(initialRoute.pageId, { historyMode: 'replace' });
     await updateStatusBar();
 
-    if (typeof autoMergeObviousDuplicates === 'function') {
-      autoMergeObviousDuplicates().catch(e => console.warn('[BSM] Auto-merge skipped:', e));
-    }
-
-    // 3) Init & sync Supabase di latar belakang setelah UI tampil
-    _initSupabase().then(() => {
-      if (isSupabaseEnabled()) {
-        updateStatusBar();
-        _bgSync();
+    runWhenIdle(() => {
+      if (typeof autoMergeObviousDuplicates === 'function') {
+        autoMergeObviousDuplicates().catch(e => console.warn('[BSM] Auto-merge skipped:', e));
       }
-    });
+      _initSupabase().then(() => {
+        if (isSupabaseEnabled()) {
+          updateStatusBar();
+          _bgSync();
+        }
+      });
+    }, 1500);
 
   } catch (err) {
     console.error('[BSM] Init error:', err);

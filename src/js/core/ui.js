@@ -210,7 +210,7 @@ export function buildNav() {
   nav.innerHTML = visiblePages.map(p => {
     let sectionHtml = '';
     if (p.section !== lastSection) {
-      sectionHtml = `<div class="px-2.5 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 first:pt-1">${p.section}</div>`;
+      sectionHtml = `<div class="px-2.5 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-400 first:pt-1">${p.section}</div>`;
       lastSection = p.section;
     }
     const iconSvg = NAV_ICONS[p.id] || '';

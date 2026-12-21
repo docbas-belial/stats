@@ -14,7 +14,7 @@ export function renderLoginScreen(container, { onSuccess } = {}) {
     <div class="min-h-dvh flex flex-col items-center justify-center p-4 sm:p-6 bg-[radial-gradient(circle_at_50%_0%,rgba(59,130,246,0.12)_0%,transparent_55%)]">
       <div class="w-full max-w-sm space-y-6">
         <div class="flex flex-col items-center text-center space-y-2">
-          <img src="/images/your-stats-logo.png" alt="Your Stats" width="200" height="60" class="h-12 w-auto object-contain" />
+          <img src="/images/your-stats-logo.png" alt="Your Stats" width="240" height="160" class="h-14 w-auto object-contain" />
           <p class="text-xs font-medium tracking-wide text-slate-400">Basketball Statistics &amp; Video Analysis</p>
         </div>
 
@@ -93,7 +93,7 @@ export function renderLoginScreen(container, { onSuccess } = {}) {
           </form>
         </div>
 
-        <p class="text-center text-[11px] text-slate-500">
+        <p class="text-center text-[11px] text-slate-400">
           Protected by Supabase Authentication · Offline cache resumes automatically once signed in.
         </p>
       </div>
