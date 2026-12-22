@@ -7,18 +7,18 @@
 - **Scope lock:** Touch only files required for the request. No unsolicited refactoring or formatting churn.
 
 ## Tech Stack & Structure
-- **Stack:** Vite + Vanilla JS (ES Modules), IndexedDB (`src/js/core/db.js`) + Supabase PostgreSQL (`supabase/`), Vercel (`api/`).
+- **Stack:** Vite + Vanilla JS (ES Modules), IndexedDB (`src/js/core/db/` via `db.js` facade) + Supabase PostgreSQL (`supabase/`), Vercel (`api/`).
 - **Layout:**
   - `src/js/config/` — `state.js`, `constants.js`
-  - `src/js/core/` — `db.js`, `ui.js`, `match-utils.js`
-  - `src/js/services/` — `competition-sync.js`, `shot-heatmap.js`, `player-report*.js`
-  - `src/js/views/` — `overview/`, `competition/`, `stats/`, `system/`, `public/`
+  - `src/js/core/` — `db/` (`schema`, `cache`, `sync`, `crud`), `ui.js`, `match-utils.js`, `icons.js`
+  - `src/js/services/` — `competition-sync.js`, `shot-heatmap.js`, `player-report*.js`, `tab-export/`
+  - `src/js/views/` — `overview/` (`players/`, `player-report/`), `competition/` (`matches/`, `video-analysis/`), `stats/` (`boxscore/`, `shot-chart/`), `system/` (`export/`, `sync/`), `public/`
   - `tests/` — Vitest unit tests
 
 ## Domain & Data Guardrails
 - **Language:** All UI text, error/toast messages, and code comments must be in **English**.
 - **Categories:** `BSM_LEVELS` = `Elementary`, `Junior High School`, `Senior High School`, `Universitas`, `Club` (`U8`–`U18`). `MIX` gender is allowed only when level is `Club` or `Elementary`.
-- **Supabase Egress Protection:** Keep `game_events` excluded from Supabase pulls (`SKIP_PULL_STORES`), exclude `gs_match_*` and `share_token_*` from settings sync, and keep `match_shots` lazy-loaded/cached.
+- **Supabase Egress Protection:** Keep `game_events` excluded from Supabase pulls (`SKIP_PULL_STORES`), exclude `gs_match_*`, `share_token_*`, and `share_player_*` from settings sync, and keep `match_shots` lazy-loaded/cached.
 - **FIBA Court Geometry:** Full court = `2800x1500`, half court = `1500x1400` (`100 units = 1m`).
 
 ## Verification
