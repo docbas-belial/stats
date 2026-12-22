@@ -1,0 +1,199 @@
+import { BSM_CLUB_AGES } from '../../../config/constants.js';
+import { loadMatchMetaMap } from '../../../core/match-utils.js';
+import { renderReportStage, exportReportStage, ensureReportStyles } from '../../../services/tab-export.js';
+import { setActiveTeam, syncActiveTeam } from '../../../core/active-team.js';
+import { iconDownload } from '../../../core/icons.js';
+import { buildVrcReport, filterOptions, vrcSections, vrcYear } from './vrc-builder.js';
+import {
+  downloadFile,
+  exportAllJSON,
+  exportEventsCSV,
+  exportMatchesCSV,
+  exportPlayersCSV,
+  exportSeasonStatsCSV,
+  renderBackupTabHtml,
+} from './csv-backup.js';
+
+let _reportsSubtab = 'visual';
+let _vrcSection = 'Team Overview';
+let _vrcFormat = 'png';
+let _vrcBoxMode = 'Total';
+let _vrcCourtMode = 'dots';
+let _vrcFilters = { year: '', competition: '', level: '', ageGroup: '', gender: '', team: '' };
+let _vrcData = null;
+
+const safe = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+
+async function loadVisualReportData() {
+  const [matches, players, rosters, pmsList] = await Promise.all([
+    txGetAll('matches'),
+    txGetAll('players'),
+    txGetAll('match_rosters'),
+    txGetAll('player_match_stats'),
+  ]);
+  const completed = matches.filter(match => match.status === 'completed' || match.status === 'archived');
+  const { gsMap: gsByMatch, metaByMatch } = await loadMatchMetaMap(completed, getSetting);
+  const gsIdByMatchId = Object.fromEntries(completed.map(match => [match.id, gsByMatch[match.id]?.gsMatchId]).filter(([, id]) => id));
+  _vrcData = { completed, allMatches: matches, players, rosters, pmsList, gsByMatch, gsIdByMatchId, metaByMatch, defaultTeamName: await getSetting('team_name', 'My Team') };
+}
+
+function renderVisualReportView() {
+  const data = _vrcData;
+  const select = (field, label, options, allLabel = `All ${label}s`) => `
+    <label class="flex flex-col gap-1">
+      <span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">${label}</span>
+      <select data-vrc-filter="${field}" class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none transition focus:border-brand">
+        <option value="">${allLabel}</option>
+        ${options.map(value => `<option value="${safe(value)}" ${_vrcFilters[field] === value ? 'selected' : ''}>${safe(value)}</option>`).join('')}
+      </select>
+    </label>
+  `;
+
+  if (_vrcFilters.level !== 'Club') _vrcFilters.ageGroup = '';
+  const available = {};
+  let scoped = data.completed;
+  const filterFields = _vrcFilters.level === 'Club'
+    ? ['year', 'competition', 'level', 'ageGroup', 'gender', 'team']
+    : ['year', 'competition', 'level', 'gender', 'team'];
+  for (const field of filterFields) {
+    available[field] = field === 'ageGroup' ? BSM_CLUB_AGES : filterOptions(scoped, field, data);
+    if (_vrcFilters[field]) {
+      scoped = scoped.filter(match => {
+        const meta = data.metaByMatch[match.id] || {};
+        if (field === 'team') return match.home_team === _vrcFilters.team || match.opponent === _vrcFilters.team;
+        return String(field === 'competition' ? (meta.competition || match.competition || '') : field === 'year' ? vrcYear(match, meta) : (meta[field] || '')) === _vrcFilters[field];
+      });
+    }
+  }
+
+  const pill = (label, key, active) => `
+    <button type="button" data-vrc-section="${key}" class="cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${active ? 'border-blue-500/60 bg-brand text-white' : 'border-border-subtle bg-elevated text-slate-300 hover:border-slate-600 hover:text-white'}">${label}</button>
+  `;
+  const gridColsClass = _vrcFilters.level === 'Club' ? 'lg:grid-cols-6' : 'lg:grid-cols-5';
+
+  return `
+    <section class="flex flex-col gap-5">
+      <div class="grid grid-cols-1 gap-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 sm:grid-cols-2 ${gridColsClass}">
+        ${select('year', 'Year', available.year)}
+        ${select('competition', 'Competition', available.competition)}
+        ${select('level', 'Level', available.level)}
+        ${_vrcFilters.level === 'Club' ? select('ageGroup', 'Age Group', available.ageGroup, 'All U8–U18') : ''}
+        ${select('gender', 'Gender', available.gender)}
+        ${select('team', 'Team', available.team)}
+      </div>
+
+      <div class="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${vrcSections.map(section => pill(section, section, _vrcSection === section)).join('')}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-vrc-format="png" class="cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${_vrcFormat === 'png' ? 'border-blue-500/60 bg-brand/20 text-brand-light' : 'border-border-subtle bg-elevated text-slate-300 hover:border-slate-600 hover:text-white'}">PNG Export (Dark Card)</button>
+            <button type="button" data-vrc-format="pdf" class="cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${_vrcFormat === 'pdf' ? 'border-blue-500/60 bg-brand/20 text-brand-light' : 'border-border-subtle bg-elevated text-slate-300 hover:border-slate-600 hover:text-white'}">PDF Export (A4 Print Sheet)</button>
+          </div>
+          <button type="button" data-vrc-download class="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-500">
+            ${iconDownload(14)}
+            <span>${_vrcFormat === 'pdf' ? 'Print / Save PDF' : 'Export PNG'}</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="ysVrcStage" class="w-full overflow-x-auto"></div>
+    </section>
+  `;
+}
+
+async function updateVrcStage(content) {
+  const stage = content.querySelector('#ysVrcStage');
+  if (!stage) return;
+  if (!_vrcFilters.team) {
+    stage.innerHTML = '<div class="rounded-2xl border border-border-subtle bg-surface px-5 py-10 text-center text-[13px] text-slate-400">Choose a team to preview its report cards.</div>';
+    return;
+  }
+  const data = await buildVrcReport({
+    vrcData: _vrcData,
+    vrcFilters: _vrcFilters,
+    vrcSection: _vrcSection,
+    vrcBoxMode: _vrcBoxMode,
+    vrcCourtMode: _vrcCourtMode,
+  });
+  renderReportStage(stage, _vrcSection, data, _vrcFormat);
+}
+
+function handleVrcChange(event) {
+  const field = event.target.dataset.vrcFilter;
+  if (!field) return;
+  const order = ['year', 'competition', 'level', 'ageGroup', 'gender', 'team'];
+  const index = order.indexOf(field);
+  if (field === 'team') {
+    const team = setActiveTeam(event.target.value);
+    _vrcFilters = { year: '', competition: '', level: '', ageGroup: '', gender: '', team };
+  } else {
+    _vrcFilters[field] = event.target.value;
+    if (field === 'level' && _vrcFilters.level !== 'Club') _vrcFilters.ageGroup = '';
+  }
+  for (const next of order.slice(index + 1)) _vrcFilters[next] = '';
+  renderReports();
+}
+
+function handleVrcClick(event) {
+  const target = event.target.closest('[data-report-tab],[data-vrc-section],[data-vrc-format],[data-vrc-download],[data-vrc-box],[data-vrc-court]');
+  if (!target) return;
+  if (target.dataset.reportTab) { _reportsSubtab = target.dataset.reportTab; renderReports(); return; }
+  if (target.dataset.vrcSection) { _vrcSection = target.dataset.vrcSection; renderReports(); return; }
+  if (target.dataset.vrcFormat) { _vrcFormat = target.dataset.vrcFormat; renderReports(); return; }
+  if (target.dataset.vrcBox) { _vrcBoxMode = target.dataset.vrcBox; renderReports(); return; }
+  if (target.dataset.vrcCourt) { _vrcCourtMode = target.dataset.vrcCourt; renderReports(); return; }
+  const stage = document.getElementById('ysVrcStage');
+  exportReportStage(stage, _vrcFormat);
+}
+
+export async function renderReports() {
+  ensureReportStyles();
+  const content = document.getElementById('content');
+  if (!_vrcData) await loadVisualReportData();
+  try {
+    const prefillRaw = sessionStorage.getItem('ys_vrc_prefill_v1');
+    if (prefillRaw) {
+      sessionStorage.removeItem('ys_vrc_prefill_v1');
+      const prefill = JSON.parse(prefillRaw);
+      if (prefill && typeof prefill === 'object') {
+        _vrcFilters = {
+          year: prefill.year || '',
+          competition: prefill.competition || '',
+          level: prefill.level || '',
+          ageGroup: prefill.ageGroup || '',
+          gender: prefill.gender || '',
+          team: prefill.team || '',
+        };
+        if (prefill.section && vrcSections.includes(prefill.section)) {
+          _vrcSection = prefill.section;
+        }
+        _reportsSubtab = 'visual';
+      }
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+  _vrcFilters.team = syncActiveTeam('');
+  const [seasons] = await Promise.all([txGetAll('seasons')]);
+  const data = _vrcData;
+  const backup = renderBackupTabHtml(data, seasons);
+  content.innerHTML = `<div class="mb-5 flex flex-wrap gap-2"><button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center rounded-lg px-4 py-2 text-[13px] font-semibold transition ${_reportsSubtab === 'visual' ? 'bg-brand text-white' : 'border border-border-subtle bg-elevated text-slate-200 hover:border-slate-600 hover:bg-card'}" data-report-tab="visual">Visual Report Cards</button><button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center rounded-lg px-4 py-2 text-[13px] font-semibold transition ${_reportsSubtab === 'backup' ? 'bg-brand text-white' : 'border border-border-subtle bg-elevated text-slate-200 hover:border-slate-600 hover:bg-card'}" data-report-tab="backup">Backup &amp; Data Export</button></div>${_reportsSubtab === 'visual' ? renderVisualReportView() : backup}`;
+  content.onchange = handleVrcChange;
+  content.onclick = handleVrcClick;
+  if (_reportsSubtab === 'visual') {
+    await updateVrcStage(content);
+  }
+}
+
+Object.assign(window, {
+  renderReports,
+  exportAllJSON,
+  exportPlayersCSV,
+  exportMatchesCSV,
+  exportEventsCSV,
+  exportSeasonStatsCSV,
+  downloadFile,
+});
