@@ -1,5 +1,4 @@
-import * as dbMod from '../../../core/db.js';
-import { getMatchFilterMetadata } from '../../../core/db.js';
+import { getMatchFilterMetadata, getSupabaseClient } from '../../../core/db.js';
 
 const _escHtml = s => String(s ?? '')
   .replace(/&/g, '&amp;')
@@ -106,9 +105,21 @@ async function _getMatchShotChartData(match, players = [], gsData = null) {
     } catch (_) { }
   }
 
+  const gsMatchId = String(
+    gsData?.gsMatchId || gsData?.matchId || match?.gs_match_id || match?.external_id
+    || String(match?.notes || '').match(/Match #(\d+)/i)?.[1] || ''
+  ).trim();
+
   // 3. IndexedDB `match_shots` & `shots` stores (primary stores used by Shooting Chart tab)
   const readLocalShotStores = async () => {
     for (const storeName of ['match_shots', 'shots']) {
+      if (gsMatchId && storeName === 'match_shots') {
+        try {
+          const byGs = await txGetAll(storeName, 'gs_match_id', gsMatchId);
+          if (Array.isArray(byGs) && byGs.length) return byGs;
+        } catch (_) { }
+      }
+
       try {
         const indexed = await txGetAll(storeName, 'match_id', match.id);
         if (Array.isArray(indexed) && indexed.length) return indexed;
@@ -117,7 +128,10 @@ async function _getMatchShotChartData(match, players = [], gsData = null) {
       try {
         const allRows = await txGetAll(storeName);
         if (Array.isArray(allRows) && allRows.length) {
-          const matched = allRows.filter(s => String(s?.match_id ?? s?.matchId ?? s?.game_id ?? s?.id ?? '') === matchId);
+          const matched = allRows.filter(s => {
+            if (gsMatchId && String(s?.gs_match_id ?? '') === gsMatchId) return true;
+            return String(s?.match_id ?? s?.matchId ?? s?.game_id ?? s?.id ?? '') === matchId;
+          });
           if (matched.length) return matched;
         }
       } catch (_) { }
@@ -127,75 +141,22 @@ async function _getMatchShotChartData(match, players = [], gsData = null) {
 
   let idbShots = await readLocalShotStores();
 
-  // 4. Lazy-load from `db.js` / global helpers or Supabase `match_shots` table
-  if (!idbShots.length && !rawItems.length) {
-    const dynamicShotLoaders = [];
-    for (const source of [dbMod, window]) {
-      if (!source) continue;
-      for (const [key, val] of Object.entries(source)) {
-        if (typeof val === 'function' && /shot/i.test(key) && !/render|filter|chart|clear|delete|save|put|upsert|ensure/i.test(key)) {
-          dynamicShotLoaders.push(val);
-        }
-      }
-    }
-
-    const loaderFns = [
-      dbMod.getMatchShots,
-      dbMod.loadMatchShots,
-      dbMod.fetchMatchShots,
-      dbMod.getShotsByMatch,
-      window.getMatchShots,
-      window.loadMatchShots,
-      window.fetchMatchShots,
-      ...dynamicShotLoaders,
-    ].filter((fn, idx, arr) => typeof fn === 'function' && arr.indexOf(fn) === idx);
-
-    for (const fn of loaderFns) {
-      try {
-        const loaded = await fn(match.id);
-        if (loaded && (!Array.isArray(loaded) || loaded.length)) {
-          idbShots = Array.isArray(loaded) ? loaded : [loaded];
-          break;
-        }
-        // In case the loader populated IndexedDB without returning rows directly
-        const afterLoad = await readLocalShotStores();
-        if (afterLoad.length) {
-          idbShots = afterLoad;
-          break;
-        }
-      } catch (_) { }
-    }
-
-    if (!idbShots.length) {
-      try {
-        const sbCandidates = [
-          dbMod.supabase,
-          dbMod.sb,
-          dbMod.client,
-          dbMod.default,
-          typeof dbMod.getSupabase === 'function' ? dbMod.getSupabase() : null,
-          typeof dbMod.getClient === 'function' ? dbMod.getClient() : null,
-          window.supabase,
-          window.supabaseClient,
-          window.sb,
-          window._sb,
-          ...Object.values(dbMod || {}),
-        ];
-
-        const sbClient = sbCandidates.find(c => c && typeof c.from === 'function');
-        if (sbClient) {
-          const { data } = await sbClient.from('match_shots').select('*').eq('match_id', match.id);
-          if (Array.isArray(data) && data.length) {
-            idbShots = data;
-            if (typeof txPut === 'function') {
-              for (const row of data) {
-                try { await txPut('match_shots', row); } catch (_e) { }
-              }
+  // 4. Query Supabase `match_shots` for this single GS match when local cache has none
+  if (!idbShots.length && !rawItems.length && gsMatchId) {
+    try {
+      const sbClient = getSupabaseClient();
+      if (sbClient) {
+        const { data } = await sbClient.from('match_shots').select('*').eq('gs_match_id', gsMatchId);
+        if (Array.isArray(data) && data.length) {
+          idbShots = data;
+          if (typeof txPut === 'function') {
+            for (const row of data) {
+              try { await txPut('match_shots', row); } catch (_e) { }
             }
           }
         }
-      } catch (_) { }
-    }
+      }
+    } catch (_) { }
   }
   pushItems(idbShots);
 

@@ -1,7 +1,7 @@
 import { UI_FIELD_CLS, UI_FORM_GROUP_CLS, UI_LABEL_CLS } from '../core/ui.js';
 
 // ============================================================
-// MERGE SERVICE — Team & Player Alias + Deduplikasi
+// MERGE SERVICE — Team & Player Alias + Deduplication
 // ============================================================
 function _escAttr(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -47,13 +47,38 @@ function _nearWord(a, b) {
 function _suggestPlayerDuplicates(players, careerByPid) {
   const suggestions = [];
   const seen = new Set();
+  const tokenized = players.map(p => _normTokens(p.name));
+  const tokenIndex = new Map();
+  for (let i = 0; i < players.length; i++) {
+    const tokens = tokenized[i];
+    if (tokens.length < 2) continue;
+    for (const tok of new Set(tokens)) {
+      let bucket = tokenIndex.get(tok);
+      if (!bucket) {
+        bucket = [];
+        tokenIndex.set(tok, bucket);
+      }
+      bucket.push(i);
+    }
+  }
+
   for (let i = 0; i < players.length; i++) {
     const a = players[i];
-    const ta = _normTokens(a.name);
+    const ta = tokenized[i];
     if (ta.length < 2) continue;
-    for (let j = i + 1; j < players.length; j++) {
+    const sharedCounts = new Map();
+    for (const tok of new Set(ta)) {
+      const bucket = tokenIndex.get(tok);
+      if (!bucket || bucket.length > 500) continue;
+      for (const j of bucket) {
+        if (j <= i) continue;
+        sharedCounts.set(j, (sharedCounts.get(j) || 0) + 1);
+      }
+    }
+    for (const [j, shared] of sharedCounts.entries()) {
+      if (shared < 2) continue;
       const b = players[j];
-      const tb = _normTokens(b.name);
+      const tb = tokenized[j];
       if (tb.length < 2) continue;
       const [shorter, longer] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
       let exactCount = 0;
@@ -338,7 +363,7 @@ async function mergePlayers(sourceId, targetId, reopenModal = false, silent = fa
   await txDelete('players', sourceId);
   window._playerDirCache = null;
   if (silent) return;
-  toast(`"${srcPlayer.name}" digabung ke "${dstPlayer.name}"`, 'success');
+  toast(`"${srcPlayer.name}" merged into "${dstPlayer.name}"`, 'success');
 
   if (reopenModal) {
     closeModal();
@@ -349,8 +374,15 @@ async function mergePlayers(sourceId, targetId, reopenModal = false, silent = fa
   }
 }
 
+const AUTO_MERGE_SIG_KEY = 'bsm_automerge_sig_v1';
+
 async function autoMergeObviousDuplicates() {
-  const matches = await txGetAll('matches');
+  const [matches, players] = await Promise.all([txGetAll('matches'), txGetAll('players')]);
+  const sig = `${matches.length}:${players.length}`;
+  try {
+    if (localStorage.getItem(AUTO_MERGE_SIG_KEY) === sig) return;
+  } catch { /* ignore */ }
+
   const teamSet = new Set();
   for (const m of matches) {
     if (m.home_team) teamSet.add(m.home_team);
@@ -361,7 +393,7 @@ async function autoMergeObviousDuplicates() {
     await mergeTeams(s.source, s.target, false, true);
   }
 
-  // Also merge obvious same-team player duplicates (e.g. "Faustino Archangelo LOVATYA" -> "Faustino Archangelo lovatya WINDIYANA")
+  // Also merge obvious same-team player duplicates
   const { _buildPlayerDirectoryData } = await import('../views/overview/players.js');
   const data = await _buildPlayerDirectoryData();
   const playerSuggs = _suggestPlayerDuplicates(data.players || [], data.careerByPid || {});
@@ -376,6 +408,10 @@ async function autoMergeObviousDuplicates() {
       await mergePlayers(s.source.id, s.target.id, false, true);
     }
   }
+  try {
+    const afterPlayers = await txGetAll('players');
+    localStorage.setItem(AUTO_MERGE_SIG_KEY, `${matches.length}:${afterPlayers.length}`);
+  } catch { /* ignore */ }
 }
 
 export {

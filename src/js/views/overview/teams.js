@@ -168,6 +168,20 @@ async function _getTeamsBaseData() {
     || null;
 
   const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));
+  const rostersByMatch = new Map();
+  for (const r of rosters) {
+    if (!r.match_id) continue;
+    let bucket = rostersByMatch.get(r.match_id);
+    if (!bucket) { bucket = []; rostersByMatch.set(r.match_id, bucket); }
+    bucket.push(r);
+  }
+  const pmsByMatch = new Map();
+  for (const s of pmsList) {
+    if (!s.match_id) continue;
+    let bucket = pmsByMatch.get(s.match_id);
+    if (!bucket) { bucket = []; pmsByMatch.set(s.match_id, bucket); }
+    bucket.push(s);
+  }
   const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived');
   const { gsMap: gsByMatch, metaByMatch } = await loadMatchMetaMap(completed, getSetting);
   const uniqueCompleted = dedupeMatchesBySourceId(completed, gsByMatch, metaByMatch);
@@ -184,7 +198,7 @@ async function _getTeamsBaseData() {
     return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
   });
 
-  const data = { players, rosters, pmsMap, gsByMatch, metaByMatch, uniqueCompleted, filterRows, getMatchCompetition };
+  const data = { players, rosters, pmsMap, rostersByMatch, pmsByMatch, gsByMatch, metaByMatch, uniqueCompleted, filterRows, getMatchCompetition };
   if (rev >= 0) _teamsBaseCache = { rev, data };
   return data;
 }
@@ -195,7 +209,7 @@ async function renderTeams() {
   syncActiveTeam('teamsTeam');
 
   const {
-    players, rosters, pmsMap, gsByMatch, metaByMatch, uniqueCompleted, filterRows, getMatchCompetition,
+    players, rosters, pmsMap, rostersByMatch, pmsByMatch, gsByMatch, metaByMatch, uniqueCompleted, filterRows, getMatchCompetition,
   } = await _getTeamsBaseData();
   const filterOptions = getFacetedFilterOptions(filterRows, { year: state.teamsYear, competition: state.teamsComp, level: state.teamsLevel, gender: normalizeGender(state.teamsGender), team: state.teamsTeam });
 
@@ -486,9 +500,9 @@ async function renderTeams() {
       }
     } else {
       const rosterByPid = {};
-      for (const r of rosters) if (r.match_id === m.id && r.player_id) rosterByPid[r.player_id] = r;
+      for (const r of (rostersByMatch.get(m.id) || [])) if (r.player_id) rosterByPid[r.player_id] = r;
       const pids = new Set(Object.keys(rosterByPid));
-      for (const s of pmsList) if (s.match_id === m.id && s.player_id) pids.add(s.player_id);
+      for (const s of (pmsByMatch.get(m.id) || [])) if (s.player_id) pids.add(s.player_id);
 
       for (const pid of pids) {
         const pms = pmsMap[`${m.id}_${pid}`] || null;

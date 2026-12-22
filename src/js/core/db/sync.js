@@ -26,6 +26,7 @@ import {
   _persistNow,
   bumpDbRevision,
   getOutbox,
+  persistMatchFilterMetaCache,
   scheduleSave,
   setOutbox,
 } from './cache.js';
@@ -87,10 +88,10 @@ export function _renderSyncStatus() {
   txt.title = _syncMsg || '';
   if (!state.dbReady) { dot.className = 'status-dot err'; txt.textContent = 'DB Error'; }
   else if (!_useSupabase) { dot.className = 'status-dot warn'; txt.textContent = 'Local only'; }
-  else if (_syncState === 'error') { dot.className = 'status-dot err'; txt.textContent = 'Sync error' + (n ? ` (${n}) 🔄` : ' 🔄'); }
+  else if (_syncState === 'error') { dot.className = 'status-dot err'; txt.textContent = 'Sync error' + (n ? ` (${n})` : ''); }
   else if (_syncState === 'offline') { dot.className = 'status-dot warn'; txt.textContent = 'Offline' + (n ? ` · ${n} pending` : ''); }
   else if (_syncState === 'syncing' || n > 0) { dot.className = 'status-dot warn'; txt.textContent = `Syncing${n ? ` (${n})` : '…'}`; }
-  else { dot.className = 'status-dot ok'; txt.textContent = 'Synced 🔄'; }
+  else { dot.className = 'status-dot ok'; txt.textContent = 'Synced'; }
 }
 
 export function _enqueue(op) {
@@ -390,12 +391,15 @@ export async function forceSyncNow() {
   }
   _retryDelay = 5000;
   _lastErrToast = '';
+  for (const [id, val] of _matchFilterMetaCache.entries()) {
+    if (val === null) _matchFilterMetaCache.delete(id);
+  }
   toast('Syncing data with server…', 'info');
   await _flush();
   const ok = await _pullAll({ includeHeavy: true });
   const pending = _pendingCount();
   if (ok && pending === 0) {
-    toast('✅ All data synced with server!', 'success');
+    toast('All data synced with server!', 'success');
     _refreshUI();
   } else if (pending > 0) {
     toast(`There are still ${pending} pending items to send: ${_syncMsg || 'check connection'}`, 'warning');
@@ -448,6 +452,9 @@ export async function getMatchFilterMetadata(matchIds = []) {
       for (const id of missing) {
         if (!_matchFilterMetaCache.has(id)) _matchFilterMetaCache.set(id, null);
       }
+    }
+    if (results.some(result => result.ok)) {
+      persistMatchFilterMetaCache();
     }
   }
   return Object.fromEntries(ids.map(id => [id, _matchFilterMetaCache.get(id) || null]));

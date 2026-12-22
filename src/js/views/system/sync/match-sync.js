@@ -72,7 +72,7 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
   }
 
   const rawBox = _parseBoxScoreDoc(bsDoc);
-  // Tentukan apakah posisi Home/Away perlu ditukar (jika user memilih "Tim Saya")
+  // Determine whether Home/Away should be swapped when "My Team" is selected
   const swapped = Boolean(
     comp.myTeamId &&
     mMeta.awayTeamId === comp.myTeamId &&
@@ -141,10 +141,8 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
     if (cur) seasonId = cur.id;
   }
 
-  // Hanya roster tim sendiri yang masuk ke tabel players. Pemain Away tetap
-  // disimpan di gs_match_* untuk Box Score/Shooting Chart, tetapi bukan roster
-  // pengguna; memasukkannya ke players membuat pemain lawan tampil sebagai
-  // "Not Yet Playing" tanpa tim/kompetisi.
+  // Only persist home team roster in players; away players remain in gs_match_*
+  // for Box Score/Shooting Chart so opponents do not appear as unplayed user roster entries.
   const allPlayers = await txGetAll('players');
   const playerByName = Object.fromEntries(allPlayers.map(p => [String(p.name).trim().toLowerCase(), p]));
   const upsertBoxPlayers = async (box) => {
@@ -183,8 +181,8 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
   };
   const homePidMap = await upsertBoxPlayers(homeBox);
 
-  // Bersihkan data lama jika re-sync (hanya player_match_stats & match_rosters,
-  // game_events sudah tidak disimpan lagi)
+  // Clean up legacy rows on re-sync (player_match_stats & match_rosters only;
+  // game_events are no longer stored)
   if (existingMatch) {
     const [oldPms, oldRos] = await Promise.all([
       txGetAll('player_match_stats', 'match_id', matchId),
@@ -194,7 +192,7 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
     for (const r of oldRos) await txDelete('match_rosters', r.id);
   }
 
-  // Simpan match_rosters & player_match_stats untuk Home team
+  // Save match_rosters & player_match_stats for Home team
   for (const hp of homeBox) {
     if (!hp?.name?.trim()) continue;
     const pid = homePidMap[hp.name.trim().toLowerCase()];
@@ -218,7 +216,7 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
   // NOTE: game_events insert removed to reduce storage/egress usage.
   // Box Score, Dashboard & Analytics now derive data from match_rosters + gs_match settings.
 
-  // Simpan record Match
+  // Save Match record
   const matchObj = {
     id: matchId,
     date: mMeta.dateIso,

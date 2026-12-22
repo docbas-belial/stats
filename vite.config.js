@@ -8,10 +8,11 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
+        'icons/icon-48.webp',
         'icons/icon-192.png',
         'icons/icon-512.png',
         'icons/apple-touch-icon.png',
-        'images/your-stats-logo.png',
+        'images/your-stats-logo.webp',
       ],
       manifest: {
         name: 'Your Stats — Basketball Stats Manager',
@@ -40,7 +41,7 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,woff2}'],
         navigateFallbackDenylist: [/^\/api\//],
       },
     }),

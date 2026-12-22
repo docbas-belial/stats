@@ -5,6 +5,8 @@ export const IDB_NAME = 'bsm_cache_db';
 export const IDB_STORE = 'kv';
 export const OUTBOX_KEY = 'bsm_outbox_v1';
 export const SYNC_FLAG = 'bsm_sb_synced_v1';
+export const MATCH_FILTER_META_KEY = 'bsm_match_filter_meta_v1';
+const MATCH_FILTER_MISS_TTL_MS = 24 * 60 * 60 * 1000;
 
 export const _mem = {};
 for (const s of STORE_NAMES) _mem[s] = {};
@@ -83,6 +85,16 @@ export function _persistNow() {
   try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(_outbox)); } catch (e) { /* ignore */ }
 }
 
+export function persistMatchFilterMetaCache() {
+  if (typeof indexedDB === 'undefined') return;
+  const payload = {};
+  const ts = Date.now();
+  for (const [id, val] of _matchFilterMetaCache.entries()) {
+    payload[id] = val ? { v: val, t: ts } : { v: null, t: ts };
+  }
+  idbSet(MATCH_FILTER_META_KEY, payload);
+}
+
 export async function _loadFromStorage() {
   let ok = false;
   try {
@@ -94,6 +106,20 @@ export async function _loadFromStorage() {
     if (parsed) {
       for (const s of STORE_NAMES) if (parsed[s]) _mem[s] = parsed[s];
       ok = STORE_NAMES.some(s => Object.keys(_mem[s]).length > 0);
+    }
+  } catch (e) { /* ignore */ }
+  try {
+    const metaCached = await idbGet(MATCH_FILTER_META_KEY);
+    if (metaCached && typeof metaCached === 'object') {
+      const nowMs = Date.now();
+      for (const [id, entry] of Object.entries(metaCached)) {
+        if (!entry || typeof entry !== 'object') continue;
+        if (entry.v) {
+          _matchFilterMetaCache.set(id, entry.v);
+        } else if (entry.v === null && nowMs - (entry.t || 0) < MATCH_FILTER_MISS_TTL_MS) {
+          _matchFilterMetaCache.set(id, null);
+        }
+      }
     }
   } catch (e) { /* ignore */ }
   try {

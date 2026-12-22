@@ -8,9 +8,9 @@ import {
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || 'https://dlgnymimhnlopanlqwph.supabase.co';
 const SUPABASE_KEY = process.env.VITE_SUPABASE_KEY || process.env.SUPABASE_KEY || 'sb_publishable_ovaOlZ7YJ7bTD9GTRRR0Zw_JfJgDSas';
 
-const MATCH_PAGE_SIZE = 1000;
 const IN_CHUNK_SIZE = 100;
 const MAX_CONCURRENCY = 4;
+const PMS_COLUMNS = 'match_id, player_id, minutes, pts, pm2, pa2, pm3, pa3, ftm, fta, orb, drb, trb, ast, stl, blk, tov, pf';
 
 async function runWithConcurrency(tasks, limit = MAX_CONCURRENCY) {
   const results = new Array(tasks.length);
@@ -33,19 +33,41 @@ function chunkArray(arr, size = IN_CHUNK_SIZE) {
   return chunks;
 }
 
-async function fetchAllCompletedMatches(sb) {
+async function fetchPlayerCandidateRecords(sb, playerId) {
+  const [rostersRes, pmsRes] = await Promise.all([
+    sb
+      .from('match_rosters')
+      .select('match_id, player_id')
+      .eq('player_id', playerId),
+    sb
+      .from('player_match_stats')
+      .select(PMS_COLUMNS)
+      .eq('player_id', playerId),
+  ]);
+  if (rostersRes.error) throw rostersRes.error;
+  if (pmsRes.error) throw pmsRes.error;
+  return {
+    rosters: rostersRes.data || [],
+    pmsList: pmsRes.data || [],
+  };
+}
+
+async function fetchCompletedMatchesByIds(sb, matchIds) {
+  if (!matchIds.length) return [];
+  const chunks = chunkArray(matchIds, IN_CHUNK_SIZE);
+  const responses = await runWithConcurrency(
+    chunks.map(chunk => () =>
+      sb
+        .from('matches')
+        .select('id, date, created_at, competition, home_team, opponent, status')
+        .in('id', chunk)
+        .in('status', ['completed', 'archived'])
+    )
+  );
   const all = [];
-  for (let from = 0; ; from += MATCH_PAGE_SIZE) {
-    const { data, error } = await sb
-      .from('matches')
-      .select('id, date, created_at, competition, home_team, opponent, status')
-      .in('status', ['completed', 'archived'])
-      .order('id', { ascending: true })
-      .range(from, from + MATCH_PAGE_SIZE - 1);
-    if (error) throw error;
-    const rows = data || [];
-    all.push(...rows);
-    if (rows.length < MATCH_PAGE_SIZE) break;
+  for (const res of responses) {
+    if (res.error) throw res.error;
+    all.push(...(res.data || []));
   }
   return all;
 }
@@ -80,57 +102,11 @@ async function fetchGsMapForMatches(sb, matchIds) {
   return gsMap;
 }
 
-async function fetchNonGsPlayerRecords(sb, playerId, nonGsMatchIds) {
-  if (!nonGsMatchIds.length) {
-    return { events: [], rosters: [], pmsList: [] };
-  }
-  const chunks = chunkArray(nonGsMatchIds, IN_CHUNK_SIZE);
-  const tasks = [];
-  for (const chunk of chunks) {
-    tasks.push(async () => ({
-      kind: 'events',
-      res: await sb
-        .from('game_events')
-        .select('match_id, player_id, team, type, voided')
-        .eq('player_id', playerId)
-        .in('match_id', chunk),
-    }));
-    tasks.push(async () => ({
-      kind: 'rosters',
-      res: await sb
-        .from('match_rosters')
-        .select('match_id, player_id')
-        .eq('player_id', playerId)
-        .in('match_id', chunk),
-    }));
-    tasks.push(async () => ({
-      kind: 'pms',
-      res: await sb
-        .from('player_match_stats')
-        .select('match_id, player_id, minutes')
-        .eq('player_id', playerId)
-        .in('match_id', chunk),
-    }));
-  }
-  const results = await runWithConcurrency(tasks);
-  const events = [];
-  const rosters = [];
-  const pmsList = [];
-  for (const { kind, res } of results) {
-    if (res.error) throw res.error;
-    const rows = res.data || [];
-    if (kind === 'events') events.push(...rows);
-    else if (kind === 'rosters') rosters.push(...rows);
-    else pmsList.push(...rows);
-  }
-  return { events, rosters, pmsList };
-}
-
 function setCorsHeaders(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  res.setHeader('Cache-Control', 'no-store, max-age=0');
+  res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=300');
 }
 
 export default async function handler(req, res) {
@@ -166,10 +142,10 @@ export default async function handler(req, res) {
 
     const playerId = shareCfg.playerId;
 
-    // 2. Fetch player profile and completed/archived matches
-    const [playerRes, completed] = await Promise.all([
+    // 2. Fetch player profile and only the matches linked to this player
+    const [playerRes, { rosters, pmsList }] = await Promise.all([
       sb.from('players').select('id, name, number, position, status').eq('id', playerId).maybeSingle(),
-      fetchAllCompletedMatches(sb),
+      fetchPlayerCandidateRecords(sb, playerId),
     ]);
 
     if (playerRes.error) throw playerRes.error;
@@ -178,17 +154,16 @@ export default async function handler(req, res) {
     }
 
     const player = playerRes.data;
-    const gsMap = await fetchGsMapForMatches(sb, completed.map(m => m.id));
+    const candidateMatchIds = [...new Set([
+      ...rosters.map(r => r.match_id),
+      ...pmsList.map(s => s.match_id),
+    ].filter(Boolean))];
+    const completed = await fetchCompletedMatchesByIds(sb, candidateMatchIds);
 
-    // Only query game_events / match_rosters / player_match_stats for matches without Genius Sports boxscores
-    const nonGsMatchIds = completed
-      .filter(m => {
-        const gs = gsMap[m.id];
-        return !(gs && (gs.homeBox?.length || gs.awayBox?.length));
-      })
-      .map(m => m.id);
-
-    const { events, rosters, pmsList } = await fetchNonGsPlayerRecords(sb, playerId, nonGsMatchIds);
+    // Only pull gs_match_* when a match lacks full player_match_stats (e.g., roster-only entry)
+    const pmsMatchIdSet = new Set(pmsList.map(s => String(s.match_id)));
+    const gsLookupIds = completed.filter(m => !pmsMatchIdSet.has(String(m.id))).map(m => m.id);
+    const gsMap = await fetchGsMapForMatches(sb, gsLookupIds);
 
     const pmsMap = {};
     for (const s of pmsList) {
@@ -199,7 +174,6 @@ export default async function handler(req, res) {
       player,
       completed,
       gsMap,
-      events,
       rosters,
       pmsMap,
     });

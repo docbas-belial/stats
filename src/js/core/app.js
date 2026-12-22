@@ -13,7 +13,6 @@ import {
 } from './db.js';
 import { getAuthSession, getUserRole, isAdminRole, signOutUser } from './auth.js';
 import { buildNav, initHistory, navigate, parseLocationHash, toast, updateStatusBar } from './ui.js';
-import { autoMergeObviousDuplicates } from '../services/merge.js';
 
 const AUTO_SYNC_INTERVAL_MS = 30 * 60 * 1000;
 let _bootstrapped = false;
@@ -142,11 +141,11 @@ async function bootAuthenticatedApp() {
   try {
     setProgress(20, 'Loading local cache…');
 
-    // 1) Muat cache lokal dulu (instan dari IndexedDB / localStorage)
+    // 1) Load local cache first (instant from IndexedDB / localStorage)
     let hadData = await _loadFromStorage();
     let pullOk = true;
 
-    // 2) Jika cache kosong, baru init Supabase & tarik data sebelum membuka UI
+    // 2) If local cache is empty, initialize Supabase and pull data before opening UI
     if (!hadData) {
       setProgress(35, 'Connecting to cloud…');
       await _initSupabase();
@@ -157,7 +156,7 @@ async function bootAuthenticatedApp() {
       }
     }
     const useSupabase = isSupabaseEnabled();
-    // Jangan tulis nilai default kalau belum bisa membaca server (hindari menimpa data asli)
+    // Avoid writing defaults before reading the server so existing cloud data is not overwritten
     const safeToInit = !useSupabase || hadData || pullOk;
 
     setProgress(75, 'Checking settings…');
@@ -183,7 +182,7 @@ async function bootAuthenticatedApp() {
       _bootstrapped = true;
       initHistory();
       buildNav();
-      // 4) Auto-check ringan kompetisi Genius Sports yang masih Ongoing
+      // 4) Lightweight auto-check for ongoing Genius Sports competitions
       //    (deferred to idle + every 30 minutes, throttled by the same cooldown)
       runWhenIdle(() => triggerCompetitionAutoSync(), 2000);
       setInterval(() => {
@@ -196,9 +195,6 @@ async function bootAuthenticatedApp() {
     await updateStatusBar();
 
     runWhenIdle(() => {
-      if (typeof autoMergeObviousDuplicates === 'function') {
-        autoMergeObviousDuplicates().catch(e => console.warn('[BSM] Auto-merge skipped:', e));
-      }
       _initSupabase().then(() => {
         if (isSupabaseEnabled()) {
           updateStatusBar();
@@ -206,6 +202,11 @@ async function bootAuthenticatedApp() {
         }
       });
     }, 1500);
+    runWhenIdle(() => {
+      import('../services/merge.js')
+        .then(m => m.autoMergeObviousDuplicates?.())
+        .catch(e => console.warn('[BSM] Auto-merge skipped:', e));
+    }, 5000);
 
   } catch (err) {
     console.error('[BSM] Init error:', err);
