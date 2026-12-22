@@ -100,7 +100,10 @@ export async function exportLocalMp4Clips({
   onProgress,
 }) {
   if (!file) throw new Error('No local video file selected.');
-  if (!Array.isArray(cuts) || !cuts.length) throw new Error('No cuts selected for export.');
+  const validCuts = Array.isArray(cuts)
+    ? cuts.filter(c => c && Number(c.end) > Number(c.start))
+    : [];
+  if (!validCuts.length) throw new Error('No valid cuts selected for export.');
 
   const ffmpeg = await getFFmpeg(onProgress);
   const tempFiles = [];
@@ -138,16 +141,16 @@ export async function exportLocalMp4Clips({
     }
 
     const clipOutputs = [];
-    for (let i = 0; i < cuts.length; i++) {
-      const cut = cuts[i];
+    for (let i = 0; i < validCuts.length; i++) {
+      const cut = validCuts[i];
       const outName = buildCutFilename(cut, i);
       tempFiles.push(outName);
-      const basePct = 15 + Math.round((i / cuts.length) * 70);
+      const basePct = 15 + Math.round((i / validCuts.length) * 70);
       onProgress?.({
         stage: 'trimming',
         message: reencode
-          ? `Encoding clip ${i + 1} of ${cuts.length} (${exportRes} 60 FPS)…`
-          : `Cutting clip ${i + 1} of ${cuts.length} (fast mode)…`,
+          ? `Encoding clip ${i + 1} of ${validCuts.length} (${exportRes} 60 FPS)…`
+          : `Cutting clip ${i + 1} of ${validCuts.length} (fast mode)…`,
         percent: basePct,
       });
 
