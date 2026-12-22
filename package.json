@@ -14,7 +14,8 @@
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@ffmpeg/util": "^0.12.2",
     "@supabase/supabase-js": "^2.49.1",
-    "html-to-image": "^1.11.13"
+    "html-to-image": "^1.11.13",
+    "onnxruntime-web": "^1.31.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

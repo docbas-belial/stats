@@ -10,6 +10,7 @@ import {
   iconLink,
   iconPause,
   iconPlay,
+  iconReset,
   iconTrash,
   iconUpload,
   iconVideo,
@@ -19,6 +20,22 @@ import {
 } from '../../core/icons.js';
 import { escapeHtml, toast } from '../../core/ui.js';
 import { exportLocalMp4Clips } from '../../services/video-export.js';
+import {
+  TELESTRATOR_COLORS,
+  TELESTRATOR_TOOLS,
+  TELESTRATOR_VIEWBOX_H,
+  TELESTRATOR_VIEWBOX_W,
+  buildAnnotationBadgeLabel,
+  getAnnotationsForCut,
+  getCirclePositionAtTime,
+  getToolIconSvg,
+  hitTestAnnotation,
+  renderTelestratorSvgMarkup,
+  replaceCircleKeyframesFrom,
+  upsertCircleKeyframe,
+} from '../../services/video-telestrator.js';
+import { trackLocalPlayer } from '../../services/video-tracker.js';
+import { trackLocalPlayerWithAI } from '../../services/video-ai-tracker.js';
 
 const IDB_VIDEO_KEY = 'bsm_video_analysis_v1';
 const IDB_VIDEO_HANDLES_KEY = 'bsm_video_handles_v1';
@@ -172,6 +189,7 @@ export async function renderVideoAnalysis() {
   // Load persisted local state from IndexedDB (0 bytes on Supabase)
   const stored = (await idbGet(IDB_VIDEO_KEY)) || {};
   const cutsByVideo = stored.cutsByVideo && typeof stored.cutsByVideo === 'object' ? { ...stored.cutsByVideo } : {};
+  const annotationsByVideo = stored.annotationsByVideo && typeof stored.annotationsByVideo === 'object' ? { ...stored.annotationsByVideo } : {};
   const history = stored.history && typeof stored.history === 'object' ? { ...stored.history } : {};
 
   // Migrate any legacy cutsByVideo keys (except old 'demo') into history
@@ -228,7 +246,15 @@ export async function renderVideoAnalysis() {
     filterJersey: '',
     exportRes: stored.exportRes === '720p' ? '720p' : '1080p',
     exportMode: stored.exportMode === 'split' ? 'split' : 'merge',
+    annotateMode: false,
+    annotateTool: 'circle',
+    annotateColor: TELESTRATOR_COLORS[0].id,
+    annotateDuration: 4,
+    annotateJersey: '',
+    selectedAnnId: null,
+    isTracking: false,
     cutsByVideo,
+    annotationsByVideo,
     history,
   };
 
@@ -236,6 +262,11 @@ export async function renderVideoAnalysis() {
   const setCuts = (next) => {
     if (!vaState.videoKey) return;
     vaState.cutsByVideo[vaState.videoKey] = next;
+  };
+  const getAnnotations = () => (vaState.videoKey ? vaState.annotationsByVideo[vaState.videoKey] || [] : []);
+  const setAnnotations = (next) => {
+    if (!vaState.videoKey) return;
+    vaState.annotationsByVideo[vaState.videoKey] = next;
   };
 
   function upsertCurrentHistory() {
@@ -277,6 +308,7 @@ export async function renderVideoAnalysis() {
       exportRes: vaState.exportRes,
       exportMode: vaState.exportMode,
       cutsByVideo: vaState.cutsByVideo,
+      annotationsByVideo: vaState.annotationsByVideo,
       history: vaState.history,
     });
   }
@@ -452,6 +484,123 @@ export async function renderVideoAnalysis() {
           </div>
           <video id="va-local-video" class="hidden absolute inset-0 w-full h-full object-contain bg-black" playsinline></video>
 
+          <!-- Basketball Telestrator SVG Overlay -->
+          <svg
+            id="va-telestrator-svg"
+            viewBox="0 0 ${TELESTRATOR_VIEWBOX_W} ${TELESTRATOR_VIEWBOX_H}"
+            preserveAspectRatio="none"
+            class="absolute inset-0 w-full h-full z-[15] pointer-events-none touch-none"
+          ></svg>
+
+          <!-- Floating Annotate Mini-Toolbar -->
+          <div
+            id="va-annotate-bar"
+            class="hidden absolute top-2.5 left-1/2 -translate-x-1/2 z-20 max-w-[96%] flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-slate-950/92 border border-border-subtle shadow-lg"
+          >
+            <div class="flex items-center gap-0.5 pr-1.5 border-r border-border-subtle">
+              ${TELESTRATOR_TOOLS.map(tool => `
+                <button
+                  type="button"
+                  data-va-tool="${tool.id}"
+                  title="${tool.label}"
+                  class="va-ann-tool-btn h-7 px-2 rounded text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                    tool.id === 'circle'
+                      ? 'bg-amber-court text-slate-950 font-semibold'
+                      : 'text-slate-300 hover:bg-elevated hover:text-slate-100'
+                  }"
+                >
+                  ${getToolIconSvg(tool.id, 13)}
+                  <span class="hidden sm:inline">${tool.label}</span>
+                </button>
+              `).join('')}
+            </div>
+            <div class="flex items-center gap-1 px-1 border-r border-border-subtle">
+              ${TELESTRATOR_COLORS.map((c, idx) => `
+                <button
+                  type="button"
+                  data-va-color="${c.id}"
+                  title="${c.label}"
+                  class="va-ann-color-btn w-4 h-4 rounded-full border transition-transform ${
+                    idx === 0 ? 'border-white scale-110 ring-1 ring-white/60' : 'border-slate-600 hover:scale-110'
+                  }"
+                  style="background-color: ${c.id}"
+                ></button>
+              `).join('')}
+            </div>
+            <input
+              id="va-ann-jersey"
+              type="text"
+              maxlength="3"
+              placeholder="#No"
+              title="Optional player jersey for Circle"
+              class="h-7 w-11 px-1 rounded bg-surface border border-border-subtle text-[11px] font-mono text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand"
+            />
+            <div class="inline-flex items-center h-7 rounded bg-surface border border-border-subtle px-1.5 gap-0.5" title="Custom Freeze &amp; Sign duration (1s–60s)">
+              <input
+                id="va-ann-dur"
+                type="number"
+                min="1"
+                max="60"
+                step="0.5"
+                value="4"
+                aria-label="Freeze and sign duration in seconds"
+                class="w-10 bg-transparent text-[11px] font-mono text-center text-slate-100 focus:outline-none"
+              />
+              <span class="text-[10px] font-mono text-slate-400 select-none">s</span>
+            </div>
+            <button
+              id="va-btn-ann-freeze"
+              type="button"
+              title="Pause & add Freeze Frame for selected duration"
+              class="h-7 px-2 rounded bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-[11px] font-medium text-cyan-300 inline-flex items-center gap-1 transition-colors"
+            >
+              ${getToolIconSvg('freeze', 12)}
+              <span>Freeze</span>
+            </button>
+            <button
+              id="va-btn-ann-track"
+              type="button"
+              title="Auto-track selected Player Circle (Local Video only)"
+              class="h-7 px-2 rounded bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-[11px] font-medium text-sky-300 inline-flex items-center gap-1 transition-colors"
+            >
+              <span>Auto-Track</span>
+            </button>
+            <button
+              id="va-btn-ann-undo"
+              type="button"
+              title="Undo last annotation"
+              class="h-7 px-2 rounded bg-elevated hover:bg-slate-800 border border-border-subtle text-[11px] text-slate-200 inline-flex items-center gap-1 transition-colors"
+            >
+              ${iconReset(12)}
+              <span class="hidden md:inline">Undo</span>
+            </button>
+            <button
+              id="va-btn-ann-delete"
+              type="button"
+              title="Delete selected annotation"
+              class="hidden h-7 px-2 rounded bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-[11px] text-rose-300 inline-flex items-center gap-1 transition-colors"
+            >
+              ${iconTrash(12)}
+              <span>Del</span>
+            </button>
+            <button
+              id="va-btn-ann-clear"
+              type="button"
+              title="Clear all annotations on this video"
+              class="h-7 px-2 rounded bg-elevated hover:bg-rose-500/20 border border-border-subtle text-[11px] text-slate-300 hover:text-rose-300 inline-flex items-center gap-1 transition-colors"
+            >
+              ${iconTrash(12)}
+            </button>
+            <button
+              id="va-btn-ann-done"
+              type="button"
+              title="Exit Annotate mode (A)"
+              class="h-7 px-2 rounded bg-amber-court/15 hover:bg-amber-court/25 border border-amber-court/40 text-[11px] font-medium text-amber-court transition-colors"
+            >
+              Done
+            </button>
+          </div>
+
           <!-- Fallback stage when workspace is open without a loaded video file -->
           <div id="va-no-source-stage" class="absolute inset-0 bg-slate-950 flex flex-col items-center justify-center text-center p-6 gap-3">
             <div class="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-elevated border border-border-subtle text-slate-400">
@@ -478,6 +627,15 @@ export async function renderVideoAnalysis() {
           >
             <span class="w-1.5 h-1.5 rounded-full bg-amber-court animate-pulse"></span>
             <span id="va-active-chip-text" class="font-mono font-medium text-slate-100"></span>
+          </div>
+
+          <!-- Freeze Frame Countdown Overlay -->
+          <div
+            id="va-freeze-chip"
+            class="hidden absolute bottom-3 right-3 z-10 flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-950/90 border border-cyan-400/70 text-xs"
+          >
+            <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+            <span id="va-freeze-chip-text" class="font-mono font-semibold text-cyan-300">FREEZE</span>
           </div>
         </div>
 
@@ -515,6 +673,17 @@ export async function renderVideoAnalysis() {
             >
               <span id="va-icon-vol" class="inline-flex">${iconVolume(14)}</span>
               <span id="va-icon-muted" class="hidden inline-flex">${iconVolumeOff(14)}</span>
+            </button>
+
+            <button
+              id="va-btn-annotate"
+              type="button"
+              title="Toggle Telestrator Annotate Mode (A)"
+              aria-pressed="false"
+              class="h-8 px-2.5 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-200 transition-colors inline-flex items-center gap-1.5"
+            >
+              ${iconEdit(13)}
+              <span class="hidden sm:inline">Annotate</span>
             </button>
 
             <div class="ml-auto flex items-center gap-1 font-mono text-xs tabular-nums px-2.5 h-8 rounded-md bg-surface border border-border-subtle">
@@ -1015,11 +1184,13 @@ export async function renderVideoAnalysis() {
     $('va-btn-render-mp4').disabled = true;
 
     setViewMode('active');
+    setAnnotateMode(false);
     updateRangeUI();
     updatePlayButtonUI();
     renderTimelineTicks();
     renderTimelineMarkers();
     renderCutList();
+    renderTelestratorOverlay();
     toast(`Restored ${(vaState.cutsByVideo[entry.videoKey] || []).length} clips. Click Re-open to load video.`, 'info');
   }
 
@@ -1051,11 +1222,87 @@ export async function renderVideoAnalysis() {
     updateMuteButtonUI();
   }
 
+  let previewAnnotation = null;
+
+  function renderTelestratorOverlay() {
+    const svg = document.getElementById('va-telestrator-svg');
+    if (!svg) return;
+    const selectedId = vaState.annotateMode ? vaState.selectedAnnId : null;
+    svg.innerHTML = renderTelestratorSvgMarkup(getAnnotations(), vaState.currentTime, previewAnnotation, selectedId);
+  }
+
+  function updateAnnotateToolbarUI() {
+    document.querySelectorAll('.va-ann-tool-btn').forEach((btn) => {
+      const active = btn.dataset.vaTool === vaState.annotateTool;
+      btn.className = active
+        ? 'va-ann-tool-btn h-7 px-2 rounded text-[11px] font-semibold inline-flex items-center gap-1 transition-colors bg-amber-court text-slate-950'
+        : 'va-ann-tool-btn h-7 px-2 rounded text-[11px] font-medium inline-flex items-center gap-1 transition-colors text-slate-300 hover:bg-elevated hover:text-slate-100';
+    });
+    document.querySelectorAll('.va-ann-color-btn').forEach((btn) => {
+      const active = btn.dataset.vaColor === vaState.annotateColor;
+      btn.className = active
+        ? 'va-ann-color-btn w-4 h-4 rounded-full border transition-transform border-white scale-110 ring-1 ring-white/60'
+        : 'va-ann-color-btn w-4 h-4 rounded-full border transition-transform border-slate-600 hover:scale-110';
+    });
+    const jerseyEl = document.getElementById('va-ann-jersey');
+    if (jerseyEl) {
+      jerseyEl.classList.toggle('hidden', vaState.annotateTool !== 'circle');
+    }
+    const delBtn = document.getElementById('va-btn-ann-delete');
+    if (delBtn) {
+      const hasSelected = Boolean(vaState.selectedAnnId && getAnnotations().some(a => a.id === vaState.selectedAnnId));
+      delBtn.classList.toggle('hidden', !hasSelected);
+    }
+    const trackBtn = document.getElementById('va-btn-ann-track');
+    if (trackBtn) {
+      const selAnn = getAnnotations().find(a => a.id === vaState.selectedAnnId);
+      const isCircleSelected = selAnn?.type === 'circle';
+      trackBtn.classList.toggle('hidden', !isCircleSelected && !vaState.isTracking);
+      if (vaState.isTracking) {
+        trackBtn.className = 'h-7 px-2 rounded bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-[11px] font-semibold text-rose-300 inline-flex items-center gap-1 transition-colors';
+      } else {
+        trackBtn.textContent = 'Auto-Track';
+        trackBtn.className = vaState.localFile
+          ? 'h-7 px-2 rounded bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-[11px] font-medium text-sky-300 inline-flex items-center gap-1 transition-colors'
+          : 'h-7 px-2 rounded bg-elevated border border-border-subtle text-[11px] font-medium text-slate-500 inline-flex items-center gap-1 transition-colors';
+      }
+    }
+    const svg = document.getElementById('va-telestrator-svg');
+    if (svg && vaState.annotateMode) {
+      svg.classList.toggle('cursor-crosshair', vaState.annotateTool !== 'select');
+      svg.classList.toggle('cursor-default', vaState.annotateTool === 'select');
+    }
+  }
+
+  function setAnnotateMode(enabled) {
+    vaState.annotateMode = Boolean(enabled);
+    if (!vaState.annotateMode) {
+      vaState.selectedAnnId = null;
+    }
+    const btn = document.getElementById('va-btn-annotate');
+    const bar = document.getElementById('va-annotate-bar');
+    const svg = document.getElementById('va-telestrator-svg');
+    if (btn) {
+      btn.setAttribute('aria-pressed', String(vaState.annotateMode));
+      btn.className = vaState.annotateMode
+        ? 'h-8 px-2.5 rounded-md bg-amber-court text-slate-950 text-xs font-semibold transition-colors inline-flex items-center gap-1.5'
+        : 'h-8 px-2.5 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-200 transition-colors inline-flex items-center gap-1.5';
+    }
+    if (bar) bar.classList.toggle('hidden', !vaState.annotateMode);
+    if (svg) {
+      svg.classList.toggle('pointer-events-none', !vaState.annotateMode);
+      svg.classList.toggle('pointer-events-auto', vaState.annotateMode);
+    }
+    if (vaState.annotateMode) updateAnnotateToolbarUI();
+    renderTelestratorOverlay();
+  }
+
   function updateTimeUI() {
     $('va-time-cur').textContent = fmtTime(vaState.currentTime);
     $('va-time-tot').textContent = fmtTime(vaState.duration);
     const pct = vaState.duration > 0 ? (vaState.currentTime / vaState.duration) * 100 : 0;
     $('va-timeline-playhead').style.left = `${Math.min(100, Math.max(0, pct))}%`;
+    renderTelestratorOverlay();
   }
 
   function parseTimeInput(raw) {
@@ -1144,7 +1391,18 @@ export async function renderVideoAnalysis() {
     }
   }
 
+  let activeFreezeState = null; // { id, untilMs, resumeAtMs }
+  let lastFreezeTriggeredId = null;
+
+  function clearFreezeHold() {
+    activeFreezeState = null;
+    const chip = document.getElementById('va-freeze-chip');
+    if (chip) chip.classList.add('hidden');
+  }
+
   function seekTo(sec) {
+    clearFreezeHold();
+    lastFreezeTriggeredId = null;
     const target = Math.max(0, Math.min(vaState.duration, sec));
     vaState.currentTime = target;
     seekLockUntil = performance.now() + 800;
@@ -1190,16 +1448,38 @@ export async function renderVideoAnalysis() {
     renderCutList();
   }
 
+  function getMaxTimelineZoom() {
+    const dur = Math.max(1, vaState.duration || 0);
+    return Math.max(30, Math.ceil(dur));
+  }
+
+  function getTimelineZoomSteps() {
+    const maxZoom = getMaxTimelineZoom();
+    const steps = [...TIMELINE_ZOOM_LEVELS];
+    let z = 60;
+    while (z < maxZoom) {
+      steps.push(z);
+      z *= 2;
+    }
+    if (steps[steps.length - 1] !== maxZoom) steps.push(maxZoom);
+    return steps.filter(s => s <= maxZoom);
+  }
+
   function setTimelineZoom(nextZoom) {
-    const zoom = TIMELINE_ZOOM_LEVELS.includes(nextZoom) ? nextZoom : 1;
+    const maxZoom = getMaxTimelineZoom();
+    const zoom = Math.max(1, Math.min(maxZoom, Number(nextZoom) || 1));
     vaState.timelineZoom = zoom;
     const track = $('va-timeline-track');
     const scrollEl = $('va-timeline-scroll');
     if (track) track.style.width = `${zoom * 100}%`;
-    if ($('va-zoom-level')) $('va-zoom-level').textContent = `${zoom}x`;
+    if ($('va-zoom-level')) {
+      const winSec = vaState.duration > 0 ? vaState.duration / zoom : 0;
+      $('va-zoom-level').textContent = (winSec > 0 && winSec <= 10)
+        ? `${winSec.toFixed(1).replace(/\.0$/, '')}s`
+        : `${zoom}x`;
+    }
     if ($('va-zoom-out')) $('va-zoom-out').disabled = zoom <= 1;
-    if ($('va-zoom-in')) $('va-zoom-in').disabled = zoom >= TIMELINE_ZOOM_LEVELS[TIMELINE_ZOOM_LEVELS.length - 1];
-    renderTimelineTicks();
+    if ($('va-zoom-in')) $('va-zoom-in').disabled = zoom >= maxZoom;
     if (scrollEl && track && vaState.duration > 0) {
       if (zoom === 1) {
         scrollEl.scrollLeft = 0;
@@ -1208,23 +1488,37 @@ export async function renderVideoAnalysis() {
         scrollEl.scrollLeft = Math.max(0, playheadX - scrollEl.clientWidth / 2);
       }
     }
+    renderTimelineTicks();
   }
 
   function renderTimelineTicks() {
     const container = $('va-timeline-ticks');
+    if (!container) return;
     container.innerHTML = '';
     const dur = Math.max(1, vaState.duration || 0);
-    const steps = [15, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600];
+    const steps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1200, 1800, 3600];
     const zoom = vaState.timelineZoom || 1;
-    const maxVisibleTicks = zoom >= 10 ? 15 * zoom : 9 * zoom;
-    const stepSec = steps.find(s => dur / s <= maxVisibleTicks) || 3600;
-    for (let t = 0; t <= dur; t += stepSec) {
+    const scrollEl = $('va-timeline-scroll');
+    const track = $('va-timeline-track');
+
+    let visStart = 0;
+    let visEnd = dur;
+    if (scrollEl && track && track.clientWidth > 0 && scrollEl.clientWidth > 0) {
+      visStart = Math.max(0, (scrollEl.scrollLeft / track.clientWidth) * dur);
+      visEnd = Math.min(dur, ((scrollEl.scrollLeft + scrollEl.clientWidth) / track.clientWidth) * dur);
+    }
+    const visDuration = Math.max(0.5, visEnd - visStart || dur / zoom);
+    const stepSec = steps.find(s => visDuration / s <= 10) || 3600;
+    const firstTick = Math.max(0, Math.floor(visStart / stepSec) * stepSec);
+    const lastTick = Math.min(dur, Math.ceil((visEnd + stepSec) / stepSec) * stepSec);
+
+    for (let t = firstTick; t <= lastTick + 0.001; t += stepSec) {
       const pct = (t / dur) * 100;
-      if (pct > 97 && t > 0) continue;
+      if (pct > 99.5 && t > 0) continue;
       const tickEl = document.createElement('div');
       tickEl.className = 'absolute bottom-0 top-0 border-l border-border-subtle/50 flex items-end pointer-events-none';
       tickEl.style.left = `${pct}%`;
-      tickEl.innerHTML = `<span class="font-mono text-[10px] text-slate-500 pl-1.5 pb-1 select-none">${fmtTime(t)}</span>`;
+      tickEl.innerHTML = `<span class="font-mono text-[10px] text-slate-500 pl-1.5 pb-1 select-none">${fmtTime(Math.round(t))}</span>`;
       container.appendChild(tickEl);
     }
   }
@@ -1279,11 +1573,44 @@ export async function renderVideoAnalysis() {
     if (!filtered.length) {
       container.innerHTML = '<div class="py-10 text-center text-xs text-slate-500">No cuts match the current filter.</div>';
     } else {
+      const allAnnotations = getAnnotations();
       container.innerHTML = filtered
         .map((cut) => {
           const isActive = cut.id === vaState.activeClipId;
           const badgeCls = TAG_BADGE_CLASSES[cut.tag] || 'bg-slate-800 text-slate-300 border-slate-700';
           const dur = Math.max(0, Math.round(cut.end - cut.start));
+          const cutAnns = getAnnotationsForCut(allAnnotations, cut);
+          const annBadgesHtml = cutAnns.length
+            ? `<div class="flex flex-wrap items-center gap-1 pt-1 border-t border-border-subtle/50">
+                ${cutAnns.map(ann => `
+                  <span class="inline-flex items-center rounded bg-elevated border ${
+                    vaState.selectedAnnId === ann.id ? 'border-amber-court/70' : 'border-border-subtle'
+                  } text-[10px] text-slate-200 overflow-hidden">
+                    <button
+                      type="button"
+                      data-action="jump-ann"
+                      data-id="${escapeHtml(cut.id)}"
+                      data-ann-id="${escapeHtml(ann.id)}"
+                      title="Jump to ${escapeHtml(buildAnnotationBadgeLabel(ann))} at ${fmtTime(ann.startTime)}"
+                      class="inline-flex items-center gap-1 px-1.5 py-0.5 hover:bg-slate-700/80 transition-colors"
+                    >
+                      <span class="inline-flex shrink-0" style="color:${escapeHtml(ann.color || '#f59e0b')}">${getToolIconSvg(ann.type, 11)}</span>
+                      <span>${escapeHtml(buildAnnotationBadgeLabel(ann))}</span>
+                      <span class="font-mono text-[9px] text-slate-400">${fmtTime(ann.startTime)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-action="del-ann"
+                      data-id="${escapeHtml(cut.id)}"
+                      data-ann-id="${escapeHtml(ann.id)}"
+                      aria-label="Delete ${escapeHtml(buildAnnotationBadgeLabel(ann))}"
+                      title="Delete ${escapeHtml(buildAnnotationBadgeLabel(ann))}"
+                      class="inline-flex items-center justify-center px-1 py-0.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition-colors border-l border-border-subtle/60"
+                    >${iconX(10)}</button>
+                  </span>
+                `).join('')}
+              </div>`
+            : '';
           return `
             <article
               data-id="${escapeHtml(cut.id)}"
@@ -1326,6 +1653,7 @@ export async function renderVideoAnalysis() {
                       <button type="button" data-action="delete" data-id="${escapeHtml(cut.id)}" title="Delete cut" class="p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-colors">${iconTrash(13)}</button>
                     </div>
                   </div>
+                  ${annBadgesHtml}
                 </div>
               </div>
             </article>`;
@@ -1588,11 +1916,16 @@ export async function renderVideoAnalysis() {
       return;
     }
     persistLocal();
+    const allAnnotations = getAnnotations();
+    const matchingAnnotations = allAnnotations.filter((ann) =>
+      selected.some(c => (Number(ann.startTime) || 0) <= c.end && (Number(ann.endTime) || 0) >= c.start),
+    );
     const payload = {
       app: 'Your Stats — Video Analysis',
       exportedAt: new Date().toISOString(),
       youtubeUrl: vaState.youtubeUrl,
       cuts: selected,
+      annotations: matchingAnnotations,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -1641,17 +1974,76 @@ export async function renderVideoAnalysis() {
     }
   }
 
+  function pausePlaybackNow() {
+    if (vaState.localFile) {
+      const videoEl = $('va-local-video');
+      if (videoEl && !videoEl.paused) videoEl.pause();
+    } else if (vaState.youtubeId && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+      try { ytPlayer.pauseVideo(); } catch { /* ignore */ }
+    }
+    vaState.isPlaying = false;
+    updatePlayButtonUI();
+  }
+
+  function resumePlaybackNow() {
+    if (vaState.localFile) {
+      const videoEl = $('va-local-video');
+      if (videoEl && videoEl.paused) videoEl.play().catch(() => {});
+    } else if (vaState.youtubeId && ytPlayer && typeof ytPlayer.playVideo === 'function') {
+      try { ytPlayer.playVideo(); } catch { /* ignore */ }
+    }
+    vaState.isPlaying = true;
+    updatePlayButtonUI();
+  }
+
+  function checkFreezeFrames(prevT, nextT) {
+    if (activeFreezeState || nextT <= prevT) return false;
+    const freezes = getAnnotations().filter(a => a.type === 'freeze');
+    const hit = freezes.find((f) => {
+      const ft = Number(f.startTime) || 0;
+      return f.id !== lastFreezeTriggeredId && prevT <= ft + 0.08 && nextT >= ft;
+    });
+    if (!hit) return false;
+    lastFreezeTriggeredId = hit.id;
+    const durMs = Math.max(1000, (Number(hit.freezeDuration) || 3) * 1000);
+    pausePlaybackNow();
+    activeFreezeState = { id: hit.id, untilMs: performance.now() + durMs };
+    const chip = document.getElementById('va-freeze-chip');
+    const chipText = document.getElementById('va-freeze-chip-text');
+    if (chip && chipText) {
+      chip.classList.remove('hidden');
+      chipText.textContent = `FREEZE ${(durMs / 1000).toFixed(1)}s`;
+    }
+    return true;
+  }
+
   function tick(now) {
     if (!document.getElementById('va-root')) return;
     if (vaState.viewMode === 'active') {
-      if (vaState.localFile) {
+      if (activeFreezeState) {
+        if (vaState.isPlaying) {
+          clearFreezeHold();
+        } else {
+          const remMs = activeFreezeState.untilMs - performance.now();
+          if (remMs <= 0) {
+            clearFreezeHold();
+            resumePlaybackNow();
+          } else {
+            const chipText = document.getElementById('va-freeze-chip-text');
+            if (chipText) chipText.textContent = `FREEZE ${(remMs / 1000).toFixed(1)}s`;
+          }
+        }
+      } else if (vaState.localFile) {
         const videoEl = $('va-local-video');
         if (videoEl && performance.now() >= seekLockUntil) {
           const live = videoEl.currentTime || 0;
           if (vaState.isPlaying || (!isDraggingTimeline && Math.abs(live - vaState.currentTime) > 0.2)) {
+            const prevT = vaState.currentTime;
             vaState.currentTime = live;
             updateTimeUI();
-            if (vaState.isPlaying) checkClipAutoStopAndNext();
+            if (vaState.isPlaying) {
+              if (!checkFreezeFrames(prevT, live)) checkClipAutoStopAndNext();
+            }
             highlightActiveCutByTime();
           }
         }
@@ -1659,15 +2051,19 @@ export async function renderVideoAnalysis() {
         if (performance.now() >= seekLockUntil) {
           const live = ytPlayer.getCurrentTime() || 0;
           if (vaState.isPlaying || (!isDraggingTimeline && Math.abs(live - vaState.currentTime) > 0.2)) {
+            const prevT = vaState.currentTime;
             vaState.currentTime = live;
             updateTimeUI();
-            if (vaState.isPlaying) checkClipAutoStopAndNext();
+            if (vaState.isPlaying) {
+              if (!checkFreezeFrames(prevT, live)) checkClipAutoStopAndNext();
+            }
             highlightActiveCutByTime();
           }
         }
       } else if (vaState.isPlaying) {
         if (lastFrameTs !== null) {
           const dt = (now - lastFrameTs) / 1000;
+          const prevT = vaState.currentTime;
           vaState.currentTime += dt * vaState.playbackRate;
           if (vaState.currentTime >= vaState.duration) {
             vaState.currentTime = vaState.duration;
@@ -1675,7 +2071,7 @@ export async function renderVideoAnalysis() {
             updatePlayButtonUI();
           }
           updateTimeUI();
-          checkClipAutoStopAndNext();
+          if (!checkFreezeFrames(prevT, vaState.currentTime)) checkClipAutoStopAndNext();
           highlightActiveCutByTime();
         }
         lastFrameTs = now;
@@ -1712,6 +2108,7 @@ export async function renderVideoAnalysis() {
     } else if (historyAction === 'delete') {
       delete vaState.history[key];
       delete vaState.cutsByVideo[key];
+      delete vaState.annotationsByVideo[key];
       deleteLocalFileHandle(key);
       if (vaState.videoKey === key) {
         vaState.videoKey = null;
@@ -1724,6 +2121,7 @@ export async function renderVideoAnalysis() {
         exportRes: vaState.exportRes,
         exportMode: vaState.exportMode,
         cutsByVideo: vaState.cutsByVideo,
+        annotationsByVideo: vaState.annotationsByVideo,
         history: vaState.history,
       });
       renderHistoryList();
@@ -1843,13 +2241,23 @@ export async function renderVideoAnalysis() {
     toast('IN/OUT cleared', 'info');
   });
   $('va-zoom-out')?.addEventListener('click', () => {
-    const idx = TIMELINE_ZOOM_LEVELS.indexOf(vaState.timelineZoom);
-    if (idx > 0) setTimelineZoom(TIMELINE_ZOOM_LEVELS[idx - 1]);
+    const steps = getTimelineZoomSteps();
+    const prev = [...steps].reverse().find(s => s < vaState.timelineZoom);
+    if (prev != null) setTimelineZoom(prev);
   });
   $('va-zoom-in')?.addEventListener('click', () => {
-    const idx = TIMELINE_ZOOM_LEVELS.indexOf(vaState.timelineZoom);
-    if (idx >= 0 && idx < TIMELINE_ZOOM_LEVELS.length - 1) setTimelineZoom(TIMELINE_ZOOM_LEVELS[idx + 1]);
+    const steps = getTimelineZoomSteps();
+    const next = steps.find(s => s > vaState.timelineZoom);
+    if (next != null) setTimelineZoom(next);
   });
+  let tickScrollRaf = 0;
+  $('va-timeline-scroll')?.addEventListener('scroll', () => {
+    if (vaState.timelineZoom <= 1 || tickScrollRaf) return;
+    tickScrollRaf = requestAnimationFrame(() => {
+      tickScrollRaf = 0;
+      renderTimelineTicks();
+    });
+  }, { passive: true });
 
   const scrubFromEvent = (e) => {
     const track = $('va-timeline-track');
@@ -1922,6 +2330,31 @@ export async function renderVideoAnalysis() {
         renderCutList();
       } else if (action === 'play') {
         playCut(id);
+      } else if (action === 'jump-ann') {
+        const annId = actionEl.dataset.annId;
+        const ann = getAnnotations().find(a => a.id === annId);
+        if (ann) {
+          vaState.activeClipId = id;
+          vaState.selectedAnnId = ann.id;
+          seekTo(Number(ann.startTime) || 0);
+          const cut = getCuts().find(c => c.id === id);
+          if (cut) updateActiveClipChip(cut);
+          updateAnnotateToolbarUI();
+          renderCutList();
+          renderTelestratorOverlay();
+        }
+      } else if (action === 'del-ann') {
+        const annId = actionEl.dataset.annId;
+        if (annId) {
+          setAnnotations(getAnnotations().filter(a => a.id !== annId));
+          if (vaState.selectedAnnId === annId) vaState.selectedAnnId = null;
+          clearFreezeHold();
+          persistLocal();
+          updateAnnotateToolbarUI();
+          renderCutList();
+          renderTelestratorOverlay();
+          toast('Annotation deleted', 'info');
+        }
       } else if (action === 'edit') {
         const cut = getCuts().find(c => c.id === id);
         if (!cut) return;
@@ -2091,6 +2524,7 @@ export async function renderVideoAnalysis() {
       const outputs = await exportLocalMp4Clips({
         file: vaState.localFile,
         cuts: selectedCuts,
+        annotations: getAnnotations(),
         exportRes: vaState.exportRes,
         exportMode: vaState.exportMode,
         onProgress: ({ message, percent, rawProgress }) => {
@@ -2133,9 +2567,13 @@ export async function renderVideoAnalysis() {
         const data = JSON.parse(String(reader.result));
         if (Array.isArray(data.cuts)) {
           setCuts(data.cuts);
+          if (Array.isArray(data.annotations)) {
+            setAnnotations(data.annotations);
+          }
           persistLocal();
           renderCutList();
           renderTimelineMarkers();
+          renderTelestratorOverlay();
           updateExportUI();
           toast(`Imported ${data.cuts.length} cuts`, 'success');
         } else {
@@ -2183,11 +2621,398 @@ export async function renderVideoAnalysis() {
       e.preventDefault();
       vaState.isMuted = !vaState.isMuted;
       applyMuteState();
+    } else if (e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      setAnnotateMode(!vaState.annotateMode);
     }
   };
   window.addEventListener('keydown', onKeyDown);
 
+  // Telestrator Annotate toolbar & canvas pointer drawing
+  $('va-btn-annotate')?.addEventListener('click', () => setAnnotateMode(!vaState.annotateMode));
+  $('va-btn-ann-done')?.addEventListener('click', () => setAnnotateMode(false));
+
+  $('va-annotate-bar')?.addEventListener('click', (e) => {
+    const toolBtn = e.target.closest('[data-va-tool]');
+    if (toolBtn) {
+      vaState.annotateTool = toolBtn.dataset.vaTool;
+      updateAnnotateToolbarUI();
+      return;
+    }
+    const colorBtn = e.target.closest('[data-va-color]');
+    if (colorBtn) {
+      vaState.annotateColor = colorBtn.dataset.vaColor;
+      updateAnnotateToolbarUI();
+    }
+  });
+
+  $('va-ann-jersey')?.addEventListener('input', (e) => {
+    vaState.annotateJersey = e.target.value.replace(/[^0-9]/g, '').slice(0, 3);
+    e.target.value = vaState.annotateJersey;
+  });
+
+  const SIGN_TOOL_TYPES = new Set(['dribble', 'cut', 'pass', 'handoff', 'screen', 'box']);
+
+  const syncDurationInput = (raw) => {
+    const clamped = Math.min(60, Math.max(1, Math.round((Number(raw) || 4) * 2) / 2));
+    vaState.annotateDuration = clamped;
+    return clamped;
+  };
+
+  $('va-ann-dur')?.addEventListener('input', (e) => {
+    if (e.target.value === '') return;
+    syncDurationInput(e.target.value);
+  });
+  $('va-ann-dur')?.addEventListener('change', (e) => {
+    const val = syncDurationInput(e.target.value);
+    e.target.value = String(val);
+  });
+
+  $('va-btn-ann-freeze')?.addEventListener('click', () => {
+    if (!vaState.videoKey) return;
+    pausePlaybackNow();
+    const freezeTime = Math.max(0, Math.floor(vaState.currentTime * 100) / 100);
+    const dur = syncDurationInput($('va-ann-dur')?.value ?? vaState.annotateDuration);
+    if ($('va-ann-dur')) $('va-ann-dur').value = String(dur);
+    const freezeAnn = {
+      id: `ann_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      type: 'freeze',
+      color: '#38bdf8',
+      startTime: freezeTime,
+      endTime: freezeTime,
+      freezeDuration: dur,
+    };
+    const updatedAnns = getAnnotations().map((a) => {
+      if (!SIGN_TOOL_TYPES.has(a.type)) return a;
+      if (Math.abs((Number(a.startTime) || 0) - freezeTime) <= 0.5) {
+        const maxEnd = vaState.duration > 0 ? vaState.duration : (Number(a.startTime) || 0) + dur;
+        return {
+          ...a,
+          endTime: Math.min(maxEnd, Math.round(((Number(a.startTime) || 0) + dur) * 100) / 100),
+        };
+      }
+      return a;
+    });
+    setAnnotations([...updatedAnns, freezeAnn]);
+    persistLocal();
+    renderCutList();
+    renderTelestratorOverlay();
+    toast(`Freeze frame added (${dur}s at ${fmtTime(freezeTime)})`, 'success');
+  });
+
+  let trackAbortController = null;
+
+  $('va-btn-ann-track')?.addEventListener('click', async () => {
+    if (vaState.isTracking) {
+      trackAbortController?.abort();
+      return;
+    }
+    if (!vaState.localFile) {
+      toast('Auto-Track is only available for Local Video files.', 'error');
+      return;
+    }
+    const targetAnn = getAnnotations().find(a => a.id === vaState.selectedAnnId && a.type === 'circle');
+    if (!targetAnn) {
+      toast('Select or draw a Player Circle first.', 'info');
+      return;
+    }
+    const videoEl = $('va-local-video');
+    if (!videoEl || !videoEl.duration) {
+      toast('Local video is not ready yet.', 'error');
+      return;
+    }
+
+    const startT = Math.max(0, Math.floor(vaState.currentTime * 100) / 100);
+    const startPos = getCirclePositionAtTime(targetAnn, startT);
+    const trackDuration = Math.max(1, Number(vaState.annotateDuration) || 4);
+
+    vaState.isTracking = true;
+    trackAbortController = new AbortController();
+    const trackBtn = $('va-btn-ann-track');
+    if (trackBtn) trackBtn.textContent = 'AI Init...';
+    updateAnnotateToolbarUI();
+
+    // Preserve keyframes before `startT` and replace from `startT` onward ("Re-Track from Here").
+    setAnnotations(getAnnotations().map(a =>
+      (a.id === targetAnn.id ? replaceCircleKeyframesFrom(a, startT, []) : a),
+    ));
+
+    const applyTrackedKeyframe = (kf) => {
+      setAnnotations(getAnnotations().map(a =>
+        (a.id === targetAnn.id ? upsertCircleKeyframe(a, kf.t, kf.x, kf.y) : a),
+      ));
+      renderTelestratorOverlay();
+    };
+
+    try {
+      const aiResult = await trackLocalPlayerWithAI({
+        videoEl,
+        startX: startPos.x,
+        startY: startPos.y,
+        startTime: startT,
+        maxDurationSec: trackDuration,
+        stepSec: 0.07,
+        signal: trackAbortController.signal,
+        onModelProgress: (progress) => {
+          if (!trackBtn || !vaState.isTracking || progress?.fromCache) return;
+          trackBtn.textContent = progress?.ratio != null
+            ? `AI ${Math.round(progress.ratio * 100)}%`
+            : 'AI Load...';
+        },
+        onKeyframe: applyTrackedKeyframe,
+        onProgress: (ratio) => {
+          const pct = Math.round((Number(ratio) || 0) * 100);
+          if (trackBtn && vaState.isTracking) trackBtn.textContent = `Stop ${pct}%`;
+        },
+      });
+      setAnnotations(getAnnotations().map(a =>
+        (a.id === targetAnn.id ? replaceCircleKeyframesFrom(a, startT, aiResult.keyframes) : a),
+      ));
+      renderTelestratorOverlay();
+      persistLocal();
+      renderCutList();
+      const modeLabel = (aiResult.provider || 'wasm').toUpperCase();
+      if (aiResult.trackedCount <= 1) {
+        toast(`AI locked start position only (${modeLabel}). Try placing the circle directly under the player's feet.`, 'info');
+      } else {
+        toast(`AI tracked ${aiResult.trackedCount} keyframes (${modeLabel}). Drag any point to adjust.`, 'success');
+      }
+    } catch (aiErr) {
+      if (aiErr?.name === 'AbortError') {
+        persistLocal();
+        renderCutList();
+        toast('Auto-Track stopped. Partial keyframes saved.', 'info');
+      } else {
+        console.warn('[Auto-Track AI fallback]', aiErr);
+        try {
+          const reason = aiErr?.message ? ` (${aiErr.message})` : '';
+          toast(`AI tracker unavailable${reason}; switching to basic pixel tracking.`, 'info');
+          if (trackBtn && vaState.isTracking) trackBtn.textContent = 'Stop 0%';
+          const kfs = await trackLocalPlayer({
+            videoEl,
+            startX: startPos.x,
+            startY: startPos.y,
+            startTime: startT,
+            maxDurationSec: trackDuration,
+            stepSec: 0.2,
+            signal: trackAbortController.signal,
+            onKeyframe: applyTrackedKeyframe,
+            onProgress: (pct) => {
+              if (trackBtn && vaState.isTracking) trackBtn.textContent = `Stop ${pct}%`;
+            },
+          });
+          persistLocal();
+          renderCutList();
+          toast(`Tracked ${kfs.length} keyframes (basic). Drag any point to adjust.`, 'success');
+        } catch (fallbackErr) {
+          if (fallbackErr?.name === 'AbortError') {
+            persistLocal();
+            renderCutList();
+            toast('Auto-Track stopped. Partial keyframes saved.', 'info');
+          } else {
+            toast(fallbackErr?.message || aiErr?.message || 'Auto-Track failed.', 'error');
+          }
+        }
+      }
+    } finally {
+      vaState.isTracking = false;
+      trackAbortController = null;
+      vaState.annotateTool = 'select';
+      seekTo(startT);
+      updateAnnotateToolbarUI();
+      renderTelestratorOverlay();
+    }
+  });
+
+  $('va-btn-ann-undo')?.addEventListener('click', () => {
+    const list = getAnnotations();
+    if (!list.length) return;
+    const removed = list[list.length - 1];
+    if (vaState.selectedAnnId === removed.id) vaState.selectedAnnId = null;
+    setAnnotations(list.slice(0, -1));
+    persistLocal();
+    updateAnnotateToolbarUI();
+    renderTelestratorOverlay();
+    renderCutList();
+    toast('Removed last annotation', 'info');
+  });
+
+  $('va-btn-ann-delete')?.addEventListener('click', () => {
+    if (!vaState.selectedAnnId) return;
+    setAnnotations(getAnnotations().filter(a => a.id !== vaState.selectedAnnId));
+    vaState.selectedAnnId = null;
+    persistLocal();
+    updateAnnotateToolbarUI();
+    renderTelestratorOverlay();
+    renderCutList();
+    toast('Deleted selected annotation', 'info');
+  });
+
+  $('va-btn-ann-clear')?.addEventListener('click', () => {
+    const list = getAnnotations();
+    if (!list.length) return;
+    vaState.selectedAnnId = null;
+    setAnnotations([]);
+    persistLocal();
+    updateAnnotateToolbarUI();
+    renderTelestratorOverlay();
+    renderCutList();
+    toast('Cleared all annotations for this video', 'info');
+  });
+
+  const svgOverlayEl = $('va-telestrator-svg');
+  let drawStartPct = null;
+  let activeHandleDrag = null; // { annId, handle: 'center' | 'p1' | 'p2' | 'curve' }
+
+  const getSvgPctPoint = (evt) => {
+    const rect = svgOverlayEl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return { x: 0, y: 0 };
+    const x = Math.max(0, Math.min(100, ((evt.clientX - rect.left) / rect.width) * 100));
+    const y = Math.max(0, Math.min(100, ((evt.clientY - rect.top) / rect.height) * 100));
+    return { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 };
+  };
+
+  svgOverlayEl?.addEventListener('pointerdown', (e) => {
+    if (!vaState.annotateMode || !vaState.videoKey) return;
+    if (e.button !== 0) return;
+    e.preventDefault();
+    svgOverlayEl.setPointerCapture?.(e.pointerId);
+    const pt = getSvgPctPoint(e);
+
+    // 1. Check if user grabbed an edit handle on the currently selected annotation
+    const handleEl = e.target.closest?.('[data-va-handle]');
+    if (handleEl && vaState.selectedAnnId) {
+      activeHandleDrag = { annId: vaState.selectedAnnId, handle: handleEl.dataset.vaHandle };
+      return;
+    }
+
+    // 2. If Select tool is active, hit-test existing annotations
+    if (vaState.annotateTool === 'select') {
+      const hit = hitTestAnnotation(getAnnotations(), pt.x, pt.y, vaState.currentTime);
+      vaState.selectedAnnId = hit ? hit.id : null;
+      updateAnnotateToolbarUI();
+      if (hit && hit.type === 'circle') {
+        activeHandleDrag = { annId: hit.id, handle: 'center' };
+      }
+      renderTelestratorOverlay();
+      return;
+    }
+
+    // 3. Otherwise start drawing a new annotation
+    drawStartPct = pt;
+    const startTime = Math.max(0, Math.floor(vaState.currentTime * 100) / 100);
+    const nearbyFreeze = SIGN_TOOL_TYPES.has(vaState.annotateTool)
+      ? getAnnotations().find(a => a.type === 'freeze' && Math.abs((Number(a.startTime) || 0) - startTime) <= 0.5)
+      : null;
+    const effectiveDur = nearbyFreeze
+      ? Math.max(1, Number(nearbyFreeze.freezeDuration) || vaState.annotateDuration)
+      : vaState.annotateDuration;
+    const maxEnd = vaState.duration > 0 ? vaState.duration : startTime + effectiveDur;
+    const endTime = Math.min(maxEnd, Math.round((startTime + effectiveDur) * 100) / 100);
+
+    if (vaState.annotateTool === 'circle') {
+      previewAnnotation = {
+        id: `ann_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        type: 'circle',
+        color: vaState.annotateColor,
+        jersey: vaState.annotateJersey,
+        startTime,
+        endTime,
+        x: pt.x,
+        y: pt.y,
+        rx: 2.8,
+        ry: 1.9,
+      };
+    } else {
+      previewAnnotation = {
+        id: `ann_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        type: vaState.annotateTool,
+        color: vaState.annotateColor,
+        startTime,
+        endTime,
+        x1: pt.x,
+        y1: pt.y,
+        x2: pt.x,
+        y2: pt.y,
+      };
+    }
+    renderTelestratorOverlay();
+  });
+
+  svgOverlayEl?.addEventListener('pointermove', (e) => {
+    if (activeHandleDrag) {
+      const pt = getSvgPctPoint(e);
+      const { annId, handle } = activeHandleDrag;
+      const next = getAnnotations().map((ann) => {
+        if (ann.id !== annId) return ann;
+        if (handle === 'center' && ann.type === 'circle') {
+          const hasKfs = Array.isArray(ann.keyframes) && ann.keyframes.length > 0;
+          if (hasKfs || Math.abs(vaState.currentTime - (Number(ann.startTime) || 0)) >= 0.2) {
+            return upsertCircleKeyframe(ann, vaState.currentTime, pt.x, pt.y);
+          }
+          return { ...ann, x: pt.x, y: pt.y };
+        }
+        if (handle === 'p1') return { ...ann, x1: pt.x, y1: pt.y };
+        if (handle === 'p2') return { ...ann, x2: pt.x, y2: pt.y };
+        if (handle === 'curve') return { ...ann, cx: pt.x, cy: pt.y };
+        return ann;
+      });
+      setAnnotations(next);
+      renderTelestratorOverlay();
+      return;
+    }
+
+    if (!drawStartPct || !previewAnnotation) return;
+    const pt = getSvgPctPoint(e);
+    if (previewAnnotation.type === 'circle') {
+      const dist = Math.hypot(pt.x - drawStartPct.x, pt.y - drawStartPct.y);
+      if (dist > 1) {
+        previewAnnotation.rx = Math.max(2.0, Math.min(12, Math.abs(pt.x - drawStartPct.x)));
+        previewAnnotation.ry = Math.max(1.3, Math.min(8, previewAnnotation.rx * 0.65));
+      }
+    } else {
+      previewAnnotation.x2 = pt.x;
+      previewAnnotation.y2 = pt.y;
+    }
+    renderTelestratorOverlay();
+  });
+
+  const finishAnnotationDraw = () => {
+    if (activeHandleDrag) {
+      activeHandleDrag = null;
+      persistLocal();
+      renderCutList();
+      renderTelestratorOverlay();
+      return;
+    }
+    if (!drawStartPct || !previewAnnotation) return;
+    const committed = previewAnnotation;
+    drawStartPct = null;
+    previewAnnotation = null;
+    const isValidLine =
+      committed.type === 'circle' ||
+      Math.hypot((committed.x2 || 0) - (committed.x1 || 0), (committed.y2 || 0) - (committed.y1 || 0)) >= 1.5;
+
+    if (isValidLine) {
+      vaState.selectedAnnId = committed.id;
+      setAnnotations([...getAnnotations(), committed]);
+      persistLocal();
+      updateAnnotateToolbarUI();
+      renderCutList();
+    }
+    renderTelestratorOverlay();
+  };
+
+  svgOverlayEl?.addEventListener('pointerup', finishAnnotationDraw);
+  svgOverlayEl?.addEventListener('pointercancel', () => {
+    activeHandleDrag = null;
+    drawStartPct = null;
+    previewAnnotation = null;
+    renderTelestratorOverlay();
+  });
+
   _cleanupActiveView = () => {
+    trackAbortController?.abort();
     if (rafId !== null) cancelAnimationFrame(rafId);
     window.removeEventListener('mousemove', onMouseMove);
     window.removeEventListener('mouseup', onMouseUp);
