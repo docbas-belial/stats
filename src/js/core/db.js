@@ -36,7 +36,7 @@ const _clone = o => JSON.parse(JSON.stringify(o));
 // --- Inisialisasi Supabase client ---
 let _sb = null;
 let _useSupabase = false;
-// Full settings pulls exclude gs_match_* and share_token_*; match metadata and
+// Full settings pulls exclude gs_match_*, share_token_*, and share_player_*; match metadata and
 // box scores are fetched separately without play-by-play payloads.
 
 async function _initSupabase() {
@@ -365,6 +365,8 @@ const SKIP_PULL_STORES = new Set(['audit_log', 'game_events']);
 const HEAVY_BG_PULL_STORES = new Set(['match_shots', 'player_match_stats', 'match_rosters']);
 const LAZY_PULL_STORES = new Set(['match_shots']);
 const DELTA_SYNC_STORES = new Set([
+  'players',
+  'matches',
   'match_rosters',
   'period_scores',
   'player_match_stats',
@@ -390,11 +392,12 @@ async function mapWithConcurrency(items, limit, fn) {
 
 async function _fetchTable(s, sb = _sb, sinceIso = null) {
   const k = keyOf(s);
+  const selectCols = SUPABASE_COLUMNS[s] ? SUPABASE_COLUMNS[s].join(',') : '*';
   const logLimit = LOG_STORE_LIMITS[s];
   if (logLimit) {
     const { data, error } = await sb
       .from(s)
-      .select('*')
+      .select(selectCols)
       .order('created_at', { ascending: false })
       .limit(logLimit);
     if (error) throw new Error(`${s}: ${error.message}`);
@@ -407,7 +410,7 @@ async function _fetchTable(s, sb = _sb, sinceIso = null) {
   while (true) {
     let query = sb
       .from(s)
-      .select('*')
+      .select(selectCols)
       .order(k, { ascending: true })
       .limit(pageSize);
     if (lastKey !== null) {
@@ -417,7 +420,10 @@ async function _fetchTable(s, sb = _sb, sinceIso = null) {
       query = query.gt('updated_at', sinceIso);
     }
     if (s === 'settings') {
-      query = query.not('key', 'like', 'gs_match_%').not('key', 'like', 'share_token_%');
+      query = query
+        .not('key', 'like', 'gs_match_%')
+        .not('key', 'like', 'share_token_%')
+        .not('key', 'like', 'share_player_%');
     }
     const { data, error } = await query;
     if (error) throw new Error(`${s}: ${error.message}`);
@@ -442,8 +448,9 @@ async function _pullAll({ silent = false, includeHeavy = false } = {}) {
   let ok = false;
   let partialError = '';
   const pullStartedIso = new Date().toISOString();
+  const hasLocalCache = STORE_NAMES.some(s => Object.keys(_mem[s]).length > 0);
   let lastPullIso = null;
-  if (!includeHeavy && _pulledOnce) {
+  if (hasLocalCache) {
     try { lastPullIso = localStorage.getItem(LAST_PULL_ISO_KEY); } catch { /* ignore */ }
   }
   try {

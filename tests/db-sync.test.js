@@ -106,4 +106,47 @@ describe('pull concurrency and backoff', () => {
       { table: 'game_events', gt: { col: 'id', val: 'id-0999' }, limit: 1000, order: { col: 'id', opts: { ascending: true } } },
     ]);
   });
+
+  it('uses explicit columns, delta updated_at filter for players/matches, and excludes share_player_% in settings', async () => {
+    const calls = [];
+
+    const mockSb = {
+      from(table) {
+        const stateQuery = { table, selectCols: null, gts: [], nots: [] };
+        const builder = {
+          select(cols) { stateQuery.selectCols = cols; return builder; },
+          order() { return builder; },
+          gt(col, val) { stateQuery.gts.push({ col, val }); return builder; },
+          not(col, op, val) { stateQuery.nots.push({ col, op, val }); return builder; },
+          limit() { return builder; },
+          then(resolve) {
+            calls.push({ ...stateQuery });
+            return Promise.resolve({ data: [], error: null }).then(resolve);
+          },
+        };
+        return builder;
+      },
+    };
+
+    const since = '2026-12-22T00:00:00.000Z';
+    await _fetchTable('players', mockSb, since);
+    await _fetchTable('matches', mockSb, since);
+    await _fetchTable('settings', mockSb, since);
+
+    expect(calls[0].selectCols).not.toBe('*');
+    expect(calls[0].selectCols).toContain('id,name,number');
+    expect(calls[0].gts).toContainEqual({ col: 'updated_at', val: since });
+
+    expect(calls[1].selectCols).not.toBe('*');
+    expect(calls[1].selectCols).toContain('home_team,opponent');
+    expect(calls[1].gts).toContainEqual({ col: 'updated_at', val: since });
+
+    expect(calls[2].selectCols).toBe('key,value,updated_at');
+    expect(calls[2].gts).toContainEqual({ col: 'updated_at', val: since });
+    expect(calls[2].nots).toEqual([
+      { col: 'key', op: 'like', val: 'gs_match_%' },
+      { col: 'key', op: 'like', val: 'share_token_%' },
+      { col: 'key', op: 'like', val: 'share_player_%' },
+    ]);
+  });
 });
