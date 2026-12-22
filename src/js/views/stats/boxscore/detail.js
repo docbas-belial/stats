@@ -1,3 +1,4 @@
+import { canWriteData } from '../../../core/auth.js';
 import { loadMatchMetaMap } from '../../../core/match-utils.js';
 import {
   iconAlert,
@@ -348,7 +349,7 @@ async function renderBoxScore() {
       </div>
       <div class="flex flex-wrap items-center gap-2 shrink-0">
         ${uiButton({ label: '← Matches', variant: 'secondary', size: 'sm', onclick: 'backToBoxScoreList()' })}
-        <button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer px-2.5 py-1 text-xs gap-1.5 rounded-md bg-amber-court/15 text-amber-court border border-amber-court/30 hover:bg-amber-court/25" onclick="showManualStatsModal('${state.selectedMatchId}')">${iconEdit(13)} Edit Stats</button>
+        ${canWriteData() ? `<button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer px-2.5 py-1 text-xs gap-1.5 rounded-md bg-amber-court/15 text-amber-court border border-amber-court/30 hover:bg-amber-court/25" onclick="showManualStatsModal('${state.selectedMatchId}')">${iconEdit(13)} Edit Stats</button>` : ''}
         ${uiButton({ label: 'CSV', variant: 'secondary', size: 'sm', onclick: 'exportBoxScoreCSV()' })}
       </div>
     </div>

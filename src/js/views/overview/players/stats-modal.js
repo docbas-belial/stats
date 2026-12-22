@@ -4,6 +4,7 @@ import {
   renderPlayerStatsBodyHtml,
   downloadElementAsJpg,
 } from '../../../services/player-report.js';
+import { canWriteData } from '../../../core/auth.js';
 import { setActiveTeam } from '../../../core/active-team.js';
 import { UI_FIELD_CLS, openPlayerReport, uiButton } from '../../../core/ui.js';
 import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../../../services/player-report-cards.js';
@@ -417,13 +418,13 @@ export async function showPlayerStats(id) {
 
       <div class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-4">
         <div class="flex gap-1.5 flex-wrap">
-          ${uiButton({ label: 'Edit', variant: 'secondary', size: 'sm', onclick: `closeModal();showPlayerModal('${player.id}')` })}
-          ${uiButton({ label: 'Delete', variant: 'danger', size: 'sm', onclick: `closeModal();deletePlayer('${player.id}')` })}
+          ${canWriteData() ? uiButton({ label: 'Edit', variant: 'secondary', size: 'sm', onclick: `closeModal();showPlayerModal('${player.id}')` }) : ''}
+          ${canWriteData() ? uiButton({ label: 'Delete', variant: 'danger', size: 'sm', onclick: `closeModal();deletePlayer('${player.id}')` }) : ''}
         </div>
         <div class="flex gap-1.5 flex-wrap">
           ${uiButton({ label: 'Scouting Card', variant: 'secondary', size: 'sm', attrs: 'id="stats-scouting-card-btn"', onclick: 'openScoutingCardFromModal()' })}
           ${uiButton({ label: 'Download JPG', variant: 'secondary', size: 'sm', attrs: 'id="stats-download-jpg-btn"', onclick: 'downloadPlayerStatsJpg()' })}
-          ${uiButton({ label: 'Share to Web', variant: 'primary', size: 'sm', onclick: 'togglePlayerSharePanel()' })}
+          ${canWriteData() ? uiButton({ label: 'Share to Web', variant: 'primary', size: 'sm', onclick: 'togglePlayerSharePanel()' }) : ''}
           ${uiButton({ label: 'Close', variant: 'secondary', size: 'sm', onclick: 'closeModal()' })}
         </div>
       </div>

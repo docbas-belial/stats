@@ -1,3 +1,4 @@
+import { canWriteData } from '../../core/auth.js';
 import { iconSave, iconCheck, iconAlert, iconUpload, iconDownload, iconCopy, iconEdit } from '../../core/icons.js';
 
 // ============================================================
@@ -50,11 +51,11 @@ async function renderBackup(target = document.getElementById('content')) {
         <span class="text-sm font-bold text-slate-100">Actions</span>
       </div>
       <div class="flex flex-col gap-2">
-        <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-blue-500" onclick="createManualBackup()">${iconSave(14)}<span>Create Backup Now</span></button>
-        <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-subtle bg-elevated px-4 py-2 text-[13px] font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="restoreFromFile()">${iconUpload(14)}<span>Restore from File</span></button>
+        ${canWriteData() ? `<button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-blue-500" onclick="createManualBackup()">${iconSave(14)}<span>Create Backup Now</span></button>` : ''}
+        ${canWriteData() ? `<button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-subtle bg-elevated px-4 py-2 text-[13px] font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="restoreFromFile()">${iconUpload(14)}<span>Restore from File</span></button>` : ''}
         <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-subtle bg-elevated px-4 py-2 text-[13px] font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="exportAllJSON()">${iconDownload(14)}<span>Export Full JSON</span></button>
         <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-subtle bg-elevated px-4 py-2 text-[13px] font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="backupAsText()">${iconCopy(14)}<span>Backup as Text</span></button>
-        <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-subtle bg-elevated px-4 py-2 text-[13px] font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="restoreFromText()">${iconEdit(14)}<span>Restore from Text</span></button>
+        ${canWriteData() ? `<button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-subtle bg-elevated px-4 py-2 text-[13px] font-semibold text-slate-100 transition hover:border-slate-600 hover:bg-card" onclick="restoreFromText()">${iconEdit(14)}<span>Restore from Text</span></button>` : ''}
       </div>
       <div class="mt-3 rounded-lg border border-border-subtle bg-elevated p-2.5 text-[11px] leading-relaxed text-slate-400">
         <strong class="inline-flex items-center gap-1 text-amber-court">${iconAlert(12)} Important:</strong> Backups are downloaded as JSON files.

@@ -16,6 +16,11 @@ export function isAdminRole(role = state.userRole) {
   return role === 'admin';
 }
 
+/** Return true when the current user may write data to Supabase (or in local-only mode). */
+export function canWriteData() {
+  return !isSupabaseEnabled() || isAdminRole();
+}
+
 /** Return true if the given pageId is accessible for the given role. */
 export function isPageAllowed(pageId, role = state.userRole) {
   if (!ADMIN_ONLY_PAGES.has(pageId)) return true;

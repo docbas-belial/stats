@@ -173,6 +173,17 @@ async function _flush() {
   } catch (e) {
     const msg = (e && e.message) ? e.message : String(e);
     const isNet = !navigator.onLine;
+    const isRlsDenied = /row-level security|permission denied|42501/i.test(msg);
+    if (isRlsDenied) {
+      setOutbox([]);
+      scheduleSave();
+      _setSync('idle');
+      if (_lastErrToast !== 'rls') {
+        _lastErrToast = 'rls';
+        toast('Read-only account: changes are not saved to server.', 'warning');
+      }
+      return;
+    }
     if (isNet) {
       _setSync('offline', msg);
     } else {

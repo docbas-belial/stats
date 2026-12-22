@@ -11,7 +11,7 @@ import {
   getSetting,
   setSetting,
 } from './db.js';
-import { getAuthSession, getUserRole, isAdminRole, signOutUser } from './auth.js';
+import { canWriteData, getAuthSession, getUserRole, isAdminRole, signOutUser } from './auth.js';
 import { buildNav, initHistory, navigate, parseLocationHash, toast, updateStatusBar } from './ui.js';
 
 const AUTO_SYNC_INTERVAL_MS = 30 * 60 * 1000;
@@ -160,7 +160,7 @@ async function bootAuthenticatedApp() {
     const safeToInit = !useSupabase || hadData || pullOk;
 
     setProgress(75, 'Checking settings…');
-    if (safeToInit) {
+    if (safeToInit && canWriteData()) {
       const teamName = await getSetting('team_name');
       if (!teamName) await setSetting('team_name', 'My Team');
       if ((await getSetting('schema_version')) !== SCHEMA_VERSION) await setSetting('schema_version', SCHEMA_VERSION);
@@ -203,6 +203,7 @@ async function bootAuthenticatedApp() {
       });
     }, 1500);
     runWhenIdle(() => {
+      if (!canWriteData()) return;
       import('../services/merge.js')
         .then(m => m.autoMergeObviousDuplicates?.())
         .catch(e => console.warn('[BSM] Auto-merge skipped:', e));

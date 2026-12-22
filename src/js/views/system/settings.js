@@ -2,6 +2,7 @@
 // SETTINGS
 // ============================================================
 import { state } from '../../config/state.js';
+import { canWriteData } from '../../core/auth.js';
 
 export async function renderSettings() {
   const content = document.getElementById('content');
@@ -30,18 +31,22 @@ export async function renderSettings() {
   }
 
   const teamName = await getSetting('team_name', 'My Team');
+  const writable = canWriteData();
 
   document.getElementById('settings-panel').innerHTML = `
   <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
     <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
       <div class="mb-4 flex items-center justify-between gap-2">
         <span class="text-sm font-bold text-slate-100">Team Settings</span>
+        ${!writable ? '<span class="rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-slate-700/80 text-slate-300">Read-only</span>' : ''}
       </div>
       <div class="mb-4 flex flex-col gap-1.5">
         <label for="setting-team-name" class="text-xs font-semibold text-slate-300">Team Name</label>
-        <input class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 placeholder-slate-500 outline-none transition focus:border-brand" id="setting-team-name" value="${escapeHtml(teamName)}" placeholder="Your team name">
+        <input class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 placeholder-slate-500 outline-none transition focus:border-brand disabled:opacity-60" id="setting-team-name" value="${escapeHtml(teamName)}" placeholder="Your team name" ${!writable ? 'disabled' : ''}>
       </div>
-      <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg bg-brand px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-blue-500" onclick="saveSettings()">Save Settings</button>
+      ${writable
+        ? '<button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg bg-brand px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-blue-500" onclick="saveSettings()">Save Settings</button>'
+        : '<div class="text-xs text-slate-400">Only administrators can edit team settings.</div>'}
     </div>
     <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
       <div class="mb-4 flex items-center justify-between gap-2">
@@ -56,6 +61,7 @@ export async function renderSettings() {
     </div>
   </div>
 
+  ${writable ? `
   <div class="mt-4 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
     <div class="mb-3 flex items-center justify-between gap-2">
       <span class="text-sm font-bold text-slate-100">Danger Zone</span>
@@ -68,6 +74,7 @@ export async function renderSettings() {
       <button type="button" class="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg border border-rose-500/40 bg-rose-600/20 px-4 py-2 text-[13px] font-semibold text-rose-300 transition hover:bg-rose-600/30" onclick="resetAllData()">Reset Database</button>
     </div>
   </div>
+  ` : ''}
 
   <div class="mt-4 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
     <div class="mb-3 flex items-center justify-between gap-2">
@@ -86,12 +93,14 @@ export async function switchSettingsTab(tab) {
 }
 
 export async function saveSettings() {
+  if (!canWriteData()) { toast('Read-only account.', 'error'); return; }
   const name = document.getElementById('setting-team-name')?.value?.trim();
   if (name) await setSetting('team_name', name);
   toast('Settings saved', 'success');
 }
 
 export async function resetAllData() {
+  if (!canWriteData()) { toast('Read-only account.', 'error'); return; }
   if (!confirm('RESET ALL DATA? This deletes every match, player, event, and stat. This cannot be undone.\n\nType DELETE to confirm.')) return;
   const input = prompt('Type DELETE to confirm:');
   if (input !== 'DELETE') { toast('Reset cancelled', 'info'); return; }

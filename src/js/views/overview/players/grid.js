@@ -1,3 +1,4 @@
+import { canWriteData } from '../../../core/auth.js';
 import { computePlayerDerived } from '../../../core/match-utils.js';
 import { uiButton } from '../../../core/ui.js';
 import { iconCheck, iconPlus } from '../../../core/icons.js';
@@ -15,8 +16,8 @@ export function renderPlayersGrid(active, inactive, careerByPid = {}, {
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
       </div>
       <div class="text-base font-extrabold text-white">No players found</div>
-      <div class="text-xs text-slate-400 mt-1">Add your first player or adjust the active filters above.</div>
-      ${uiButton({ label: 'Add Player', icon: iconPlus(14), variant: 'primary', size: 'sm', className: 'mt-3.5', onclick: 'showPlayerModal()' })}
+      <div class="text-xs text-slate-400 mt-1">${canWriteData() ? 'Add your first player or adjust the active filters above.' : 'Adjust the active filters above.'}</div>
+      ${canWriteData() ? uiButton({ label: 'Add Player', icon: iconPlus(14), variant: 'primary', size: 'sm', className: 'mt-3.5', onclick: 'showPlayerModal()' }) : ''}
     </section>`;
   }
 

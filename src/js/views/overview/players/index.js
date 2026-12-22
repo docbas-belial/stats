@@ -1,4 +1,5 @@
 import { state } from '../../../config/state.js';
+import { canWriteData } from '../../../core/auth.js';
 import { BSM_CLUB_AGES, BSM_LEVELS, isMixGenderAllowed } from '../../../config/constants.js';
 import { setActiveTeam, syncActiveTeam } from '../../../core/active-team.js';
 import { getFacetedFilterOptions } from '../../../core/filter-options.js';
@@ -214,9 +215,9 @@ async function renderPlayers() {
 
         <div class="flex flex-wrap items-center gap-2">
           ${state.playersTeam && state.playersTeam !== '__no_match__' ? uiButton({ label: 'Export Roster', icon: iconCard(14), variant: 'secondary', size: 'sm', attrs: 'title="Export Roster Box Score PNG / PDF"', onclick: 'exportActivePlayersBoxScore()' }) : ''}
-          ${uiButton({ label: 'Merge Teams', icon: iconLink(14), variant: 'secondary', size: 'sm', attrs: 'title="Merge duplicate team/school names"', onclick: 'showMergeTeamsModal()' })}
-          ${uiButton({ label: 'Merge Players', icon: iconLink(14), variant: 'secondary', size: 'sm', attrs: 'title="Merge duplicate player records"', onclick: 'showMergePlayersModal()' })}
-          ${uiButton({ label: 'Add Player', icon: iconPlus(14), variant: 'primary', size: 'sm', onclick: 'showPlayerModal()' })}
+          ${canWriteData() ? uiButton({ label: 'Merge Teams', icon: iconLink(14), variant: 'secondary', size: 'sm', attrs: 'title="Merge duplicate team/school names"', onclick: 'showMergeTeamsModal()' }) : ''}
+          ${canWriteData() ? uiButton({ label: 'Merge Players', icon: iconLink(14), variant: 'secondary', size: 'sm', attrs: 'title="Merge duplicate player records"', onclick: 'showMergePlayersModal()' }) : ''}
+          ${canWriteData() ? uiButton({ label: 'Add Player', icon: iconPlus(14), variant: 'primary', size: 'sm', onclick: 'showPlayerModal()' }) : ''}
           ${uiButton({ label: 'Reset', icon: iconX(14), variant: 'secondary', size: 'sm', attrs: 'id="ys-pl-reset-btn" style="display:none"', onclick: 'clearPlayersFilters()' })}
         </div>
       </div>

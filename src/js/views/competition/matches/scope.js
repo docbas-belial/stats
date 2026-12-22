@@ -4,6 +4,7 @@ import {
   extractMatchAgeGroup,
   normalizeGender,
 } from '../../../core/match-utils.js';
+import { canWriteData } from '../../../core/auth.js';
 import { isMixGenderAllowed } from '../../../config/constants.js';
 import { getFacetedFilterOptions } from '../../../core/filter-options.js';
 import { iconFilter, iconReset } from '../../../core/icons.js';
@@ -149,7 +150,7 @@ function _renderSharedScopeBar(allMatches, metaByMatch) {
         </div>
         <div class="flex flex-wrap items-center gap-2">
           ${hasScope ? uiButton({ label: 'Reset', icon: iconReset(13), variant: 'secondary', size: 'sm', onclick: 'resetGamesScope()' }) : ''}
-          ${uiButton({ label: '+ New Match', variant: 'primary', size: 'sm', onclick: 'showNewMatchModal()' })}
+          ${canWriteData() ? uiButton({ label: '+ New Match', variant: 'primary', size: 'sm', onclick: 'showNewMatchModal()' }) : ''}
         </div>
       </div>
       <div class="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] items-end gap-x-3 gap-y-2.5 border-t border-border-subtle/70 pt-2.5">

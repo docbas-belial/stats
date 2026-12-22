@@ -1,3 +1,4 @@
+import { canWriteData } from '../../../core/auth.js';
 import { filterMatchesByScope } from '../../../core/match-utils.js';
 import { iconCalendar, iconPlay, iconStats, iconTrash } from '../../../core/icons.js';
 import { UI_FIELD_CLS, uiBadge, uiButton, uiEmptyState } from '../../../core/ui.js';
@@ -188,11 +189,11 @@ function renderMatchesTable(matches, metaByMatch = {}, selectedTeam = '') {
       <td class="${tdCls}">${uiBadge(m.status, { tone: m.status === 'live' ? 'danger' : m.status === 'completed' ? 'success' : m.status === 'scheduled' ? 'brand' : 'neutral' })}</td>
       <td class="${tdCls}" onclick="event.stopPropagation()">
         <div class="flex flex-nowrap gap-1 whitespace-nowrap">
-          ${m.status === 'scheduled' ? `<button type="button" class="inline-flex min-w-[28px] cursor-pointer items-center justify-center rounded-md border border-red-500/30 bg-red-500/15 px-1.5 py-1 text-xs font-medium text-red-400 transition-colors hover:bg-red-500/25" onclick="event.stopPropagation();startLiveMatch('${_esc(m.id)}')" title="Start Live Match" aria-label="Start Live Match">${iconPlay(13)}</button>` : ''}
-          <button type="button" class="inline-flex min-w-[28px] cursor-pointer items-center justify-center rounded-md border border-amber-court/30 bg-amber-court/15 px-1.5 py-1 text-xs font-medium text-amber-court transition-colors hover:bg-amber-court/25" onclick="event.stopPropagation();showManualStatsModal('${_esc(m.id)}')" title="Input Stats" aria-label="Input Stats">${iconStats(14)}</button>
+          ${canWriteData() && m.status === 'scheduled' ? `<button type="button" class="inline-flex min-w-[28px] cursor-pointer items-center justify-center rounded-md border border-red-500/30 bg-red-500/15 px-1.5 py-1 text-xs font-medium text-red-400 transition-colors hover:bg-red-500/25" onclick="event.stopPropagation();startLiveMatch('${_esc(m.id)}')" title="Start Live Match" aria-label="Start Live Match">${iconPlay(13)}</button>` : ''}
+          ${canWriteData() ? `<button type="button" class="inline-flex min-w-[28px] cursor-pointer items-center justify-center rounded-md border border-amber-court/30 bg-amber-court/15 px-1.5 py-1 text-xs font-medium text-amber-court transition-colors hover:bg-amber-court/25" onclick="event.stopPropagation();showManualStatsModal('${_esc(m.id)}')" title="Input Stats" aria-label="Input Stats">${iconStats(14)}</button>` : ''}
           ${m.status === 'completed' || m.status === 'live' ? uiButton({ label: 'Box', variant: 'secondary', size: 'sm', onclick: `event.stopPropagation();viewBoxScore('${_esc(m.id)}')` }) : ''}
-          ${uiButton({ label: 'Edit', variant: 'secondary', size: 'sm', onclick: `event.stopPropagation();showNewMatchModal('${_esc(m.id)}')` })}
-          <button type="button" class="inline-flex min-w-[28px] cursor-pointer items-center justify-center rounded-md border border-transparent bg-red-600/90 px-1.5 py-1 text-xs font-medium text-white transition-colors hover:bg-red-500" onclick="event.stopPropagation();deleteMatch('${_esc(m.id)}','${(m.opponent || '').replace(/'/g, "\\'")}','${m.date?.split('T')[0] || ''}')" title="Delete match" aria-label="Delete match">${iconTrash(14)}</button>
+          ${canWriteData() ? uiButton({ label: 'Edit', variant: 'secondary', size: 'sm', onclick: `event.stopPropagation();showNewMatchModal('${_esc(m.id)}')` }) : ''}
+          ${canWriteData() ? `<button type="button" class="inline-flex min-w-[28px] cursor-pointer items-center justify-center rounded-md border border-transparent bg-red-600/90 px-1.5 py-1 text-xs font-medium text-white transition-colors hover:bg-red-500" onclick="event.stopPropagation();deleteMatch('${_esc(m.id)}','${(m.opponent || '').replace(/'/g, "\\'")}','${m.date?.split('T')[0] || ''}')" title="Delete match" aria-label="Delete match">${iconTrash(14)}</button>` : ''}
         </div>
       </td>
     </tr>`;
