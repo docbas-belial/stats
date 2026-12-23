@@ -6,8 +6,8 @@ export const IDB_VIDEO_KEY = 'bsm_video_analysis_v1';
 export const IDB_VIDEO_HANDLES_KEY = 'bsm_video_handles_v1';
 
 export const TAG_OPTIONS = [
-  'Set Play', 'PnR', 'Hand Off', 'Transition', 'Transition Offense', 'Transition Defense',
-  'BLOB', 'SLOB', '2PT', '3PT', 'FT', 'OREB', 'DREB', 'Defense', 'Turnover', 'Foul', 'Highlight',
+  'Set Play', 'PnR', 'Hand Off', 'Offense', 'Transition', 'Transition Offense', 'Transition Defense',
+  'BLOB', 'SLOB', '2PT', '3PT', 'FT', 'OREB', 'DREB', 'Steal', 'Block', 'Defense', 'Turnover', 'Foul', 'Highlight',
 ];
 
 export const TIMELINE_ZOOM_LEVELS = [1, 2, 4, 8, 10, 15, 20, 30];
@@ -18,6 +18,7 @@ export const TAG_BADGE_CLASSES = {
   'Set Play': 'bg-sky-500/15 text-sky-300 border-sky-500/30',
   PnR: 'bg-amber-court/15 text-amber-court border-amber-court/30',
   'Hand Off': 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+  Offense: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
   Transition: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
   'Transition Offense': 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
   'Transition Defense': 'bg-cyan-600/15 text-cyan-300 border-cyan-600/30',
@@ -28,6 +29,8 @@ export const TAG_BADGE_CLASSES = {
   FT: 'bg-lime-500/15 text-lime-300 border-lime-500/30',
   OREB: 'bg-amber-400/15 text-amber-300 border-amber-400/30',
   DREB: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
+  Steal: 'bg-emerald-400/15 text-emerald-300 border-emerald-400/30',
+  Block: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
   Defense: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
   Turnover: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
   Foul: 'bg-red-500/15 text-red-300 border-red-500/30',
@@ -39,6 +42,7 @@ export const MARKER_COLORS = {
   'Set Play': '#7dd3fc',
   PnR: '#f59e0b',
   'Hand Off': '#fb923c',
+  Offense: '#f59e0b',
   Transition: '#10b981',
   'Transition Offense': '#34d399',
   'Transition Defense': '#22d3ee',
@@ -49,6 +53,8 @@ export const MARKER_COLORS = {
   FT: '#a3e635',
   OREB: '#fbbf24',
   DREB: '#2dd4bf',
+  Steal: '#6ee7b7',
+  Block: '#60a5fa',
   Defense: '#818cf8',
   Turnover: '#fb7185',
   Foul: '#f87171',
