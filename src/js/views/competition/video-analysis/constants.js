@@ -7,7 +7,7 @@ export const IDB_VIDEO_HANDLES_KEY = 'bsm_video_handles_v1';
 
 export const TAG_OPTIONS = [
   'Set Play', 'PnR', 'Hand Off', 'Offense', 'Transition', 'Transition Offense', 'Transition Defense',
-  'BLOB', 'SLOB', '2PT', '3PT', 'FT', 'OREB', 'DREB', 'Steal', 'Block', 'Defense', 'Turnover', 'Foul', 'Highlight',
+  'BLOB', 'SLOB', '2PT', '3PT', 'FT', 'OREB', 'DREB', 'Steal', 'Block', 'Defense', 'Turnover', 'Bad Pass', 'Foul', 'Highlight',
 ];
 
 export const TIMELINE_ZOOM_LEVELS = [1, 2, 4, 8, 10, 15, 20, 30];
@@ -33,6 +33,7 @@ export const TAG_BADGE_CLASSES = {
   Block: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
   Defense: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
   Turnover: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+  'Bad Pass': 'bg-rose-600/15 text-rose-300 border-rose-600/30',
   Foul: 'bg-red-500/15 text-red-300 border-red-500/30',
   Rebound: 'bg-amber-400/15 text-amber-300 border-amber-400/30',
   Highlight: 'bg-yellow-400/15 text-yellow-300 border-yellow-400/30',
@@ -57,6 +58,7 @@ export const MARKER_COLORS = {
   Block: '#60a5fa',
   Defense: '#818cf8',
   Turnover: '#fb7185',
+  'Bad Pass': '#f43f5e',
   Foul: '#f87171',
   Rebound: '#fbbf24',
   Highlight: '#fde047',
