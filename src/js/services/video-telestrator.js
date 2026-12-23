@@ -495,23 +495,45 @@ export function renderTelestratorSvgMarkup(annotations, currentTime, previewAnn 
 }
 
 /**
+ * Downsample a sorted `[{ t, v }]` point array to at most `maxPoints` while
+ * always preserving the first and last points so FFmpeg expressions stay compact.
+ */
+export function simplifyTimelinePoints(points, maxPoints = 24) {
+  if (!Array.isArray(points) || points.length <= maxPoints || maxPoints < 2) {
+    return Array.isArray(points) ? points : [];
+  }
+  const out = [points[0]];
+  const innerCount = maxPoints - 2;
+  const span = points.length - 1;
+  for (let i = 1; i <= innerCount; i++) {
+    const idx = Math.round((i / (innerCount + 1)) * span);
+    if (idx > 0 && idx < span && out[out.length - 1] !== points[idx]) {
+      out.push(points[idx]);
+    }
+  }
+  out.push(points[points.length - 1]);
+  return out;
+}
+
+/**
  * Build a piecewise-linear FFmpeg expression over clip-relative time `t`
  * from sorted `[{ t, v }]` points.
  */
 export function buildPiecewiseLinearExpr(points, defaultVal = 0) {
-  if (!Array.isArray(points) || !points.length) return String(Math.round(defaultVal));
-  if (points.length === 1) return String(Math.round(points[0].v));
-  let expr = String(Math.round(points[points.length - 1].v));
-  for (let i = points.length - 2; i >= 0; i--) {
-    const a = points[i];
-    const b = points[i + 1];
+  const pts = simplifyTimelinePoints(points, 24);
+  if (!pts.length) return String(Math.round(defaultVal));
+  if (pts.length === 1) return String(Math.round(pts[0].v));
+  let expr = String(Math.round(pts[pts.length - 1].v));
+  for (let i = pts.length - 2; i >= 0; i--) {
+    const a = pts[i];
+    const b = pts[i + 1];
     const dt = b.t - a.t;
     const seg = dt > 0.001
       ? `(${a.v.toFixed(1)}+(${(b.v - a.v).toFixed(1)})*(t-${a.t.toFixed(2)})/${dt.toFixed(3)})`
       : String(Math.round(a.v));
     expr = `if(lt(t,${b.t.toFixed(2)}),${seg},${expr})`;
   }
-  const first = points[0];
+  const first = pts[0];
   return `if(lt(t,${first.t.toFixed(2)}),${Math.round(first.v)},${expr})`;
 }
 

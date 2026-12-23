@@ -600,6 +600,9 @@ export function buildVideoAnalysisHTML(vaState) {
                 </button>
               </div>
             </div>
+            <div id="va-script-ann-note" class="hidden px-3 py-2 rounded-lg bg-amber-court/10 border border-amber-court/30 text-[11px] text-amber-200">
+              Telestrator drawings and freeze frames are only burned in when exporting via the <strong>Local File</strong> tab.
+            </div>
             <pre id="va-script-output" class="p-3 rounded-lg bg-surface border border-border-subtle text-[11px] font-mono text-slate-300 overflow-x-auto max-h-56 leading-relaxed whitespace-pre"></pre>
           </div>
 

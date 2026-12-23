@@ -37,6 +37,11 @@ export function createExportController(ctx) {
       exportRes: vaState.exportRes,
       exportMode: vaState.exportMode,
     });
+    const allAnnotations = getAnnotations();
+    const hasSelectedAnnotations = selected.some(c =>
+      allAnnotations.some(a => (Number(a.startTime) || 0) <= c.end && (Number(a.endTime) || a.startTime || 0) >= c.start),
+    );
+    $('va-script-ann-note')?.classList.toggle('hidden', !hasSelectedAnnotations);
   }
 
   function downloadJsonBackup() {

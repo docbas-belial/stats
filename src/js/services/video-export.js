@@ -59,7 +59,102 @@ export function buildFFmpegTrimArgs({ inputName, outputName, start, end, exportR
   ];
 }
 
-/** Build ffmpeg CLI args for trimming, scaling, and burning in telestrator PNG overlays. */
+/** Extract, clamp, and deduplicate freeze annotations falling within [cut.start, cut.end]. */
+export function normalizeCutFreezes(annotations, cut) {
+  if (!Array.isArray(annotations) || !cut) return [];
+  const cStart = Number(cut.start) || 0;
+  const cEnd = Number(cut.end) || 0;
+  if (cEnd <= cStart) return [];
+  const raw = annotations
+    .filter((a) => {
+      if (!a || a.type !== 'freeze' || !(Number(a.freezeDuration) > 0)) return false;
+      const t = Number(a.startTime) || 0;
+      return t >= cStart - 0.05 && t <= cEnd + 0.05;
+    })
+    .map(a => ({
+      time: Math.max(cStart, Math.min(cEnd, Number(a.startTime) || 0)),
+      duration: Math.max(0.5, Math.min(60, Number(a.freezeDuration) || 3)),
+    }))
+    .sort((a, b) => a.time - b.time);
+
+  const merged = [];
+  for (const f of raw) {
+    const prev = merged[merged.length - 1];
+    if (prev && Math.abs(f.time - prev.time) < 0.05) {
+      prev.duration = Math.max(prev.duration, f.duration);
+    } else {
+      merged.push({ ...f });
+    }
+  }
+  return merged;
+}
+
+/**
+ * Map a source video timestamp `srcTime` to output clip-relative time accounting for
+ * inserted freeze-frame durations. When `snapToFreezeEnd` is true, a timestamp equal
+ * to a freeze point maps to the end of that freeze hold.
+ */
+export function mapSourceTimeToOutputTime(srcTime, cutStart, freezes = [], snapToFreezeEnd = false) {
+  let outT = (Number(srcTime) || 0) - (Number(cutStart) || 0);
+  for (const f of freezes) {
+    if (srcTime > f.time + 0.001) {
+      outT += f.duration;
+    } else if (snapToFreezeEnd && Math.abs(srcTime - f.time) <= 0.001) {
+      outT += f.duration;
+    }
+  }
+  return Math.max(0, Math.round(outT * 1000) / 1000);
+}
+
+/**
+ * Map moving circle keyframes to output clip timestamps, inserting hold points
+ * at freeze boundaries so the circle stays locked during a freeze and resumes after.
+ */
+export function mapCircleKeyframesForFreezes(keyframes, cutStart, freezes = []) {
+  if (!Array.isArray(keyframes) || !keyframes.length) return [];
+  const sorted = [...keyframes].sort((a, b) => a.t - b.t);
+  if (!freezes.length) {
+    return sorted.map(k => ({ t: k.t - cutStart, x: k.x, y: k.y }));
+  }
+  const out = [];
+  for (const k of sorted) {
+    const tStart = mapSourceTimeToOutputTime(k.t, cutStart, freezes, false);
+    const tEnd = mapSourceTimeToOutputTime(k.t, cutStart, freezes, true);
+    out.push({ t: tStart, x: k.x, y: k.y });
+    if (tEnd > tStart + 0.01) {
+      out.push({ t: tEnd, x: k.x, y: k.y });
+    }
+  }
+  // Ensure any freeze occurring strictly between two keyframes holds the interpolated position
+  for (const f of freezes) {
+    const firstT = sorted[0].t;
+    const lastT = sorted[sorted.length - 1].t;
+    if (f.time > firstT + 0.001 && f.time < lastT - 0.001) {
+      const hasAtFreeze = sorted.some(k => Math.abs(k.t - f.time) <= 0.001);
+      if (!hasAtFreeze) {
+        let interpX = sorted[0].x;
+        let interpY = sorted[0].y;
+        for (let i = 0; i < sorted.length - 1; i++) {
+          const a = sorted[i];
+          const b = sorted[i + 1];
+          if (f.time >= a.t && f.time <= b.t) {
+            const span = b.t - a.t;
+            const alpha = span > 0.001 ? (f.time - a.t) / span : 0;
+            interpX = a.x + (b.x - a.x) * alpha;
+            interpY = a.y + (b.y - a.y) * alpha;
+            break;
+          }
+        }
+        const fStart = mapSourceTimeToOutputTime(f.time, cutStart, freezes, false);
+        const fEnd = mapSourceTimeToOutputTime(f.time, cutStart, freezes, true);
+        out.push({ t: fStart, x: interpX, y: interpY }, { t: fEnd, x: interpX, y: interpY });
+      }
+    }
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+/** Build ffmpeg CLI args for trimming, scaling, freeze-frame holds, and burning in telestrator PNG overlays. */
 export function buildFFmpegAnnotatedTrimArgs({
   inputName,
   outputName,
@@ -67,6 +162,8 @@ export function buildFFmpegAnnotatedTrimArgs({
   end,
   exportRes = '1080p',
   overlays = [],
+  freezes = [],
+  hasAudio = true,
 }) {
   const scale = exportRes === '720p' ? '1280:720' : '1920:1080';
   const args = [
@@ -79,7 +176,93 @@ export function buildFFmpegAnnotatedTrimArgs({
     args.push('-i', ov.fileName);
   });
 
-  const chains = [`[0:v]scale=${scale}:force_original_aspect_ratio=decrease,pad=${scale}:(ow-iw)/2:(oh-ih)/2,setsar=1[v0]`];
+  const chains = [];
+  let audioMap = '0:a?';
+
+  if (freezes.length) {
+    const clipDur = Math.max(0.05, Number(end) - Number(start));
+    const segments = [];
+    let prevRel = 0;
+    for (const f of freezes) {
+      const relF = Math.max(prevRel, Math.min(clipDur, f.time - Number(start)));
+      segments.push({ start: prevRel, end: relF, freezeDur: f.duration });
+      prevRel = relF;
+    }
+    if (clipDur - prevRel > 0.02) {
+      segments.push({ start: prevRel, end: clipDur, freezeDur: 0 });
+    }
+
+    chains.push(`[0:v]scale=${scale}:force_original_aspect_ratio=decrease,pad=${scale}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=60[vnorm]`);
+    if (segments.length > 1) {
+      const vSplits = segments.map((_, idx) => `[vs${idx}]`).join('');
+      chains.push(`[vnorm]split=${segments.length}${vSplits}`);
+      if (hasAudio) {
+        const aSplits = segments.filter(s => s.end - s.start > 0.02).map((_, idx) => `[as${idx}]`).join('');
+        const aSplitCount = segments.filter(s => s.end - s.start > 0.02).length;
+        if (aSplitCount > 1) {
+          chains.push(`[0:a]asplit=${aSplitCount}${aSplits}`);
+        } else if (aSplitCount === 1) {
+          chains.push('[0:a]acopy[as0]');
+        }
+      }
+    } else {
+      chains.push('[vnorm]copy[vs0]');
+      if (hasAudio && segments[0].end - segments[0].start > 0.02) {
+        chains.push('[0:a]acopy[as0]');
+      }
+    }
+
+    let aIdx = 0;
+    segments.forEach((seg, idx) => {
+      const segDur = seg.end - seg.start;
+      if (segDur <= 0.02 && seg.freezeDur > 0) {
+        const holdEnd = Math.min(clipDur, seg.start + 0.05);
+        chains.push(
+          `[vs${idx}]trim=start=${seg.start.toFixed(3)}:end=${holdEnd.toFixed(3)},setpts=PTS-STARTPTS,tpad=stop_duration=${seg.freezeDur.toFixed(2)}:stop_mode=clone,trim=duration=${seg.freezeDur.toFixed(2)},setpts=PTS-STARTPTS[vseg${idx}]`,
+        );
+        if (hasAudio) {
+          chains.push(`anullsrc=r=44100:cl=stereo,atrim=duration=${seg.freezeDur.toFixed(2)},asetpts=PTS-STARTPTS[aseg${idx}]`);
+        }
+      } else {
+        const padFilter = seg.freezeDur > 0
+          ? `,tpad=stop_duration=${seg.freezeDur.toFixed(2)}:stop_mode=clone`
+          : '';
+        chains.push(
+          `[vs${idx}]trim=start=${seg.start.toFixed(3)}:end=${seg.end.toFixed(3)},setpts=PTS-STARTPTS${padFilter},setpts=PTS-STARTPTS[vseg${idx}]`,
+        );
+        if (hasAudio) {
+          const apadFilter = seg.freezeDur > 0 ? `,apad=pad_dur=${seg.freezeDur.toFixed(2)}` : '';
+          chains.push(
+            `[as${aIdx}]atrim=start=${seg.start.toFixed(3)}:end=${seg.end.toFixed(3)},asetpts=PTS-STARTPTS${apadFilter},asetpts=PTS-STARTPTS[aseg${idx}]`,
+          );
+          aIdx++;
+        }
+      }
+    });
+
+    if (segments.length > 1) {
+      if (hasAudio) {
+        const concatIn = segments.map((_, idx) => `[vseg${idx}][aseg${idx}]`).join('');
+        chains.push(`${concatIn}concat=n=${segments.length}:v=1:a=1[v0][a0]`);
+        audioMap = '[a0]';
+      } else {
+        const concatIn = segments.map((_, idx) => `[vseg${idx}]`).join('');
+        chains.push(`${concatIn}concat=n=${segments.length}:v=1:a=0[v0]`);
+        audioMap = null;
+      }
+    } else {
+      chains.push('[vseg0]copy[v0]');
+      if (hasAudio) {
+        chains.push('[aseg0]acopy[a0]');
+        audioMap = '[a0]';
+      } else {
+        audioMap = null;
+      }
+    }
+  } else {
+    chains.push(`[0:v]scale=${scale}:force_original_aspect_ratio=decrease,pad=${scale}:(ow-iw)/2:(oh-ih)/2,setsar=1[v0]`);
+  }
+
   overlays.forEach((ov, idx) => {
     const inTag = `[v${idx}]`;
     const outTag = `[v${idx + 1}]`;
@@ -91,10 +274,11 @@ export function buildFFmpegAnnotatedTrimArgs({
   });
 
   const finalTag = `[v${overlays.length}]`;
+  args.push('-filter_complex', chains.join(';'), '-map', finalTag);
+  if (audioMap) {
+    args.push('-map', audioMap);
+  }
   args.push(
-    '-filter_complex', chains.join(';'),
-    '-map', finalTag,
-    '-map', '0:a?',
     '-r', '60',
     '-c:v', 'libx264',
     '-pix_fmt', 'yuv420p',
@@ -102,10 +286,11 @@ export function buildFFmpegAnnotatedTrimArgs({
     '-tune', 'zerolatency',
     '-threads', '1',
     '-crf', '22',
-    '-c:a', 'aac',
-    '-movflags', '+faststart',
-    outputName,
   );
+  if (audioMap) {
+    args.push('-c:a', 'aac');
+  }
+  args.push('-movflags', '+faststart', outputName);
   return args;
 }
 
@@ -204,12 +389,22 @@ export async function exportLocalMp4Clips({
       await ffmpeg.writeFile(inputName, await fetchFile(file));
     }
 
+    let hasAudio = true;
+    const anyCutHasFreezes = validCuts.some(c => normalizeCutFreezes(annotations, c).length > 0);
+    if (anyCutHasFreezes) {
+      logLines.length = 0;
+      await ffmpeg.exec(['-i', inputName]);
+      hasAudio = logLines.some(line => /Stream #\d+:\d+.*Audio:/i.test(line));
+    }
+
     const clipOutputs = [];
     for (let i = 0; i < validCuts.length; i++) {
       const cut = validCuts[i];
       const outName = buildCutFilename(cut, i);
       tempFiles.push(outName);
       const cutAnns = getAnnotationsForCut(annotations, cut);
+      const freezes = normalizeCutFreezes(cutAnns, cut);
+      const drawableAnns = cutAnns.filter(a => a.type !== 'freeze');
       const shouldReencode = forceReencodeAll || cutAnns.length > 0;
       const basePct = 15 + Math.round((i / validCuts.length) * 70);
       onProgress?.({
@@ -223,24 +418,27 @@ export async function exportLocalMp4Clips({
       });
 
       let args;
-      if (cutAnns.length) {
-        const clipDur = Math.max(0.1, Number(cut.end) - Number(cut.start));
+      if (drawableAnns.length || freezes.length) {
+        const totalFreezeDur = freezes.reduce((acc, f) => acc + f.duration, 0);
+        const outDur = Math.max(0.1, Number(cut.end) - Number(cut.start) + totalFreezeDur);
         const overlays = [];
-        const movingCircles = cutAnns.filter(
+        const movingCircles = drawableAnns.filter(
           a => a.type === 'circle' && Array.isArray(a.keyframes) && a.keyframes.length > 1,
         );
-        const staticAnns = cutAnns.filter(
+        const staticAnns = drawableAnns.filter(
           a => !(a.type === 'circle' && Array.isArray(a.keyframes) && a.keyframes.length > 1),
         );
 
-        // Group static annotations by identical clip-relative [relStart, relEnd]
+        // Group static annotations by identical output-timeline [relStart, relEnd]
         const staticGroups = new Map();
         staticAnns.forEach((ann) => {
-          const relStart = Math.max(0, Math.round((Number(ann.startTime) - Number(cut.start)) * 100) / 100);
-          const relEnd = Math.min(clipDur, Math.round((Number(ann.endTime) - Number(cut.start)) * 100) / 100);
+          const clampedStart = Math.max(Number(cut.start), Number(ann.startTime) || 0);
+          const clampedEnd = Math.min(Number(cut.end), Number(ann.endTime) || clampedStart);
+          const relStart = Math.max(0, Math.round(mapSourceTimeToOutputTime(clampedStart, cut.start, freezes, false) * 100) / 100);
+          const relEnd = Math.min(outDur, Math.round(mapSourceTimeToOutputTime(clampedEnd, cut.start, freezes, true) * 100) / 100);
           if (relEnd <= relStart) return;
           const key = `${relStart.toFixed(2)}_${relEnd.toFixed(2)}`;
-          if (!staticGroups.has(key)) staticGroups.set(key, { relStart, relEnd, items: [] });
+          if (!staticGroups.has(key)) staticGroups.set(key, { relStart, relEnd, sampleTime: clampedStart, items: [] });
           staticGroups.get(key).items.push(ann);
         });
 
@@ -248,26 +446,29 @@ export async function exportLocalMp4Clips({
         for (const grp of staticGroups.values()) {
           const pngName = `ov_${i}_${ovIdx++}.png`;
           tempFiles.push(pngName);
-          const bytes = await renderStaticAnnotationsPng(grp.items, outW, outH, Number(cut.start) + grp.relStart);
+          const bytes = await renderStaticAnnotationsPng(grp.items, outW, outH, grp.sampleTime);
           await ffmpeg.writeFile(pngName, bytes);
           overlays.push({ fileName: pngName, relStart: grp.relStart, relEnd: grp.relEnd, xExpr: '0', yExpr: '0' });
         }
 
         for (const circle of movingCircles) {
-          const relStart = Math.max(0, Number(circle.startTime) - Number(cut.start));
-          const relEnd = Math.min(clipDur, Number(circle.endTime) - Number(cut.start));
+          const clampedStart = Math.max(Number(cut.start), Number(circle.startTime) || 0);
+          const clampedEnd = Math.min(Number(cut.end), Number(circle.endTime) || clampedStart);
+          const relStart = Math.max(0, mapSourceTimeToOutputTime(clampedStart, cut.start, freezes, false));
+          const relEnd = Math.min(outDur, mapSourceTimeToOutputTime(clampedEnd, cut.start, freezes, true));
           if (relEnd <= relStart) continue;
           const sprite = await renderCircleSpritePng(circle, outW, outH);
           const pngName = `ov_${i}_${ovIdx++}.png`;
           tempFiles.push(pngName);
           await ffmpeg.writeFile(pngName, sprite.bytes);
 
-          const xPts = circle.keyframes.map(k => ({
-            t: k.t - Number(cut.start),
+          const mappedKfs = mapCircleKeyframesForFreezes(circle.keyframes, Number(cut.start), freezes);
+          const xPts = mappedKfs.map(k => ({
+            t: k.t,
             v: (k.x / 100) * outW - sprite.anchorX,
           }));
-          const yPts = circle.keyframes.map(k => ({
-            t: k.t - Number(cut.start),
+          const yPts = mappedKfs.map(k => ({
+            t: k.t,
             v: (k.y / 100) * outH - sprite.anchorY,
           }));
           overlays.push({
@@ -279,7 +480,7 @@ export async function exportLocalMp4Clips({
           });
         }
 
-        args = overlays.length
+        args = (overlays.length || freezes.length)
           ? buildFFmpegAnnotatedTrimArgs({
               inputName,
               outputName: outName,
@@ -287,6 +488,8 @@ export async function exportLocalMp4Clips({
               end: cut.end,
               exportRes,
               overlays,
+              freezes,
+              hasAudio,
             })
           : buildFFmpegTrimArgs({
               inputName,

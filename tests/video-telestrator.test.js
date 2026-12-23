@@ -7,9 +7,15 @@ import {
   hitTestAnnotation,
   renderTelestratorSvgMarkup,
   replaceCircleKeyframesFrom,
+  simplifyTimelinePoints,
   upsertCircleKeyframe,
 } from '../src/js/services/video-telestrator.js';
-import { buildFFmpegAnnotatedTrimArgs } from '../src/js/services/video-export.js';
+import {
+  buildFFmpegAnnotatedTrimArgs,
+  mapCircleKeyframesForFreezes,
+  mapSourceTimeToOutputTime,
+  normalizeCutFreezes,
+} from '../src/js/services/video-export.js';
 import { extractRgbPatch, findBestPatchMatch } from '../src/js/services/video-tracker.js';
 
 describe('video-telestrator', () => {
@@ -204,5 +210,68 @@ describe('video-telestrator', () => {
       { t: 11.0, x: 28, y: 34 },
       { t: 11.07, x: 30, y: 35 },
     ]);
+  });
+
+  it('normalizes freeze frames, shifts timeline & circle keyframes, and builds freeze filter_complex', () => {
+    const cut = { id: 'c1', start: 10, end: 18 };
+    const freezes = normalizeCutFreezes([
+      { id: 'f1', type: 'freeze', startTime: 13, endTime: 13, freezeDuration: 4 },
+      { id: 'f2', type: 'freeze', startTime: 13.02, endTime: 13.02, freezeDuration: 2 },
+      { id: 'f_out', type: 'freeze', startTime: 25, endTime: 25, freezeDuration: 3 },
+    ], cut);
+    expect(freezes).toEqual([{ time: 13, duration: 4 }]);
+
+    expect(mapSourceTimeToOutputTime(12, 10, freezes, false)).toBe(2);
+    expect(mapSourceTimeToOutputTime(13, 10, freezes, false)).toBe(3);
+    expect(mapSourceTimeToOutputTime(13, 10, freezes, true)).toBe(7);
+    expect(mapSourceTimeToOutputTime(15, 10, freezes, false)).toBe(9);
+
+    const mappedKfs = mapCircleKeyframesForFreezes([
+      { t: 12, x: 20, y: 30 },
+      { t: 14, x: 40, y: 50 },
+    ], 10, freezes);
+    expect(mappedKfs).toEqual([
+      { t: 2, x: 20, y: 30 },
+      { t: 3, x: 30, y: 40 },
+      { t: 7, x: 30, y: 40 },
+      { t: 8, x: 40, y: 50 },
+    ]);
+
+    const densePts = Array.from({ length: 60 }, (_, idx) => ({ t: idx * 0.1, v: idx * 2 }));
+    const simplified = simplifyTimelinePoints(densePts, 24);
+    expect(simplified).toHaveLength(24);
+    expect(simplified[0]).toEqual(densePts[0]);
+    expect(simplified[simplified.length - 1]).toEqual(densePts[densePts.length - 1]);
+
+    const argsWithAudio = buildFFmpegAnnotatedTrimArgs({
+      inputName: 'input.mp4',
+      outputName: 'out.mp4',
+      start: 10,
+      end: 18,
+      exportRes: '1080p',
+      overlays: [{ fileName: 'ov_0.png', relStart: 3, relEnd: 11, xExpr: '0', yExpr: '0' }],
+      freezes,
+      hasAudio: true,
+    });
+    const fcAudio = argsWithAudio[argsWithAudio.indexOf('-filter_complex') + 1];
+    expect(fcAudio).toContain('tpad=stop_duration=4.00:stop_mode=clone');
+    expect(fcAudio).toContain('apad=pad_dur=4.00');
+    expect(fcAudio).toContain('concat=n=2:v=1:a=1[v0][a0]');
+    expect(fcAudio).toContain("enable='between(t,3.00,11.00)'");
+    expect(argsWithAudio).toContain('[a0]');
+
+    const argsNoAudio = buildFFmpegAnnotatedTrimArgs({
+      inputName: 'input.mp4',
+      outputName: 'out.mp4',
+      start: 10,
+      end: 18,
+      exportRes: '720p',
+      overlays: [],
+      freezes,
+      hasAudio: false,
+    });
+    const fcNoAudio = argsNoAudio[argsNoAudio.indexOf('-filter_complex') + 1];
+    expect(fcNoAudio).toContain('concat=n=2:v=1:a=0[v0]');
+    expect(argsNoAudio).not.toContain('-c:a');
   });
 });
