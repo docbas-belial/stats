@@ -543,8 +543,18 @@ export function createPlayerController(ctx) {
     });
     if (!hit) return false;
     lastFreezeTriggeredId = hit.id;
+    const ft = Math.max(0, Number(hit.startTime) || 0);
     const durMs = Math.max(1000, (Number(hit.freezeDuration) || 3) * 1000);
     pausePlaybackNow();
+    vaState.currentTime = ft;
+    if (vaState.localFile) {
+      const videoEl = $('va-local-video');
+      if (videoEl && Math.abs((videoEl.currentTime || 0) - ft) > 0.02) {
+        videoEl.currentTime = ft;
+      }
+    }
+    ctx.updateTimeUI?.();
+    ctx.renderTelestratorOverlay?.();
     activeFreezeState = { id: hit.id, untilMs: performance.now() + durMs };
     const chip = document.getElementById('va-freeze-chip');
     const chipText = document.getElementById('va-freeze-chip-text');
@@ -754,6 +764,7 @@ export function createPlayerController(ctx) {
     applyMuteState,
     getLiveCurrentTime,
     clearFreezeHold,
+    getActiveFreezeId: () => activeFreezeState?.id || null,
     seekTo,
     togglePlay,
     playCut,

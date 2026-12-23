@@ -26,7 +26,11 @@ export function createTelestratorController(ctx) {
     const svg = document.getElementById('va-telestrator-svg');
     if (!svg) return;
     const selectedId = vaState.annotateMode ? vaState.selectedAnnId : null;
-    svg.innerHTML = renderTelestratorSvgMarkup(getAnnotations(), vaState.currentTime, previewAnnotation, selectedId);
+    const opts = {
+      isPlaying: vaState.isPlaying,
+      activeFreezeId: ctx.getActiveFreezeId?.() || null,
+    };
+    svg.innerHTML = renderTelestratorSvgMarkup(getAnnotations(), vaState.currentTime, previewAnnotation, selectedId, opts);
   }
 
   function updateAnnotateToolbarUI() {
@@ -46,14 +50,22 @@ export function createTelestratorController(ctx) {
     if (jerseyEl) {
       jerseyEl.classList.toggle('hidden', vaState.annotateTool !== 'circle');
     }
+    const selAnn = getAnnotations().find(a => a.id === vaState.selectedAnnId);
+    const textEl = document.getElementById('va-ann-text');
+    if (textEl) {
+      const showTextInput = vaState.annotateTool === 'text' || selAnn?.type === 'text';
+      textEl.classList.toggle('hidden', !showTextInput);
+      if (selAnn?.type === 'text' && document.activeElement !== textEl) {
+        textEl.value = selAnn.text || '';
+      }
+    }
     const delBtn = document.getElementById('va-btn-ann-delete');
     if (delBtn) {
-      const hasSelected = Boolean(vaState.selectedAnnId && getAnnotations().some(a => a.id === vaState.selectedAnnId));
+      const hasSelected = Boolean(selAnn);
       delBtn.classList.toggle('hidden', !hasSelected);
     }
     const trackBtn = document.getElementById('va-btn-ann-track');
     if (trackBtn) {
-      const selAnn = getAnnotations().find(a => a.id === vaState.selectedAnnId);
       const isCircleSelected = selAnn?.type === 'circle';
       trackBtn.classList.toggle('hidden', !isCircleSelected && !vaState.isTracking);
       if (vaState.isTracking) {
@@ -118,6 +130,23 @@ export function createTelestratorController(ctx) {
       e.target.value = vaState.annotateJersey;
     });
 
+    $('va-ann-text')?.addEventListener('input', (e) => {
+      const val = e.target.value.slice(0, 120);
+      vaState.annotateText = val;
+      const sel = getAnnotations().find(a => a.id === vaState.selectedAnnId && a.type === 'text');
+      if (sel) {
+        setAnnotations(getAnnotations().map(a => (a.id === sel.id ? { ...a, text: val } : a)));
+        renderTelestratorOverlay();
+      }
+    });
+    $('va-ann-text')?.addEventListener('change', () => {
+      const sel = getAnnotations().find(a => a.id === vaState.selectedAnnId && a.type === 'text');
+      if (sel) {
+        persistLocal();
+        ctx.renderCutList?.();
+      }
+    });
+
     const syncDurationInput = (raw) => {
       const clamped = Math.min(60, Math.max(1, Math.round((Number(raw) || 4) * 2) / 2));
       vaState.annotateDuration = clamped;
@@ -149,11 +178,13 @@ export function createTelestratorController(ctx) {
       };
       const updatedAnns = getAnnotations().map((a) => {
         if (!SIGN_TOOL_TYPES.has(a.type)) return a;
+        if (a.type === 'circle' && Array.isArray(a.keyframes) && a.keyframes.length > 1) return a;
         if (Math.abs((Number(a.startTime) || 0) - freezeTime) <= 0.5) {
-          const maxEnd = vaState.duration > 0 ? vaState.duration : (Number(a.startTime) || 0) + dur;
           return {
             ...a,
-            endTime: Math.min(maxEnd, Math.round(((Number(a.startTime) || 0) + dur) * 100) / 100),
+            startTime: freezeTime,
+            endTime: freezeTime,
+            freezeId: freezeAnn.id,
           };
         }
         return a;
@@ -346,26 +377,67 @@ export function createTelestratorController(ctx) {
       }
 
       if (vaState.annotateTool === 'select') {
-        const hit = hitTestAnnotation(getAnnotations(), pt.x, pt.y, vaState.currentTime);
+        const hit = hitTestAnnotation(getAnnotations(), pt.x, pt.y, vaState.currentTime, {
+          isPlaying: vaState.isPlaying,
+          activeFreezeId: ctx.getActiveFreezeId?.() || null,
+        });
         vaState.selectedAnnId = hit ? hit.id : null;
         updateAnnotateToolbarUI();
-        if (hit && hit.type === 'circle') {
+        if (hit && (hit.type === 'circle' || hit.type === 'text')) {
           activeHandleDrag = { annId: hit.id, handle: 'center' };
         }
         renderTelestratorOverlay();
         return;
       }
 
+      if (vaState.annotateTool === 'text') {
+        const textInputEl = $('va-ann-text');
+        let labelText = (textInputEl?.value ?? vaState.annotateText ?? '').trim();
+        if (!labelText) {
+          const prompted = window.prompt('Enter text label:', '');
+          if (!prompted || !prompted.trim()) return;
+          labelText = prompted.trim().slice(0, 120);
+          vaState.annotateText = labelText;
+          if (textInputEl) textInputEl.value = labelText;
+        }
+        const rawStart = Math.max(0, Math.floor(vaState.currentTime * 100) / 100);
+        const nearbyFreeze = getAnnotations().find(
+          a => a.type === 'freeze' && Math.abs((Number(a.startTime) || 0) - rawStart) <= 0.5,
+        );
+        const startTime = nearbyFreeze ? (Number(nearbyFreeze.startTime) || rawStart) : rawStart;
+        const maxEnd = vaState.duration > 0 ? vaState.duration : startTime + vaState.annotateDuration;
+        const endTime = nearbyFreeze
+          ? startTime
+          : Math.min(maxEnd, Math.round((startTime + vaState.annotateDuration) * 100) / 100);
+        const textAnn = {
+          id: `ann_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          type: 'text',
+          text: labelText,
+          startTime,
+          endTime,
+          ...(nearbyFreeze ? { freezeId: nearbyFreeze.id } : {}),
+          x: pt.x,
+          y: pt.y,
+        };
+        vaState.selectedAnnId = textAnn.id;
+        setAnnotations([...getAnnotations(), textAnn]);
+        persistLocal();
+        updateAnnotateToolbarUI();
+        ctx.renderCutList?.();
+        renderTelestratorOverlay();
+        return;
+      }
+
       drawStartPct = pt;
-      const startTime = Math.max(0, Math.floor(vaState.currentTime * 100) / 100);
+      const rawStart = Math.max(0, Math.floor(vaState.currentTime * 100) / 100);
       const nearbyFreeze = SIGN_TOOL_TYPES.has(vaState.annotateTool)
-        ? getAnnotations().find(a => a.type === 'freeze' && Math.abs((Number(a.startTime) || 0) - startTime) <= 0.5)
+        ? getAnnotations().find(a => a.type === 'freeze' && Math.abs((Number(a.startTime) || 0) - rawStart) <= 0.5)
         : null;
-      const effectiveDur = nearbyFreeze
-        ? Math.max(1, Number(nearbyFreeze.freezeDuration) || vaState.annotateDuration)
-        : vaState.annotateDuration;
-      const maxEnd = vaState.duration > 0 ? vaState.duration : startTime + effectiveDur;
-      const endTime = Math.min(maxEnd, Math.round((startTime + effectiveDur) * 100) / 100);
+      const startTime = nearbyFreeze ? (Number(nearbyFreeze.startTime) || rawStart) : rawStart;
+      const maxEnd = vaState.duration > 0 ? vaState.duration : startTime + vaState.annotateDuration;
+      const endTime = nearbyFreeze
+        ? startTime
+        : Math.min(maxEnd, Math.round((startTime + vaState.annotateDuration) * 100) / 100);
 
       if (vaState.annotateTool === 'circle') {
         previewAnnotation = {
@@ -375,6 +447,7 @@ export function createTelestratorController(ctx) {
           jersey: vaState.annotateJersey,
           startTime,
           endTime,
+          ...(nearbyFreeze ? { freezeId: nearbyFreeze.id } : {}),
           x: pt.x,
           y: pt.y,
           rx: 2.8,
@@ -387,6 +460,7 @@ export function createTelestratorController(ctx) {
           color: vaState.annotateColor,
           startTime,
           endTime,
+          ...(nearbyFreeze ? { freezeId: nearbyFreeze.id } : {}),
           x1: pt.x,
           y1: pt.y,
           x2: pt.x,
@@ -407,6 +481,9 @@ export function createTelestratorController(ctx) {
             if (hasKfs || Math.abs(vaState.currentTime - (Number(ann.startTime) || 0)) >= 0.2) {
               return upsertCircleKeyframe(ann, vaState.currentTime, pt.x, pt.y);
             }
+            return { ...ann, x: pt.x, y: pt.y };
+          }
+          if (handle === 'center' && ann.type === 'text') {
             return { ...ann, x: pt.x, y: pt.y };
           }
           if (handle === 'p1') return { ...ann, x1: pt.x, y1: pt.y };

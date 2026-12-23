@@ -274,4 +274,46 @@ describe('video-telestrator', () => {
     expect(fcNoAudio).toContain('concat=n=2:v=1:a=0[v0]');
     expect(argsNoAudio).not.toContain('-c:a');
   });
+
+  it('renders translucent black text box with white text, hit-tests, and formats badge label', () => {
+    const textAnn = {
+      id: 't1',
+      type: 'text',
+      text: 'Weakside Help',
+      startTime: 10,
+      endTime: 14,
+      x: 50,
+      y: 30,
+    };
+    const svg = renderTelestratorSvgMarkup([textAnn], 12, null, 't1');
+    expect(svg).toContain('rgba(0, 0, 0, 0.72)');
+    expect(svg).toContain('fill="#ffffff"');
+    expect(svg).toContain('Weakside Help');
+    expect(svg).toContain('data-va-handle="center"');
+    expect(hitTestAnnotation([textAnn], 50, 30, 12)?.id).toBe('t1');
+    expect(buildAnnotationBadgeLabel(textAnn)).toBe('Text: Weakside Help');
+  });
+
+  it('shows freeze-bound signs while paused or frozen and hides them once playback resumes', () => {
+    const freezeBoundCut = {
+      id: 'cut_f',
+      type: 'cut',
+      color: '#f59e0b',
+      startTime: 61.1,
+      endTime: 61.1,
+      freezeId: 'frz_1',
+      x1: 10,
+      y1: 20,
+      x2: 40,
+      y2: 50,
+    };
+    // Visible while paused within ±0.5s
+    expect(renderTelestratorSvgMarkup([freezeBoundCut], 61.35, null, null, { isPlaying: false })).toContain('<polygon');
+    // Visible during active freeze hold
+    expect(
+      renderTelestratorSvgMarkup([freezeBoundCut], 61.1, null, null, { isPlaying: false, activeFreezeId: 'frz_1' }),
+    ).toContain('<polygon');
+    // Hidden as soon as playback resumes
+    expect(renderTelestratorSvgMarkup([freezeBoundCut], 61.15, null, null, { isPlaying: true })).toBe('');
+  });
 });

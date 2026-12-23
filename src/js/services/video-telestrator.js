@@ -15,6 +15,7 @@ export const TELESTRATOR_TOOLS = [
   { id: 'handoff', label: 'Handoff' },
   { id: 'screen', label: 'Screen' },
   { id: 'box', label: 'Box' },
+  { id: 'text', label: 'Text' },
 ];
 
 export const TELESTRATOR_COLORS = [
@@ -63,6 +64,8 @@ export function getToolIconSvg(type, size = 13) {
       return wrap('<line x1="4" y1="19" x2="17" y2="7"/><line x1="13" y1="3" x2="21" y2="11"/>');
     case 'box':
       return wrap('<rect x="4" y="5" width="16" height="14" rx="2"/>');
+    case 'text':
+      return wrap('<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>');
     case 'freeze':
       return wrap('<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>');
     default:
@@ -75,6 +78,11 @@ export function buildAnnotationBadgeLabel(ann) {
   if (ann?.type === 'freeze') {
     const dur = Math.max(1, Math.round(Number(ann.freezeDuration) || 3));
     return `Freeze ${dur}s`;
+  }
+  if (ann?.type === 'text') {
+    const raw = String(ann.text || '').trim().replace(/\s+/g, ' ');
+    if (!raw) return 'Text';
+    return raw.length > 14 ? `Text: ${raw.slice(0, 14)}…` : `Text: ${raw}`;
   }
   const tool = TELESTRATOR_TOOLS.find(t => t.id === ann?.type);
   const base = tool ? (tool.id === 'circle' ? 'Circle' : tool.label) : 'Note';
@@ -268,6 +276,21 @@ function buildDribblePath(x1, y1, ctrlX, ctrlY, x2, y2) {
   return pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
 }
 
+function getTextBoxLayout(text) {
+  const lines = String(text ?? '')
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(Boolean);
+  const safeLines = lines.length ? lines.slice(0, 4) : ['Text'];
+  const maxChars = safeLines.reduce((m, l) => Math.max(m, l.length), 1);
+  const lineHeight = 32;
+  const padX = 20;
+  const padY = 12;
+  const boxW = Math.max(84, Math.min(960, Math.round(maxChars * 14 + padX * 2)));
+  const boxH = safeLines.length * lineHeight + padY * 2;
+  return { lines: safeLines, boxW, boxH, lineHeight };
+}
+
 function renderSingleAnnotationSvg(ann, currentTime, isPreview = false) {
   const color = ann.color || '#f59e0b';
   const opacity = isPreview ? '0.82' : '0.95';
@@ -275,6 +298,23 @@ function renderSingleAnnotationSvg(ann, currentTime, isPreview = false) {
 
   if (ann.type === 'freeze') {
     return '';
+  }
+
+  if (ann.type === 'text') {
+    const cx = toPxX(ann.x);
+    const cy = toPxY(ann.y);
+    const { lines, boxW, boxH, lineHeight } = getTextBoxLayout(ann.text);
+    const bx = cx - boxW / 2;
+    const by = cy - boxH / 2;
+    const firstY = cy - ((lines.length - 1) * lineHeight) / 2 + 8;
+    const tspans = lines
+      .map((line, i) => `<text x="${cx.toFixed(1)}" y="${(firstY + i * lineHeight).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="24" font-weight="600">${escapeSvgText(line)}</text>`)
+      .join('');
+    return `
+      <g opacity="${opacity}" ${filterShadow}>
+        <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${boxW}" height="${boxH}" rx="10" fill="rgba(0, 0, 0, 0.72)" stroke="rgba(255, 255, 255, 0.18)" stroke-width="2"/>
+        ${tspans}
+      </g>`;
   }
 
   if (ann.type === 'circle') {
@@ -400,6 +440,17 @@ function renderSelectionHandlesSvg(ann, currentTime) {
       </g>`;
   }
 
+  if (ann.type === 'text') {
+    const cx = toPxX(ann.x);
+    const cy = toPxY(ann.y);
+    const { boxH } = getTextBoxLayout(ann.text);
+    const hy = Math.max(20, cy - boxH / 2 - 14);
+    return `
+      <g>
+        <circle data-va-handle="center" cx="${cx.toFixed(1)}" cy="${hy.toFixed(1)}" r="13" fill="#f59e0b" stroke="#0f172a" stroke-width="3" class="cursor-grab"/>
+      </g>`;
+  }
+
   const x1 = toPxX(ann.x1);
   const y1 = toPxY(ann.y1);
   const x2 = toPxX(ann.x2);
@@ -421,15 +472,30 @@ function renderSelectionHandlesSvg(ann, currentTime) {
     </g>`;
 }
 
+function isAnnotationVisibleAtTime(ann, t, { isPlaying = false, activeFreezeId = null } = {}) {
+  if (!ann) return false;
+  const s = Number(ann.startTime) || 0;
+  const e = Number(ann.endTime) || s;
+  const isFreezeBound = Boolean(ann.freezeId) || (ann.type !== 'freeze' && Math.abs(e - s) < 0.001);
+  if (isFreezeBound) {
+    if (activeFreezeId && (ann.freezeId === activeFreezeId || Math.abs(t - s) <= 0.5)) {
+      return true;
+    }
+    if (isPlaying) {
+      return false;
+    }
+    return Math.abs(t - s) <= 0.5;
+  }
+  return t >= s && t <= e;
+}
+
 /** Hit-test active annotations in reverse draw order, returning the topmost match. */
-export function hitTestAnnotation(annotations, pctX, pctY, currentTime) {
+export function hitTestAnnotation(annotations, pctX, pctY, currentTime, opts = {}) {
   if (!Array.isArray(annotations)) return null;
   const t = Number(currentTime) || 0;
   for (let i = annotations.length - 1; i >= 0; i--) {
     const ann = annotations[i];
-    const s = Number(ann.startTime) || 0;
-    const e = Number(ann.endTime) || s;
-    if (t < s || t > e) continue;
+    if (!isAnnotationVisibleAtTime(ann, t, opts)) continue;
     if (ann.type === 'freeze') continue;
 
     if (ann.type === 'circle') {
@@ -439,6 +505,13 @@ export function hitTestAnnotation(annotations, pctX, pctY, currentTime) {
       const norm = ((pctX - pos.x) / rx) ** 2 + ((pctY - pos.y) / ry) ** 2;
       const inJerseyPill = ann.jersey && Math.abs(pctX - pos.x) <= 3.0 && pctY >= pos.y && pctY <= pos.y + ry + 3.5;
       if (norm <= 2.2 || inJerseyPill) return ann;
+    } else if (ann.type === 'text') {
+      const { boxW, boxH } = getTextBoxLayout(ann.text);
+      const halfW = ((boxW / TELESTRATOR_VIEWBOX_W) * 100) / 2 + 1.5;
+      const halfH = ((boxH / TELESTRATOR_VIEWBOX_H) * 100) / 2 + 2.0;
+      const cx = Number(ann.x) || 0;
+      const cy = Number(ann.y) || 0;
+      if (Math.abs(pctX - cx) <= halfW && Math.abs(pctY - cy) <= halfH) return ann;
     } else if (ann.type === 'box') {
       const minX = Math.min(Number(ann.x1) || 0, Number(ann.x2) || 0) - 2;
       const maxX = Math.max(Number(ann.x1) || 0, Number(ann.x2) || 0) + 2;
@@ -472,14 +545,16 @@ export function hitTestAnnotation(annotations, pctX, pctY, currentTime) {
 /**
  * Render all annotations visible at `currentTime`, plus any `previewAnn` or `selectedAnnId` handles.
  */
-export function renderTelestratorSvgMarkup(annotations, currentTime, previewAnn = null, selectedAnnId = null) {
+export function renderTelestratorSvgMarkup(
+  annotations,
+  currentTime,
+  previewAnn = null,
+  selectedAnnId = null,
+  opts = {},
+) {
   const t = Number(currentTime) || 0;
   const active = Array.isArray(annotations)
-    ? annotations.filter((ann) => {
-        const s = Number(ann.startTime) || 0;
-        const e = Number(ann.endTime) || s;
-        return t >= s && t <= e;
-      })
+    ? annotations.filter(ann => isAnnotationVisibleAtTime(ann, t, opts))
     : [];
   const parts = active.map(ann => renderSingleAnnotationSvg(ann, t, false));
   if (previewAnn) {
@@ -625,6 +700,46 @@ export function drawAnnotationToCanvasCtx(ctx, ann, width, height, currentTime) 
       ann.jersey,
       scale,
     );
+    return;
+  }
+
+  if (ann.type === 'text') {
+    const cx = pxX(ann.x);
+    const cy = pxY(ann.y);
+    const { lines, lineHeight } = getTextBoxLayout(ann.text);
+    const fontSize = Math.round(24 * scale);
+    const scaledLH = lineHeight * scale;
+    const padX = 20 * scale;
+    const padY = 12 * scale;
+
+    ctx.save();
+    ctx.font = `600 ${fontSize}px ui-sans-serif, system-ui, -apple-system, sans-serif`;
+    const maxTextW = lines.reduce((m, l) => Math.max(m, ctx.measureText(l).width), 0);
+    const boxW = Math.max(84 * scale, Math.min(960 * scale, maxTextW + padX * 2));
+    const boxH = lines.length * scaledLH + padY * 2;
+    const bx = cx - boxW / 2;
+    const by = cy - boxH / 2;
+
+    ctx.shadowColor = 'rgba(2, 6, 23, 0.85)';
+    ctx.shadowBlur = 4 * scale;
+    ctx.shadowOffsetY = 2 * scale;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, boxW, boxH, 10 * scale);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+    ctx.fill();
+    ctx.lineWidth = 2 * scale;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.stroke();
+
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const firstY = cy - ((lines.length - 1) * scaledLH) / 2;
+    lines.forEach((line, i) => {
+      ctx.fillText(line, cx, firstY + i * scaledLH);
+    });
+    ctx.restore();
     return;
   }
 

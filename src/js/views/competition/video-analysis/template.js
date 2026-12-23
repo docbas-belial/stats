@@ -221,6 +221,14 @@ export function buildVideoAnalysisHTML(vaState) {
               title="Optional player jersey for Circle"
               class="h-7 w-11 px-1 rounded bg-surface border border-border-subtle text-[11px] font-mono text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand"
             />
+            <input
+              id="va-ann-text"
+              type="text"
+              maxlength="120"
+              placeholder="Label text..."
+              title="Text overlay content (click video to place, or edit selected)"
+              class="hidden h-7 w-36 px-2 rounded bg-surface border border-border-subtle text-[11px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand"
+            />
             <div class="inline-flex items-center h-7 rounded bg-surface border border-border-subtle px-1.5 gap-0.5" title="Custom Freeze &amp; Sign duration (1s–60s)">
               <input
                 id="va-ann-dur"
