@@ -48,8 +48,8 @@ function _renderMatchShotChart(gsData, homeName, awayName) {
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
       <span class="inline-flex items-center gap-2 text-sm font-extrabold text-white">${iconTarget(16)} Shooting Chart</span>
       <div class="flex flex-wrap items-center gap-2.5">
-        <div id="sc-summary-badges" class="flex flex-wrap gap-2 text-xs"></div>
-        <div class="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border-subtle bg-slate-900/70 p-1">
+        <div id="sc-summary-badges" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-zinc-400"></div>
+        <div class="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border-subtle bg-elevated p-1">
           <button type="button" id="sc-mode-dots" class="${_scModeBtnCls(_scViewMode === 'dots')}" onclick="setBoxScoreShotChartViewMode('dots')">Dots · Full Court</button>
           <button type="button" id="sc-mode-heatmap" class="${_scModeBtnCls(_scViewMode === 'heatmap')}" onclick="setBoxScoreShotChartViewMode('heatmap')">Heatmap · Half Court</button>
           <label id="sc-zone-pct-wrap" class="items-center gap-1.5 px-2 text-xs font-semibold text-slate-300 cursor-pointer select-none" style="display:${_scViewMode === 'heatmap' ? 'inline-flex' : 'none'}">
@@ -85,7 +85,7 @@ function _renderMatchShotChart(gsData, homeName, awayName) {
       <div class="relative w-full aspect-[28/15] rounded-xl overflow-hidden border border-border-subtle bg-elevated" id="sc-court-container">
         <!-- Horizontal Full Basketball Court SVG (FIBA 28m x 15m -> 2800x1500) -->
         <svg class="block w-full h-full" viewBox="0 0 2800 1500" preserveAspectRatio="xMidYMid meet">
-          <rect x="0" y="0" width="2800" height="1500" fill="#131c2e" />
+          <rect x="0" y="0" width="2800" height="1500" fill="#0f1115" />
           <rect x="1" y="1" width="2798" height="1498" fill="none" stroke="#334155" stroke-width="5" />
           <line x1="1400" y1="0" x2="1400" y2="1500" stroke="#334155" stroke-width="5" />
           <circle cx="1400" cy="750" r="180" fill="none" stroke="#334155" stroke-width="5" />
@@ -147,10 +147,13 @@ function _filterMatchShotChart() {
   const fgPct = filtered.length ? ((madeCount / filtered.length) * 100).toFixed(1) + '%' : '—';
   if (badges) {
     badges.innerHTML = `
-      ${uiBadge(`Total: ${filtered.length}`, { tone: 'brand' })}
-      ${uiBadge(`Made: ${madeCount}`, { tone: 'success' })}
-      ${uiBadge(`Missed: ${filtered.length - madeCount}`, { tone: 'danger' })}
-      ${uiBadge(`FG%: ${fgPct}`, { tone: 'neutral' })}`;
+      <span>Shots <strong class="font-mono font-semibold text-zinc-100">${filtered.length}</strong></span>
+      <span class="text-zinc-600">·</span>
+      <span>Made <strong class="font-mono font-semibold text-emerald-400">${madeCount}</strong></span>
+      <span class="text-zinc-600">·</span>
+      <span>Missed <strong class="font-mono font-semibold text-rose-400">${filtered.length - madeCount}</strong></span>
+      <span class="text-zinc-600">·</span>
+      <span>FG% <strong class="font-mono font-semibold text-brand-light">${fgPct}</strong></span>`;
   }
 
   if (_scViewMode === 'dots' && layer) {

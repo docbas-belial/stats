@@ -282,16 +282,16 @@ export function renderLeaderboardTab(ctx) {
 
   const medalStyles = [
     {
-      card: 'border border-yellow-400/55 border-l-4 border-l-yellow-400 bg-gradient-to-br from-yellow-400/15 via-surface to-surface',
-      badge: 'border border-yellow-400/40 bg-yellow-400/20 text-yellow-300',
+      card: 'border-amber-400/40 bg-card hover:border-amber-400/70',
+      rank: 'text-amber-300',
     },
     {
-      card: 'border border-slate-400/50 border-l-4 border-l-slate-300 bg-gradient-to-br from-slate-400/15 via-surface to-surface',
-      badge: 'border border-slate-400/40 bg-slate-400/20 text-slate-200',
+      card: 'border-zinc-500/40 bg-card hover:border-zinc-400/60',
+      rank: 'text-zinc-300',
     },
     {
-      card: 'border border-amber-court/55 border-l-4 border-l-amber-court bg-gradient-to-br from-amber-court/15 via-surface to-surface',
-      badge: 'border border-amber-court/40 bg-amber-court/20 text-amber-300',
+      card: 'border-amber-court/35 bg-card hover:border-amber-court/60',
+      rank: 'text-amber-court',
     },
   ];
 
@@ -322,15 +322,15 @@ export function renderLeaderboardTab(ctx) {
           .map(([, text]) => text);
         const secondaryLine = secondaryParts.join(' · ');
         return `
-          <div class="rounded-[10px] border border-border-subtle bg-card px-[18px] py-4 shadow-sm cursor-pointer tabular-nums transition-transform hover:-translate-y-0.5 ${m.card}" onclick="openLeaderboardPlayer(${idx})">
-            <div class="mb-1.5 flex items-center justify-between">
-              <span class="inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-full whitespace-nowrap ${m.badge}">#${idx + 1} ${cat.label}</span>
-              <span class="text-[11px] text-slate-400">${p.gp} GP</span>
+          <div class="rounded-xl border px-[18px] py-4 cursor-pointer tabular-nums transition-colors ${m.card}" onclick="openLeaderboardPlayer(${idx})">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="font-mono text-xs font-bold tracking-wider uppercase ${m.rank}">#${idx + 1} · ${cat.label}</span>
+              <span class="text-[11px] font-mono text-zinc-400">${p.gp} GP</span>
             </div>
-            <div class="truncate text-[15px] font-bold text-slate-100">${_esc(p.name)}</div>
-            <div class="mb-1.5 truncate text-xs text-slate-400">${_esc(p.team || '—')}</div>
-            <div class="text-[28px] font-extrabold leading-[1.1] tabular-nums text-slate-100">${cat.fmt(p)}</div>
-            <div class="mt-1 text-[11px] text-slate-400">${(isEfg || isFgPct) ? `${p.fgm}/${p.fga} FG · ` : is3pPct ? `${p.pm3}/${p.pa3} 3P · ` : isFtPct ? `${p.ftm}/${p.fta} FT · ` : ''}${secondaryLine}</div>
+            <div class="truncate text-[15px] font-bold text-zinc-100">${_esc(p.name)}</div>
+            <div class="mb-2 truncate text-xs text-zinc-400">${_esc(p.team || '—')}</div>
+            <div class="text-[28px] font-extrabold leading-[1.1] tabular-nums text-white">${cat.fmt(p)}</div>
+            <div class="mt-1.5 text-[11px] text-zinc-400">${(isEfg || isFgPct) ? `${p.fgm}/${p.fga} FG · ` : is3pPct ? `${p.pm3}/${p.pa3} 3P · ` : isFtPct ? `${p.ftm}/${p.fta} FT · ` : ''}${secondaryLine}</div>
           </div>`;
       }).join('')}
     </div>`;
@@ -358,7 +358,7 @@ export function renderLeaderboardTab(ctx) {
         <span class="${UI_CARD_TITLE_CLS}">Competition Leaderboard — ${cat.title}</span>
         ${qualBadgeText ? `<span class="text-xs text-slate-400">${qualBadgeText}</span>` : ''}
       </div>
-      <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table class="bs-tbl">
+      <div class="overflow-x-auto border-t border-border-subtle"><table class="bs-tbl">
         <thead><tr>
           <th class="px-2 py-2">#</th>
           <th class="col-name sticky left-0 z-[3] bg-elevated px-2.5 py-2 text-left">Player</th>

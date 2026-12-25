@@ -222,10 +222,9 @@ async function renderBoxScore() {
       <span class="text-sm font-extrabold text-white">${_escHtml(homeDisplay)}</span>
       <span class="text-[11px] text-slate-400">${playerStats.length} players · sorted by jersey #</span>
     </div>
-    <div class="border border-border-subtle rounded-xl bg-elevated overflow-hidden">
-      <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface">
-        <table class="w-full border-collapse text-[11.5px] tabular-nums">
-          <thead>${fibaHead(`<th class="${thCls} sticky left-0 z-[3] min-w-[42px] text-center bg-surface">#</th><th class="${thCls} sticky left-[42px] z-[3] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3">Player</th><th class="${thCls}">MIN</th>`)}</thead>
+    <div class="overflow-x-auto border-t border-border-subtle">
+      <table class="w-full border-collapse text-[11.5px] tabular-nums">
+        <thead>${fibaHead(`<th class="${thCls} sticky left-0 z-[3] min-w-[42px] text-center bg-surface">#</th><th class="${thCls} sticky left-[42px] z-[3] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3">Player</th><th class="${thCls}">MIN</th>`)}</thead>
           <tbody>
             ${playerStats.map(({ p, matchNumber, stats: s, minutes, minsText, editableNumber }) => `<tr class="even:bg-surface/35 hover:bg-brand/10">
               <td class="${tdCls} ${stickyNoCls}">${editableNumber
@@ -257,7 +256,6 @@ async function renderBoxScore() {
           </tfoot>
         </table>
       </div>
-    </div>
   </div>
 
   ${awayNormalizedList.length ? `
@@ -267,10 +265,9 @@ async function renderBoxScore() {
       <span class="text-sm font-extrabold text-white">${_escHtml(match.opponent)}</span>
       <span class="text-[11px] text-slate-400">${awayNormalizedList.length} players · sorted by jersey #</span>
     </div>
-    <div class="border border-border-subtle rounded-xl bg-elevated overflow-hidden">
-      <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface">
-        <table class="w-full border-collapse text-[11.5px] tabular-nums">
-          <thead>${fibaHead(`<th class="${thCls} sticky left-0 z-[3] min-w-[42px] text-center bg-surface">#</th><th class="${thCls} sticky left-[42px] z-[3] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3">Player</th><th class="${thCls}">MIN</th>`)}</thead>
+    <div class="overflow-x-auto border-t border-border-subtle">
+      <table class="w-full border-collapse text-[11.5px] tabular-nums">
+        <thead>${fibaHead(`<th class="${thCls} sticky left-0 z-[3] min-w-[42px] text-center bg-surface">#</th><th class="${thCls} sticky left-[42px] z-[3] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3">Player</th><th class="${thCls}">MIN</th>`)}</thead>
           <tbody>
             ${awayNormalizedList.map(({ ap, s }) => `<tr class="even:bg-surface/35 hover:bg-brand/10">
               <td class="${tdCls} ${stickyNoCls} text-slate-400 font-semibold">${ap.number ?? '—'}</td>
@@ -298,7 +295,6 @@ async function renderBoxScore() {
           </tfoot>
         </table>
       </div>
-    </div>
   </div>` : `
   <!-- Opponent team stats fallback (when individual player rows are unavailable) -->
   <div class="p-4 sm:p-5 border border-border-subtle rounded-2xl bg-surface">
@@ -306,19 +302,17 @@ async function renderBoxScore() {
       <span class="text-sm font-extrabold text-white">${_escHtml(match.opponent)} — Team Stats</span>
       <span class="text-[11px] text-slate-400">${oppStored ? 'Manual input' : 'No data yet'}</span>
     </div>
-    <div class="border border-border-subtle rounded-xl bg-elevated overflow-hidden">
-      <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface">
-        <table class="w-full border-collapse text-[11.5px] tabular-nums">
-          <thead>${fibaHead(`<th class="${thCls} font-sans text-left px-3">Team</th>`)}</thead>
-          <tbody>
-            <tr class="text-rose-300">
-              <td class="${tdCls} font-sans text-left px-3 font-bold text-rose-400 whitespace-nowrap">${_escHtml(match.opponent)}</td>
-              <td class="${tdCls} font-extrabold text-white">${oppS.pts}</td>
-              ${fibaCells(oppS)}
-            </tr>
-          </tbody>
-        </table>
-      </div>
+    <div class="overflow-x-auto border-t border-border-subtle">
+      <table class="w-full border-collapse text-[11.5px] tabular-nums">
+        <thead>${fibaHead(`<th class="${thCls} font-sans text-left px-3">Team</th>`)}</thead>
+        <tbody>
+          <tr class="text-rose-300">
+            <td class="${tdCls} font-sans text-left px-3 font-bold text-rose-400 whitespace-nowrap">${_escHtml(match.opponent)}</td>
+            <td class="${tdCls} font-extrabold text-white">${oppS.pts}</td>
+            ${fibaCells(oppS)}
+          </tr>
+        </tbody>
+      </table>
     </div>
     ${!oppStored ? `<div class="mt-2 px-0.5 text-[11px] text-slate-400">
       Click <strong>Edit Stats</strong> → <strong>${_escHtml(match.opponent)}</strong> tab to enter opponent stats manually.
@@ -330,15 +324,14 @@ async function renderBoxScore() {
 
   content.innerHTML = `
   <div class="flex flex-col gap-5">
-  <section class="p-4 sm:px-5 sm:py-4 rounded-xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface">
+  <section class="p-4 sm:px-5 sm:py-4 rounded-xl border border-border-subtle bg-surface">
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
       <div>
         <div class="flex flex-wrap items-center gap-2">
-          <span class="rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase px-2 py-0.5">YOUR STATS</span>
-          <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">MATCH BOX SCORE</span>
+          <span class="text-[11px] font-semibold tracking-wider uppercase text-zinc-400">MATCH BOX SCORE</span>
           ${match.status === 'live' ? uiBadge('LIVE', { tone: 'danger' }) : ''}
         </div>
-        <h1 class="mt-1 text-xl sm:text-2xl font-extrabold text-white tracking-tight">${_escHtml(homeDisplay)} vs ${_escHtml(match.opponent)}</h1>
+        <h1 class="mt-0.5 text-xl sm:text-2xl font-extrabold text-white tracking-tight">${_escHtml(homeDisplay)} vs ${_escHtml(match.opponent)}</h1>
         <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400">
           <span class="font-semibold text-slate-200">${_escHtml(match.competition || '—')}</span>
           ${match.category ? `<span>•</span><span>${_escHtml(match.category)}</span>` : ''}

@@ -160,8 +160,8 @@ export const UI_CARD_TITLE_CLS = 'text-xs font-semibold text-slate-400 tracking-
 
 const UI_BUTTON_VARIANTS = {
   primary: 'bg-brand hover:bg-blue-500 text-white border border-transparent',
-  secondary: 'bg-elevated hover:bg-slate-800 text-slate-100 border border-border-subtle',
-  ghost: 'bg-transparent hover:bg-elevated text-slate-300 border border-transparent',
+  secondary: 'bg-elevated hover:bg-zinc-800 text-zinc-100 border border-border-subtle',
+  ghost: 'bg-transparent hover:bg-elevated text-zinc-300 border border-transparent',
   danger: 'bg-red-600/90 hover:bg-red-500 text-white border border-transparent',
   success: 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30',
 };

@@ -127,12 +127,8 @@ function _renderFilterBar(years, competitions, levels, ageGroups, filters, ongoi
   <section class="p-4 sm:px-5 sm:py-4 border border-border-subtle rounded-xl bg-surface">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase px-2 py-0.5">YOUR STATS</span>
-          <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">LIVE COMPETITIONS</span>
-        </div>
-        <h1 class="mt-1 text-lg sm:text-xl font-extrabold text-white tracking-tight">Competition Center</h1>
-        <div class="mt-0.5 text-xs text-slate-400">Track schedules, standings and player leaders</div>
+        <div class="text-[11px] font-semibold tracking-wider uppercase text-zinc-400">LIVE COMPETITIONS</div>
+        <h1 class="mt-0.5 text-lg sm:text-xl font-extrabold text-white tracking-tight">Competition Center</h1>
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <span class="text-xs text-slate-400 tabular-nums">${ongoingCount} ongoing · ${matchCount} matches in scope</span>
@@ -252,7 +248,7 @@ function _renderScheduleSection(competitions) {
   const renderRows = (rows, emptyText) => {
     if (!rows.length) return `<div class="py-2.5 text-[13px] text-slate-400">${emptyText}</div>`;
     return `
-    <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table class="w-full border-collapse text-xs tabular-nums">
+    <div class="overflow-x-auto border-t border-border-subtle"><table class="w-full border-collapse text-xs tabular-nums">
       <thead><tr class="border-b border-border-subtle text-left text-[10.5px] uppercase tracking-wider text-slate-400"><th class="py-2 pr-3">Date</th><th class="py-2 px-3">Competition</th><th class="py-2 px-3">Home</th><th class="py-2 px-3 text-right">Score</th><th class="py-2 px-3">Away</th><th class="py-2 pl-3">Status</th></tr></thead>
       <tbody>
         ${rows.slice(0, 8).map(m => `
@@ -310,7 +306,7 @@ function _renderStandings(matches, metaByMatch) {
     <div class="mb-3 flex items-center justify-between gap-2">
       <span class="inline-flex items-center gap-2 text-sm font-extrabold text-white">${iconTrophy(16)} ${_esc(competitionGroupLabel(group))}${showYear && group.year ? ` · ${_esc(group.year)}` : ''}</span>
     </div>
-    <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table class="w-full border-collapse text-xs tabular-nums">
+    <div class="overflow-x-auto border-t border-border-subtle"><table class="w-full border-collapse text-xs tabular-nums">
       <thead><tr class="border-b border-border-subtle text-left text-[10.5px] uppercase tracking-wider text-slate-400"><th class="py-2 pr-2">Rank</th><th class="py-2 px-3">Team</th><th class="py-2 px-2 text-right">GP</th><th class="py-2 px-2 text-right">W</th><th class="py-2 px-2 text-right">L</th><th class="py-2 px-2 text-right">PTS</th><th class="py-2 px-2 text-right">PF</th><th class="py-2 px-2 text-right">PA</th><th class="py-2 pl-2 text-right">+/-</th></tr></thead>
       <tbody>
         ${group.standings.map(row => `

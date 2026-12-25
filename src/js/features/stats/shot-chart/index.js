@@ -378,14 +378,10 @@ async function renderShotChartPage() {
     <section class="p-4 sm:px-5 sm:py-4 border border-subtle rounded-xl bg-surface">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2 py-0.5 rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
-            <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">SHOOTING CHART</span>
-          </div>
-          <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-1 mb-0">Shot Analysis</h1>
-          <div class="text-xs text-slate-400 mt-0.5">Explore shot locations by competition, team, player &amp; game situation</div>
+          <div class="text-[11px] font-semibold tracking-wider uppercase text-zinc-400">SHOOTING CHART</div>
+          <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-0.5 mb-0">Shot Analysis</h1>
         </div>
-        <div class="inline-flex flex-wrap items-center gap-1 rounded-lg border border-subtle bg-slate-900/70 p-1">
+        <div class="inline-flex flex-wrap items-center gap-1 rounded-lg border border-subtle bg-elevated p-1">
           <button type="button" id="gsc-mode-dots" class="${_modeBtnCls(viewMode === 'dots')}" onclick="setGlobalShotChartViewMode('dots')">Dots · Full Court</button>
           <button type="button" id="gsc-mode-heatmap" class="${_modeBtnCls(viewMode === 'heatmap')}" onclick="setGlobalShotChartViewMode('heatmap')">Heatmap · Half Court</button>
           <label id="gsc-zone-pct-wrap" class="items-center gap-1.5 px-2 text-xs font-semibold text-slate-300 cursor-pointer select-none" style="display:${viewMode === 'heatmap' ? 'inline-flex' : 'none'}">
@@ -395,9 +391,9 @@ async function renderShotChartPage() {
         </div>
       </div>
 
-      <div id="gsc-summary-badges" class="flex flex-wrap gap-2 text-xs mt-3 tabular-nums"></div>
+      <div id="gsc-summary-badges" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs mt-2.5 tabular-nums text-zinc-400"></div>
 
-      <div class="mt-3 pt-3 gap-2.5 sm:gap-3 ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 border-t border-subtle/80">
+      <div class="mt-2.5 pt-2.5 gap-2 ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 border-t border-subtle/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
           <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-year" onchange="onGlobalShotChartScopeChange()">
@@ -443,7 +439,7 @@ async function renderShotChartPage() {
         </label>
       </div>
 
-      <div class="mt-3 gap-2.5 sm:gap-3 ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div class="mt-2.5 gap-2 ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Match</span>
           <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-match" onchange="onGlobalShotChartScopeChange()">
@@ -486,7 +482,7 @@ async function renderShotChartPage() {
     <div id="gsc-dots-container" style="${viewMode === 'dots' ? '' : 'display:none'}">
       <div class="sc-court-wrap mx-auto aspect-[28/15] h-auto">
         <svg class="sc-court-svg" viewBox="0 0 2800 1500" preserveAspectRatio="xMidYMid meet">
-          <rect x="0" y="0" width="2800" height="1500" fill="#131c2e" />
+          <rect x="0" y="0" width="2800" height="1500" fill="#0f1115" />
           <rect x="1" y="1" width="2798" height="1498" fill="none" stroke="#334155" stroke-width="5" />
           <line x1="1400" y1="0" x2="1400" y2="1500" stroke="#334155" stroke-width="5" />
           <circle cx="1400" cy="750" r="180" fill="none" stroke="#334155" stroke-width="5" />

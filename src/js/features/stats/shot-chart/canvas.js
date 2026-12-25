@@ -122,10 +122,13 @@ function filterGlobalShotChart() {
   const fgPct = filtered.length ? ((madeCount / filtered.length) * 100).toFixed(1) + '%' : '—';
   if (badges) {
     badges.innerHTML = `
-      ${uiBadge(`Total: ${filtered.length}`, { tone: 'brand' })}
-      ${uiBadge(`Made: ${madeCount}`, { tone: 'success' })}
-      ${uiBadge(`Missed: ${filtered.length - madeCount}`, { tone: 'danger' })}
-      ${uiBadge(`FG%: ${fgPct}`, { tone: 'neutral' })}`;
+      <span>Shots <strong class="font-mono font-semibold text-zinc-100">${filtered.length}</strong></span>
+      <span class="text-zinc-600">·</span>
+      <span>Made <strong class="font-mono font-semibold text-emerald-400">${madeCount}</strong></span>
+      <span class="text-zinc-600">·</span>
+      <span>Missed <strong class="font-mono font-semibold text-rose-400">${filtered.length - madeCount}</strong></span>
+      <span class="text-zinc-600">·</span>
+      <span>FG% <strong class="font-mono font-semibold text-brand-light">${fgPct}</strong></span>`;
   }
 
   if (_shotChartViewMode === 'dots') {

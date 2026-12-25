@@ -41,12 +41,8 @@ async function renderSync() {
   <section class="rounded-xl border border-border-subtle bg-surface p-4 sm:px-5 sm:py-4">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="rounded-md border border-blue-500/40 bg-brand/20 px-2 py-0.5 text-[10px] font-extrabold tracking-wider text-brand-light uppercase">YOUR STATS</span>
-          <span class="text-xs font-extrabold tracking-wider text-slate-300 uppercase">SYNC COMPETITIONS</span>
-        </div>
-        <h1 class="mt-1 text-lg font-extrabold tracking-tight text-white sm:text-xl">Genius Sports Sync</h1>
-        <div class="mt-0.5 text-xs text-slate-400">Load schedules, select matches and sync stats into Your Stats</div>
+        <div class="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">SYNC COMPETITIONS</div>
+        <h1 class="mt-0.5 text-lg font-extrabold tracking-tight text-white sm:text-xl">Genius Sports Sync</h1>
       </div>
       <span class="inline-flex w-fit items-center rounded-md border border-blue-500/30 bg-brand/15 px-2.5 py-1 text-xs font-semibold text-brand-light">Box Score · Shot Chart</span>
     </div>

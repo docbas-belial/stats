@@ -203,23 +203,20 @@ async function renderAnalytics() {
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2 py-0.5 rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
-            <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">TEAM ANALYTICS</span>
-            ${readyToShow ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-bold font-mono tabular-nums">${wins}–${losses}</span>` : ''}
+            <span class="text-[11px] font-semibold tracking-wider uppercase text-zinc-400">TEAM ANALYTICS</span>
+            ${readyToShow ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-semibold font-mono tabular-nums">${wins}–${losses}</span>` : ''}
           </div>
-          <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-1 mb-0">${escapeHtml(selectedTeam || 'Team Analytics')}</h1>
-          <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-1">
-            ${readyToShow ? `
-              <span class="font-semibold text-slate-200">${escapeHtml(state.taCompetition || 'All Competitions')}</span>
+          <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-0.5 mb-0">${escapeHtml(selectedTeam || 'Team Analytics')}</h1>
+          ${readyToShow ? `
+          <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-400 mt-1">
+              <span class="font-semibold text-zinc-200">${escapeHtml(state.taCompetition || 'All Competitions')}</span>
               <span>•</span>
               <span>${escapeHtml(subtitleLevel)}</span>
               <span>•</span>
               <span>${escapeHtml(subtitleGender)}</span>
               <span>•</span>
-              <span class="font-mono text-slate-300">${filtered.length} ${filtered.length === 1 ? 'Match' : 'Matches'}</span>
-            ` : `
-              <span>Select a team below to inspect efficiency ratings, Dean Oliver's Four Factors, shooting splits &amp; lineups</span>
-            `}
+              <span class="font-mono text-zinc-300">${filtered.length} ${filtered.length === 1 ? 'Match' : 'Matches'}</span>
+          </div>` : ''}
           </div>
         </div>
 
@@ -229,7 +226,7 @@ async function renderAnalytics() {
         </div>
       </div>
 
-      <div class="mt-4 pt-4 gap-3 ${filterColumnsClass} ys-shared-filter-grid border-t border-subtle/80">
+      <div class="mt-3 pt-3 gap-2 ${filterColumnsClass} ys-shared-filter-grid border-t border-subtle/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
           <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changeTeamAnalyticsFilter('year', this.value)">

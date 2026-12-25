@@ -187,15 +187,12 @@ async function renderBoxScoreList(allMatches) {
     : 'mt-4 pt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-3 border-t border-border-subtle/80';
   content.innerHTML = `
     <div class="flex flex-col gap-5">
-      <section class="p-4 sm:px-6 sm:py-5 rounded-2xl border border-border-subtle bg-gradient-to-br from-surface via-card to-surface shadow-xl">
+      <section class="p-4 sm:px-5 sm:py-4 rounded-xl border border-border-subtle bg-surface">
         <div class="flex flex-wrap items-start justify-between gap-2.5">
           <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase px-2 py-0.5">YOUR STATS</span>
-              <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">BOX SCORE</span>
-            </div>
-            <h1 class="mt-1.5 text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Match Box Score</h1>
-            <div class="mt-1 text-xs text-slate-400">${state.bsTeam ? `${_escHtml(state.bsTeam)} · ${list.length} ${list.length === 1 ? 'match' : 'matches'}` : 'Filter matches by season, competition, level, gender &amp; team'}</div>
+            <div class="text-[11px] font-semibold tracking-wider uppercase text-zinc-400">BOX SCORE</div>
+            <h1 class="mt-0.5 text-xl sm:text-2xl font-extrabold text-white tracking-tight">Match Box Score</h1>
+            ${state.bsTeam ? `<div class="mt-1 text-xs text-zinc-400">${_escHtml(state.bsTeam)} · ${list.length} ${list.length === 1 ? 'match' : 'matches'}</div>` : ''}
           </div>
           ${hasActiveFilter ? uiButton({ label: 'Reset Filters', icon: iconReset(13), variant: 'secondary', size: 'sm', onclick: 'resetBoxScoreFilters()' }) : ''}
         </div>

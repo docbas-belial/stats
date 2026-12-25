@@ -103,9 +103,8 @@ function _updatePlayersHeroMeta() {
     }
     if (state.playersYear) parts.push(state.playersYear);
 
-    subEl.textContent = parts.length
-      ? parts.join(' • ')
-      : 'Filter by year, competition, level, gender & team or search players across all rosters';
+    subEl.textContent = parts.join(' • ');
+    subEl.classList.toggle('hidden', parts.length === 0);
   }
 
   const hasFilters = Boolean(
@@ -203,14 +202,11 @@ async function renderPlayers() {
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2 py-0.5 rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
-            <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">PLAYERS</span>
-            <span class="px-2.5 py-0.5 rounded-full bg-elevated border border-border-subtle text-slate-300 text-[11px] font-bold font-mono tabular-nums">${players.length} Total</span>
+            <span class="text-[11px] font-semibold tracking-wider uppercase text-zinc-400">PLAYERS</span>
+            <span class="px-2 py-0.5 rounded-full bg-elevated border border-border-subtle text-zinc-300 text-[11px] font-semibold font-mono tabular-nums">${players.length} Total</span>
           </div>
-          <h1 id="ys-pl-hero-title" class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-1 mb-0">Player Directory</h1>
-          <div id="ys-pl-hero-sub" class="text-xs text-slate-400 mt-0.5">
-            Filter by year, competition, level, gender &amp; team or search players across all rosters
-          </div>
+          <h1 id="ys-pl-hero-title" class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-0.5 mb-0">Player Directory</h1>
+          <div id="ys-pl-hero-sub" class="text-xs text-zinc-400 mt-0.5 hidden"></div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">

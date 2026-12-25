@@ -204,7 +204,7 @@ function _renderTapeBanner(teamA, aggA, teamB, aggB, direct) {
     : 'Not yet played in scope';
 
   return `
-    <section class="mb-5 grid grid-cols-1 items-center gap-4 rounded-2xl border border-border-subtle bg-gradient-to-br from-brand/15 via-surface to-emerald-500/12 p-4 text-center sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:p-5 sm:text-left">
+    <section class="mb-5 grid grid-cols-1 items-center gap-4 rounded-xl border border-border-subtle bg-card p-4 text-center sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:p-5 sm:text-left">
       <div class="min-w-0">
         <div class="text-[11px] font-bold uppercase tracking-[0.06em] text-brand-light">Team A</div>
         <div class="truncate text-lg font-extrabold text-white">${_esc(teamA)}</div>

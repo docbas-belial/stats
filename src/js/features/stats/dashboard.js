@@ -372,22 +372,18 @@ async function renderDashboard() {
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2 py-0.5 rounded-md bg-brand/20 border border-brand/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
-            <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">TEAM OVERVIEW</span>
-            ${selectedTeam ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-bold tabular-nums">${wins.length}W – ${losses.length}L</span>` : ''}
+            <span class="text-[11px] font-semibold tracking-wider uppercase text-zinc-400">TEAM OVERVIEW</span>
+            ${selectedTeam ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[11px] font-semibold tabular-nums">${wins.length}W – ${losses.length}L</span>` : ''}
           </div>
-          <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-1">${safeHtml(displayTitle)}</h1>
-          <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-1">
-            ${selectedTeam ? `
-              <span class="font-semibold text-slate-200">${safeHtml(state.dashCompetition || 'All Competitions')}</span>
+          <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-0.5">${safeHtml(displayTitle)}</h1>
+          ${selectedTeam ? `
+          <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-400 mt-1">
+              <span class="font-semibold text-zinc-200">${safeHtml(state.dashCompetition || 'All Competitions')}</span>
               <span>•</span>
               <span>${filtered.length} ${filtered.length === 1 ? 'Match' : 'Matches'}</span>
               <span>•</span>
               <span>${teamActivePlayersCount} Active Players</span>
-            ` : `
-              <span>Select a team below to inspect live KPIs, top performers, four factors &amp; match logs</span>
-            `}
-          </div>
+          </div>` : ''}
         </div>
 
         <div class="flex flex-wrap items-center gap-2">

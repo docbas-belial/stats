@@ -149,7 +149,7 @@ describe('Competition Leaderboard (Per Game vs Total & eFG% min FGA)', () => {
     expect(tsHtml).toContain('sticky left-0');
     expect(tsHtml).toContain('>Player<');
     expect(tsHtml).not.toContain('(Sticky)');
-    expect(tsHtml).toContain('border-l-yellow-400');
+    expect(tsHtml).toContain('border-amber-400/40');
     expect(tsHtml).toContain('EFF/G');
 
     setLeaderboardField('category', 'ast_to');
@@ -165,14 +165,14 @@ describe('Competition Leaderboard (Per Game vs Total & eFG% min FGA)', () => {
     expect(ppgHtml).not.toContain('Click player name for profile stats');
     expect(ppgHtml).not.toContain('Rank players by per-game or total performance');
     // Podium secondary stat line excludes active category (PPG)
-    const firstPodiumSecondary = ppgHtml.split('class="text-[28px] font-extrabold leading-[1.1] tabular-nums text-slate-100"')[1].split('</div>')[1];
+    const firstPodiumSecondary = ppgHtml.split('class="text-[28px] font-extrabold leading-[1.1] tabular-nums text-white"')[1].split('</div>')[1];
     expect(firstPodiumSecondary).toContain('FG%');
     expect(firstPodiumSecondary).toContain('EFF/G');
     expect(firstPodiumSecondary).not.toContain('PPG');
 
     setLeaderboardField('category', 'eff');
     const effHtml = tabContent.innerHTML;
-    const effPodiumSecondary = effHtml.split('class="text-[28px] font-extrabold leading-[1.1] tabular-nums text-slate-100"')[1].split('</div>')[1];
+    const effPodiumSecondary = effHtml.split('class="text-[28px] font-extrabold leading-[1.1] tabular-nums text-white"')[1].split('</div>')[1];
     expect(effPodiumSecondary).toContain('PPG');
     expect(effPodiumSecondary).not.toContain('EFF/G');
   });

@@ -316,12 +316,8 @@ export async function renderPlayerReportPage() {
     <section class="p-4 sm:px-5 sm:py-4 rounded-xl border border-border-subtle bg-surface">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2 py-0.5 rounded-md bg-blue-600/20 border border-blue-500/40 text-brand-light text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
-            <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">PLAYER REPORT</span>
-          </div>
-          <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-1 mb-0">Player Performance</h1>
-          <div class="text-xs text-slate-400 mt-0.5">Filter by season, competition, team &amp; player</div>
+          <div class="text-[11px] font-semibold tracking-wider uppercase text-zinc-400">PLAYER REPORT</div>
+          <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-0.5 mb-0">Player Performance</h1>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           ${hasActiveFilter ? `<button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-elevated hover:bg-card border border-border-subtle text-slate-200 transition-colors" onclick="resetPlayerReportFilters()">${iconReset(14)} Reset Filters</button>` : ''}
