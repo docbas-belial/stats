@@ -19,18 +19,18 @@ let _modalEscHandler = null;
 export function showModal(title, bodyHtml, onConfirm, confirmLabel = 'Save') {
   const root = document.getElementById('modal-root');
   root.innerHTML = `
-  <div class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/80 p-4" onclick="if(event.target===this)closeModal()">
-    <div class="relative w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-border-subtle bg-card p-5 text-slate-100 shadow-2xl" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
+  <div class="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-950/80 p-0 sm:items-center sm:p-4" onclick="if(event.target===this)closeModal()">
+    <div class="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-2xl border border-b-0 border-border-subtle bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] text-slate-100 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-xl sm:border-b sm:p-5" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
       <div class="mb-4 flex items-center justify-between gap-3 border-b border-border-subtle pb-3">
         <div class="min-w-0 truncate text-base font-bold text-slate-100">${escapeHtml(title)}</div>
-        <button type="button" class="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent bg-transparent text-slate-400 transition-colors hover:bg-elevated hover:text-slate-100" onclick="closeModal()" aria-label="Close modal">
+        <button type="button" class="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent bg-transparent text-slate-400 transition-colors hover:bg-elevated hover:text-slate-100 sm:h-8 sm:w-8 sm:min-h-0 sm:min-w-0" onclick="closeModal()" aria-label="Close modal">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
       </div>
       <div id="modal-body">${bodyHtml}</div>
       <div class="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle pt-4">
-        <button type="button" class="inline-flex cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-elevated px-3.5 py-2 text-sm font-medium text-slate-100 transition-colors hover:bg-slate-800" onclick="closeModal()">Cancel</button>
-        ${onConfirm ? `<button type="button" class="inline-flex cursor-pointer items-center justify-center rounded-lg border border-transparent bg-brand px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-500" onclick="window._modalConfirm()">${escapeHtml(confirmLabel)}</button>` : `<button type="button" class="inline-flex cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-elevated px-3.5 py-2 text-sm font-medium text-slate-100 transition-colors hover:bg-slate-800" onclick="closeModal()">${escapeHtml(confirmLabel)}</button>`}
+        <button type="button" class="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-elevated px-3.5 py-2 text-sm font-medium text-slate-100 transition-colors hover:bg-slate-800 sm:min-h-0 sm:flex-none" onclick="closeModal()">Cancel</button>
+        ${onConfirm ? `<button type="button" class="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-lg border border-transparent bg-brand px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-500 sm:min-h-0 sm:flex-none" onclick="window._modalConfirm()">${escapeHtml(confirmLabel)}</button>` : `<button type="button" class="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-elevated px-3.5 py-2 text-sm font-medium text-slate-100 transition-colors hover:bg-slate-800 sm:min-h-0 sm:flex-none" onclick="closeModal()">${escapeHtml(confirmLabel)}</button>`}
       </div>
     </div>
   </div>`;
@@ -150,7 +150,7 @@ export async function updateStatusBar() {
 // ============================================================
 // REUSABLE TAILWIND UI HELPERS
 // ============================================================
-export const UI_FIELD_CLS = 'w-full min-h-[38px] rounded-[7px] border border-border-subtle bg-elevated px-3 py-[7px] text-[13px] text-slate-100 outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-2 focus:ring-brand/25';
+export const UI_FIELD_CLS = 'w-full min-h-[44px] sm:min-h-[38px] rounded-[7px] border border-border-subtle bg-elevated px-3 py-[7px] text-base sm:text-[13px] text-slate-100 outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-2 focus:ring-brand/25';
 export const UI_LABEL_CLS = 'block text-xs font-semibold text-slate-300 mb-1.5';
 export const UI_FORM_GROUP_CLS = 'mb-3.5';
 export const UI_FORM_ROW_CLS = 'grid grid-cols-1 sm:grid-cols-2 gap-3';

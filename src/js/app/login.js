@@ -12,10 +12,12 @@ export function renderLoginScreen(container, { onSuccess } = {}) {
 
   container.innerHTML = `
     <div class="min-h-dvh flex flex-col items-center justify-center p-4 sm:p-6 bg-[radial-gradient(circle_at_50%_0%,rgba(59,130,246,0.12)_0%,transparent_55%)]">
-      <div class="w-full max-w-sm space-y-6">
-        <div class="flex flex-col items-center text-center space-y-2">
-          <img src="/images/your-stats-logo.png" alt="Your Stats" width="240" height="160" class="h-14 w-auto object-contain" />
-          <p class="text-xs font-medium tracking-wide text-slate-400">Basketball Statistics &amp; Video Analysis</p>
+      <div class="w-full max-w-sm space-y-4">
+        <div class="flex flex-col items-center text-center py-2">
+          <div class="relative flex items-center justify-center">
+            <div class="pointer-events-none absolute -inset-x-8 -inset-y-4 rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.16),rgba(245,158,11,0.08)_55%,transparent)]" aria-hidden="true"></div>
+            <img src="/images/your-stats-logo.webp" alt="Your Stats" width="240" height="160" fetchpriority="high" decoding="async" class="relative h-auto w-[190px] sm:w-[220px] object-contain brightness-125 drop-shadow-[0_4px_18px_rgba(245,158,11,0.2)]" />
+          </div>
         </div>
 
         <div class="bg-card border border-border-subtle rounded-2xl p-6 shadow-2xl space-y-5">
@@ -26,7 +28,7 @@ export function renderLoginScreen(container, { onSuccess } = {}) {
 
           <div class="space-y-1">
             <h1 id="auth-heading" class="text-lg font-bold text-slate-100">Sign in to Your Stats</h1>
-            <p id="auth-subtext" class="text-xs text-slate-400">Enter your team credentials to access the dashboard.</p>
+            <p id="auth-subtext" class="hidden text-xs text-slate-400"></p>
           </div>
 
           <div id="login-alert" class="hidden rounded-lg border px-3 py-2 text-xs"></div>
@@ -64,10 +66,10 @@ export function renderLoginScreen(container, { onSuccess } = {}) {
                   id="login-toggle-pw"
                   type="button"
                   aria-label="Show password"
-                  class="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded text-slate-400 hover:text-slate-100 transition-colors"
+                  class="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center p-1.5 rounded text-slate-400 hover:text-slate-100 transition-colors"
                 >
-                  <span id="login-eye-open" class="inline-flex">${iconEye(15)}</span>
-                  <span id="login-eye-closed" class="hidden inline-flex">${iconEyeOff(15)}</span>
+                  <span id="login-eye-open">${iconEye(15)}</span>
+                  <span id="login-eye-closed" class="hidden">${iconEyeOff(15)}</span>
                 </button>
               </div>
             </div>
@@ -92,10 +94,6 @@ export function renderLoginScreen(container, { onSuccess } = {}) {
             </button>
           </form>
         </div>
-
-        <p class="text-center text-[11px] text-slate-400">
-          Protected by Supabase Authentication · Offline cache resumes automatically once signed in.
-        </p>
       </div>
     </div>
   `;
@@ -126,9 +124,11 @@ export function renderLoginScreen(container, { onSuccess } = {}) {
       ? 'h-8 rounded-md text-xs font-semibold bg-elevated text-slate-100 transition-colors'
       : 'h-8 rounded-md text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors';
     $('auth-heading').textContent = isReg ? 'Create your account' : 'Sign in to Your Stats';
-    $('auth-subtext').textContent = isReg
+    const subtextEl = $('auth-subtext');
+    subtextEl.textContent = isReg
       ? 'Register with your email and a password (min. 6 characters).'
-      : 'Enter your team credentials to access the dashboard.';
+      : '';
+    subtextEl.classList.toggle('hidden', !isReg);
     $('login-forgot-btn').classList.toggle('hidden', isReg);
     $('register-confirm-wrap').classList.toggle('hidden', !isReg);
     confirmInput.required = isReg;

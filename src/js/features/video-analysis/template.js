@@ -480,7 +480,7 @@ export function buildVideoAnalysisHTML(vaState) {
       </section>
 
       <!-- Right Sidebar: Cut List -->
-      <aside class="w-full lg:w-[360px] shrink-0 bg-card border border-border-subtle rounded-xl flex flex-col lg:max-h-[calc(100vh-140px)]">
+      <aside class="w-full lg:w-[300px] xl:w-[360px] shrink-0 bg-card border border-border-subtle rounded-xl flex flex-col lg:max-h-[calc(100vh-140px)]">
         <div class="p-3 border-b border-border-subtle space-y-2.5 shrink-0">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">

@@ -158,7 +158,7 @@ async function renderBoxScore() {
   const thCls = 'px-2 py-2 text-[10.5px] font-bold tracking-wider uppercase whitespace-nowrap border-r border-border-subtle/90 last:border-r-0';
   const tdCls = 'p-2 border-r border-border-subtle/85 border-b border-border-subtle/70 font-mono text-right last:border-r-0';
   const stickyNoCls = 'sticky left-0 z-[2] min-w-[42px] text-center bg-elevated';
-  const stickyNameCls = 'sticky left-[42px] z-[2] bg-elevated shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3 whitespace-nowrap';
+  const stickyNameCls = 'sticky left-[42px] z-[2] bg-elevated shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-2.5 sm:px-3 max-w-[115px] sm:max-w-none truncate whitespace-nowrap';
 
   const fibaCells = s => `
     <td class="${tdCls}">${s.fga}</td><td class="${tdCls}">${s.fgm}</td><td class="${tdCls} text-brand-light">${pct(s.fgm, s.fga)}</td>
@@ -224,7 +224,7 @@ async function renderBoxScore() {
     </div>
     <div class="overflow-x-auto border-t border-border-subtle">
       <table class="w-full border-collapse text-[11.5px] tabular-nums">
-        <thead>${fibaHead(`<th class="${thCls} sticky left-0 z-[3] min-w-[42px] text-center bg-surface">#</th><th class="${thCls} sticky left-[42px] z-[3] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3">Player</th><th class="${thCls}">MIN</th>`)}</thead>
+        <thead>${fibaHead(`<th class="${thCls} sticky left-0 z-[3] min-w-[42px] text-center bg-surface">#</th><th class="${thCls} sticky left-[42px] z-[3] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-2.5 sm:px-3 max-w-[115px] sm:max-w-none truncate">Player</th><th class="${thCls}">MIN</th>`)}</thead>
           <tbody>
             ${playerStats.map(({ p, matchNumber, stats: s, minutes, minsText, editableNumber }) => `<tr class="even:bg-surface/35 hover:bg-brand/10">
               <td class="${tdCls} ${stickyNoCls}">${editableNumber
@@ -267,7 +267,7 @@ async function renderBoxScore() {
     </div>
     <div class="overflow-x-auto border-t border-border-subtle">
       <table class="w-full border-collapse text-[11.5px] tabular-nums">
-        <thead>${fibaHead(`<th class="${thCls} sticky left-0 z-[3] min-w-[42px] text-center bg-surface">#</th><th class="${thCls} sticky left-[42px] z-[3] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-3">Player</th><th class="${thCls}">MIN</th>`)}</thead>
+        <thead>${fibaHead(`<th class="${thCls} sticky left-0 z-[3] min-w-[42px] text-center bg-surface">#</th><th class="${thCls} sticky left-[42px] z-[3] bg-surface shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-2.5 sm:px-3 max-w-[115px] sm:max-w-none truncate">Player</th><th class="${thCls}">MIN</th>`)}</thead>
           <tbody>
             ${awayNormalizedList.map(({ ap, s }) => `<tr class="even:bg-surface/35 hover:bg-brand/10">
               <td class="${tdCls} ${stickyNoCls} text-slate-400 font-semibold">${ap.number ?? '—'}</td>

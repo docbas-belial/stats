@@ -62,6 +62,15 @@ const LEGACY_ROUTES = {
 
 const NAV_ACTIVE_CLASSES = ['active', 'bg-brand/15', 'text-brand-light', 'border-brand/30', 'font-semibold'];
 const NAV_INACTIVE_CLASSES = ['bg-transparent', 'border-transparent', 'text-slate-400', 'font-medium', 'hover:bg-slate-800/60', 'hover:text-slate-100', 'appearance-none'];
+const BOTTOM_NAV_IDS = ['team', 'players', 'matches', 'boxscore'];
+const BOTTOM_NAV_LABELS = {
+  team: 'Team',
+  players: 'Players',
+  matches: 'Matches',
+  boxscore: 'Box Score',
+};
+const BOTTOM_NAV_ACTIVE_CLASSES = ['active', 'text-brand-light', 'font-semibold'];
+const BOTTOM_NAV_INACTIVE_CLASSES = ['text-slate-400', 'font-medium'];
 
 export function buildNav() {
   const nav = document.getElementById('nav-menu');
@@ -74,9 +83,25 @@ export function buildNav() {
       lastSection = p.section;
     }
     const iconSvg = NAV_ICONS[p.id] || '';
-    return `${sectionHtml}<button type="button" class="nav-item appearance-none flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 text-left text-[13px] transition-colors duration-150 md:min-h-[38px] md:px-2.5 md:py-2 ${NAV_INACTIVE_CLASSES.join(' ')}" onclick="navigateFromMenu('${p.id}')" data-page="${p.id}">
+    return `${sectionHtml}<button type="button" class="nav-item appearance-none flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2.5 text-left text-[13px] transition-colors duration-150 lg:min-h-[38px] lg:px-2.5 lg:py-2 ${NAV_INACTIVE_CLASSES.join(' ')}" onclick="navigateFromMenu('${p.id}')" data-page="${p.id}">
       <span class="inline-flex h-4 w-4 shrink-0 items-center justify-center opacity-90">${iconSvg}</span><span>${p.label}</span></button>`;
   }).join('');
+
+  const bottomNav = document.getElementById('bottom-nav');
+  if (bottomNav) {
+    const quickPages = BOTTOM_NAV_IDS
+      .map(id => visiblePages.find(p => p.id === id))
+      .filter(Boolean);
+    const itemsHtml = quickPages.map(p => {
+      const iconSvg = NAV_ICONS[p.id] || '';
+      const shortLabel = BOTTOM_NAV_LABELS[p.id] || p.label;
+      return `<button type="button" class="bottom-nav-item flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-1 py-1.5 text-[10px] leading-none transition-colors ${BOTTOM_NAV_INACTIVE_CLASSES.join(' ')}" onclick="navigateFromMenu('${p.id}')" data-bottom-page="${p.id}">
+        <span class="inline-flex h-5 w-5 items-center justify-center">${iconSvg}</span><span class="truncate max-w-full">${shortLabel}</span></button>`;
+    }).join('');
+    const moreHtml = `<button type="button" class="flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-1 py-1.5 text-[10px] font-medium leading-none text-slate-400 transition-colors" onclick="toggleSidebar(true)" aria-label="Open full navigation menu" aria-controls="sidebar">
+      <span class="inline-flex h-5 w-5 items-center justify-center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span><span>More</span></button>`;
+    bottomNav.innerHTML = itemsHtml + moreHtml;
+  }
 }
 
 export async function navigateFromMenu(pageId) {
@@ -202,6 +227,17 @@ export async function navigate(pageId, options = {}) {
     el.classList.remove(...NAV_INACTIVE_CLASSES);
     el.classList.add(...NAV_ACTIVE_CLASSES);
     el.setAttribute('aria-current', 'page');
+  }
+  document.querySelectorAll('.bottom-nav-item').forEach(btn => {
+    btn.classList.remove(...BOTTOM_NAV_ACTIVE_CLASSES);
+    btn.classList.add(...BOTTOM_NAV_INACTIVE_CLASSES);
+    btn.removeAttribute('aria-current');
+  });
+  const bottomEl = document.querySelector(`[data-bottom-page="${resolvedPageId}"]`);
+  if (bottomEl) {
+    bottomEl.classList.remove(...BOTTOM_NAV_INACTIVE_CLASSES);
+    bottomEl.classList.add(...BOTTOM_NAV_ACTIVE_CLASSES);
+    bottomEl.setAttribute('aria-current', 'page');
   }
   const page = PAGES.find(p => p.id === resolvedPageId);
   document.getElementById('page-title').textContent = page?.label || resolvedPageId;

@@ -75,23 +75,23 @@ async function renderLive() {
   
   content.innerHTML = `
   <!-- Score header -->
-  <div class="bg-card border border-subtle rounded-xl p-5 mb-5 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-    <div class="text-center">
-      <div class="text-xs font-semibold text-brand-light uppercase tracking-wider mb-1">${teamName}</div>
-      <div class="text-[clamp(40px,6vw,56px)] font-extrabold tabular-nums leading-none text-slate-100" id="live-home-score">${homeScore}</div>
+  <div class="bg-card border border-subtle rounded-xl p-3 sm:p-5 mb-4 sm:mb-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+    <div class="min-w-0 text-center">
+      <div class="truncate text-[11px] sm:text-xs font-semibold text-brand-light uppercase tracking-wider mb-1">${teamName}</div>
+      <div class="text-[clamp(36px,6vw,56px)] font-extrabold tabular-nums leading-none text-slate-100" id="live-home-score">${homeScore}</div>
       <div class="text-[11px] text-slate-400 mt-1 tabular-nums">Fouls: ${homeFouls}</div>
     </div>
     <div class="text-center">
       <div class="inline-block bg-brand/20 text-brand-light px-3 py-1 rounded-md text-xs font-bold tabular-nums" id="live-period">Q${period}</div>
-      <div class="text-[22px] text-slate-300 my-1.5">vs</div>
-      ${match.status==='live'?`<div class="flex gap-1.5 justify-center">
+      <div class="text-lg sm:text-[22px] text-slate-300 my-1 sm:my-1.5">vs</div>
+      ${match.status==='live'?`<div class="flex flex-wrap gap-1.5 justify-center">
         ${uiButton({ label: 'Next Q', variant: 'secondary', size: 'sm', onclick: 'advancePeriod()' })}
         ${uiButton({ label: 'End Game', variant: 'danger', size: 'sm', onclick: 'endGame()' })}
       </div>`:uiBadge('Completed', { tone: 'neutral' })}
     </div>
-    <div class="text-center">
-      <div class="text-xs font-semibold text-rose-400 uppercase tracking-wider mb-1">${match.opponent}</div>
-      <div class="text-[clamp(40px,6vw,56px)] font-extrabold tabular-nums leading-none text-slate-100" id="live-away-score">${awayScore}</div>
+    <div class="min-w-0 text-center">
+      <div class="truncate text-[11px] sm:text-xs font-semibold text-rose-400 uppercase tracking-wider mb-1">${match.opponent}</div>
+      <div class="text-[clamp(36px,6vw,56px)] font-extrabold tabular-nums leading-none text-slate-100" id="live-away-score">${awayScore}</div>
       <div class="text-[11px] text-slate-400 mt-1 tabular-nums">Fouls: ${awayFouls}</div>
     </div>
   </div>
@@ -123,7 +123,7 @@ async function renderLive() {
             <option value="away">${match.opponent}</option>
           </select>
         </div>
-        <div class="grid grid-cols-4 gap-1.5">
+        <div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
           ${eventTypes.map(et=>{
             const tone = et.cls === 'made'
               ? 'border-emerald-500/45 hover:border-emerald-500 hover:bg-emerald-500/15 hover:text-emerald-300'
@@ -133,7 +133,7 @@ async function renderLive() {
             return `<button class="bg-elevated border ${tone} rounded-md px-2 py-2.5 min-h-[44px] cursor-pointer text-xs font-semibold text-slate-100 transition-colors text-center leading-snug" onclick="recordEvent('${et.type}')">${et.label}</button>`;
           }).join('')}
         </div>
-        <div class="mt-2 flex gap-1.5">
+        <div class="mt-2 flex flex-wrap gap-1.5">
           ${uiButton({ label: 'Undo Last', icon: iconReset(13), variant: 'secondary', size: 'sm', onclick: 'undoLastEvent()' })}
           ${uiButton({ label: 'Substitution', icon: iconSwap(13), variant: 'secondary', size: 'sm', onclick: 'showSubstitution()' })}
         </div>
