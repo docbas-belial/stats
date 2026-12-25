@@ -14,16 +14,14 @@ export const TELESTRATOR_TOOLS = [
   { id: 'pass', label: 'Pass' },
   { id: 'handoff', label: 'Handoff' },
   { id: 'screen', label: 'Screen' },
+  { id: 'finishing', label: 'Finishing' },
   { id: 'box', label: 'Box' },
   { id: 'text', label: 'Text' },
 ];
 
 export const TELESTRATOR_COLORS = [
-  { id: '#f59e0b', label: 'Amber' },
-  { id: '#38bdf8', label: 'Sky' },
   { id: '#ef4444', label: 'Red' },
   { id: '#22c55e', label: 'Green' },
-  { id: '#ffffff', label: 'White' },
 ];
 
 export function escapeSvgText(str) {
@@ -131,8 +129,10 @@ export function getToolIconSvg(type, size = 13) {
       return wrap('<line x1="4" y1="18" x2="18" y2="6"/><line x1="14" y1="4" x2="20" y2="10"/><line x1="11" y1="7" x2="17" y2="13"/>');
     case 'screen':
       return wrap('<line x1="4" y1="19" x2="17" y2="7"/><line x1="13" y1="3" x2="21" y2="11"/>');
+    case 'finishing':
+      return wrap('<line x1="3" y1="17" x2="16" y2="6"/><line x1="6" y1="20" x2="19" y2="9"/><polyline points="14 5 20 5 20 11"/>');
     case 'box':
-      return wrap('<rect x="4" y="5" width="16" height="14" rx="2"/>');
+      return wrap('<polygon points="6 7 18 7 21 17 3 17"/>');
     case 'text':
       return wrap('<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>');
     case 'freeze':

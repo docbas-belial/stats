@@ -37,8 +37,8 @@ export function createTelestratorController(ctx) {
     document.querySelectorAll('.va-ann-tool-btn').forEach((btn) => {
       const active = btn.dataset.vaTool === vaState.annotateTool;
       btn.className = active
-        ? 'va-ann-tool-btn h-7 px-2 rounded text-[11px] font-semibold inline-flex items-center gap-1 transition-colors bg-amber-court text-slate-950'
-        : 'va-ann-tool-btn h-7 px-2 rounded text-[11px] font-medium inline-flex items-center gap-1 transition-colors text-slate-300 hover:bg-elevated hover:text-slate-100';
+        ? 'va-ann-tool-btn w-7 h-7 rounded inline-flex items-center justify-center transition-colors bg-amber-court text-slate-950'
+        : 'va-ann-tool-btn w-7 h-7 rounded inline-flex items-center justify-center transition-colors text-slate-300 hover:bg-elevated hover:text-slate-100';
     });
     document.querySelectorAll('.va-ann-color-btn').forEach((btn) => {
       const active = btn.dataset.vaColor === vaState.annotateColor;
@@ -372,7 +372,7 @@ export function createTelestratorController(ctx) {
 
       const handleEl = e.target.closest?.('[data-va-handle]');
       if (handleEl && vaState.selectedAnnId) {
-        activeHandleDrag = { annId: vaState.selectedAnnId, handle: handleEl.dataset.vaHandle };
+        activeHandleDrag = { annId: vaState.selectedAnnId, handle: handleEl.dataset.vaHandle, lastPt: pt };
         return;
       }
 
@@ -384,7 +384,9 @@ export function createTelestratorController(ctx) {
         vaState.selectedAnnId = hit ? hit.id : null;
         updateAnnotateToolbarUI();
         if (hit && (hit.type === 'circle' || hit.type === 'text')) {
-          activeHandleDrag = { annId: hit.id, handle: 'center' };
+          activeHandleDrag = { annId: hit.id, handle: 'center', lastPt: pt };
+        } else if (hit && hit.type === 'box') {
+          activeHandleDrag = { annId: hit.id, handle: 'box-move', lastPt: pt };
         }
         renderTelestratorOverlay();
         return;
@@ -473,7 +475,10 @@ export function createTelestratorController(ctx) {
     svgOverlayEl?.addEventListener('pointermove', (e) => {
       if (activeHandleDrag) {
         const pt = getSvgPctPoint(e);
-        const { annId, handle } = activeHandleDrag;
+        const { annId, handle, lastPt } = activeHandleDrag;
+        const dx = lastPt ? pt.x - lastPt.x : 0;
+        const dy = lastPt ? pt.y - lastPt.y : 0;
+        activeHandleDrag.lastPt = pt;
         const next = getAnnotations().map((ann) => {
           if (ann.id !== annId) return ann;
           if (handle === 'center' && ann.type === 'circle') {
@@ -485,6 +490,15 @@ export function createTelestratorController(ctx) {
           }
           if (handle === 'center' && ann.type === 'text') {
             return { ...ann, x: pt.x, y: pt.y };
+          }
+          if (handle === 'box-move' && ann.type === 'box') {
+            return {
+              ...ann,
+              x1: (Number(ann.x1) || 0) + dx,
+              y1: (Number(ann.y1) || 0) + dy,
+              x2: (Number(ann.x2) || 0) + dx,
+              y2: (Number(ann.y2) || 0) + dy,
+            };
           }
           if (handle === 'p1') return { ...ann, x1: pt.x, y1: pt.y };
           if (handle === 'p2') return { ...ann, x2: pt.x, y2: pt.y };

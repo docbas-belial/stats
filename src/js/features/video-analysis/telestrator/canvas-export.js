@@ -169,17 +169,32 @@ export function drawAnnotationToCanvasCtx(ctx, ann, width, height, currentTime) 
   }
 
   if (ann.type === 'box') {
-    const bx = Math.min(x1, x2);
-    const by = Math.min(y1, y2);
-    const bw = Math.abs(x2 - x1);
-    const bh = Math.abs(y2 - y1);
-    ctx.beginPath();
-    ctx.roundRect(bx, by, bw, bh, 8 * scale);
+    const minX = Math.min(x1, x2);
+    const maxX = Math.max(x1, x2);
+    const minY = Math.min(y1, y2);
+    const maxY = Math.max(y1, y2);
+    const bw = maxX - minX;
+    const bh = maxY - minY;
+    const taper = Math.min(bw * 0.18, bh * 0.45);
+    const tracePoly = () => {
+      ctx.beginPath();
+      ctx.moveTo(minX + taper, minY);
+      ctx.lineTo(maxX - taper, minY);
+      ctx.lineTo(maxX, maxY);
+      ctx.lineTo(minX, maxY);
+      ctx.closePath();
+    };
+    tracePoly();
     ctx.fillStyle = color;
     ctx.globalAlpha = 0.14;
     ctx.fill();
+    tracePoly();
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 11 * scale;
+    ctx.stroke();
+    tracePoly();
     ctx.globalAlpha = 0.95;
-    ctx.lineWidth = 5.5 * scale;
+    ctx.lineWidth = 5 * scale;
     ctx.stroke();
     ctx.restore();
     return;
@@ -233,6 +248,40 @@ export function drawAnnotationToCanvasCtx(ctx, ann, width, height, currentTime) 
     });
     ctx.stroke();
     drawArrowHeadCanvas(ctx, ctrlX, ctrlY, x2, y2, color, 22 * scale, 14 * scale);
+    ctx.restore();
+    return;
+  }
+
+  if (ann.type === 'finishing') {
+    const startDx = ctrlX - x1;
+    const startDy = ctrlY - y1;
+    const startLen = Math.hypot(startDx, startDy);
+    const sUx = startLen > 1 ? startDx / startLen : ux;
+    const sUy = startLen > 1 ? startDy / startLen : uy;
+    const sNx = -sUy;
+    const sNy = sUx;
+
+    const gap = 5.5 * scale;
+    const shaftEndX = x2 - ux * 18 * scale;
+    const shaftEndY = y2 - uy * 18 * scale;
+    ctx.lineWidth = 4.5 * scale;
+    [1, -1].forEach((sign) => {
+      const sx = x1 + sNx * gap * sign;
+      const sy = y1 + sNy * gap * sign;
+      const ex = shaftEndX + nx * gap * sign;
+      const ey = shaftEndY + ny * gap * sign;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      if (hasCurve) {
+        const cxOff = ctrlX + ((sNx + nx) / 2) * gap * sign;
+        const cyOff = ctrlY + ((sNy + ny) / 2) * gap * sign;
+        ctx.quadraticCurveTo(cxOff, cyOff, ex, ey);
+      } else {
+        ctx.lineTo(ex, ey);
+      }
+      ctx.stroke();
+    });
+    drawArrowHeadCanvas(ctx, ctrlX, ctrlY, x2, y2, color, 26 * scale, 17 * scale);
     ctx.restore();
     return;
   }

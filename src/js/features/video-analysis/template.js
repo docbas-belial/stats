@@ -178,123 +178,6 @@ export function buildVideoAnalysisHTML(vaState) {
             class="absolute inset-0 w-full h-full z-[15] pointer-events-none touch-none"
           ></svg>
 
-          <!-- Floating Annotate Mini-Toolbar -->
-          <div
-            id="va-annotate-bar"
-            class="hidden absolute top-2.5 left-1/2 -translate-x-1/2 z-20 max-w-[96%] flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-lg bg-slate-950/92 border border-border-subtle shadow-lg"
-          >
-            <div class="flex items-center gap-0.5 pr-1.5 border-r border-border-subtle">
-              ${TELESTRATOR_TOOLS.map(tool => `
-                <button
-                  type="button"
-                  data-va-tool="${tool.id}"
-                  title="${tool.label}"
-                  class="va-ann-tool-btn h-7 px-2 rounded text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
-                    tool.id === 'circle'
-                      ? 'bg-amber-court text-slate-950 font-semibold'
-                      : 'text-slate-300 hover:bg-elevated hover:text-slate-100'
-                  }"
-                >
-                  ${getToolIconSvg(tool.id, 13)}
-                  <span class="hidden sm:inline">${tool.label}</span>
-                </button>
-              `).join('')}
-            </div>
-            <div class="flex items-center gap-1 px-1 border-r border-border-subtle">
-              ${TELESTRATOR_COLORS.map((c, idx) => `
-                <button
-                  type="button"
-                  data-va-color="${c.id}"
-                  title="${c.label}"
-                  class="va-ann-color-btn w-4 h-4 rounded-full border transition-transform ${
-                    idx === 0 ? 'border-white scale-110 ring-1 ring-white/60' : 'border-slate-600 hover:scale-110'
-                  }"
-                  style="background-color: ${c.id}"
-                ></button>
-              `).join('')}
-            </div>
-            <input
-              id="va-ann-jersey"
-              type="text"
-              maxlength="3"
-              placeholder="#No"
-              title="Optional player jersey for Circle"
-              class="h-7 w-11 px-1 rounded bg-surface border border-border-subtle text-[11px] font-mono text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand"
-            />
-            <input
-              id="va-ann-text"
-              type="text"
-              maxlength="120"
-              placeholder="Label text..."
-              title="Text overlay content (click video to place, or edit selected)"
-              class="hidden h-7 w-36 px-2 rounded bg-surface border border-border-subtle text-[11px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand"
-            />
-            <div class="inline-flex items-center h-7 rounded bg-surface border border-border-subtle px-1.5 gap-0.5" title="Custom Freeze &amp; Sign duration (1s–60s)">
-              <input
-                id="va-ann-dur"
-                type="number"
-                min="1"
-                max="60"
-                step="0.5"
-                value="4"
-                aria-label="Freeze and sign duration in seconds"
-                class="w-10 bg-transparent text-[11px] font-mono text-center text-slate-100 focus:outline-none"
-              />
-              <span class="text-[10px] font-mono text-slate-400 select-none">s</span>
-            </div>
-            <button
-              id="va-btn-ann-freeze"
-              type="button"
-              title="Pause & add Freeze Frame for selected duration"
-              class="h-7 px-2 rounded bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-[11px] font-medium text-cyan-300 inline-flex items-center gap-1 transition-colors"
-            >
-              ${getToolIconSvg('freeze', 12)}
-              <span>Freeze</span>
-            </button>
-            <button
-              id="va-btn-ann-track"
-              type="button"
-              title="Auto-track selected Player Circle (Local Video only)"
-              class="h-7 px-2 rounded bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-[11px] font-medium text-sky-300 inline-flex items-center gap-1 transition-colors"
-            >
-              <span>Auto-Track</span>
-            </button>
-            <button
-              id="va-btn-ann-undo"
-              type="button"
-              title="Undo last annotation"
-              class="h-7 px-2 rounded bg-elevated hover:bg-slate-800 border border-border-subtle text-[11px] text-slate-200 inline-flex items-center gap-1 transition-colors"
-            >
-              ${iconReset(12)}
-              <span class="hidden md:inline">Undo</span>
-            </button>
-            <button
-              id="va-btn-ann-delete"
-              type="button"
-              title="Delete selected annotation"
-              class="hidden h-7 px-2 rounded bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-[11px] text-rose-300 inline-flex items-center gap-1 transition-colors"
-            >
-              ${iconTrash(12)}
-              <span>Del</span>
-            </button>
-            <button
-              id="va-btn-ann-clear"
-              type="button"
-              title="Clear all annotations on this video"
-              class="h-7 px-2 rounded bg-elevated hover:bg-rose-500/20 border border-border-subtle text-[11px] text-slate-300 hover:text-rose-300 inline-flex items-center gap-1 transition-colors"
-            >
-              ${iconTrash(12)}
-            </button>
-            <button
-              id="va-btn-ann-done"
-              type="button"
-              title="Exit Annotate mode (A)"
-              class="h-7 px-2 rounded bg-amber-court/15 hover:bg-amber-court/25 border border-amber-court/40 text-[11px] font-medium text-amber-court transition-colors"
-            >
-              Done
-            </button>
-          </div>
-
           <!-- Fallback stage when workspace is open without a loaded video file -->
           <div id="va-no-source-stage" class="absolute inset-0 bg-slate-950 flex flex-col items-center justify-center text-center p-6 gap-3">
             <div class="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-elevated border border-border-subtle text-slate-400">
@@ -330,6 +213,131 @@ export function buildVideoAnalysisHTML(vaState) {
           >
             <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
             <span id="va-freeze-chip-text" class="font-mono font-semibold text-cyan-300">FREEZE</span>
+          </div>
+        </div>
+
+        <!-- Annotate Toolbar (below video so court stays unobstructed) -->
+        <div
+          id="va-annotate-bar"
+          class="hidden bg-card border border-border-subtle rounded-xl px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1.5"
+        >
+          <div class="flex flex-wrap items-center gap-1">
+            <div class="flex items-center gap-0.5 pr-1.5 border-r border-border-subtle">
+              ${TELESTRATOR_TOOLS.map(tool => `
+                <button
+                  type="button"
+                  data-va-tool="${tool.id}"
+                  title="${tool.label}"
+                  aria-label="${tool.label}"
+                  class="va-ann-tool-btn w-7 h-7 rounded inline-flex items-center justify-center transition-colors ${
+                    tool.id === 'circle'
+                      ? 'bg-amber-court text-slate-950'
+                      : 'text-slate-300 hover:bg-elevated hover:text-slate-100'
+                  }"
+                >
+                  ${getToolIconSvg(tool.id, 14)}
+                </button>
+              `).join('')}
+            </div>
+            <div class="flex items-center gap-1.5 px-1.5 border-r border-border-subtle">
+              ${TELESTRATOR_COLORS.map((c, idx) => `
+                <button
+                  type="button"
+                  data-va-color="${c.id}"
+                  title="${c.label}"
+                  aria-label="${c.label}"
+                  class="va-ann-color-btn w-4 h-4 rounded-full border transition-transform ${
+                    idx === 0 ? 'border-white scale-110 ring-1 ring-white/60' : 'border-slate-600 hover:scale-110'
+                  }"
+                  style="background-color: ${c.id}"
+                ></button>
+              `).join('')}
+            </div>
+            <input
+              id="va-ann-jersey"
+              type="text"
+              maxlength="3"
+              placeholder="#No"
+              title="Optional player jersey for Circle"
+              class="h-7 w-11 px-1 rounded bg-surface border border-border-subtle text-[11px] font-mono text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand"
+            />
+            <input
+              id="va-ann-text"
+              type="text"
+              maxlength="120"
+              placeholder="Label text..."
+              title="Text overlay content (click video to place, or edit selected)"
+              class="hidden h-7 w-36 px-2 rounded bg-surface border border-border-subtle text-[11px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand"
+            />
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1">
+            <div class="inline-flex items-center h-7 rounded bg-surface border border-border-subtle px-1.5 gap-0.5" title="Custom Freeze &amp; Sign duration (1s–60s)">
+              <input
+                id="va-ann-dur"
+                type="number"
+                min="1"
+                max="60"
+                step="0.5"
+                value="4"
+                aria-label="Freeze and sign duration in seconds"
+                class="w-9 bg-transparent text-[11px] font-mono text-center text-slate-100 focus:outline-none"
+              />
+              <span class="text-[10px] font-mono text-slate-400 select-none">s</span>
+            </div>
+            <button
+              id="va-btn-ann-freeze"
+              type="button"
+              title="Pause &amp; add Freeze Frame for selected duration"
+              aria-label="Freeze Frame"
+              class="w-7 h-7 rounded bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 inline-flex items-center justify-center transition-colors"
+            >
+              ${getToolIconSvg('freeze', 13)}
+            </button>
+            <button
+              id="va-btn-ann-track"
+              type="button"
+              title="Auto-track selected Player Circle (Local Video only)"
+              class="h-7 px-2 rounded bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-[11px] font-medium text-sky-300 inline-flex items-center gap-1 transition-colors"
+            >
+              <span>Auto-Track</span>
+            </button>
+            <button
+              id="va-btn-ann-undo"
+              type="button"
+              title="Undo last annotation"
+              aria-label="Undo"
+              class="w-7 h-7 rounded bg-elevated hover:bg-slate-800 border border-border-subtle text-slate-200 inline-flex items-center justify-center transition-colors"
+            >
+              ${iconReset(13)}
+            </button>
+            <button
+              id="va-btn-ann-delete"
+              type="button"
+              title="Delete selected annotation"
+              aria-label="Delete selected"
+              class="hidden h-7 px-2 rounded bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-[11px] text-rose-300 inline-flex items-center gap-1 transition-colors"
+            >
+              ${iconTrash(12)}
+              <span>Del</span>
+            </button>
+            <button
+              id="va-btn-ann-clear"
+              type="button"
+              title="Clear all annotations on this video"
+              aria-label="Clear all annotations"
+              class="w-7 h-7 rounded bg-elevated hover:bg-rose-500/20 border border-border-subtle text-slate-300 hover:text-rose-300 inline-flex items-center justify-center transition-colors"
+            >
+              ${iconTrash(13)}
+            </button>
+            <button
+              id="va-btn-ann-done"
+              type="button"
+              title="Exit Annotate mode (A)"
+              class="h-7 px-2.5 rounded bg-amber-court/15 hover:bg-amber-court/25 border border-amber-court/40 text-[11px] font-medium text-amber-court transition-colors"
+            >
+              Done
+            </button>
           </div>
         </div>
 

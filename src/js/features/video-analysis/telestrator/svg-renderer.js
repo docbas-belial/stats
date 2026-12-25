@@ -99,13 +99,18 @@ function renderSingleAnnotationSvg(ann, currentTime, isPreview = false) {
   const ny = ux;
 
   if (ann.type === 'box') {
-    const bx = Math.min(x1, x2);
-    const by = Math.min(y1, y2);
-    const bw = Math.abs(x2 - x1);
-    const bh = Math.abs(y2 - y1);
+    const minX = Math.min(x1, x2);
+    const maxX = Math.max(x1, x2);
+    const minY = Math.min(y1, y2);
+    const maxY = Math.max(y1, y2);
+    const bw = maxX - minX;
+    const bh = maxY - minY;
+    const taper = Math.min(bw * 0.18, bh * 0.45);
+    const pts = `${(minX + taper).toFixed(1)},${minY.toFixed(1)} ${(maxX - taper).toFixed(1)},${minY.toFixed(1)} ${maxX.toFixed(1)},${maxY.toFixed(1)} ${minX.toFixed(1)},${maxY.toFixed(1)}`;
     return `
-      <g opacity="${opacity}" ${filterShadow}>
-        <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="8" fill="${escapeSvgText(color)}" fill-opacity="0.14" stroke="${escapeSvgText(color)}" stroke-width="5.5"/>
+      <g opacity="${opacity}" ${filterShadow} stroke-linejoin="round">
+        <polygon points="${pts}" fill="none" stroke="${escapeSvgText(color)}" stroke-opacity="0.28" stroke-width="11"/>
+        <polygon points="${pts}" fill="${escapeSvgText(color)}" fill-opacity="0.14" stroke="${escapeSvgText(color)}" stroke-width="5"/>
       </g>`;
   }
 
@@ -146,6 +151,39 @@ function renderSingleAnnotationSvg(ann, currentTime, isPreview = false) {
     return `
       <g opacity="${opacity}" ${filterShadow}>
         <path d="${d}" fill="none" stroke="${escapeSvgText(color)}" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <polygon points="${headPts}" fill="${escapeSvgText(color)}"/>
+      </g>`;
+  }
+
+  if (ann.type === 'finishing') {
+    const startDx = ctrlX - x1;
+    const startDy = ctrlY - y1;
+    const startLen = Math.hypot(startDx, startDy);
+    const sUx = startLen > 1 ? startDx / startLen : ux;
+    const sUy = startLen > 1 ? startDy / startLen : uy;
+    const sNx = -sUy;
+    const sNy = sUx;
+
+    const gap = 5.5;
+    const shaftEndX = x2 - ux * 18;
+    const shaftEndY = y2 - uy * 18;
+    const headPts = buildArrowHeadPoints(ctrlX, ctrlY, x2, y2, 26, 17);
+    const buildRail = (sign) => {
+      const sx = x1 + sNx * gap * sign;
+      const sy = y1 + sNy * gap * sign;
+      const ex = shaftEndX + nx * gap * sign;
+      const ey = shaftEndY + ny * gap * sign;
+      if (hasCurve) {
+        const cxOff = ctrlX + ((sNx + nx) / 2) * gap * sign;
+        const cyOff = ctrlY + ((sNy + ny) / 2) * gap * sign;
+        return `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${cxOff.toFixed(1)} ${cyOff.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+      }
+      return `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+    };
+    return `
+      <g opacity="${opacity}" ${filterShadow}>
+        <path d="${buildRail(1)}" fill="none" stroke="${escapeSvgText(color)}" stroke-width="4.5" stroke-linecap="round"/>
+        <path d="${buildRail(-1)}" fill="none" stroke="${escapeSvgText(color)}" stroke-width="4.5" stroke-linecap="round"/>
         <polygon points="${headPts}" fill="${escapeSvgText(color)}"/>
       </g>`;
   }
@@ -192,7 +230,7 @@ function renderSelectionHandlesSvg(ann, currentTime) {
   const y1 = toPxY(ann.y1);
   const x2 = toPxX(ann.x2);
   const y2 = toPxY(ann.y2);
-  const supportsCurve = ann.type === 'cut' || ann.type === 'pass' || ann.type === 'handoff' || ann.type === 'dribble';
+  const supportsCurve = ann.type === 'cut' || ann.type === 'pass' || ann.type === 'handoff' || ann.type === 'dribble' || ann.type === 'finishing';
   const ctrl = getCurveControlPct(ann);
   const cx = toPxX(ctrl.cx);
   const cy = toPxY(ctrl.cy);
@@ -201,9 +239,14 @@ function renderSelectionHandlesSvg(ann, currentTime) {
        <circle data-va-handle="curve" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="11" fill="#38bdf8" stroke="#0f172a" stroke-width="3" class="cursor-grab"/>`
     : '';
 
+  const boxMoveHandle = ann.type === 'box'
+    ? `<circle data-va-handle="box-move" cx="${((x1 + x2) / 2).toFixed(1)}" cy="${((y1 + y2) / 2).toFixed(1)}" r="12" fill="#f59e0b" stroke="#0f172a" stroke-width="3" class="cursor-grab"/>`
+    : '';
+
   return `
     <g>
       ${curveHandle}
+      ${boxMoveHandle}
       <circle data-va-handle="p1" cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="10" fill="#f8fafc" stroke="#0f172a" stroke-width="3" class="cursor-grab"/>
       <circle data-va-handle="p2" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="10" fill="#f8fafc" stroke="#0f172a" stroke-width="3" class="cursor-grab"/>
     </g>`;

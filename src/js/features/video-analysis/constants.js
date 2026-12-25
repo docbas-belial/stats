@@ -12,7 +12,7 @@ export const TAG_OPTIONS = [
 
 export const TIMELINE_ZOOM_LEVELS = [1, 2, 4, 8, 10, 15, 20, 30];
 
-export const SIGN_TOOL_TYPES = new Set(['dribble', 'cut', 'pass', 'handoff', 'screen', 'box', 'text', 'circle']);
+export const SIGN_TOOL_TYPES = new Set(['dribble', 'cut', 'pass', 'handoff', 'screen', 'finishing', 'box', 'text', 'circle']);
 
 export const TAG_BADGE_CLASSES = {
   'Set Play': 'bg-sky-500/15 text-sky-300 border-sky-500/30',

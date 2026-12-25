@@ -173,12 +173,28 @@ describe('video-telestrator', () => {
       freezeDuration: 5,
     };
 
-    const svg = renderTelestratorSvgMarkup([dribble, box, freeze], 11, null, 'd1');
+    const finishing = {
+      id: 'fin1',
+      type: 'finishing',
+      color: '#22c55e',
+      startTime: 10,
+      endTime: 14,
+      x1: 15,
+      y1: 60,
+      x2: 45,
+      y2: 35,
+      cx: 30,
+      cy: 40,
+    };
+
+    const svg = renderTelestratorSvgMarkup([dribble, box, freeze, finishing], 11, null, 'fin1');
     expect(svg).toContain('data-va-handle="curve"');
-    expect(svg).toContain('<rect');
+    expect(svg).toContain('<polygon');
     expect(svg).toContain('#ef4444');
+    expect(svg).toContain('#22c55e');
     expect(hitTestAnnotation([box], 30, 30, 11)?.id).toBe('b1');
     expect(buildAnnotationBadgeLabel(freeze)).toBe('Freeze 5s');
+    expect(buildAnnotationBadgeLabel(finishing)).toBe('Finishing');
   });
 
   it('preserves earlier keyframes on Re-Track from Here and keeps 0.07s steps distinct', () => {
