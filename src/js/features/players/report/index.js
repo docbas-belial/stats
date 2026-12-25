@@ -24,7 +24,7 @@ import {
 } from './cards.js';
 import {
   _getPlayerReportBaseData,
-  _loadMatchShotsCached,
+  _loadMatchShotsForScope,
   _prReportCache,
   _prRosterAggCache,
   _prScopedShotsCache,
@@ -128,9 +128,49 @@ async function changePlayerReportTab(tab) {
   await renderPlayerReportPage();
 }
 
+function _collectScopedPlayerOptions(scoped, { gsMap, players, pmsMap }) {
+  const playerById = new Map((players || []).map(p => [p.id, p]));
+  const byName = new Map();
+  const addOption = (name, number = null) => {
+    const clean = String(name || '').trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    const existing = byName.get(key);
+    if (!existing) {
+      byName.set(key, { name: clean, number: number ?? null });
+    } else if (existing.number == null && number != null) {
+      existing.number = number;
+    }
+  };
+  for (const m of scoped) {
+    const pmsRows = pmsMap[m.id] || [];
+    if (pmsRows.length) {
+      for (const r of pmsRows) {
+        const p = playerById.get(r.player_id);
+        addOption(r.player_name || p?.name, r.player_number ?? p?.number ?? null);
+      }
+    } else {
+      const gs = gsMap[m.id];
+      for (const gp of gs?.players || []) {
+        addOption(gp.name, gp.number ?? gp.jersey_number ?? null);
+      }
+    }
+  }
+  return [...byName.values()];
+}
+
 export async function renderPlayerReportPage() {
   syncActiveTeam('prTeam');
   const content = document.getElementById('content');
+  if (content && !content.querySelector('[data-pr-page]')) {
+    content.innerHTML = `<div data-pr-page="true" class="flex flex-col gap-5">
+      <section class="p-4 sm:px-5 sm:py-4 rounded-xl border border-border-subtle bg-surface animate-pulse">
+        <div class="h-4 w-32 rounded bg-elevated mb-2"></div>
+        <div class="h-6 w-48 rounded bg-elevated"></div>
+      </section>
+    </div>`;
+    await new Promise(r => setTimeout(r, 0));
+  }
   const {
     empty, players, rosters, pmsMap, gsMap, metaByMatch, reportMatches, filterRows,
   } = await _getPlayerReportBaseData();
@@ -201,7 +241,7 @@ export async function renderPlayerReportPage() {
         scoped.filter(m => m.home_team === state.prTeam || m.opponent === state.prTeam),
         { gsMap, players, rosters, pmsMap, teamFilter: state.prTeam },
       )
-      : aggregatePlayerStats(scoped, { gsMap, players, rosters, pmsMap });
+      : _collectScopedPlayerOptions(scoped, { gsMap, players, pmsMap });
     if (rev >= 0) {
       _prRosterAggCache.key = rosterAggKey;
       _prRosterAggCache.rows = rawTeamPlayers;
@@ -353,7 +393,7 @@ export async function renderPlayerReportPage() {
 
   if (!state.prPlayer) {
     _latestPlayerReport = null;
-    content.innerHTML = `<div class="flex flex-col gap-5">${filterBar}
+    content.innerHTML = `<div data-pr-page="true" class="flex flex-col gap-5">${filterBar}
       <section class="px-6 py-11 rounded-2xl border border-border-subtle bg-surface text-center">
         <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-elevated border border-border-subtle text-brand-light mb-3">${iconUsers(24)}</div>
         <div class="text-base font-bold text-slate-100">Select Team or Player</div>
@@ -376,7 +416,7 @@ export async function renderPlayerReportPage() {
     const activeTab = tabs.some(([id]) => id === state.prTab) ? state.prTab : 'detail';
     const body = _renderPlayerReportTabBody(cachedReport, activeTab);
     const ovrVal = cachedReport.stats?.ratings?.ovr;
-    content.innerHTML = `<div class="flex flex-col gap-5">${filterBar}
+    content.innerHTML = `<div data-pr-page="true" class="flex flex-col gap-5">${filterBar}
     <div id="pr-export-root">
       <div class="mb-4 p-4 sm:px-5 sm:py-4 border border-border-subtle rounded-2xl bg-surface flex justify-between items-center flex-wrap gap-3.5">
         <div style="display:flex;align-items:center;gap:12px;min-width:0">
@@ -418,26 +458,24 @@ export async function renderPlayerReportPage() {
     return;
   }
 
-  const matchShots = await _loadMatchShotsCached();
+  const scopedMatchIds = new Set(scoped.map(m => String(m.id || '')).filter(Boolean));
+  const scopedGsIds = new Set(
+    scoped.map(m => {
+      const gs = gsMap[m.id];
+      const raw = m?.gs_match_id ?? m?.external_id ?? gs?.gsMatchId ?? gs?.matchId ?? '';
+      if (raw !== '' && raw != null) return String(raw).trim();
+      const hit = String(m?.id || '').match(/(\d{5,})$/);
+      return hit ? hit[1] : '';
+    }).filter(Boolean),
+  );
+  const { eventShots: fetchedShots, totalCount } = await _loadMatchShotsForScope(scopedGsIds, scopedMatchIds);
 
-  const scopedShotsKey = `${scopeKey}:${matchShots.length}`;
+  const scopedShotsKey = `${scopeKey}:${totalCount}`;
   let eventShots;
   if (_prScopedShotsCache.key === scopedShotsKey && _prScopedShotsCache.rows) {
     eventShots = _prScopedShotsCache.rows;
   } else {
-    const scopedMatchIds = new Set(scoped.map(m => String(m.id || '')).filter(Boolean));
-    const scopedGsIds = new Set(
-      scoped.map(m => {
-        const gs = gsMap[m.id];
-        const raw = m?.gs_match_id ?? m?.external_id ?? gs?.gsMatchId ?? gs?.matchId ?? '';
-        if (raw !== '' && raw != null) return String(raw).trim();
-        const hit = String(m?.id || '').match(/(\d{5,})$/);
-        return hit ? hit[1] : '';
-      }).filter(Boolean),
-    );
-    eventShots = matchShots.filter(s =>
-      scopedGsIds.has(String(s.gs_match_id || '')) || scopedMatchIds.has(String(s.match_id || s.matchId || '')),
-    );
+    eventShots = fetchedShots;
     _prScopedShotsCache.key = scopedShotsKey;
     _prScopedShotsCache.rows = eventShots;
   }
@@ -475,7 +513,7 @@ export async function renderPlayerReportPage() {
 
   const ovrVal = report.stats?.ratings?.ovr;
 
-  content.innerHTML = `<div class="flex flex-col gap-5">${filterBar}
+  content.innerHTML = `<div data-pr-page="true" class="flex flex-col gap-5">${filterBar}
     <div id="pr-export-root">
       <div class="mb-4 p-4 sm:px-5 sm:py-4 border border-border-subtle rounded-2xl bg-surface flex justify-between items-center flex-wrap gap-3.5">
         <div style="display:flex;align-items:center;gap:12px;min-width:0">

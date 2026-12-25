@@ -76,22 +76,17 @@ function onGlobalShotChartScopeChange() {
   syncFacet('gsc-gender', 'gender', genderF, 'All Genders', value => value === 'Putra' ? 'Men' : value === 'Putri' ? 'Women' : value);
   syncFacet('gsc-team', 'team', teamF, 'All Teams');
 
-  let scopedNoTeam = allShots;
-  if (compF) scopedNoTeam = scopedNoTeam.filter(s => s.competition === compF);
-  if (levelF) scopedNoTeam = scopedNoTeam.filter(s => s.level === levelF);
-  if (levelF === 'Club' && ageF) scopedNoTeam = scopedNoTeam.filter(s => s.ageGroup === ageF);
-  if (yearF) scopedNoTeam = scopedNoTeam.filter(s => s.year === yearF);
-  if (genderF) scopedNoTeam = scopedNoTeam.filter(s => s.gender === genderF);
-
-  let activeTeam = teamF;
-  if (teamSel) {
-    const teams = [...new Set(scopedNoTeam.map(s => s.teamName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    if (activeTeam && !teams.includes(activeTeam)) activeTeam = '';
-    teamSel.innerHTML = `<option value="">All Teams</option>` +
-      teams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${activeTeam === t ? 'selected' : ''}>${t}</option>`).join('');
+  const activeTeam = teamSel ? teamSel.value : teamF;
+  const scopedByTeam = [];
+  for (const s of allShots) {
+    if (compF && s.competition !== compF) continue;
+    if (levelF && s.level !== levelF) continue;
+    if (levelF === 'Club' && ageF && s.ageGroup !== ageF) continue;
+    if (yearF && s.year !== yearF) continue;
+    if (genderF && s.gender !== genderF) continue;
+    if (activeTeam && s.teamName !== activeTeam) continue;
+    scopedByTeam.push(s);
   }
-
-  const scopedByTeam = activeTeam ? scopedNoTeam.filter(s => s.teamName === activeTeam) : scopedNoTeam;
 
   let activeMatch = matchF;
   if (matchSel) {

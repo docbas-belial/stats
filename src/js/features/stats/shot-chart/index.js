@@ -35,232 +35,304 @@ async function renderShotChartPage() {
     await window.ensureMatchShotsLoaded();
   }
 
-  const [matches, matchShots, competitions, savedCompetitions, playersList, matchRosters, playerMatchStats] = await Promise.all([
-    txGetAll('matches'),
-    txGetAll('match_shots').catch(() => []),
-    txGetAll('competitions').catch(() => []),
-    getSetting('gs_competitions', []).catch(() => []),
-    txGetAll('players').catch(() => []),
-    txGetAll('match_rosters').catch(() => []),
-    txGetAll('player_match_stats').catch(() => []),
-  ]);
+  const rev = (typeof window !== 'undefined' && typeof window.getDbRevision === 'function')
+    ? window.getDbRevision()
+    : -1;
+  const existingCache = window._shotChartCache;
+  const fastCacheHit = rev >= 0 && existingCache?.dbRev === rev && Array.isArray(existingCache.normalizedShots);
 
-  const canonicalPlayers = playersList
-    .filter(p => p?.name)
-    .map(p => ({
-      id: String(p.id || ''),
-      name: _cleanPlayerLabel(p.name),
-      team: _cleanPlayerLabel(p.team || p.team_name || ''),
-      no: p.number != null ? String(p.number).trim() : (p.jersey_number != null ? String(p.jersey_number).trim() : ''),
-    }));
-  const canonicalById = new Map(canonicalPlayers.filter(p => p.id).map(p => [p.id, p]));
-  for (const row of playerMatchStats) {
-    const id = String(row?.player_id || '');
-    const name = _cleanPlayerLabel(row?.player_name || row?.name);
-    if (!name || (id && canonicalById.has(id))) continue;
-    const candidate = { id, name, team: '', no: row?.number != null ? String(row.number).trim() : '' };
-    canonicalPlayers.push(candidate);
-    if (id) canonicalById.set(id, candidate);
-  }
-  const playerById = new Map(canonicalPlayers.map(p => [p.id, p]));
+  let allShots;
+  let compSet;
+  let teamSet;
+  let yearSet;
+  let matchLabels;
 
-  const rosterByMatchAndNo = new Map();
-  for (const r of matchRosters) {
-    const mid = String(r.match_id || '');
-    const no = r.jersey_number != null ? String(r.jersey_number).trim() : (r.number != null ? String(r.number).trim() : '');
-    const pObj = playerById.get(String(r.player_id || '')) || canonicalById.get(String(r.player_id || ''));
-    if (mid && no && pObj) {
-      const key = `${mid}_${no}`;
-      if (!rosterByMatchAndNo.has(key)) rosterByMatchAndNo.set(key, []);
-      rosterByMatchAndNo.get(key).push(pObj);
-    }
-  }
+  if (fastCacheHit) {
+    allShots = existingCache.normalizedShots;
+    compSet = new Set(existingCache.comps);
+    teamSet = new Set(existingCache.teams);
+    yearSet = new Set(existingCache.years);
+    matchLabels = existingCache.matchLabels || [];
+  } else {
+    const [matches, matchShots, competitions, savedCompetitions, playersList, matchRosters, playerMatchStats] = await Promise.all([
+      txGetAll('matches'),
+      txGetAll('match_shots').catch(() => []),
+      txGetAll('competitions').catch(() => []),
+      getSetting('gs_competitions', []).catch(() => []),
+      txGetAll('players').catch(() => []),
+      txGetAll('match_rosters').catch(() => []),
+      txGetAll('player_match_stats').catch(() => []),
+    ]);
 
-  const resolvedNameCache = new Map();
-  const teamCandidatesCache = new Map();
-  const getTeamCandidates = (teamName) => {
-    const teamKey = _normTokenStr(teamName);
-    if (teamCandidatesCache.has(teamKey)) return teamCandidatesCache.get(teamKey);
-    const list = canonicalPlayers.filter(p => !p.team || !teamName || _isSameTeamName(p.team, teamName));
-    teamCandidatesCache.set(teamKey, list);
-    return list;
-  };
-  function resolveCanonicalPlayerName(matchId, teamName, playerNo, rawName) {
-    const cleanRaw = _cleanPlayerLabel(rawName);
-    if (!cleanRaw) return '';
-    const noStr = playerNo != null ? String(playerNo).trim() : '';
-    const cacheKey = `${matchId}\u0000${_normTokenStr(teamName)}\u0000${noStr}\u0000${_normTokenStr(cleanRaw)}`;
-    if (resolvedNameCache.has(cacheKey)) return resolvedNameCache.get(cacheKey);
+    const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived' || m.status === 'live');
+    completed.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
-    let resolved = cleanRaw;
-    if (matchId && noStr) {
-      const rosterCandidates = rosterByMatchAndNo.get(`${matchId}_${noStr}`) || [];
-      const hitRoster = rosterCandidates.find(p => _arePlayerNamesCompatible(cleanRaw, p.name, true));
-      if (hitRoster) {
-        resolved = hitRoster.name;
-      }
-    }
-
-    if (resolved === cleanRaw) {
-      const teamCandidates = getTeamCandidates(teamName);
-      if (noStr) {
-        const byNoAndName = teamCandidates.find(p => p.no === noStr && _arePlayerNamesCompatible(cleanRaw, p.name, true));
-        if (byNoAndName) resolved = byNoAndName.name;
-      }
-      if (resolved === cleanRaw) {
-        const byName = teamCandidates.find(p => _arePlayerNamesCompatible(cleanRaw, p.name, false));
-        if (byName) resolved = byName.name;
-      }
-    }
-
-    resolvedNameCache.set(cacheKey, resolved);
-    return resolved;
-  }
-
-  const completed = matches.filter(m => m.status === 'completed' || m.status === 'archived' || m.status === 'live');
-  completed.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-
-  const compById = new Map();
-  const compByName = new Map();
-  for (const c of [...competitions, ...(Array.isArray(savedCompetitions) ? savedCompetitions : [])]) {
-    if (c?.name) compByName.set(String(c.name).trim().toLowerCase(), c);
-    for (const key of [c?.id, c?.gs_comp_id, c?.competition_id, c?.compId, c?.gsCompId]) {
-      if (key != null && String(key).trim()) compById.set(String(key).trim(), c);
-    }
-  }
-  for (const m of completed) {
-    const name = m?.competition_name || m?.competition;
-    if (!name || /^\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$/.test(String(name))) continue;
-    for (const key of [m?.competition_id, m?.competitionId]) {
-      if (key != null && String(key).trim() && !compById.has(String(key).trim())) {
-        compById.set(String(key).trim(), { name: String(name).trim(), year: m?.year });
-      }
-    }
-  }
-  const findCompetition = (...values) => values
-    .filter(value => value != null && String(value).trim())
-    .map(value => compById.get(String(value).trim()) || compByName.get(String(value).trim().toLowerCase()))
-    .find(Boolean) || null;
-
-  const { gsMap, metaByMatch } = await loadMatchMetaMap(completed, getSetting);
-
-  const matchMetaByGsId = new Map();
-  completed.forEach(m => {
-    const gs = gsMap[m.id] || null;
-    const gid = _extractGsMatchIdFromRecord(m, gs);
-    if (gid) matchMetaByGsId.set(gid, { m, gs });
-    if (gs?.gsMatchId) matchMetaByGsId.set(String(gs.gsMatchId), { m, gs });
-    matchMetaByGsId.set(String(m.id), { m, gs });
-  });
-
-  const lastSyncTimestamp = matchShots.reduce((latest, shot) => {
-    const syncedAt = String(shot?.synced_at || '');
-    return syncedAt > latest ? syncedAt : latest;
-  }, '');
-  const shotChartCacheKey = `${completed.length}:${matchShots.length}:${lastSyncTimestamp}`;
-  const shotChartCache = window._shotChartCache;
-  const cacheHit = shotChartCache?.key === shotChartCacheKey;
-  const allShots = cacheHit ? shotChartCache.normalizedShots : [];
-  const compSet = cacheHit ? new Set(shotChartCache.comps) : new Set();
-  const teamSet = cacheHit ? new Set(shotChartCache.teams) : new Set();
-  const yearSet = cacheHit ? new Set(shotChartCache.years) : new Set();
-
-  if (!cacheHit) for (const s of matchShots) {
-    const gid = String(s.gs_match_id || '');
-
-    const meta = matchMetaByGsId.get(gid);
-    const m = meta?.m;
-    const matchMeta = m ? metaByMatch[m.id] || {} : {};
-    const compObj = findCompetition(s.competition_id, s.competitionId);
-    const matchCompObj = findCompetition(
-      m?.competition_id, m?.competitionId, m?.competition,
-    );
-    const rawComp = String(m?.competition || '').trim();
-    const compName = matchMeta.competition || matchCompObj?.name || compObj?.name
-      || (rawComp && !/^\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$/.test(rawComp) ? rawComp : '')
-      || '(No Competition)';
-    const homeName = m?.home_team || 'Home';
-    const awayName = m?.opponent || 'Away';
-    const dateStr = m?.date ? m.date.split('T')[0] : '';
-    const yearStr = matchMeta.year || extractMatchYear(m) || (matchCompObj?.year ? String(matchCompObj.year) : '') || (compObj?.year ? String(compObj.year) : '');
-    const levelStr = matchMeta.level || m?.level || matchCompObj?.level || compObj?.level || '';
-    const ageStr = matchMeta.ageGroup || m?.ageGroup || matchCompObj?.ageGroup || compObj?.ageGroup || '';
-    const genderStr = normalizeGender(matchMeta.gender || m?.gender || matchCompObj?.gender || compObj?.gender || '');
-
-    const rawTeam = (s.team_name || '').trim();
-    const tNorm = rawTeam.toLowerCase();
-    const homeNorm = homeName.trim().toLowerCase();
-    const awayNorm = awayName.trim().toLowerCase();
-    const isAway = Boolean(tNorm && awayNorm && (tNorm === awayNorm || (tNorm.includes(awayNorm) && !tNorm.includes(homeNorm))));
-
-    const teamName = rawTeam || (isAway ? awayName : homeName);
-    const oppName = isAway ? homeName : awayName;
-
-    const period = Number(s.quarter) || 1;
-    const nx = Number(s.norm_x) || 0;
-    const ny = Number(s.norm_y) || 0;
-    const matchIdStr = String(m?.id || gid);
-    const rawPlayerName = s.player_name || (s.player_number != null ? `#${s.player_number}` : '');
-    const resolvedPlayerName = resolveCanonicalPlayerName(matchIdStr, teamName, s.player_number, rawPlayerName);
-
-    compSet.add(compName);
-    if (teamName) teamSet.add(teamName);
-    if (yearStr) yearSet.add(yearStr);
-
-    allShots.push({
-      matchId: matchIdStr,
-      date: dateStr,
-      competition: compName,
-      gender: genderStr,
-      level: levelStr,
-      ageGroup: ageStr,
-      year: yearStr,
-      homeName,
-      awayName,
-      teamName,
-      oppName,
-      isAway,
-      period,
-      nx,
-      ny,
-      playerNo: s.player_number ?? '',
-      playerName: resolvedPlayerName,
-      shotDesc: s.shot_type || 'FG',
-      made: Boolean(s.made),
-      left: nx,
-      top: 100 - ny,
+    matchLabels = completed.map(m => {
+      const dateStr = m.date ? m.date.split('T')[0] : '';
+      const homeName = m.home_team || 'Home';
+      const awayName = m.opponent || 'Away';
+      return { id: String(m.id), label: [dateStr, `${homeName} vs ${awayName}`].filter(Boolean).join(' · ') };
     });
-  }
+    matchLabels.sort((a, b) => new Date(b.label.split('·')[0] || 0) - new Date(a.label.split('·')[0] || 0));
 
-  if (!cacheHit) {
-    _dedupeShotPlayerNames(allShots);
-    const competitionFgAverages = {};
-    for (const shot of allShots) {
-      const bucket = competitionFgAverages[shot.competition] || { made: 0, attempts: 0 };
-      bucket.made += shot.made ? 1 : 0;
-      bucket.attempts++;
-      competitionFgAverages[shot.competition] = bucket;
+    const lastSyncTimestamp = matchShots.reduce((latest, shot) => {
+      const syncedAt = String(shot?.synced_at || '');
+      return syncedAt > latest ? syncedAt : latest;
+    }, '');
+    const shotChartCacheKey = `${completed.length}:${matchShots.length}:${lastSyncTimestamp}`;
+    const cacheHit = existingCache?.key === shotChartCacheKey;
+
+    if (cacheHit) {
+      allShots = existingCache.normalizedShots;
+      compSet = new Set(existingCache.comps);
+      teamSet = new Set(existingCache.teams);
+      yearSet = new Set(existingCache.years);
+      existingCache.dbRev = rev;
+      existingCache.matchLabels = matchLabels;
+    } else {
+      const canonicalPlayers = playersList
+        .filter(p => p?.name)
+        .map(p => ({
+          id: String(p.id || ''),
+          name: _cleanPlayerLabel(p.name),
+          team: _cleanPlayerLabel(p.team || p.team_name || ''),
+          normTeam: _normTokenStr(_cleanPlayerLabel(p.team || p.team_name || '')),
+          no: p.number != null ? String(p.number).trim() : (p.jersey_number != null ? String(p.jersey_number).trim() : ''),
+        }));
+      const canonicalById = new Map(canonicalPlayers.filter(p => p.id).map(p => [p.id, p]));
+      for (const row of playerMatchStats) {
+        const id = String(row?.player_id || '');
+        const name = _cleanPlayerLabel(row?.player_name || row?.name);
+        if (!name || (id && canonicalById.has(id))) continue;
+        const candidate = { id, name, team: '', normTeam: '', no: row?.number != null ? String(row.number).trim() : '' };
+        canonicalPlayers.push(candidate);
+        if (id) canonicalById.set(id, candidate);
+      }
+
+      const playersByNormTeam = new Map();
+      const teamlessPlayers = [];
+      const playersByNo = new Map();
+      for (const p of canonicalPlayers) {
+        if (p.normTeam) {
+          let list = playersByNormTeam.get(p.normTeam);
+          if (!list) { list = []; playersByNormTeam.set(p.normTeam, list); }
+          list.push(p);
+        } else {
+          teamlessPlayers.push(p);
+        }
+        if (p.no) {
+          let byNo = playersByNo.get(p.no);
+          if (!byNo) { byNo = []; playersByNo.set(p.no, byNo); }
+          byNo.push(p);
+        }
+      }
+
+      const rosterByMatchAndNo = new Map();
+      for (const r of matchRosters) {
+        const mid = String(r.match_id || '');
+        const no = r.jersey_number != null ? String(r.jersey_number).trim() : (r.number != null ? String(r.number).trim() : '');
+        const pObj = canonicalById.get(String(r.player_id || ''));
+        if (mid && no && pObj) {
+          const key = `${mid}_${no}`;
+          if (!rosterByMatchAndNo.has(key)) rosterByMatchAndNo.set(key, []);
+          rosterByMatchAndNo.get(key).push(pObj);
+        }
+      }
+
+      const resolvedNameCache = new Map();
+      const teamCandidatesCache = new Map();
+      const getTeamCandidates = (teamName) => {
+        const teamKey = _normTokenStr(teamName);
+        if (teamCandidatesCache.has(teamKey)) return teamCandidatesCache.get(teamKey);
+        let list;
+        if (!teamKey) {
+          list = canonicalPlayers;
+        } else {
+          const exact = playersByNormTeam.get(teamKey);
+          if (exact) {
+            list = [...exact, ...teamlessPlayers];
+          } else {
+            list = [...teamlessPlayers];
+            for (const [k, teamList] of playersByNormTeam.entries()) {
+              if (_isSameTeamName(k, teamKey)) list.push(...teamList);
+            }
+          }
+        }
+        teamCandidatesCache.set(teamKey, list);
+        return list;
+      };
+      const resolveCanonicalPlayerName = (matchId, teamName, playerNo, rawName) => {
+        const cleanRaw = _cleanPlayerLabel(rawName);
+        if (!cleanRaw) return '';
+        const noStr = playerNo != null ? String(playerNo).trim() : '';
+        const teamKey = _normTokenStr(teamName);
+        const cacheKey = `${matchId}\u0000${teamKey}\u0000${noStr}\u0000${_normTokenStr(cleanRaw)}`;
+        if (resolvedNameCache.has(cacheKey)) return resolvedNameCache.get(cacheKey);
+
+        let resolved = cleanRaw;
+        if (matchId && noStr) {
+          const rosterCandidates = rosterByMatchAndNo.get(`${matchId}_${noStr}`) || [];
+          const hitRoster = rosterCandidates.find(p => _arePlayerNamesCompatible(cleanRaw, p.name, true));
+          if (hitRoster) resolved = hitRoster.name;
+        }
+
+        if (resolved === cleanRaw && noStr) {
+          const noCandidates = playersByNo.get(noStr) || [];
+          const byNoAndName = noCandidates.find(p => (!p.normTeam || !teamKey || p.normTeam === teamKey || _isSameTeamName(p.team, teamName)) && _arePlayerNamesCompatible(cleanRaw, p.name, true));
+          if (byNoAndName) resolved = byNoAndName.name;
+        }
+
+        if (resolved === cleanRaw) {
+          const teamCandidates = getTeamCandidates(teamName);
+          const byName = teamCandidates.find(p => _arePlayerNamesCompatible(cleanRaw, p.name, false));
+          if (byName) resolved = byName.name;
+        }
+
+        resolvedNameCache.set(cacheKey, resolved);
+        return resolved;
+      };
+
+      const compById = new Map();
+      const compByName = new Map();
+      for (const c of [...competitions, ...(Array.isArray(savedCompetitions) ? savedCompetitions : [])]) {
+        if (c?.name) compByName.set(String(c.name).trim().toLowerCase(), c);
+        for (const key of [c?.id, c?.gs_comp_id, c?.competition_id, c?.compId, c?.gsCompId]) {
+          if (key != null && String(key).trim()) compById.set(String(key).trim(), c);
+        }
+      }
+      for (const m of completed) {
+        const name = m?.competition_name || m?.competition;
+        if (!name || /^\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$/.test(String(name))) continue;
+        for (const key of [m?.competition_id, m?.competitionId]) {
+          if (key != null && String(key).trim() && !compById.has(String(key).trim())) {
+            compById.set(String(key).trim(), { name: String(name).trim(), year: m?.year });
+          }
+        }
+      }
+      const findCompetition = (...values) => values
+        .filter(value => value != null && String(value).trim())
+        .map(value => compById.get(String(value).trim()) || compByName.get(String(value).trim().toLowerCase()))
+        .find(Boolean) || null;
+
+      const { gsMap, metaByMatch } = await loadMatchMetaMap(completed, getSetting);
+
+      const matchMetaByGsId = new Map();
+      completed.forEach(m => {
+        const gs = gsMap[m.id] || null;
+        const gid = _extractGsMatchIdFromRecord(m, gs);
+        if (gid) matchMetaByGsId.set(gid, { m, gs });
+        if (gs?.gsMatchId) matchMetaByGsId.set(String(gs.gsMatchId), { m, gs });
+        matchMetaByGsId.set(String(m.id), { m, gs });
+      });
+
+      allShots = [];
+      compSet = new Set();
+      teamSet = new Set();
+      yearSet = new Set();
+
+      const CHUNK_SIZE = 2000;
+      for (let i = 0; i < matchShots.length; i++) {
+        if (i > 0 && i % CHUNK_SIZE === 0) {
+          await new Promise(r => setTimeout(r, 0));
+        }
+        const s = matchShots[i];
+        const gid = String(s.gs_match_id || '');
+
+        const meta = matchMetaByGsId.get(gid);
+        const m = meta?.m;
+        const matchMeta = m ? metaByMatch[m.id] || {} : {};
+        const compObj = findCompetition(s.competition_id, s.competitionId);
+        const matchCompObj = findCompetition(
+          m?.competition_id, m?.competitionId, m?.competition,
+        );
+        const rawComp = String(m?.competition || '').trim();
+        const compName = matchMeta.competition || matchCompObj?.name || compObj?.name
+          || (rawComp && !/^\w{8}-\w{4}-\w{4}-\w{4}-\w{12}$/.test(rawComp) ? rawComp : '')
+          || '(No Competition)';
+        const homeName = m?.home_team || 'Home';
+        const awayName = m?.opponent || 'Away';
+        const dateStr = m?.date ? m.date.split('T')[0] : '';
+        const yearStr = matchMeta.year || extractMatchYear(m) || (matchCompObj?.year ? String(matchCompObj.year) : '') || (compObj?.year ? String(compObj.year) : '');
+        const levelStr = matchMeta.level || m?.level || matchCompObj?.level || compObj?.level || '';
+        const ageStr = matchMeta.ageGroup || m?.ageGroup || matchCompObj?.ageGroup || compObj?.ageGroup || '';
+        const genderStr = normalizeGender(matchMeta.gender || m?.gender || matchCompObj?.gender || compObj?.gender || '');
+
+        const rawTeam = (s.team_name || '').trim();
+        const tNorm = rawTeam.toLowerCase();
+        const homeNorm = homeName.trim().toLowerCase();
+        const awayNorm = awayName.trim().toLowerCase();
+        const isAway = Boolean(tNorm && awayNorm && (tNorm === awayNorm || (tNorm.includes(awayNorm) && !tNorm.includes(homeNorm))));
+
+        const teamName = rawTeam || (isAway ? awayName : homeName);
+        const oppName = isAway ? homeName : awayName;
+
+        const period = Number(s.quarter) || 1;
+        const nx = Number(s.norm_x) || 0;
+        const ny = Number(s.norm_y) || 0;
+        const matchIdStr = String(m?.id || gid);
+        const rawPlayerName = s.player_name || (s.player_number != null ? `#${s.player_number}` : '');
+        const resolvedPlayerName = resolveCanonicalPlayerName(matchIdStr, teamName, s.player_number, rawPlayerName);
+
+        compSet.add(compName);
+        if (teamName) teamSet.add(teamName);
+        if (yearStr) yearSet.add(yearStr);
+
+        allShots.push({
+          matchId: matchIdStr,
+          date: dateStr,
+          competition: compName,
+          gender: genderStr,
+          level: levelStr,
+          ageGroup: ageStr,
+          year: yearStr,
+          homeName,
+          awayName,
+          teamName,
+          oppName,
+          isAway,
+          period,
+          nx,
+          ny,
+          playerNo: s.player_number ?? '',
+          playerName: resolvedPlayerName,
+          shotDesc: s.shot_type || 'FG',
+          made: Boolean(s.made),
+          left: nx,
+          top: 100 - ny,
+        });
+      }
+
+      _dedupeShotPlayerNames(allShots);
+      const competitionFgAverages = {};
+      for (const shot of allShots) {
+        const bucket = competitionFgAverages[shot.competition] || { made: 0, attempts: 0 };
+        bucket.made += shot.made ? 1 : 0;
+        bucket.attempts++;
+        competitionFgAverages[shot.competition] = bucket;
+      }
+      for (const bucket of Object.values(competitionFgAverages)) {
+        bucket.fgPct = bucket.attempts ? (bucket.made / bucket.attempts) * 100 : 0;
+      }
+      const facetRows = allShots.map(s => ({
+        year: s.year || '',
+        competition: s.competition || '',
+        level: s.level || '',
+        ageGroup: s.ageGroup || '',
+        gender: s.gender || '',
+        team: s.teamName || '',
+      }));
+      window._shotChartCache = {
+        dbRev: rev,
+        key: shotChartCacheKey,
+        normalizedShots: allShots,
+        competitionFgAverages,
+        facetRows,
+        matchLabels,
+        comps: [...compSet],
+        teams: [...teamSet],
+        years: [...yearSet],
+      };
     }
-    for (const bucket of Object.values(competitionFgAverages)) {
-      bucket.fgPct = bucket.attempts ? (bucket.made / bucket.attempts) * 100 : 0;
-    }
-    const facetRows = allShots.map(s => ({
-      year: s.year || '',
-      competition: s.competition || '',
-      level: s.level || '',
-      ageGroup: s.ageGroup || '',
-      gender: s.gender || '',
-      team: s.teamName || '',
-    }));
-    window._shotChartCache = {
-      key: shotChartCacheKey,
-      normalizedShots: allShots,
-      competitionFgAverages,
-      facetRows,
-      comps: [...compSet],
-      teams: [...teamSet],
-      years: [...yearSet],
-    };
   }
 
   if (!allShots.length) {
@@ -284,16 +356,6 @@ async function renderShotChartPage() {
   const comps = [...compSet].sort((a, b) => a.localeCompare(b));
   const teams = [...teamSet].sort((a, b) => a.localeCompare(b));
   const years = [...yearSet].sort((a, b) => b.localeCompare(a));
-
-  const matchLabels = [];
-  for (const m of completed) {
-    const dateStr = m.date ? m.date.split('T')[0] : '';
-    const homeName = m.home_team || 'Home';
-    const awayName = m.opponent || 'Away';
-    const label = [dateStr, `${homeName} vs ${awayName}`].filter(Boolean).join(' · ');
-    matchLabels.push({ id: String(m.id), label });
-  }
-  matchLabels.sort((a, b) => new Date(b.label.split('·')[0] || 0) - new Date(a.label.split('·')[0] || 0));
 
   const compOptions = [];
   const seenComps = new Set();

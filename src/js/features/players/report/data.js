@@ -10,6 +10,30 @@ export const _prRosterAggCache = { key: '', rows: null };
 export const _prScopedShotsCache = { key: '', rows: null };
 export const _prReportCache = new Map();
 
+let _shotsByGsMatchId = null;
+let _shotsByMatchId = null;
+
+function _rebuildShotIndexes(rows) {
+  const byGs = new Map();
+  const byMatch = new Map();
+  for (const s of rows) {
+    const gsId = String(s?.gs_match_id || '').trim();
+    if (gsId) {
+      let arr = byGs.get(gsId);
+      if (!arr) { arr = []; byGs.set(gsId, arr); }
+      arr.push(s);
+    }
+    const mId = String(s?.match_id || s?.matchId || '').trim();
+    if (mId) {
+      let arr = byMatch.get(mId);
+      if (!arr) { arr = []; byMatch.set(mId, arr); }
+      arr.push(s);
+    }
+  }
+  _shotsByGsMatchId = byGs;
+  _shotsByMatchId = byMatch;
+}
+
 export async function _loadMatchShotsCached() {
   const now = Date.now();
   if (_cachedMatchShots && now - _cachedMatchShotsAt < MATCH_SHOTS_CACHE_TTL_MS) {
@@ -21,7 +45,36 @@ export async function _loadMatchShotsCached() {
   const rows = await txGetAll('match_shots').catch(() => []);
   _cachedMatchShots = rows;
   _cachedMatchShotsAt = now;
+  _rebuildShotIndexes(rows);
   return rows;
+}
+
+export async function _loadMatchShotsForScope(scopedGsIds, scopedMatchIds) {
+  const rows = await _loadMatchShotsCached();
+  if (!_shotsByGsMatchId || !_shotsByMatchId) _rebuildShotIndexes(rows);
+  const seen = new Set();
+  const eventShots = [];
+  for (const gsId of scopedGsIds) {
+    const list = _shotsByGsMatchId.get(gsId);
+    if (!list) continue;
+    for (const s of list) {
+      if (!seen.has(s)) {
+        seen.add(s);
+        eventShots.push(s);
+      }
+    }
+  }
+  for (const mId of scopedMatchIds) {
+    const list = _shotsByMatchId.get(mId);
+    if (!list) continue;
+    for (const s of list) {
+      if (!seen.has(s)) {
+        seen.add(s);
+        eventShots.push(s);
+      }
+    }
+  }
+  return { eventShots, totalCount: rows.length };
 }
 
 export async function _getPlayerReportBaseData() {

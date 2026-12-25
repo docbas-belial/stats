@@ -231,8 +231,8 @@ function _parseShotChartDoc(doc, homeTeamId, awayTeamId, swapped) {
     const title = (el.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
     const cls = el.className || '';
 
-    // Filter out non-shot events (e.g., personal fouls sometimes appear in Genius Sports shotchart)
-    if (/\bfoul\b/i.test(title) && !/\b(2pt|3pt)\b/i.test(title)) return;
+    // Filter out non-FG events (fouls, free throws, turnovers, rebounds, etc.) that can appear in Genius Sports shotchart
+    if (/\b(foul|1pt|free\s*throw|turnover|rebound|steal|block|assist|substitution|timeout|jump\s*ball)\b/i.test(title) && !/\b(2pt|3pt)\b/i.test(title)) return;
 
     const style = el.getAttribute('style') || '';
     const topMatch = style.match(/top:\s*([\d.]+)%/i);

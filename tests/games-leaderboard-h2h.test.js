@@ -131,10 +131,10 @@ describe('Competition Leaderboard (Per Game vs Total & eFG% min FGA)', () => {
     setLeaderboardField('category', 'efg');
     const html = tabContent.innerHTML;
 
-    // Bench1 has 1/1 FGA (150% eFG%) so must be excluded by min FGA filter (5 FGA for minGp=1, maxGp=2)
+    // Bench1 has 1/1 FGA (150% eFG%) so must be excluded by min FGA filter (10 FGA for minGp=2, maxGp=2)
     expect(globalThis.window._lbRows.some(p => p.name === 'Bench1')).toBe(false);
     expect(html).not.toContain('Bench1');
-    expect(html).toContain('min 5 FGA');
+    expect(html).toContain('Min. 10 FGA');
     // Budi has 26 FGA
     expect(html).toContain('26 FGA');
     expect(html).toContain('(26 FGA)');
@@ -144,7 +144,7 @@ describe('Competition Leaderboard (Per Game vs Total & eFG% min FGA)', () => {
     setLeaderboardField('category', 'ts');
     const tsHtml = tabContent.innerHTML;
     expect(tsHtml).toContain('Competition Leaderboard — True Shooting %');
-    expect(tsHtml).toContain('min 5 FGA');
+    expect(tsHtml).toContain('Min. 10 FGA');
     expect(globalThis.window._lbRows.some(p => p.name === 'Bench1')).toBe(false);
     expect(tsHtml).toContain('sticky left-0');
     expect(tsHtml).toContain('>Player<');
@@ -211,31 +211,22 @@ describe('Competition Leaderboard (Per Game vs Total & eFG% min FGA)', () => {
     const fibaCtx = { ...ctx, completed, metaByMatch, gsMap };
     globalThis.window._gamesCtx = fibaCtx;
 
-    // maxGp = 5 => minGp = ceil(5 * 0.5) = 3, minFga = max(5, 3*3) = 9, minAst = max(3, ceil(3*1.5)) = 5
+    // maxGp = 5 => minGp = ceil(5 * 0.7) = 4, minAst = max(3, ceil(4*1.5)) = 6
     setLeaderboardField('mode', 'per_game');
     setLeaderboardField('category', 'ppg');
-    setLeaderboardField('qualifiedOnly', true);
     const qualHtml = tabContent.innerHTML;
-    expect(qualHtml).toContain('Qualified (≥3 GP)');
-    expect(qualHtml).toContain('2 qualified players (min 3 GP)');
+    expect(qualHtml).not.toContain('Qualified (≥');
     expect(globalThis.window._lbRows.map(p => p.name)).toEqual(['FourGpStar', 'Ironman']);
 
-    // All Players toggle brings back TwoGpSpark (30 PPG)
-    setLeaderboardField('qualifiedOnly', false);
-    expect(globalThis.window._lbRows[0].name).toBe('TwoGpSpark');
-
-    // Total mode skips minGp filter completely so 4 GP / 2 GP players rank naturally by total points
-    setLeaderboardField('qualifiedOnly', true);
+    // Total mode skips minGp filter completely so 4 GP / 2 GP / 1 GP players rank naturally by total points
     setLeaderboardField('mode', 'total');
-    const totalHtml = tabContent.innerHTML;
-    expect(totalHtml).not.toContain('Qualified (≥3 GP)');
     expect(globalThis.window._lbRows.map(p => p.name)).toEqual(['FourGpStar', 'Ironman', 'TwoGpSpark', 'OneAstGuy']);
 
-    // AST/TO excludes OneAstGuy (1 AST) and FourGpStar (4 AST < min 5 AST), keeping Ironman (10 AST)
+    // AST/TO excludes OneAstGuy (1 AST) and FourGpStar (4 AST < min 6 AST), keeping Ironman (10 AST)
     setLeaderboardField('mode', 'per_game');
     setLeaderboardField('category', 'ast_to');
     const astHtml = tabContent.innerHTML;
-    expect(astHtml).toContain('min 5 AST');
+    expect(astHtml).toContain('Min. 6 AST');
     expect(globalThis.window._lbRows.map(p => p.name)).toEqual(['Ironman']);
   });
 

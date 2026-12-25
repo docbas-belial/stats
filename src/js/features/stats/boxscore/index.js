@@ -1,6 +1,8 @@
 import {
   _renderMatchShotChart,
   _filterMatchShotChart,
+  setBoxScoreShotChartViewMode,
+  toggleBoxScoreShotChartZonePct,
 } from './shot-chart.js';
 import {
   backToBoxScoreList,
@@ -21,6 +23,8 @@ Object.assign(window, {
   switchBoxScoreTab,
   _renderMatchShotChart,
   _filterMatchShotChart,
+  setBoxScoreShotChartViewMode,
+  toggleBoxScoreShotChartZonePct,
   setPlayerNumber,
   backToBoxScoreList,
   resetBoxScoreFilters,

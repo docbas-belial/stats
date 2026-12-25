@@ -83,6 +83,21 @@ const LB_CATEGORY_DEFS = [
     total: { label: 'Total EFF', title: 'Total Efficiency', getVal: p => p.eff, fmt: p => String(p.eff) },
   },
   {
+    id: 'fg_pct',
+    perGame: { label: 'FG%', title: 'Field Goal %', getVal: p => (p.fga > 0 ? (p.fgm / p.fga) * 100 : -1), fmt: p => fmtPctStr(p.fgm, p.fga) },
+    total: { label: 'FG%', title: 'Field Goal %', getVal: p => (p.fga > 0 ? (p.fgm / p.fga) * 100 : -1), fmt: p => fmtPctStr(p.fgm, p.fga) },
+  },
+  {
+    id: 'fg3_pct',
+    perGame: { label: '3P%', title: '3-Point Field Goal %', getVal: p => (p.pa3 > 0 ? (p.pm3 / p.pa3) * 100 : -1), fmt: p => fmtPctStr(p.pm3, p.pa3) },
+    total: { label: '3P%', title: '3-Point Field Goal %', getVal: p => (p.pa3 > 0 ? (p.pm3 / p.pa3) * 100 : -1), fmt: p => fmtPctStr(p.pm3, p.pa3) },
+  },
+  {
+    id: 'ft_pct',
+    perGame: { label: 'FT%', title: 'Free Throw %', getVal: p => (p.fta > 0 ? (p.ftm / p.fta) * 100 : -1), fmt: p => fmtPctStr(p.ftm, p.fta) },
+    total: { label: 'FT%', title: 'Free Throw %', getVal: p => (p.fta > 0 ? (p.ftm / p.fta) * 100 : -1), fmt: p => fmtPctStr(p.ftm, p.fta) },
+  },
+  {
     id: 'efg',
     perGame: { label: 'eFG%', title: 'Effective Field Goal %', getVal: p => (p.fga > 0 && p.efgPctVal != null ? p.efgPctVal : -1), fmt: p => (p.efgPctVal != null ? `${p.efgPctVal.toFixed(1)}%` : '—') },
     total: { label: 'eFG%', title: 'Effective Field Goal %', getVal: p => (p.fga > 0 && p.efgPctVal != null ? p.efgPctVal : -1), fmt: p => (p.efgPctVal != null ? `${p.efgPctVal.toFixed(1)}%` : '—') },
@@ -101,12 +116,22 @@ export function getLeaderboardCategories(mode = 'per_game') {
 
 export function getMinGp(playersAgg) {
   const maxGp = playersAgg.reduce((m, p) => Math.max(m, p.gp || 0), 0);
-  return maxGp <= 1 ? 1 : Math.ceil(maxGp * 0.5);
+  return maxGp <= 1 ? 1 : Math.ceil(maxGp * 0.7);
 }
 
 export function getMinEfgFga(playersAgg) {
   const minGp = getMinGp(playersAgg);
-  return Math.max(5, minGp * 3);
+  return Math.max(5, minGp * 5);
+}
+
+export function getMin3pa(playersAgg) {
+  const minGp = getMinGp(playersAgg);
+  return Math.max(3, Math.ceil(minGp * 1.5));
+}
+
+export function getMinFta(playersAgg) {
+  const minGp = getMinGp(playersAgg);
+  return Math.max(4, minGp * 2);
 }
 
 export function getMinAst(playersAgg) {
@@ -158,17 +183,36 @@ export function renderLeaderboardTab(ctx) {
 
   const minGp = getMinGp(playersAgg);
   const minEfgFga = getMinEfgFga(playersAgg);
+  const min3pa = getMin3pa(playersAgg);
+  const minFta = getMinFta(playersAgg);
   const minAst = getMinAst(playersAgg);
+  const isFgPct = cat.id === 'fg_pct';
+  const is3pPct = cat.id === 'fg3_pct';
+  const isFtPct = cat.id === 'ft_pct';
   const isEfg = cat.id === 'efg';
   const isTs = cat.id === 'ts';
-  const isPctQualified = isEfg || isTs;
+  const isPctQualified = isFgPct || isEfg || isTs;
   const isAstTo = cat.id === 'ast_to';
-  const applyGpFilter = _lb.mode === 'per_game' && _lb.qualifiedOnly;
+  const applyGpFilter = _lb.mode === 'per_game';
 
   const displayRows = playersAgg.filter(p => {
     if (applyGpFilter && (p.gp || 0) < minGp) return false;
     if (isPctQualified) {
-      return p.fga >= minEfgFga && (isTs ? p.tsPctVal != null : p.efgPctVal != null);
+      if (p.fga < minEfgFga) return false;
+      if (applyGpFilter && (p.fga / (p.gp || 1)) < 5) return false;
+      if (isTs) return p.tsPctVal != null;
+      if (isEfg) return p.efgPctVal != null;
+      return p.fga > 0;
+    }
+    if (is3pPct) {
+      if (p.pa3 < min3pa) return false;
+      if (applyGpFilter && (p.pa3 / (p.gp || 1)) < 1.5) return false;
+      return p.pa3 > 0;
+    }
+    if (isFtPct) {
+      if (p.fta < minFta) return false;
+      if (applyGpFilter && (p.fta / (p.gp || 1)) < 2) return false;
+      return p.fta > 0;
     }
     if (isAstTo) {
       return (p.ast || 0) >= minAst;
@@ -176,9 +220,13 @@ export function renderLeaderboardTab(ctx) {
     return true;
   });
 
+  const totalCat = getLeaderboardCategories('total').find(c => c.id === cat.id) || cat;
   displayRows.sort((a, b) => {
     const diff = cat.getVal(b) - cat.getVal(a);
     if (diff !== 0) return diff;
+    const totalDiff = totalCat.getVal(b) - totalCat.getVal(a);
+    if (totalDiff !== 0) return totalDiff;
+    if ((b.gp || 0) !== (a.gp || 0)) return (b.gp || 0) - (a.gp || 0);
     return (_lb.mode === 'total' ? b.pts - a.pts : b.ppg - a.ppg) || a.name.localeCompare(b.name);
   });
 
@@ -186,16 +234,10 @@ export function renderLeaderboardTab(ctx) {
 
   const qualParts = [];
   if (applyGpFilter) qualParts.push(`min ${minGp} GP`);
-  if (isPctQualified && playersAgg.length) qualParts.push(`min ${minEfgFga} FGA`);
+  if (isPctQualified && playersAgg.length) qualParts.push(applyGpFilter ? `min ${minEfgFga} FGA, 5.0 FGA/G` : `min ${minEfgFga} FGA`);
+  if (is3pPct && playersAgg.length) qualParts.push(applyGpFilter ? `min ${min3pa} 3PA, 1.5 3PA/G` : `min ${min3pa} 3PA`);
+  if (isFtPct && playersAgg.length) qualParts.push(applyGpFilter ? `min ${minFta} FTA, 2.0 FTA/G` : `min ${minFta} FTA`);
   if (isAstTo && playersAgg.length) qualParts.push(`min ${minAst} AST`);
-  const countLabel = applyGpFilter ? 'qualified players' : 'players';
-  const summaryText = `${scoped.length} matches · ${displayRows.length} ${countLabel}${qualParts.length ? ` (${qualParts.join(', ')})` : ''}`;
-
-  const qualToggleHtml = _lb.mode === 'per_game' ? `
-          <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-border-subtle bg-elevated/85 p-0.5" role="group" aria-label="Qualification Filter">
-            <button type="button" class="${_segBtnClass(_lb.qualifiedOnly)}" onclick="setLeaderboardField('qualifiedOnly', true)">Qualified (≥${minGp} GP)</button>
-            <button type="button" class="${_segBtnClass(!_lb.qualifiedOnly)}" onclick="setLeaderboardField('qualifiedOnly', false)">All Players</button>
-          </div>` : '';
 
   const controlsBar = `
     <section class="rounded-2xl border border-border-subtle bg-card p-4 sm:p-5">
@@ -204,8 +246,6 @@ export function renderLeaderboardTab(ctx) {
           ${cats.map(c => uiButton({ label: c.label, variant: _lb.category === c.id ? 'primary' : 'secondary', size: 'sm', onclick: `setLeaderboardField('category', '${c.id}')` })).join('')}
         </div>
         <div class="flex flex-wrap items-center gap-3">
-          <span class="text-xs text-slate-400">${summaryText}</span>
-          ${qualToggleHtml}
           <div class="inline-flex h-9 items-center gap-0.5 rounded-[10px] border border-border-subtle bg-elevated/85 p-0.5" role="group" aria-label="Leaderboard Mode">
             <button type="button" class="${_segBtnClass(_lb.mode === 'per_game')}" onclick="setLeaderboardField('mode', 'per_game')">Per Game</button>
             <button type="button" class="${_segBtnClass(_lb.mode === 'total')}" onclick="setLeaderboardField('mode', 'total')">Total</button>
@@ -215,13 +255,11 @@ export function renderLeaderboardTab(ctx) {
     </section>`;
 
   if (!displayRows.length) {
-    const emptyMsg = isPctQualified && playersAgg.length
+    const emptyMsg = (isPctQualified || is3pPct || isFtPct || isAstTo) && playersAgg.length
       ? `No players meet the qualification threshold (${qualParts.join(', ')}) for ${cat.label} in the selected filters.`
-      : isAstTo && playersAgg.length
-        ? `No players meet the qualification threshold (${qualParts.join(', ')}) for ${cat.label} in the selected filters.`
-        : applyGpFilter && playersAgg.length
-          ? `No players meet the minimum ${minGp} GP qualification in the selected filters.`
-          : 'No completed match player stats found for the selected filters.';
+      : applyGpFilter && playersAgg.length
+        ? `No players meet the minimum ${minGp} GP qualification in the selected filters.`
+        : 'No completed match player stats found for the selected filters.';
     return controlsBar + uiEmptyState({
       icon: `<span class="text-amber-court">${iconTrophy(22)}</span>`,
       title: 'No Leaderboard Data',
@@ -230,6 +268,9 @@ export function renderLeaderboardTab(ctx) {
     });
   }
 
+  const fmtFgCell = p => (p.fga > 0 ? `${fmtPctStr(p.fgm, p.fga)} <span class="td-muted text-[11px]">(${p.fgm}/${p.fga})</span>` : '—');
+  const fmt3pCell = p => (p.pa3 > 0 ? `${fmtPctStr(p.pm3, p.pa3)} <span class="td-muted text-[11px]">(${p.pm3}/${p.pa3})</span>` : '—');
+  const fmtFtCell = p => (p.fta > 0 ? `${fmtPctStr(p.ftm, p.fta)} <span class="td-muted text-[11px]">(${p.ftm}/${p.fta})</span>` : '—');
   const fmtEfgCell = p => {
     const pct = p.efgPctVal != null ? `${p.efgPctVal.toFixed(1)}%` : fmtPctStr(p.fgm, p.fga);
     return p.fga > 0 ? `${pct} <span class="td-muted text-[11px]">(${p.fga} FGA)</span>` : pct;
@@ -289,17 +330,33 @@ export function renderLeaderboardTab(ctx) {
             <div class="truncate text-[15px] font-bold text-slate-100">${_esc(p.name)}</div>
             <div class="mb-1.5 truncate text-xs text-slate-400">${_esc(p.team || '—')}</div>
             <div class="text-[28px] font-extrabold leading-[1.1] tabular-nums text-slate-100">${cat.fmt(p)}</div>
-            <div class="mt-1 text-[11px] text-slate-400">${isEfg ? `${p.fga} FGA · ` : ''}${secondaryLine}</div>
+            <div class="mt-1 text-[11px] text-slate-400">${(isEfg || isFgPct) ? `${p.fgm}/${p.fga} FG · ` : is3pPct ? `${p.pm3}/${p.pa3} 3P · ` : isFtPct ? `${p.ftm}/${p.fta} FT · ` : ''}${secondaryLine}</div>
           </div>`;
       }).join('')}
     </div>`;
 
-  const fmtCatCell = (c, p) => (c.id === 'efg' ? fmtEfgCell(p) : c.id === 'ts' ? fmtTsCell(p) : c.fmt(p));
+  const fmtCatCell = (c, p) => (
+    c.id === 'fg_pct' ? fmtFgCell(p)
+      : c.id === 'fg3_pct' ? fmt3pCell(p)
+        : c.id === 'ft_pct' ? fmtFtCell(p)
+          : c.id === 'efg' ? fmtEfgCell(p)
+            : c.id === 'ts' ? fmtTsCell(p)
+              : c.fmt(p)
+  );
+  const qualBadgeText = isPctQualified
+    ? `Min. ${minEfgFga} FGA${applyGpFilter ? ' (5.0 FGA/G)' : ''}`
+    : is3pPct
+      ? `Min. ${min3pa} 3PA${applyGpFilter ? ' (1.5 3PA/G)' : ''}`
+      : isFtPct
+        ? `Min. ${minFta} FTA${applyGpFilter ? ' (2.0 FTA/G)' : ''}`
+        : isAstTo
+          ? `Min. ${minAst} AST`
+          : '';
   const tableHtml = `
     <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 shadow-sm">
       <div class="${UI_CARD_HEADER_CLS}">
         <span class="${UI_CARD_TITLE_CLS}">Competition Leaderboard — ${cat.title}</span>
-        ${isPctQualified ? `<span class="text-xs text-slate-400">Min. ${minEfgFga} FGA</span>` : isAstTo ? `<span class="text-xs text-slate-400">Min. ${minAst} AST</span>` : ''}
+        ${qualBadgeText ? `<span class="text-xs text-slate-400">${qualBadgeText}</span>` : ''}
       </div>
       <div class="overflow-x-auto rounded-[10px] border border-border-subtle bg-surface"><table class="bs-tbl">
         <thead><tr>

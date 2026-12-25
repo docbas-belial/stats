@@ -93,24 +93,12 @@ async function _getMatchShotChartData(match, players = [], gsData = null) {
     }
   };
 
-  // 1. Existing gsData.shotChart / gsData.shots (if present)
-  pushItems(gsData?.shotChart);
-  pushItems(gsData?.shots);
-
-  // 2. Settings fallback keys used by Shooting Chart / match cache
-  for (const settingKey of [`match_shots_${matchId}`, `shots_${matchId}`, `shotchart_${matchId}`, `sc_${matchId}`]) {
-    try {
-      const cached = await getSetting(settingKey, null);
-      pushItems(cached);
-    } catch (_) { }
-  }
-
   const gsMatchId = String(
     gsData?.gsMatchId || gsData?.matchId || match?.gs_match_id || match?.external_id
     || String(match?.notes || '').match(/Match #(\d+)/i)?.[1] || ''
   ).trim();
 
-  // 3. IndexedDB `match_shots` & `shots` stores (primary stores used by Shooting Chart tab)
+  // 1. IndexedDB `match_shots` & `shots` stores (primary source shared with Shooting Chart tab)
   const readLocalShotStores = async () => {
     for (const storeName of ['match_shots', 'shots']) {
       if (gsMatchId && storeName === 'match_shots') {
@@ -141,8 +129,8 @@ async function _getMatchShotChartData(match, players = [], gsData = null) {
 
   let idbShots = await readLocalShotStores();
 
-  // 4. Query Supabase `match_shots` for this single GS match when local cache has none
-  if (!idbShots.length && !rawItems.length && gsMatchId) {
+  // 2. Query Supabase `match_shots` for this single GS match when local cache has none
+  if (!idbShots.length && gsMatchId) {
     try {
       const sbClient = getSupabaseClient();
       if (sbClient) {
@@ -158,7 +146,39 @@ async function _getMatchShotChartData(match, players = [], gsData = null) {
       }
     } catch (_) { }
   }
-  pushItems(idbShots);
+
+  // 3. Collect gsData.shotChart / settings fallback and use whichever source is more complete
+  const gsFallbackItems = [];
+  const pushFallback = (val) => {
+    if (!val) return;
+    if (Array.isArray(val)) {
+      for (const item of val) pushFallback(item);
+      return;
+    }
+    if (typeof val === 'object') {
+      if (Array.isArray(val.shots)) { gsFallbackItems.push(...val.shots); return; }
+      if (Array.isArray(val.shotChart)) { gsFallbackItems.push(...val.shotChart); return; }
+      if (Array.isArray(val.shot_chart)) { gsFallbackItems.push(...val.shot_chart); return; }
+      if (Array.isArray(val.data)) { gsFallbackItems.push(...val.data); return; }
+      gsFallbackItems.push(val);
+    }
+  };
+  pushFallback(gsData?.shotChart);
+  pushFallback(gsData?.shots);
+  if (!gsFallbackItems.length) {
+    for (const settingKey of [`match_shots_${matchId}`, `shots_${matchId}`, `shotchart_${matchId}`, `sc_${matchId}`]) {
+      try {
+        const cached = await getSetting(settingKey, null);
+        pushFallback(cached);
+      } catch (_) { }
+    }
+  }
+
+  if (idbShots.length >= gsFallbackItems.length && idbShots.length > 0) {
+    pushItems(idbShots);
+  } else if (gsFallbackItems.length > 0) {
+    pushItems(gsFallbackItems);
+  }
 
   // 5. Fallback: local `game_events` store (shot events)
   if (!rawItems.length) {
@@ -199,6 +219,18 @@ async function _getMatchShotChartData(match, players = [], gsData = null) {
     // Resolve coordinates into 0..100 percentages (`left` = X, `top` = Y)
     let left = parseCoord(s.left ?? s.pctX ?? s.x_pct);
     let top = parseCoord(s.top ?? s.pctY ?? s.y_pct);
+    let nx = null;
+    let ny = null;
+    if (!Number.isFinite(left) || !Number.isFinite(top)) {
+      const parsedNx = parseCoord(s.norm_x);
+      const parsedNy = parseCoord(s.norm_y);
+      if (Number.isFinite(parsedNx) && Number.isFinite(parsedNy)) {
+        nx = parsedNx;
+        ny = parsedNy;
+        left = parsedNx;
+        top = 100 - parsedNy;
+      }
+    }
     if (!Number.isFinite(left) || !Number.isFinite(top)) {
       const rawX = s.x ?? s.court_x ?? s.courtX ?? s.pos_x ?? s.posX ?? s.coord_x ?? s.coordX ?? s.shot_x ?? s.shotX ?? s.cx;
       const rawY = s.y ?? s.court_y ?? s.courtY ?? s.pos_y ?? s.posY ?? s.coord_y ?? s.coordY ?? s.shot_y ?? s.shotY ?? s.cy;
@@ -246,6 +278,7 @@ async function _getMatchShotChartData(match, players = [], gsData = null) {
     const playerNo = s.playerNo ?? s.player_no ?? s.playerNumber ?? s.jersey_number ?? s.jersey ?? s.number ?? pObj?.number ?? gsNumByName[playerName.toLowerCase()] ?? '';
     const ptsVal = Number(s.points ?? s.pts ?? (String(s.shot_type || s.shotType || s.sub_type || evTypeStr).includes('3') ? 3 : 2));
     const shotDesc = String(s.shotDesc || s.shot_desc || s.description || s.shot_type || s.shotType || (ptsVal === 3 ? '3PT' : '2PT')).trim();
+    if (/\b(foul|1pt|free\s*throw|turnover|rebound|steal|block|assist|substitution|timeout|jump\s*ball)\b/i.test(shotDesc) && !/\b(2pt|3pt)\b/i.test(shotDesc)) continue;
 
     const dedupKey = `${side}|${period}|${playerName.toLowerCase()}|${left.toFixed(2)}|${top.toFixed(2)}|${made ? 1 : 0}`;
     if (seen.has(dedupKey)) continue;
@@ -261,6 +294,8 @@ async function _getMatchShotChartData(match, players = [], gsData = null) {
       points: ptsVal === 3 ? 3 : 2,
       left,
       top,
+      nx,
+      ny,
     });
   }
 
