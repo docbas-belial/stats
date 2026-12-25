@@ -7,7 +7,7 @@ import {
   computeAtRimFreq,
   derivePlayerArchetype,
   buildPlayerReportData,
-} from '../src/js/services/player-report-cards.js';
+} from '../src/js/features/players/player-report-cards.js';
 
 describe('player-report-cards', () => {
   it('computes percentile rank, 40-99 rating scale, and letter grades', () => {

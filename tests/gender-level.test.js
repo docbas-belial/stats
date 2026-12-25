@@ -6,8 +6,8 @@ import {
   BSM_MIX_LEVELS,
   isMixGenderAllowed,
   normalizeGenderForLevel,
-} from '../src/js/config/constants.js';
-import { inferMatchLevel, extractMatchAgeGroup } from '../src/js/core/match-utils.js';
+} from '../src/js/shared/config/constants.js';
+import { inferMatchLevel, extractMatchAgeGroup } from '../src/js/shared/utils/match-utils.js';
 
 describe('level and gender configuration', () => {
   it('lists levels in school-tier order', () => {

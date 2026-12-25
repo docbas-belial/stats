@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calcBoxScore, calcTeamBoxScore, calcAdvanced, fmtPct, fmtStat } from '../src/js/core/stats.js';
+import { calcBoxScore, calcTeamBoxScore, calcAdvanced, fmtPct, fmtStat } from '../src/js/shared/utils/stats.js';
 
 describe('stats engine', () => {
   it('calculates player box score accurately and ignores voided events', () => {

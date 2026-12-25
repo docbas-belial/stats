@@ -5,7 +5,7 @@ import {
   decodeYoloPersonDetections,
   imageDataToYoloTensor,
   nonMaxSuppression,
-} from '../src/js/services/video-ai-detector.js';
+} from '../src/js/features/video-analysis/ai-detector.js';
 
 describe('video-ai-detector', () => {
   it('computes letterbox transform preserving 16:9 aspect ratio', () => {

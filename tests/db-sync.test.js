@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 vi.stubGlobal('window', { addEventListener: vi.fn() });
 vi.stubGlobal('document', { addEventListener: vi.fn(), hidden: false });
 
-const { collectOutboxBatch, mapWithConcurrency, nextBackoffDelay, _fetchTable } = await import('../src/js/core/db.js');
+const { collectOutboxBatch, mapWithConcurrency, nextBackoffDelay, _fetchTable } = await import('../src/js/shared/db/index.js');
 
 describe('collectOutboxBatch', () => {
   it('merges upserts for the same table even when interleaved with other tables', () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { calcBoxScore } from '../src/js/core/stats.js';
+import { calcBoxScore } from '../src/js/shared/utils/stats.js';
 
 describe('players directory multi-level & scoped stats filter', () => {
   let _buildPlayerDirectoryData;
@@ -113,7 +113,7 @@ describe('players directory multi-level & scoped stats filter', () => {
     });
     vi.stubGlobal('getSetting', async (key, fallback = null) => gsSettings[key] ?? fallback);
 
-    const mod = await import('../src/js/views/overview/players.js');
+    const mod = await import('../src/js/features/players/directory/index.js');
     _buildPlayerDirectoryData = mod._buildPlayerDirectoryData;
     filterPlayers = mod.filterPlayers;
   });
@@ -188,7 +188,7 @@ describe('players directory multi-level & scoped stats filter', () => {
   });
 
   it('filters by Year and Club Age Group and persists selections in state', async () => {
-    const { state } = await import('../src/js/config/state.js');
+    const { state } = await import('../src/js/shared/config/state.js');
     elements['player-year-filter'].value = '2026';
     elements['player-level-filter'].value = 'Club';
     elements['player-age-filter'].value = 'U16';

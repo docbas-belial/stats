@@ -9,14 +9,14 @@ import {
   replaceCircleKeyframesFrom,
   simplifyTimelinePoints,
   upsertCircleKeyframe,
-} from '../src/js/services/video-telestrator.js';
+} from '../src/js/features/video-analysis/video-telestrator.js';
 import {
   buildFFmpegAnnotatedTrimArgs,
   mapCircleKeyframesForFreezes,
   mapSourceTimeToOutputTime,
   normalizeCutFreezes,
-} from '../src/js/services/video-export.js';
-import { extractRgbPatch, findBestPatchMatch } from '../src/js/services/video-tracker.js';
+} from '../src/js/features/video-analysis/video-export.js';
+import { extractRgbPatch, findBestPatchMatch } from '../src/js/features/video-analysis/video-tracker.js';
 
 describe('video-telestrator', () => {
   it('filters and sorts annotations overlapping a cut range', () => {

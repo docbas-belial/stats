@@ -7,12 +7,11 @@
 - **Scope lock:** Touch only files required for the request. No unsolicited refactoring or formatting churn.
 
 ## Tech Stack & Structure
-- **Stack:** Vite + Vanilla JS (ES Modules), IndexedDB (`src/js/core/db/` via `db.js` facade) + Supabase PostgreSQL (`supabase/`), Vercel (`api/`).
+- **Stack:** Vite + Vanilla JS (ES Modules), IndexedDB (`src/js/shared/db/`) + Supabase PostgreSQL (`supabase/`), Vercel (`api/`).
 - **Layout:**
-  - `src/js/config/` — `state.js`, `constants.js`
-  - `src/js/core/` — `db/` (`schema`, `cache`, `sync`, `crud`), `ui.js`, `match-utils.js`, `icons.js`
-  - `src/js/services/` — `competition-sync.js`, `shot-heatmap.js`, `player-report*.js`, `tab-export/`
-  - `src/js/views/` — `overview/` (`players/`, `player-report/`), `competition/` (`matches/`, `video-analysis/`), `stats/` (`boxscore/`, `shot-chart/`), `system/` (`export/`, `sync/`), `public/`
+  - `src/js/app/` — `main.js`, `router.js`, `auth.js`, `login.js`
+  - `src/js/shared/` — `config/` (`state`, `constants`), `db/` (`index`, `schema`, `cache`, `sync`, `crud`), `ui/` (`ui`, `icons`, `filter-options`, `active-team`), `utils/` (`match-utils`, `stats`)
+  - `src/js/features/` — `video-analysis/`, `players/` (`directory/`, `report/`, `teams`, `share-player`), `matches/` (`competitions`, `live`, `manual-stats`, `h2h`, `leaderboard`), `stats/` (`boxscore/`, `shot-chart/`, `shot-heatmap`, `team-analytics`, `player-analytics`), `sync-export/` (`sync/`, `export/`, `tab-export/`, `competition-sync`, `merge`, `backup`, `settings`)
   - `tests/` — Vitest unit tests
 
 ## Domain & Data Guardrails

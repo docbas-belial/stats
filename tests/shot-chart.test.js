@@ -35,8 +35,8 @@ const {
   _fetchJson,
   fibaLiveStatsDataUrl,
   fibaLiveStatsShotUrl,
-} = await import('../src/js/services/competition-sync.js');
-const { saveMatchShots, txGetAll } = await import('../src/js/core/db.js');
+} = await import('../src/js/features/sync-export/competition-sync.js');
+const { saveMatchShots, txGetAll } = await import('../src/js/shared/db/index.js');
 
 describe('FIBA shot coordinate normalization', () => {
   it('keeps x <= 50 unchanged (left half-court)', () => {

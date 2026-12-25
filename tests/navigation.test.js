@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-vi.mock('../src/js/core/db.js', () => ({
+vi.mock('../src/js/shared/db/index.js', () => ({
   _renderSyncStatus: vi.fn(),
   getSetting: vi.fn(),
 }));
 
-import { state } from '../src/js/config/state.js';
+import { state } from '../src/js/shared/config/state.js';
 import {
   buildRouteHash,
   buildRouteState,
@@ -13,7 +13,7 @@ import {
   initHistory,
   navigate,
   openBoxScore,
-} from '../src/js/core/ui.js';
+} from '../src/js/app/router.js';
 
 function createBrowserMocks() {
   const historyStack = [{ state: null, hash: '' }];

@@ -8,7 +8,7 @@ import {
   resetPasswordForEmail,
   signInWithEmail,
   signUpWithEmail,
-} from '../src/js/core/auth.js';
+} from '../src/js/app/auth.js';
 
 describe('auth service', () => {
   it('formats common Supabase auth errors cleanly', () => {

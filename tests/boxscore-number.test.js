@@ -27,7 +27,7 @@ describe('boxscore per-match jersey number (setPlayerNumber)', () => {
     ];
     events = [];
 
-    const stateMod = await import('../src/js/config/state.js');
+    const stateMod = await import('../src/js/shared/config/state.js');
     state = stateMod.state;
     state.selectedMatchId = 'm1';
     state.bsView = 'detail';
@@ -74,7 +74,7 @@ describe('boxscore per-match jersey number (setPlayerNumber)', () => {
       }
     });
 
-    await import('../src/js/views/stats/boxscore.js');
+    await import('../src/js/features/stats/boxscore/index.js');
   });
 
   it('rejects duplicate number within the same match roster', async () => {

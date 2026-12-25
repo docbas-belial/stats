@@ -10,7 +10,7 @@ import {
   runCompetitionSync,
   selectMatchesToSync,
   shouldAutoCompleteCompetition,
-} from '../src/js/services/competition-sync.js';
+} from '../src/js/features/sync-export/competition-sync.js';
 
 const completed = (id, dateIso, homeScore = 80, awayScore = 70) => ({
   gsMatchId: id,

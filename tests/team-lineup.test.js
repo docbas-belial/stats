@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildTeamLineupData } from '../src/js/services/team-lineup.js';
+import { buildTeamLineupData } from '../src/js/features/players/team-lineup.js';
 
 describe('team-lineup', () => {
   it('builds Top 5 Offense/Defense/Overall and Starting 5 court slots per 20 minutes', () => {

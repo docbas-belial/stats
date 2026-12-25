@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { state } from '../src/js/config/state.js';
+import { state } from '../src/js/shared/config/state.js';
 
 function setupGlobals() {
   const tabContent = { innerHTML: '' };
@@ -101,7 +101,7 @@ describe('Competition Leaderboard (Per Game vs Total & eFG% min FGA)', () => {
     state.gamesScope = { year: '', competition: 'DBL', level: '', ageGroup: '', gender: '' };
     ctx = buildCtx();
     globalThis.window._gamesCtx = ctx;
-    const mod = await import('../src/js/views/competition/matches-leaderboard.js');
+    const mod = await import('../src/js/features/matches/leaderboard.js');
     renderLeaderboardTab = mod.renderLeaderboardTab;
     setLeaderboardField = mod.setLeaderboardField;
     setLeaderboardField('mode', 'per_game');
@@ -258,7 +258,7 @@ describe('Head-to-Head (Team filters in Compare Players & Match History in Compa
     state.gamesScope = { year: '', competition: 'DBL', level: '', ageGroup: '', gender: '' };
     ctx = buildCtx();
     globalThis.window._gamesCtx = ctx;
-    const mod = await import('../src/js/views/competition/matches-h2h.js');
+    const mod = await import('../src/js/features/matches/h2h.js');
     renderHeadToHeadTab = mod.renderHeadToHeadTab;
     setH2hField = mod.setH2hField;
     setH2hField('mode', 'teams');
@@ -322,7 +322,7 @@ describe('Head-to-Head (Team filters in Compare Players & Match History in Compa
   });
 
   it('renders clean section titles, swap button, Tale of the Tape banner, and player shot comparison', async () => {
-    const mod = await import('../src/js/views/competition/matches-h2h.js');
+    const mod = await import('../src/js/features/matches/h2h.js');
     setH2hField('teamA', 'Team A');
     setH2hField('teamB', 'Team B');
     const teamHtml = tabContent.innerHTML;
