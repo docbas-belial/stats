@@ -27,5 +27,5 @@
 
 ## UI & Tailwind v4 Guardrails
 - **Tailwind v4 & Tokens:** Prefer Tailwind CSS v4 utilities and `@theme` tokens (`bg-surface`, `bg-card`, `bg-elevated`, `border-subtle`, `text-brand-light`, `text-amber-court`) in `src/css/tailwind.css`; never inject `<style>` tags inside JS view files.
-- **Icons & Clean Copy:** Never use raw emojis in buttons, table actions, headers, or empty states; use SVG helpers from `src/js/core/icons.js`. Never expose dev jargon (`SHARED SCOPE`, `BAYESIAN`, `MOCK`) in UI labels.
-- **Export Safe Zone (`html-to-image`):** In `src/js/services/player-report-cards.js`, `player-report.js`, and `shot-heatmap.js`, keep fixed pixel dimensions (`1120x630`, `1080x1350`), explicit SVG attributes, and avoid `backdrop-blur-*` inside export containers.
+- **Icons & Clean Copy:** Never use raw emojis in buttons, table actions, headers, or empty states; use SVG helpers from `src/js/shared/ui/icons.js`. Never expose dev jargon (`SHARED SCOPE`, `BAYESIAN`, `MOCK`) in UI labels.
+- **Export Safe Zone (`html-to-image`):** In `src/js/features/players/player-report-cards.js` (and `report-cards/`), `player-report.js`, and `shot-heatmap.js`, keep fixed pixel dimensions (`1120x630`, `1080x1350`), explicit SVG attributes, and avoid `backdrop-blur-*` inside export containers.

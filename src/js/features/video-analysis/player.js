@@ -2,21 +2,35 @@
 // VIDEO ANALYSIS — PLAYER, PLAYBACK LOOP & HISTORY CONTROLLER
 // ============================================================
 import { idbSet } from '../../shared/db/index.js';
-import { iconClock, iconPlay, iconTrash } from '../../shared/ui/icons.js';
-import { escapeHtml, toast } from '../../shared/ui/ui.js';
-import { IDB_VIDEO_KEY, fmtTime, formatHistoryDate, parseYouTubeId } from './constants.js';
+import { toast } from '../../shared/ui/ui.js';
+import { IDB_VIDEO_KEY, fmtTime, parseYouTubeId } from './constants.js';
 import { deleteLocalFileHandle, getLocalFileHandle, saveLocalFileHandle } from './storage.js';
+import { renderHistoryView } from './player-history.js';
+import { createYouTubeBridge } from './player-youtube.js';
 
 /** Create video playback, YouTube/Local loader, freeze-frame loop, and history controller. */
 export function createPlayerController(ctx) {
   const { $, state: vaState, getCuts, getAnnotations, persistLocal } = ctx;
 
-  let ytPlayer = null;
   let rafId = null;
   let lastFrameTs = null;
   let seekLockUntil = 0;
   let activeFreezeState = null; // { id, untilMs }
   let lastFreezeTriggeredId = null;
+
+  function updatePlayButtonUI() {
+    $('va-icon-play').classList.toggle('hidden', vaState.isPlaying);
+    $('va-icon-pause').classList.toggle('hidden', !vaState.isPlaying);
+  }
+
+  const yt = createYouTubeBridge({
+    $,
+    state: vaState,
+    updatePlayButtonUI,
+    renderTimelineTicks: ctx.renderTimelineTicks,
+    renderTimelineMarkers: ctx.renderTimelineMarkers,
+    updateRangeUI: ctx.updateRangeUI,
+  });
 
   function setViewMode(mode) {
     vaState.viewMode = mode;
@@ -29,83 +43,7 @@ export function createPlayerController(ctx) {
         ? 'h-8 px-3 rounded-md bg-amber-court/15 border border-amber-court/40 text-xs font-medium text-amber-court transition-colors whitespace-nowrap inline-flex items-center gap-1.5'
         : 'h-8 px-3 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-200 transition-colors whitespace-nowrap inline-flex items-center gap-1.5';
     }
-    if (mode === 'history') renderHistoryList();
-  }
-
-  function renderHistoryList() {
-    const listEl = $('va-history-list');
-    const countEl = $('va-history-count');
-    const entries = Object.values(vaState.history || {}).sort((a, b) =>
-      String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')),
-    );
-    if (countEl) countEl.textContent = String(entries.length);
-
-    if (!entries.length) {
-      listEl.innerHTML = `
-        <div class="col-span-full py-12 text-center space-y-2">
-          <div class="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-elevated border border-border-subtle text-slate-400">
-            ${iconClock(18)}
-          </div>
-          <p class="text-xs font-medium text-slate-200">No analyzed videos yet</p>
-          <p class="text-[11px] text-slate-400">Load a YouTube link or local video file to start building your history.</p>
-        </div>`;
-      return;
-    }
-
-    listEl.innerHTML = entries
-      .map((entry) => {
-        const cuts = vaState.cutsByVideo[entry.videoKey] || [];
-        const totalSec = cuts.reduce((acc, c) => acc + Math.max(0, (c.end || 0) - (c.start || 0)), 0);
-        const isYt = entry.sourceType === 'youtube';
-        const badgeCls = isYt
-          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-          : 'bg-sky-500/15 text-sky-300 border-sky-500/30';
-        const badgeLabel = isYt ? 'YouTube' : 'Local File';
-        const sizeText = !isYt && entry.fileSize ? ` · ${(entry.fileSize / (1024 * 1024)).toFixed(1)} MB` : '';
-        return `
-          <article class="rounded-xl bg-surface/80 border border-border-subtle p-3.5 flex flex-col justify-between gap-3">
-            <div class="space-y-1.5 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <span class="inline-flex items-center px-2 py-0.5 rounded border text-[10px] font-medium ${badgeCls}">
-                  ${badgeLabel}
-                </span>
-                <span class="text-[10px] font-mono text-slate-400">${escapeHtml(formatHistoryDate(entry.updatedAt))}</span>
-              </div>
-              <h3 class="text-xs font-semibold text-slate-100 truncate" title="${escapeHtml(entry.title || entry.videoKey)}">
-                ${escapeHtml(entry.title || entry.videoKey)}
-              </h3>
-              <p class="text-[11px] font-mono text-slate-400">
-                ${cuts.length} clip${cuts.length === 1 ? '' : 's'} · ${fmtTime(totalSec)}${sizeText}
-              </p>
-            </div>
-            <div class="flex items-center justify-end gap-2 pt-2 border-t border-border-subtle">
-              <button
-                type="button"
-                data-history-action="delete"
-                data-key="${escapeHtml(entry.videoKey)}"
-                class="h-7 px-2.5 rounded-md bg-elevated hover:bg-rose-500/20 border border-border-subtle text-[11px] font-medium text-slate-300 hover:text-rose-300 transition-colors inline-flex items-center gap-1"
-              >
-                ${iconTrash(12)}
-                <span>Delete</span>
-              </button>
-              <button
-                type="button"
-                data-history-action="open"
-                data-key="${escapeHtml(entry.videoKey)}"
-                class="h-7 px-3 rounded-md bg-amber-court hover:bg-amber-400 text-[11px] font-semibold text-slate-950 transition-colors inline-flex items-center gap-1"
-              >
-                ${iconPlay(12)}
-                <span>Open</span>
-              </button>
-            </div>
-          </article>`;
-      })
-      .join('');
-  }
-
-  function updatePlayButtonUI() {
-    $('va-icon-play').classList.toggle('hidden', vaState.isPlaying);
-    $('va-icon-pause').classList.toggle('hidden', !vaState.isPlaying);
+    if (mode === 'history') renderHistoryView(vaState, $);
   }
 
   function updateMuteButtonUI() {
@@ -122,12 +60,7 @@ export function createPlayerController(ctx) {
   function applyMuteState() {
     const videoEl = $('va-local-video');
     if (videoEl) videoEl.muted = vaState.isMuted;
-    if (vaState.youtubeId && ytPlayer) {
-      try {
-        if (vaState.isMuted && typeof ytPlayer.mute === 'function') ytPlayer.mute();
-        else if (!vaState.isMuted && typeof ytPlayer.unMute === 'function') ytPlayer.unMute();
-      } catch { /* ignore */ }
-    }
+    if (vaState.youtubeId) yt.applyMute(vaState.isMuted);
     updateMuteButtonUI();
   }
 
@@ -137,8 +70,9 @@ export function createPlayerController(ctx) {
       const videoEl = $('va-local-video');
       return videoEl ? (videoEl.currentTime || 0) : vaState.currentTime;
     }
-    if (vaState.youtubeId && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
-      return ytPlayer.getCurrentTime() || 0;
+    if (vaState.youtubeId) {
+      const ytTime = yt.getCurrentTime();
+      if (ytTime != null) return ytTime || 0;
     }
     return vaState.currentTime;
   }
@@ -158,8 +92,8 @@ export function createPlayerController(ctx) {
     if (vaState.localFile) {
       const videoEl = $('va-local-video');
       if (videoEl && Number.isFinite(target)) videoEl.currentTime = target;
-    } else if (vaState.youtubeId && ytPlayer && typeof ytPlayer.seekTo === 'function') {
-      ytPlayer.seekTo(target, true);
+    } else if (vaState.youtubeId) {
+      yt.seekTo(target);
     }
     ctx.updateTimeUI?.();
     ctx.highlightActiveCutByTime?.();
@@ -177,9 +111,9 @@ export function createPlayerController(ctx) {
         vaState.isPlaying = false;
       }
       updatePlayButtonUI();
-    } else if (vaState.youtubeId && ytPlayer && typeof ytPlayer.getPlayerState === 'function') {
-      if (vaState.isPlaying) ytPlayer.pauseVideo();
-      else ytPlayer.playVideo();
+    } else if (vaState.youtubeId && yt.canTogglePlay()) {
+      if (vaState.isPlaying) yt.pause();
+      else yt.play();
     } else {
       vaState.isPlaying = !vaState.isPlaying;
       lastFrameTs = performance.now();
@@ -201,8 +135,8 @@ export function createPlayerController(ctx) {
     if (vaState.localFile) {
       const videoEl = $('va-local-video');
       if (videoEl && !videoEl.paused) videoEl.pause();
-    } else if (vaState.youtubeId && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
-      try { ytPlayer.pauseVideo(); } catch { /* ignore */ }
+    } else if (vaState.youtubeId) {
+      yt.pause();
     }
     vaState.isPlaying = false;
     updatePlayButtonUI();
@@ -212,88 +146,11 @@ export function createPlayerController(ctx) {
     if (vaState.localFile) {
       const videoEl = $('va-local-video');
       if (videoEl && videoEl.paused) videoEl.play().catch(() => {});
-    } else if (vaState.youtubeId && ytPlayer && typeof ytPlayer.playVideo === 'function') {
-      try { ytPlayer.playVideo(); } catch { /* ignore */ }
+    } else if (vaState.youtubeId) {
+      yt.play();
     }
     vaState.isPlaying = true;
     updatePlayButtonUI();
-  }
-
-  function hideYouTubeErrorOverlay() {
-    $('va-yt-error-overlay')?.classList.add('hidden');
-  }
-
-  function showYouTubeErrorOverlay(code, videoId) {
-    const overlay = $('va-yt-error-overlay');
-    if (!overlay) return;
-    const isEmbedBlocked = code === 101 || code === 150;
-    const isMissing = code === 100;
-    $('va-yt-err-title').textContent = isEmbedBlocked
-      ? 'Embedding Disabled by Video Owner'
-      : isMissing
-        ? 'Video Unavailable or Private'
-        : 'YouTube Playback Error';
-    $('va-yt-err-desc').textContent = isEmbedBlocked
-      ? 'YouTube blocked playback on external sites for this video. Download it locally with yt-dlp and open it via Local File to edit and export clips in-app.'
-      : isMissing
-        ? 'This YouTube video is private, removed, or unavailable. Try another link or open a local video file.'
-        : `YouTube player reported error code ${code}. Try another link or open a local video file.`;
-    overlay.dataset.videoId = videoId || vaState.youtubeId || '';
-    overlay.classList.remove('hidden');
-    toast(
-      isEmbedBlocked
-        ? 'YouTube blocked embedding for this video. Use Local File or another video.'
-        : 'YouTube video could not be played.',
-      'error',
-    );
-  }
-
-  function syncYTDuration(player) {
-    const dur = player && typeof player.getDuration === 'function' ? player.getDuration() : 0;
-    if (dur && dur > 0 && Math.abs(dur - vaState.duration) > 0.5) {
-      vaState.duration = dur;
-      $('va-time-tot').textContent = fmtTime(dur);
-      ctx.renderTimelineTicks?.();
-      ctx.renderTimelineMarkers?.();
-      ctx.updateRangeUI?.();
-    }
-  }
-
-  function createYTPlayer(videoId) {
-    if (!window.YT || !window.YT.Player) return;
-    if (vaState.localObjectUrl) {
-      URL.revokeObjectURL(vaState.localObjectUrl);
-      vaState.localObjectUrl = null;
-    }
-    if (ytPlayer && typeof ytPlayer.destroy === 'function') {
-      try { ytPlayer.destroy(); } catch { /* ignore */ }
-    }
-    ytPlayer = new window.YT.Player('va-yt-player', {
-      videoId,
-      playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
-      events: {
-        onReady: (e) => {
-          syncYTDuration(e.target);
-          e.target.setPlaybackRate(vaState.playbackRate);
-          if (vaState.isMuted) e.target.mute();
-          else e.target.unMute();
-        },
-        onStateChange: (e) => {
-          syncYTDuration(e.target);
-          if (e.data === window.YT.PlayerState.PLAYING) {
-            vaState.isPlaying = true;
-          } else if (e.data === window.YT.PlayerState.PAUSED || e.data === window.YT.PlayerState.ENDED) {
-            vaState.isPlaying = false;
-          }
-          updatePlayButtonUI();
-        },
-        onError: (e) => {
-          vaState.isPlaying = false;
-          updatePlayButtonUI();
-          showYouTubeErrorOverlay(e.data, videoId);
-        },
-      },
-    });
   }
 
   function loadLocalVideoFile(file) {
@@ -302,9 +159,7 @@ export function createPlayerController(ctx) {
       URL.revokeObjectURL(vaState.localObjectUrl);
       vaState.localObjectUrl = null;
     }
-    if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
-      try { ytPlayer.pauseVideo(); } catch { /* ignore */ }
-    }
+    yt.pause();
     vaState.youtubeId = null;
     vaState.localFile = file;
     vaState.videoKey = `local:${file.name}:${file.size}`;
@@ -343,7 +198,7 @@ export function createPlayerController(ctx) {
   }
 
   function loadYouTubeVideo(videoId) {
-    hideYouTubeErrorOverlay();
+    yt.hideErrorOverlay();
     vaState.inPoint = null;
     vaState.outPoint = null;
     ctx.updateRangeUI?.();
@@ -366,25 +221,7 @@ export function createPlayerController(ctx) {
     $('va-no-source-stage').classList.add('hidden');
     $('va-yt-wrapper').classList.remove('hidden');
 
-    if (window.YT && window.YT.Player) {
-      if (ytPlayer && typeof ytPlayer.loadVideoById === 'function') {
-        ytPlayer.loadVideoById(videoId);
-        applyMuteState();
-      } else {
-        createYTPlayer(videoId);
-      }
-    } else {
-      const prevReady = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => {
-        if (typeof prevReady === 'function') prevReady();
-        if (document.getElementById('va-yt-player')) createYTPlayer(videoId);
-      };
-      if (!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
-        const tag = document.createElement('script');
-        tag.src = 'https://www.youtube.com/iframe_api';
-        document.head.appendChild(tag);
-      }
-    }
+    yt.loadVideo(videoId, applyMuteState);
 
     ctx.renderTimelineTicks?.();
     ctx.renderTimelineMarkers?.();
@@ -449,7 +286,6 @@ export function createPlayerController(ctx) {
       return;
     }
 
-    // Try auto-restoring via saved FileSystemFileHandle if permission is already granted
     const handle = await getLocalFileHandle(key);
     if (handle && typeof handle.queryPermission === 'function') {
       try {
@@ -466,9 +302,7 @@ export function createPlayerController(ctx) {
       URL.revokeObjectURL(vaState.localObjectUrl);
       vaState.localObjectUrl = null;
     }
-    if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
-      try { ytPlayer.pauseVideo(); } catch { /* ignore */ }
-    }
+    yt.pause();
     vaState.youtubeId = null;
     vaState.youtubeUrl = '';
     $('va-yt-input').value = '';
@@ -598,9 +432,10 @@ export function createPlayerController(ctx) {
         if (videoEl && performance.now() >= seekLockUntil) {
           syncStreamClock(videoEl.currentTime || 0);
         }
-      } else if (vaState.youtubeId && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
-        if (performance.now() >= seekLockUntil) {
-          syncStreamClock(ytPlayer.getCurrentTime() || 0);
+      } else if (vaState.youtubeId) {
+        const ytTime = yt.getCurrentTime();
+        if (ytTime != null && performance.now() >= seekLockUntil) {
+          syncStreamClock(ytTime || 0);
         }
       } else if (vaState.isPlaying) {
         if (lastFrameTs !== null) {
@@ -672,7 +507,7 @@ export function createPlayerController(ctx) {
           annotationsByVideo: vaState.annotationsByVideo,
           history: vaState.history,
         });
-        renderHistoryList();
+        renderHistoryView(vaState, $);
         toast('Removed video from history', 'info');
       }
     });
@@ -702,8 +537,8 @@ export function createPlayerController(ctx) {
       if (vaState.localFile) {
         const videoEl = $('va-local-video');
         if (videoEl) videoEl.playbackRate = vaState.playbackRate;
-      } else if (vaState.youtubeId && ytPlayer && typeof ytPlayer.setPlaybackRate === 'function') {
-        ytPlayer.setPlaybackRate(vaState.playbackRate);
+      } else if (vaState.youtubeId) {
+        yt.setPlaybackRate(vaState.playbackRate);
       }
     });
     $('va-btn-mute').addEventListener('click', () => {
@@ -731,7 +566,7 @@ export function createPlayerController(ctx) {
       updatePlayButtonUI();
     });
 
-    $('va-yt-err-dismiss')?.addEventListener('click', hideYouTubeErrorOverlay);
+    $('va-yt-err-dismiss')?.addEventListener('click', yt.hideErrorOverlay);
     $('va-yt-err-local')?.addEventListener('click', () => {
       $('va-toolbar-local-file')?.click();
     });
@@ -753,9 +588,7 @@ export function createPlayerController(ctx) {
         URL.revokeObjectURL(vaState.localObjectUrl);
         vaState.localObjectUrl = null;
       }
-      if (ytPlayer && typeof ytPlayer.destroy === 'function') {
-        try { ytPlayer.destroy(); } catch { /* ignore */ }
-      }
+      yt.destroy();
     };
   }
 
