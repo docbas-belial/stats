@@ -1,5 +1,5 @@
 import { normalizeGender } from '../../../shared/utils/match-utils.js';
-import { getFacetedFilterOptions } from '../../../shared/ui/filter-options.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
 import { iconDownload, iconX } from '../../../shared/ui/icons.js';
 import { UI_FIELD_CLS, uiButton } from '../../../shared/ui/ui.js';
@@ -108,7 +108,7 @@ function exportActiveTeamReport() {
 
 function _renderHeroHeader({
   selectedTeam, subtitleLevel, subtitleGender, hasFilters, filterColumnsClass,
-  allYears, allComps, availableLevels, availableGenders, allTeams,
+  allYears, allComps, availableLevels, availableAges, availableGenders, allTeams,
 }) {
   return `
   <section class="rounded-xl border border-border-subtle bg-surface p-4 sm:px-5 sm:py-4">
@@ -168,7 +168,7 @@ function _renderHeroHeader({
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
           <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="teams-age-filter" onchange="changeTeamsFilter('ageGroup', this.value)">
             <option value="">All U8–U18</option>
-            ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.teamsAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
+            ${availableAges.map(a => `<option value="${a}" ${state.teamsAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
           </select>
         </label>
       ` : ''}
@@ -236,9 +236,15 @@ async function renderTeams() {
     year: state.teamsYear,
     competition: state.teamsComp,
     level: state.teamsLevel,
+    ageGroup: state.teamsLevel === 'Club' ? state.teamsAgeGroup : '',
     gender: normalizeGender(state.teamsGender),
     team: state.teamsTeam,
   });
+  state.teamsLevel = resolveAutoLevel(state.teamsTeam, state.teamsLevel, filterOptions.level);
+  const availableAges = sortAgeGroups(filterOptions.ageGroup);
+  if (state.teamsLevel === 'Club' && state.teamsAgeGroup && !availableAges.includes(state.teamsAgeGroup)) {
+    state.teamsAgeGroup = '';
+  }
 
   const yearByMatch = {};
   const levelByMatch = {};
@@ -314,7 +320,7 @@ async function renderTeams() {
 
   const heroHeader = _renderHeroHeader({
     selectedTeam, subtitleLevel, subtitleGender, hasFilters, filterColumnsClass,
-    allYears, allComps, availableLevels, availableGenders, allTeams,
+    allYears, allComps, availableLevels, availableAges, availableGenders, allTeams,
   });
 
   if (!selectedTeam) {

@@ -3,7 +3,7 @@ import { BSM_CLUB_AGES, normalizeGenderForLevel } from '../../../shared/config/c
 import { escapeHtml } from '../../../shared/ui/ui.js';
 import { filterMatchesByScope, filterMatchesByPlayer, aggregatePlayerStats } from '../../../shared/utils/match-utils.js';
 import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../player-report-cards.js';
-import { getFacetedFilterOptions } from '../../../shared/ui/filter-options.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
 import {
   iconReset,
@@ -140,8 +140,16 @@ export async function renderPlayerReportPage() {
     return;
   }
 
-  const filterOptions = getFacetedFilterOptions(filterRows, { year: state.prYear, competition: state.prCompetition, level: state.prLevel, gender: state.prGender, team: state.prTeam });
+  const filterOptions = getFacetedFilterOptions(filterRows, {
+    year: state.prYear,
+    competition: state.prCompetition,
+    level: state.prLevel,
+    ageGroup: state.prLevel === 'Club' ? state.prAgeGroup : '',
+    gender: state.prGender,
+    team: state.prTeam,
+  });
 
+  state.prLevel = resolveAutoLevel(state.prTeam, state.prLevel, filterOptions.level);
   const years = filterOptions.year.sort((a, b) => b.localeCompare(a));
   if (state.prYear && !years.includes(state.prYear)) state.prYear = '';
 
@@ -164,6 +172,10 @@ export async function renderPlayerReportPage() {
   let availableYears = years;
   let availableComps = comps;
   let availableLevels = filterOptions.level;
+  let availableAges = sortAgeGroups(filterOptions.ageGroup);
+  if (state.prLevel === 'Club' && state.prAgeGroup && !availableAges.includes(state.prAgeGroup)) {
+    state.prAgeGroup = '';
+  }
   let availableGenders = filterOptions.gender;
   let availableTeams = teams;
   if (state.prTeam && !teams.includes(state.prTeam)) {
@@ -225,6 +237,7 @@ export async function renderPlayerReportPage() {
         year: meta.year || '',
         competition: meta.competition || m.competition || '',
         level: meta.level || m.level || '',
+        ageGroup: meta.ageGroup || '',
         gender: meta.gender || '',
       };
       const rowTeams = state.prTeam
@@ -236,12 +249,14 @@ export async function renderPlayerReportPage() {
       year: state.prYear,
       competition: state.prCompetition,
       level: state.prLevel,
+      ageGroup: state.prLevel === 'Club' ? state.prAgeGroup : '',
       gender: state.prGender,
       team: state.prTeam,
     });
     availableYears = playerFilterOptions.year.sort((a, b) => b.localeCompare(a));
     availableComps = playerFilterOptions.competition.sort((a, b) => a.localeCompare(b));
     availableLevels = playerFilterOptions.level;
+    availableAges = sortAgeGroups(playerFilterOptions.ageGroup);
     availableGenders = playerFilterOptions.gender;
     if (!state.prTeam) {
       availableTeams = playerFilterOptions.team.sort((a, b) => a.localeCompare(b));
@@ -309,7 +324,7 @@ export async function renderPlayerReportPage() {
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
             <select class="${selectClass}" onchange="changePlayerReportFilter('ageGroup', this.value)">
               <option value="">All U8–U18</option>
-              ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.prAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
+              ${availableAges.map(a => `<option value="${a}" ${state.prAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
             </select>
           </label>` : ''}
         <label class="flex flex-col gap-1.5">

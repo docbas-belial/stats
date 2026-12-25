@@ -3,7 +3,7 @@ import { normalizeGenderForLevel } from '../../../shared/config/constants.js';
 import { UI_FIELD_CLS, escapeHtml, uiButton } from '../../../shared/ui/ui.js';
 import { iconDownload, iconReset, iconStats } from '../../../shared/ui/icons.js';
 import { buildTeamLineupData } from '../../players/team-lineup.js';
-import { getFacetedFilterOptions } from '../../../shared/ui/filter-options.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
 import { getTeamAnalyticsBaseData, buildTeamAnalyticsMetrics } from './data.js';
 import { renderTeamLineupSection } from './lineup.js';
@@ -114,13 +114,26 @@ async function renderAnalytics() {
     return;
   }
 
-  const filterOptions = getFacetedFilterOptions(filterRows, { year: state.taYear, competition: state.taCompetition, level: state.taLevel, gender: state.taGender, team: state.taTeam });
+  const filterOptions = getFacetedFilterOptions(filterRows, {
+    year: state.taYear,
+    competition: state.taCompetition,
+    level: state.taLevel,
+    ageGroup: state.taLevel === 'Club' ? state.taAgeGroup : '',
+    gender: state.taGender,
+    team: state.taTeam,
+  });
 
   const years = filterOptions.year.sort((a, b) => b.localeCompare(a));
   if (state.taYear && !years.includes(state.taYear)) state.taYear = '';
 
   const comps = filterOptions.competition.sort((a, b) => a.localeCompare(b));
   if (state.taCompetition && !comps.includes(state.taCompetition)) state.taCompetition = '';
+
+  state.taLevel = resolveAutoLevel(state.taTeam, state.taLevel, filterOptions.level);
+  const availableAges = sortAgeGroups(filterOptions.ageGroup);
+  if (state.taLevel === 'Club' && state.taAgeGroup && !availableAges.includes(state.taAgeGroup)) {
+    state.taAgeGroup = '';
+  }
 
   const scoped = filterMatchesByScope(completed, metaByMatch, {
     competition: state.taCompetition,
@@ -246,7 +259,7 @@ async function renderAnalytics() {
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
             <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changeTeamAnalyticsFilter('ageGroup', this.value)">
               <option value="">All U8–U18</option>
-              ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.taAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
+              ${availableAges.map(a => `<option value="${a}" ${state.taAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
             </select>
           </label>
         ` : ''}

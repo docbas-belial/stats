@@ -1,9 +1,9 @@
-import { BSM_CLUB_AGES } from '../../../shared/config/constants.js';
 import { loadMatchMetaMap } from '../../../shared/utils/match-utils.js';
 import { renderReportStage, exportReportStage, ensureReportStyles } from '../tab-export/index.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
 import { iconDownload } from '../../../shared/ui/icons.js';
-import { buildVrcReport, filterOptions, vrcSections, vrcYear } from './vrc-builder.js';
+import { buildVrcReport, vrcSections, vrcYear } from './vrc-builder.js';
 import {
   downloadFile,
   exportAllJSON,
@@ -50,21 +50,41 @@ function renderVisualReportView() {
   `;
 
   if (_vrcFilters.level !== 'Club') _vrcFilters.ageGroup = '';
-  const available = {};
-  let scoped = data.completed;
-  const filterFields = _vrcFilters.level === 'Club'
-    ? ['year', 'competition', 'level', 'ageGroup', 'gender', 'team']
-    : ['year', 'competition', 'level', 'gender', 'team'];
-  for (const field of filterFields) {
-    available[field] = field === 'ageGroup' ? BSM_CLUB_AGES : filterOptions(scoped, field, data);
-    if (_vrcFilters[field]) {
-      scoped = scoped.filter(match => {
-        const meta = data.metaByMatch[match.id] || {};
-        if (field === 'team') return match.home_team === _vrcFilters.team || match.opponent === _vrcFilters.team;
-        return String(field === 'competition' ? (meta.competition || match.competition || '') : field === 'year' ? vrcYear(match, meta) : (meta[field] || '')) === _vrcFilters[field];
-      });
-    }
-  }
+  const facetRows = data.completed.flatMap(match => {
+    const meta = data.metaByMatch[match.id] || {};
+    const base = {
+      year: vrcYear(match, meta),
+      competition: meta.competition || match.competition || '',
+      level: meta.level || match.level || '',
+      ageGroup: meta.ageGroup || '',
+      gender: meta.gender || '',
+    };
+    return [...new Set([match.home_team, match.opponent].filter(Boolean))].map(team => ({ ...base, team }));
+  });
+  const facets = getFacetedFilterOptions(facetRows, {
+    year: _vrcFilters.year,
+    competition: _vrcFilters.competition,
+    level: _vrcFilters.level,
+    ageGroup: _vrcFilters.level === 'Club' ? _vrcFilters.ageGroup : '',
+    gender: _vrcFilters.gender,
+    team: _vrcFilters.team,
+  });
+  _vrcFilters.level = resolveAutoLevel(_vrcFilters.team, _vrcFilters.level, facets.level);
+  const available = {
+    year: facets.year.sort((a, b) => b.localeCompare(a)),
+    competition: facets.competition.sort((a, b) => a.localeCompare(b)),
+    level: facets.level,
+    ageGroup: sortAgeGroups(facets.ageGroup),
+    gender: facets.gender,
+    team: facets.team.sort((a, b) => a.localeCompare(b)),
+  };
+  if (_vrcFilters.year && !available.year.includes(_vrcFilters.year)) _vrcFilters.year = '';
+  if (_vrcFilters.competition && !available.competition.includes(_vrcFilters.competition)) _vrcFilters.competition = '';
+  if (_vrcFilters.level && !available.level.includes(_vrcFilters.level)) _vrcFilters.level = '';
+  if (_vrcFilters.level !== 'Club') _vrcFilters.ageGroup = '';
+  if (_vrcFilters.level === 'Club' && _vrcFilters.ageGroup && !available.ageGroup.includes(_vrcFilters.ageGroup)) _vrcFilters.ageGroup = '';
+  if (_vrcFilters.gender && !available.gender.includes(_vrcFilters.gender)) _vrcFilters.gender = '';
+  if (_vrcFilters.team && !available.team.includes(_vrcFilters.team)) _vrcFilters.team = '';
 
   const pill = (label, key, active) => `
     <button type="button" data-vrc-section="${key}" class="cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${active ? 'border-blue-500/60 bg-brand text-white' : 'border-border-subtle bg-elevated text-slate-300 hover:border-slate-600 hover:text-white'}">${label}</button>
@@ -124,8 +144,6 @@ async function updateVrcStage(content) {
 function handleVrcChange(event) {
   const field = event.target.dataset.vrcFilter;
   if (!field) return;
-  const order = ['year', 'competition', 'level', 'ageGroup', 'gender', 'team'];
-  const index = order.indexOf(field);
   if (field === 'team') {
     const team = setActiveTeam(event.target.value);
     _vrcFilters = { year: '', competition: '', level: '', ageGroup: '', gender: '', team };
@@ -133,7 +151,6 @@ function handleVrcChange(event) {
     _vrcFilters[field] = event.target.value;
     if (field === 'level' && _vrcFilters.level !== 'Club') _vrcFilters.ageGroup = '';
   }
-  for (const next of order.slice(index + 1)) _vrcFilters[next] = '';
   renderReports();
 }
 

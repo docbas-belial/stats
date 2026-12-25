@@ -1,5 +1,5 @@
 import { aggregateTeamMatches, aggregatePlayerStats, loadMatchMetaMap, dedupeMatchesBySourceId } from '../../shared/utils/match-utils.js';
-import { getFacetedFilterOptions } from '../../shared/ui/filter-options.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../shared/ui/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../shared/ui/active-team.js';
 import { iconDownload, iconEdit, iconPlus, iconReset, iconUsers } from '../../shared/ui/icons.js';
 import { UI_FIELD_CLS, uiButton } from '../../shared/ui/ui.js';
@@ -114,13 +114,28 @@ async function renderDashboard() {
 
   const filterRows = uniqueCompleted.flatMap(m => {
     const competition = metaByMatch[m.id]?.competition || m.competition || '';
-    const base = { year: yearByMatch[m.id], competition, level: levelByMatch[m.id], gender: genderByMatch[m.id] };
+    const base = {
+      year: yearByMatch[m.id],
+      competition,
+      level: levelByMatch[m.id],
+      ageGroup: ageGroupByMatch[m.id],
+      gender: genderByMatch[m.id],
+    };
     return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
   });
   const filterOptions = getFacetedFilterOptions(filterRows, {
-    year: state.dashYear, competition: state.dashCompetition, level: state.dashLevel,
-    gender: state.dashGender, team: state.dashTeam,
+    year: state.dashYear,
+    competition: state.dashCompetition,
+    level: state.dashLevel,
+    ageGroup: state.dashLevel === 'Club' ? state.dashAgeGroup : '',
+    gender: state.dashGender,
+    team: state.dashTeam,
   });
+  state.dashLevel = resolveAutoLevel(state.dashTeam, state.dashLevel, filterOptions.level);
+  const availableAges = sortAgeGroups(filterOptions.ageGroup);
+  if (state.dashLevel === 'Club' && state.dashAgeGroup && !availableAges.includes(state.dashAgeGroup)) {
+    state.dashAgeGroup = '';
+  }
 
   // Collect all available years & competitions from completed matches
   const compSet = new Set();
@@ -412,7 +427,7 @@ async function renderDashboard() {
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
             <select class="${UI_FIELD_CLS}" id="dash-age-filter" onchange="changeDashboardFilter('ageGroup', this.value)">
               <option value="">All U8–U18</option>
-              ${BSM_CLUB_AGES.map(age => `<option value="${age}" ${state.dashAgeGroup === age ? 'selected' : ''}>${age}</option>`).join('')}
+              ${availableAges.map(age => `<option value="${age}" ${state.dashAgeGroup === age ? 'selected' : ''}>${age}</option>`).join('')}
             </select>
           </label>
         ` : ''}

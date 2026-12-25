@@ -5,7 +5,7 @@ import {
   fmtPctStr,
 } from '../../../shared/utils/match-utils.js';
 import { normalizeGenderForLevel } from '../../../shared/config/constants.js';
-import { getFacetedFilterOptions } from '../../../shared/ui/filter-options.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
 import { UI_FIELD_CLS, uiButton, closeModal } from '../../../shared/ui/ui.js';
 import { openPlayerReport } from '../../../app/router.js';
@@ -161,13 +161,26 @@ async function renderPlayerAnalytics() {
     return;
   }
 
-  const filterOptions = getFacetedFilterOptions(filterRows, { year: state.paYear, competition: state.paCompetition, level: state.paLevel, gender: state.paGender, team: state.paTeam });
+  const filterOptions = getFacetedFilterOptions(filterRows, {
+    year: state.paYear,
+    competition: state.paCompetition,
+    level: state.paLevel,
+    ageGroup: state.paLevel === 'Club' ? state.paAgeGroup : '',
+    gender: state.paGender,
+    team: state.paTeam,
+  });
 
   const years = filterOptions.year.sort((a, b) => b.localeCompare(a));
   if (state.paYear && !years.includes(state.paYear)) state.paYear = '';
 
   const comps = filterOptions.competition.sort((a, b) => a.localeCompare(b));
   if (state.paCompetition && !comps.includes(state.paCompetition)) state.paCompetition = '';
+
+  state.paLevel = resolveAutoLevel(state.paTeam, state.paLevel, filterOptions.level);
+  const availableAges = sortAgeGroups(filterOptions.ageGroup);
+  if (state.paLevel === 'Club' && state.paAgeGroup && !availableAges.includes(state.paAgeGroup)) {
+    state.paAgeGroup = '';
+  }
 
   const scoped = filterMatchesByScope(done, metaByMatch, {
     year: state.paYear,
@@ -281,7 +294,7 @@ async function renderPlayerAnalytics() {
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
             <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changePlayerAnalyticsFilter('ageGroup', this.value)">
               <option value="">U8–U18</option>
-              ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.paAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
+              ${availableAges.map(a => `<option value="${a}" ${state.paAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
             </select>
           </label>
         ` : ''}

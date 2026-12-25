@@ -1,5 +1,5 @@
 import { loadMatchMetaMap } from '../../../shared/utils/match-utils.js';
-import { getFacetedFilterOptions } from '../../../shared/ui/filter-options.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
 import { iconReset, iconStats } from '../../../shared/ui/icons.js';
 import { UI_FIELD_CLS, uiBadge, uiButton } from '../../../shared/ui/ui.js';
@@ -83,13 +83,28 @@ async function renderBoxScoreList(allMatches) {
 
   const filterRows = allMatches.flatMap(m => {
     const competition = metaByMatch[m.id]?.competition || m.competition || '';
-    const base = { year: yearByMatch[m.id], competition, level: levelByMatch[m.id], gender: genderByMatch[m.id] };
+    const base = {
+      year: yearByMatch[m.id],
+      competition,
+      level: levelByMatch[m.id],
+      ageGroup: ageByMatch[m.id],
+      gender: genderByMatch[m.id],
+    };
     return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
   });
   const filterOptions = getFacetedFilterOptions(filterRows, {
-    year: state.bsYear, competition: state.bsCompetition, level: state.bsLevel,
-    gender: state.bsGender, team: state.bsTeam,
+    year: state.bsYear,
+    competition: state.bsCompetition,
+    level: state.bsLevel,
+    ageGroup: state.bsLevel === 'Club' ? state.bsAgeGroup : '',
+    gender: state.bsGender,
+    team: state.bsTeam,
   });
+  state.bsLevel = resolveAutoLevel(state.bsTeam, state.bsLevel, filterOptions.level);
+  const availableAges = sortAgeGroups(filterOptions.ageGroup);
+  if (state.bsLevel === 'Club' && state.bsAgeGroup && !availableAges.includes(state.bsAgeGroup)) {
+    state.bsAgeGroup = '';
+  }
 
   const compSet = new Set();
   const yearSet = new Set();
@@ -211,7 +226,7 @@ async function renderBoxScoreList(allMatches) {
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
             <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changeBoxScoreFilter('ageGroup', this.value)">
             <option value="">U8–U18</option>
-            ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${state.bsAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
+            ${availableAges.map(a => `<option value="${a}" ${state.bsAgeGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
             </select>
           </label>
         ` : ''}

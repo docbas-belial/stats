@@ -18,6 +18,7 @@ import {
   iconTrophy,
 } from '../../../shared/ui/icons.js';
 import { UI_FIELD_CLS, uiBadge } from '../../../shared/ui/ui.js';
+import { getFacetedFilterOptions, sortAgeGroups } from '../../../shared/ui/filter-options.js';
 import {
   LEADER_CATEGORIES,
   dateValue,
@@ -115,8 +116,10 @@ function _scopeMatches(matches, metaByMatch, filters) {
   });
 }
 
-function _renderFilterBar(years, competitions, filters, ongoingCount, matchCount) {
+function _renderFilterBar(years, competitions, levels, ageGroups, filters, ongoingCount, matchCount) {
   const options = getCompetitionFilterOptions(filters.level);
+  const availableLevels = levels.length ? levels : BSM_LEVELS;
+  const availableAges = ageGroups.length ? ageGroups : BSM_CLUB_AGES;
   const filterColumnsClass = options.showAgeGroup
     ? 'mt-3 pt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 border-t border-border-subtle/80'
     : 'mt-3 pt-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3 border-t border-border-subtle/80';
@@ -158,7 +161,7 @@ function _renderFilterBar(years, competitions, filters, ongoingCount, matchCount
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
         <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="setCompetitionFilter('level', this.value)" aria-label="Level">
         <option value="">All Levels</option>
-        ${BSM_LEVELS.map(lv => `<option value="${_esc(lv)}" ${filters.level === lv ? 'selected' : ''}>${_esc(lv)}</option>`).join('')}
+        ${availableLevels.map(lv => `<option value="${_esc(lv)}" ${filters.level === lv ? 'selected' : ''}>${_esc(lv)}</option>`).join('')}
         </select>
       </label>
       ${options.showAgeGroup ? `
@@ -166,7 +169,7 @@ function _renderFilterBar(years, competitions, filters, ongoingCount, matchCount
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
           <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="setCompetitionFilter('ageGroup', this.value)" aria-label="Age Group">
           <option value="">All U8–U18</option>
-          ${BSM_CLUB_AGES.map(age => `<option value="${_esc(age)}" ${filters.ageGroup === age ? 'selected' : ''}>${_esc(age)}</option>`).join('')}
+          ${availableAges.map(age => `<option value="${_esc(age)}" ${filters.ageGroup === age ? 'selected' : ''}>${_esc(age)}</option>`).join('')}
           </select>
         </label>` : ''}
       <label class="flex flex-col gap-1.5">
@@ -463,22 +466,43 @@ export async function renderCompetitions() {
   const allMatches = matches || [];
   const { gsMap, metaByMatch } = await loadMatchMetaMap(allMatches, getSetting);
 
-  const optionNames = new Set();
-  for (const m of allMatches) {
-    const name = metaByMatch[m.id]?.competition || m.competition;
-    if (name) optionNames.add(name);
-  }
-  for (const c of comps) if (c.name) optionNames.add(c.name);
-  const years = [...new Set([
-    ...allMatches.map(m => metaByMatch[m.id]?.year).filter(Boolean),
-    ...comps.map(competitionYear).filter(Boolean),
-  ])].sort((a, b) => b.localeCompare(a));
-
   const filters = _readFilters();
+  const facetRows = [
+    ...allMatches.map(m => {
+      const meta = metaByMatch[m.id] || {};
+      return {
+        year: meta.year || '',
+        competition: meta.competition || m.competition || '',
+        level: meta.level || m.level || '',
+        ageGroup: meta.ageGroup || '',
+        gender: meta.gender || '',
+      };
+    }),
+    ...comps.map(c => ({
+      year: competitionYear(c) || '',
+      competition: c.name || '',
+      level: c.level || '',
+      ageGroup: c.age_group || c.ageGroup || '',
+      gender: c.gender || '',
+    })),
+  ];
+  const facets = getFacetedFilterOptions(facetRows, {
+    year: filters.year,
+    competition: filters.competition,
+    level: filters.level,
+    ageGroup: filters.level === 'Club' ? filters.ageGroup : '',
+    gender: filters.gender,
+  }, ['year', 'competition', 'level', 'ageGroup', 'gender']);
+  const years = facets.year.sort((a, b) => b.localeCompare(a));
+  const compNames = facets.competition.sort((a, b) => a.localeCompare(b));
+  const levels = facets.level;
+  const ageGroups = sortAgeGroups(facets.ageGroup);
+
   if (filters.year && !years.includes(filters.year)) filters.year = '';
-  if (filters.competition && !optionNames.has(filters.competition)) filters.competition = '';
+  if (filters.competition && !compNames.includes(filters.competition)) filters.competition = '';
   if (filters.level && !BSM_LEVELS.includes(filters.level)) filters.level = '';
   if (filters.level !== 'Club') filters.ageGroup = '';
+  if (filters.level === 'Club' && filters.ageGroup && !ageGroups.includes(filters.ageGroup)) filters.ageGroup = '';
   if (!getCompetitionFilterOptions(filters.level).genders.includes(filters.gender)) filters.gender = '';
   _writeFilters(filters);
 
@@ -511,7 +535,7 @@ export async function renderCompetitions() {
       </div>`;
 
   content.innerHTML = `<div class="flex flex-col gap-5">
-    ${_renderFilterBar(years, [...optionNames].sort((a, b) => a.localeCompare(b)), filters, ongoing.length, scoped.length)}
+    ${_renderFilterBar(years, compNames, levels, ageGroups, filters, ongoing.length, scoped.length)}
     <h2 class="m-0 text-base font-extrabold text-white">Ongoing Competitions</h2>
     ${_renderOngoingCards(ongoing)}
     ${_renderScheduleSection(ongoing)}

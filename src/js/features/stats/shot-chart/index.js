@@ -248,6 +248,7 @@ async function renderShotChartPage() {
       year: s.year || '',
       competition: s.competition || '',
       level: s.level || '',
+      ageGroup: s.ageGroup || '',
       gender: s.gender || '',
       team: s.teamName || '',
     }));

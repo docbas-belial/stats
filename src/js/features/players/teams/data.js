@@ -93,6 +93,7 @@ export async function getTeamsBaseData() {
       year: metaByMatch[m.id]?.year || (m.date || '').slice(0, 4) || '',
       competition,
       level: metaByMatch[m.id]?.level || getTeamMatchLevel(m, gs, compMeta) || '',
+      ageGroup: metaByMatch[m.id]?.ageGroup || gs?.ageGroup || m.ageGroup || '',
       gender: normalizeGender(metaByMatch[m.id]?.gender || getTeamMatchGender(m, gs, compMeta) || ''),
     };
     return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));

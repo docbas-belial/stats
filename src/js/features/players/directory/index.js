@@ -2,7 +2,7 @@ import { state } from '../../../shared/config/state.js';
 import { canWriteData } from '../../../app/auth.js';
 import { BSM_CLUB_AGES, BSM_LEVELS, isMixGenderAllowed } from '../../../shared/config/constants.js';
 import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
-import { getFacetedFilterOptions } from '../../../shared/ui/filter-options.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
 import { UI_FIELD_CLS, uiButton } from '../../../shared/ui/ui.js';
 import { iconCard, iconLink, iconPlus, iconX } from '../../../shared/ui/icons.js';
 import {
@@ -343,14 +343,22 @@ async function filterPlayers() {
   const careerByPid = data.careerByPid;
 
   const facetRows = data.players.flatMap(p => (careerByPid[p.id]?.entries || []).map(e => ({
-    year: e.year || '', competition: e.competition || '', level: e.level || '', gender: e.gender || '', team: e.team || '',
+    year: e.year || '', competition: e.competition || '', level: e.level || '', ageGroup: e.ageGroup || '', gender: e.gender || '', team: e.team || '',
   })));
-  const facetOptions = getFacetedFilterOptions(facetRows, { year, competition: comp, level, gender, team: team === '__no_match__' ? '' : team });
+  const facetOptions = getFacetedFilterOptions(facetRows, {
+    year, competition: comp, level, ageGroup: level === 'Club' ? ageGroup : '', gender, team: team === '__no_match__' ? '' : team,
+  });
+  const levelEl = document.getElementById('player-level-filter');
+  const nextLevel = resolveAutoLevel(team === '__no_match__' ? '' : team, level, facetOptions.level);
+  if (levelEl && nextLevel && nextLevel !== level) {
+    levelEl.value = nextLevel;
+    return filterPlayers();
+  }
   let staleFacet = false;
-  const refreshFacet = (id, field, selected, label) => {
+  const refreshFacet = (id, field, selected, label, customValues) => {
     const select = document.getElementById(id);
     if (!select) return;
-    const values = facetOptions[field].sort((a, b) => a.localeCompare(b));
+    const values = customValues || facetOptions[field].sort((a, b) => a.localeCompare(b));
     const active = values.includes(selected) ? selected : '';
     if (selected && !active) { select.value = ''; staleFacet = true; }
     select.innerHTML = `<option value="">${label}</option>` + values.map(value => `<option value="${String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" ${active === value ? 'selected' : ''}>${value === 'Putra' ? 'Men' : value === 'Putri' ? 'Women' : safeHtml(value)}</option>`).join('');
@@ -358,6 +366,9 @@ async function filterPlayers() {
   refreshFacet('player-year-filter', 'year', year, 'All Years');
   refreshFacet('player-comp-filter', 'competition', comp, 'All Competitions');
   refreshFacet('player-level-filter', 'level', level, 'All Levels');
+  if (level === 'Club') {
+    refreshFacet('player-age-filter', 'ageGroup', ageGroup, 'U8–U18', sortAgeGroups(facetOptions.ageGroup));
+  }
   refreshFacet('player-gender-filter', 'gender', gender, 'All Genders');
   if (staleFacet) return filterPlayers();
 

@@ -6,7 +6,7 @@ import {
 } from '../../shared/utils/match-utils.js';
 import { canWriteData } from '../../app/auth.js';
 import { isMixGenderAllowed } from '../../shared/config/constants.js';
-import { getFacetedFilterOptions } from '../../shared/ui/filter-options.js';
+import { getFacetedFilterOptions, sortAgeGroups } from '../../shared/ui/filter-options.js';
 import { iconFilter, iconReset } from '../../shared/ui/icons.js';
 import { UI_FIELD_CLS, uiBadge, uiButton, uiEmptyState } from '../../shared/ui/ui.js';
 
@@ -113,6 +113,7 @@ function _renderSharedScopeBar(allMatches, metaByMatch) {
       year: meta.year || extractMatchYear(m) || '',
       competition: meta.competition || m.competition || '',
       level: meta.level || m.level || '',
+      ageGroup: meta.ageGroup || _matchAgeGroup(m) || '',
       gender: normalizeGender(meta.gender || ''),
     };
     return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
@@ -123,12 +124,17 @@ function _renderSharedScopeBar(allMatches, metaByMatch) {
     year: scope.year,
     competition: selectedComp,
     level: scope.level,
+    ageGroup: scope.level === 'Club' ? scope.ageGroup : '',
     gender: normalizeGender(scope.gender),
   });
 
   const years = [...new Set(facets.year)].sort((a, b) => b.localeCompare(a));
   const comps = [...new Set(facets.competition)].sort((a, b) => a.localeCompare(b));
   const levels = facets.level.length ? facets.level : [...BSM_LEVELS];
+  const ageGroups = sortAgeGroups(facets.ageGroup);
+  if (scope.level === 'Club' && scope.ageGroup && !ageGroups.includes(scope.ageGroup)) {
+    scope.ageGroup = '';
+  }
   const activeGender = normalizeGender(scope.gender);
   const mixAllowed = isMixGenderAllowed(scope.level);
   const activeBadge = _formatScopeBadge(scope);
@@ -184,7 +190,7 @@ function _renderSharedScopeBar(allMatches, metaByMatch) {
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
             <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="games-scope-age" onchange="setGamesScopeField('ageGroup', this.value)">
               <option value="">All U8–U18</option>
-              ${BSM_CLUB_AGES.map(a => `<option value="${_esc(a)}" ${scope.ageGroup === a ? 'selected' : ''}>${_esc(a)}</option>`).join('')}
+              ${ageGroups.map(a => `<option value="${_esc(a)}" ${scope.ageGroup === a ? 'selected' : ''}>${_esc(a)}</option>`).join('')}
             </select>
           </label>` : ''}
         <div class="flex flex-col gap-1.5">

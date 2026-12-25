@@ -34,7 +34,13 @@ export async function getPlayerAnalyticsBaseData() {
   const done = dedupeMatchesBySourceId(rawDone, gsMap, metaByMatch);
   const filterRows = done.flatMap(m => {
     const meta = metaByMatch[m.id] || {};
-    const base = { year: meta.year || '', competition: meta.competition || m.competition || '', level: meta.level || m.level || '', gender: meta.gender || '' };
+    const base = {
+      year: meta.year || '',
+      competition: meta.competition || m.competition || '',
+      level: meta.level || m.level || '',
+      ageGroup: meta.ageGroup || '',
+      gender: meta.gender || '',
+    };
     return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
   });
   const pmsMap = Object.fromEntries(pmsList.map(s => [`${s.match_id}_${s.player_id}`, s]));

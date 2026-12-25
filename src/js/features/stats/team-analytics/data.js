@@ -28,7 +28,13 @@ export async function getTeamAnalyticsBaseData() {
   const completed = dedupeMatchesBySourceId(rawCompleted, gsMap, metaByMatch);
   const filterRows = completed.flatMap(m => {
     const meta = metaByMatch[m.id] || {};
-    const base = { year: meta.year || '', competition: meta.competition || m.competition || '', level: meta.level || m.level || '', gender: meta.gender || '' };
+    const base = {
+      year: meta.year || '',
+      competition: meta.competition || m.competition || '',
+      level: meta.level || m.level || '',
+      ageGroup: meta.ageGroup || '',
+      gender: meta.gender || '',
+    };
     return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
   });
 

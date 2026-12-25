@@ -208,6 +208,7 @@ describe('players directory multi-level & scoped stats filter', () => {
     expect(elements['player-team-filter'].innerHTML).not.toContain('Club Y');
 
     // Switching away from Club clears and hides ageGroup
+    elements['player-team-filter'].value = '';
     elements['player-level-filter'].value = 'Senior High School';
     await filterPlayers();
     expect(state.playersAgeGroup).toBe('');
