@@ -62,6 +62,9 @@ export const state = {
   competitionsAgeGroup: '',// Competitions: age group filter (U8-U18, Club only)
   competitionsGender: '',  // Competitions: gender filter (Men/Women/MIX)
   competitionsMinGp: 1,    // Competitions: minimum games for Top Performers
+  scrimmageTab: 'boxscore', // Scrimmage: 'boxscore' | 'evaluation' | 'top3'
+  scrimmageMatchId: '',    // Scrimmage: selected scrimmage match ID or '' for all
+  scrimmageMetric: 'total',// Scrimmage: 'total' | 'average'
   lastBackup: null,
   userRole: 'user',
   dbReady: false,

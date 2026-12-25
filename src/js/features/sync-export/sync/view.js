@@ -13,7 +13,20 @@ import {
   _parseScheduleDoc,
 } from './parser.js';
 import { _syncSingleMatch } from './match-sync.js';
+import { loadFotogritScheduleData, _syncSingleFotogritMatch } from './fotogrit.js';
 import { _registerSyncRenderer } from './runner.js';
+
+function setSyncSourceMode(mode) {
+  const next = mode === 'fotogrit' ? 'fotogrit' : 'genius';
+  if (_syncRuntime.sourceMode === next) return;
+  _syncRuntime.sourceMode = next;
+  _syncRuntime.selectedMatchIds.clear();
+  _syncRuntime.teamFilter = '';
+  _syncRuntime.categoryFilter = '';
+  _syncRuntime.ageGroupFilter = '';
+  _syncRuntime.genderFilter = '';
+  renderSync();
+}
 
 function dismissSyncSummary() {
   _syncRuntime.lastSyncSummary = null;
@@ -22,10 +35,11 @@ function dismissSyncSummary() {
 
 async function renderSync() {
   const content = document.getElementById('content');
-  const [savedComps, seasons, matchIndex] = await Promise.all([
+  const [savedComps, seasons, gsMatchIndex, fgMatchIndex] = await Promise.all([
     getSetting('gs_competitions', []),
     txGetAll('seasons'),
     getSetting('gs_match_index', {}),
+    getSetting('fg_match_index', {}),
   ]);
   const comps = Array.isArray(savedComps) ? savedComps : [];
   seasons.sort((a, b) => (b.start_year || 0) - (a.start_year || 0));
@@ -34,6 +48,12 @@ async function renderSync() {
   if (activeComp && !_syncRuntime.activeCompId) _syncRuntime.activeCompId = activeComp.id;
 
   const sched = _syncRuntime.fetchedSchedule;
+  const isFotogritMode = _syncRuntime.sourceMode === 'fotogrit';
+  const matchIndex = sched?.source === 'fotogrit' ? (fgMatchIndex || {}) : (gsMatchIndex || {});
+  const sourceBtnCls = active =>
+    `inline-flex cursor-pointer items-center rounded-md px-3 py-1 text-xs font-semibold transition ${active
+      ? 'bg-brand text-white'
+      : 'text-slate-400 hover:text-white'}`;
 
   content.innerHTML = `
   <div class="flex flex-col gap-5">
@@ -42,15 +62,42 @@ async function renderSync() {
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <div class="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">SYNC COMPETITIONS</div>
-        <h1 class="mt-0.5 text-lg font-extrabold tracking-tight text-white sm:text-xl">Genius Sports Sync</h1>
+        <h1 class="mt-0.5 text-lg font-extrabold tracking-tight text-white sm:text-xl">${isFotogritMode ? 'Fotogrit Sync' : 'Genius Sports Sync'}</h1>
       </div>
-      <span class="inline-flex w-fit items-center rounded-md border border-blue-500/30 bg-brand/15 px-2.5 py-1 text-xs font-semibold text-brand-light">Box Score · Shot Chart</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-lg border border-border-subtle bg-elevated p-0.5" role="group" aria-label="Sync source">
+          <button type="button" class="${sourceBtnCls(!isFotogritMode)}" onclick="setSyncSourceMode('genius')">Genius Sports</button>
+          <button type="button" class="${sourceBtnCls(isFotogritMode)}" onclick="setSyncSourceMode('fotogrit')">Fotogrit</button>
+        </div>
+        <span class="inline-flex w-fit items-center rounded-md border border-blue-500/30 bg-brand/15 px-2.5 py-1 text-xs font-semibold text-brand-light">${isFotogritMode ? 'Schedule · Box Score' : 'Box Score · Shot Chart'}</span>
+      </div>
     </div>
+    ${isFotogritMode ? `
+    <div class="mt-3 grid grid-cols-1 items-end gap-3 border-t border-border-subtle/80 pt-3 md:grid-cols-[minmax(260px,1fr)_minmax(170px,220px)_auto]">
+      <label class="flex flex-col gap-1.5">
+        <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Fotogrit Competition URL / Code</span>
+        <input class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 placeholder-slate-500 outline-none transition focus:border-brand" id="fg-comp-url" placeholder="https://basketball5x5.fotogrit.id/event-details?c=GC459&u=1&etab=schedule"
+          value="${activeComp?.source === 'fotogrit' ? String(activeComp.url || '').replace(/"/g, '&quot;') : ''}">
+      </label>
+      <label class="flex flex-col gap-1.5">
+        <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Assign to Season</span>
+        <select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none transition focus:border-brand" id="gs-comp-season">
+          <option value="">Auto (Current)</option>
+          ${seasons.map(s => `<option value="${s.id}" ${activeComp?.seasonId === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
+        </select>
+      </label>
+      <button type="button" class="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-brand px-4 text-[13px] font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50 md:w-auto" onclick="loadFotogritCompetition()" ${_syncRuntime.syncing ? 'disabled' : ''}>
+        ${iconSearch(14)}<span>Load Fotogrit Schedule</span>
+      </button>
+    </div>
+    <div class="mt-2.5 text-xs text-slate-400">
+      Paste a Fotogrit event link (e.g. <code class="rounded bg-elevated px-1 py-0.5 text-slate-200">basketball5x5.fotogrit.id/event-details?c=GC459</code>) or just the code (<code class="rounded bg-elevated px-1 py-0.5 text-slate-200">GC459</code>).
+    </div>` : `
     <div class="mt-3 grid grid-cols-1 items-end gap-3 border-t border-border-subtle/80 pt-3 md:grid-cols-[minmax(260px,1fr)_minmax(170px,220px)_auto]">
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Genius Sports Competition URL</span>
         <input class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 placeholder-slate-500 outline-none transition focus:border-brand" id="gs-comp-url" placeholder="https://hosted.dcd.shared.geniussports.com/IBF/en/competition/49607/teams?"
-          value="${activeComp ? activeComp.url : ''}">
+          value="${activeComp && activeComp.source !== 'fotogrit' ? activeComp.url : ''}">
       </label>
       <label class="flex flex-col gap-1.5">
         <span class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Assign to Season</span>
@@ -65,7 +112,7 @@ async function renderSync() {
     </div>
     <div class="mt-2.5 text-xs text-slate-400">
       Paste a competition link from <code class="rounded bg-elevated px-1 py-0.5 text-slate-200">hosted.dcd.shared.geniussports.com</code>. Only the selected competition will be fetched.
-    </div>
+    </div>`}
   </section>
 
   ${comps.length ? (() => {
@@ -103,6 +150,7 @@ async function renderSync() {
         const isActive = activeComp?.id === c.id;
         return `
         <div class="inline-flex flex-wrap items-center gap-1.5 rounded-lg border px-3 py-1.5 ${isActive ? 'border-blue-500/60 bg-brand/15' : 'border-border-subtle bg-elevated'}">
+          <span class="inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${c.source === 'fotogrit' ? 'border-amber-500/30 bg-amber-500/15 text-amber-court' : 'border-slate-600/40 bg-slate-700/40 text-slate-300'}">${c.source === 'fotogrit' ? 'FG' : 'GS'}</span>
           <span class="cursor-pointer text-[13px] font-semibold text-slate-100" onclick="selectSavedCompetition('${c.id}')">${c.name}</span>
           <span class="inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${isCompleted ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300' : 'border-blue-500/30 bg-brand/15 text-brand-light'}">${badgeText}</span>
           ${allDone ? `<button type="button" class="cursor-pointer rounded-md border border-emerald-500/40 bg-emerald-600/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-600/30" onclick="markCompCompleted('${c.id}')" title="All matches finished">All finishes — Mark Completed?</button>` : ''}
@@ -132,6 +180,15 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
 
   if (_syncRuntime.statusFilter !== 'all') {
     list = list.filter(m => m.status === _syncRuntime.statusFilter);
+  }
+  if (_syncRuntime.categoryFilter) {
+    list = list.filter(m => m.category === _syncRuntime.categoryFilter);
+  }
+  if (_syncRuntime.ageGroupFilter) {
+    list = list.filter(m => m.ageGroup === _syncRuntime.ageGroupFilter);
+  }
+  if (_syncRuntime.genderFilter) {
+    list = list.filter(m => m.gender === _syncRuntime.genderFilter);
   }
   if (_syncRuntime.teamFilter) {
     list = list.filter(m => m.homeTeamId === _syncRuntime.teamFilter || m.awayTeamId === _syncRuntime.teamFilter);
@@ -192,15 +249,36 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
 
     <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
       <div class="flex flex-wrap items-end gap-2">
-        <div class="grid w-full max-w-[420px] grid-cols-1 gap-2 sm:grid-cols-2">
-          <label class="flex flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Status</span>
+        <div class="flex flex-wrap items-end gap-2">
+          <label class="flex min-w-[130px] flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Status</span>
             <select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none focus:border-brand" onchange="_syncRuntime.statusFilter=this.value;renderSync()">
               <option value="completed" ${_syncRuntime.statusFilter === 'completed' ? 'selected' : ''}>Completed</option>
               <option value="all" ${_syncRuntime.statusFilter === 'all' ? 'selected' : ''}>All Statuses</option>
               <option value="scheduled" ${_syncRuntime.statusFilter === 'scheduled' ? 'selected' : ''}>Scheduled</option>
             </select>
           </label>
-          <label class="flex flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Team</span>
+          ${sched.ageGroups?.length ? `
+          <label class="flex min-w-[115px] flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Age Group</span>
+            <select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none focus:border-brand" onchange="_syncRuntime.ageGroupFilter=this.value;renderSync()">
+              <option value="">All Ages</option>
+              ${sched.ageGroups.map(ag => `<option value="${ag}" ${_syncRuntime.ageGroupFilter === ag ? 'selected' : ''}>${ag}</option>`).join('')}
+            </select>
+          </label>` : ''}
+          ${sched.genders?.length ? `
+          <label class="flex min-w-[135px] flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Gender</span>
+            <select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none focus:border-brand" onchange="_syncRuntime.genderFilter=this.value;renderSync()">
+              <option value="">All Genders</option>
+              ${sched.genders.map(g => `<option value="${g}" ${_syncRuntime.genderFilter === g ? 'selected' : ''}>${g === 'Putra' ? 'Men (Male)' : g === 'Putri' ? 'Women (Female)' : 'MIX'}</option>`).join('')}
+            </select>
+          </label>` : ''}
+          ${sched.categories?.length ? `
+          <label class="flex min-w-[140px] flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Category</span>
+            <select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none focus:border-brand" onchange="_syncRuntime.categoryFilter=this.value;renderSync()">
+              <option value="">All Categories</option>
+              ${sched.categories.map(cat => `<option value="${cat.replace(/"/g, '&quot;')}" ${_syncRuntime.categoryFilter === cat ? 'selected' : ''}>${cat}</option>`).join('')}
+            </select>
+          </label>` : ''}
+          <label class="flex min-w-[160px] flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Team</span>
             <select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none focus:border-brand" onchange="_syncRuntime.teamFilter=this.value;renderSync()">
               <option value="">All Teams</option>
               ${sched.teams.map(t => `<option value="${t.id}" ${_syncRuntime.teamFilter === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
@@ -345,6 +423,57 @@ async function markCompCompleted(compId) {
   await renderSync();
 }
 
+async function loadFotogritCompetition() {
+  const rawUrl = document.getElementById('fg-comp-url')?.value || '';
+  const seasonId = document.getElementById('gs-comp-season')?.value || '';
+  try {
+    toast('Fetching Fotogrit event schedule…', 'info');
+    const sched = await loadFotogritScheduleData(rawUrl);
+    _syncRuntime.sourceMode = 'fotogrit';
+    _syncRuntime.fetchedSchedule = sched;
+    _syncRuntime.selectedMatchIds.clear();
+    _syncRuntime.teamFilter = '';
+    _syncRuntime.categoryFilter = '';
+    _syncRuntime.ageGroupFilter = '';
+    _syncRuntime.genderFilter = '';
+
+    const comps = (await getSetting('gs_competitions', [])) || [];
+    let comp = comps.find(c => c.compId === sched.compId && c.source === 'fotogrit');
+    if (!comp) {
+      comp = {
+        id: uuid(),
+        source: 'fotogrit',
+        compId: sched.compId,
+        groupId: sched.groupId,
+        name: sched.compName,
+        url: sched.compUrl,
+        seasonId,
+        myTeamId: '',
+        status: 'ongoing',
+        createdAt: now(),
+      };
+      _updateCompScheduleStats(comp, sched.matches);
+      comp.matches = sched.matches;
+      comps.push(comp);
+    } else {
+      if (!comp.name) comp.name = sched.compName;
+      sched.compName = comp.name;
+      comp.url = sched.compUrl;
+      if (seasonId) comp.seasonId = seasonId;
+      _updateCompScheduleStats(comp, sched.matches);
+      applyScheduleSnapshot(comp, sched.matches);
+    }
+    await setSetting('gs_competitions', comps);
+    _syncRuntime.activeCompId = comp.id;
+
+    toast(`Loaded ${sched.matches.length} matches from ${comp.name}`, 'success');
+    await renderSync();
+  } catch (err) {
+    console.error('[Fotogrit Sync]', err);
+    toast('Failed to load Fotogrit event: ' + err.message, 'error');
+  }
+}
+
 async function saveGeniusCompName(silent = false) {
   const newName = document.getElementById('gs-comp-name-edit')?.value?.trim();
   const genderVal = document.getElementById('gs-comp-gender')?.value || '';
@@ -426,7 +555,18 @@ async function selectSavedCompetition(compId) {
   const comp = comps.find(c => c.id === compId);
   if (!comp) return;
   _syncRuntime.activeCompId = comp.id;
-  document.getElementById('gs-comp-url').value = comp.url;
+  if (comp.source === 'fotogrit') {
+    _syncRuntime.sourceMode = 'fotogrit';
+    await renderSync();
+    const input = document.getElementById('fg-comp-url');
+    if (input) input.value = comp.url || comp.compId;
+    await loadFotogritCompetition();
+    return;
+  }
+  _syncRuntime.sourceMode = 'genius';
+  await renderSync();
+  const input = document.getElementById('gs-comp-url');
+  if (input) input.value = comp.url;
   await loadGeniusCompetition();
 }
 
@@ -461,6 +601,9 @@ function toggleSelectAllSyncMatches(selectAll) {
   if (!sched) return;
   let list = sched.matches || [];
   if (_syncRuntime.statusFilter !== 'all') list = list.filter(m => m.status === _syncRuntime.statusFilter);
+  if (_syncRuntime.categoryFilter) list = list.filter(m => m.category === _syncRuntime.categoryFilter);
+  if (_syncRuntime.ageGroupFilter) list = list.filter(m => m.ageGroup === _syncRuntime.ageGroupFilter);
+  if (_syncRuntime.genderFilter) list = list.filter(m => m.gender === _syncRuntime.genderFilter);
   if (_syncRuntime.teamFilter) list = list.filter(m => m.homeTeamId === _syncRuntime.teamFilter || m.awayTeamId === _syncRuntime.teamFilter);
 
   if (selectAll) list.forEach(m => _syncRuntime.selectedMatchIds.add(m.gsMatchId));
@@ -502,14 +645,16 @@ async function executeGeniusSync() {
   let done = 0, failed = 0;
   const failedMatches = [];
 
+  const isFotogrit = sched.source === 'fotogrit';
   for (const m of targets) {
     _syncRuntime.progressText = `${done + 1}/${targets.length}...`;
     await renderSync();
     try {
-      await _syncSingleMatch(comp, m);
+      if (isFotogrit) await _syncSingleFotogritMatch(comp, m);
+      else await _syncSingleMatch(comp, m);
       done++;
     } catch (err) {
-      console.error('[GS Sync Match Error]', m.gsMatchId, err);
+      console.error(isFotogrit ? '[Fotogrit Sync Match Error]' : '[GS Sync Match Error]', m.gsMatchId, err);
       failed++;
       failedMatches.push(_formatMatchFailure(m, err, comp.name || sched.compName || ''));
     }
@@ -529,10 +674,12 @@ async function executeGeniusSync() {
 }
 
 export {
+  setSyncSourceMode,
   dismissSyncSummary,
   renderSync,
   _renderFetchedScheduleCard,
   loadGeniusCompetition,
+  loadFotogritCompetition,
   setCompGender,
   setCompMeta,
   setCompFilter,

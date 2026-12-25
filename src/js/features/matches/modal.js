@@ -52,6 +52,7 @@ async function showNewMatchModal(id = null) {
         <select class="${UI_FIELD_CLS}" id="m-cat">
           <option value="regular" ${m?.category === 'regular' ? 'selected' : ''}>Regular Season</option>
           <option value="friendly" ${m?.category === 'friendly' ? 'selected' : ''}>Friendly</option>
+          <option value="scrimmage" ${m?.category === 'scrimmage' ? 'selected' : ''}>Scrimmage</option>
           <option value="playoff" ${m?.category === 'playoff' ? 'selected' : ''}>Playoff</option>
           <option value="tournament" ${m?.category === 'tournament' ? 'selected' : ''}>Tournament</option>
         </select></div>

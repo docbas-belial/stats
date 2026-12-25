@@ -12,8 +12,12 @@ const _syncRuntime = {
   fetchedSchedule: null, // { compId, compUrl, compName, teams: [], matches: [] }
   selectedMatchIds: new Set(),
   teamFilter: '',
+  categoryFilter: '',
+  ageGroupFilter: '',
+  genderFilter: '',
   statusFilter: 'completed',
   compFilter: 'all', // 'all' | 'ongoing' | 'completed'
+  sourceMode: 'genius', // 'genius' | 'fotogrit'
   syncing: false,
   autoSyncing: false,
   autoSyncChecked: false,

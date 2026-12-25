@@ -33,6 +33,8 @@ const NAV_ICONS = {
 };
 
 NAV_ICONS.team = NAV_ICONS.teams;
+NAV_ICONS.board = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/><path d="M7 12l3-3 3 3 4-4"/></svg>';
+NAV_ICONS.scrimmage = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="1.5"/><path d="M12 5v14"/><circle cx="12" cy="12" r="2.5"/><path d="M2 9.5h2.5a2.5 2.5 0 010 5H2M22 9.5h-2.5a2.5 2.5 0 000 5H22"/></svg>';
 NAV_ICONS['live-competition'] = NAV_ICONS.competitions;
 NAV_ICONS['video-analysis'] = NAV_ICONS.live;
 NAV_ICONS['team-analytics'] = NAV_ICONS.analytics;
@@ -42,8 +44,10 @@ export const PAGES = [
   { id: 'team', label: 'Team', section: 'Overview' },
   { id: 'players', label: 'Players', section: 'Overview' },
   { id: 'player-report', label: 'Player Report', section: 'Overview' },
+  { id: 'board', label: 'Board', section: 'Overview' },
   { id: 'live-competition', label: 'Live Competition', section: 'Competition' },
   { id: 'matches', label: 'Matches', section: 'Competition' },
+  { id: 'scrimmage', label: 'Scrimmage', section: 'Competition' },
   { id: 'video-analysis', label: 'Video Analysis', section: 'Competition' },
   { id: 'boxscore', label: 'Box Score', section: 'Stats' },
   { id: 'team-analytics', label: 'Team Analytics', section: 'Stats' },
@@ -292,6 +296,8 @@ const VIEW_LOADERS = {
   'team-analytics': () => import('../features/stats/team-analytics.js').then(m => m.renderAnalytics()),
   'player-analytics': () => import('../features/stats/player-analytics.js').then(m => m.renderPlayerAnalytics()),
   'player-report': () => import('../features/players/report/index.js').then(m => m.renderPlayerReportPage()),
+  board: () => import('../features/board/index.js').then(m => m.renderBoardPage()),
+  scrimmage: () => import('../features/scrimmage/index.js').then(m => m.renderScrimmagePage()),
   export: () => import('../features/sync-export/export/index.js').then(m => m.renderReports()),
   sync: () => import('../features/sync-export/sync/index.js').then(m => m.renderSync()),
   settings: () => import('../features/sync-export/settings.js').then(m => m.renderSettings()),

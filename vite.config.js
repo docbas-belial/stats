@@ -1,9 +1,34 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import tailwindcss from '@tailwindcss/vite';
+import fotogritHandler from './api/fotogrit.js';
+
+function fotogritDevProxy() {
+  return {
+    name: 'fotogrit-dev-proxy',
+    configureServer(server) {
+      server.middlewares.use('/api/fotogrit', async (req, res) => {
+        const u = new URL(req.url || '/', 'http://localhost');
+        const query = Object.fromEntries(u.searchParams.entries());
+        const mockRes = {
+          statusCode: 200,
+          setHeader(k, v) { res.setHeader(k, v); },
+          status(code) { this.statusCode = code; return this; },
+          json(body) {
+            res.statusCode = this.statusCode;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify(body));
+          },
+        };
+        await fotogritHandler({ query }, mockRes);
+      });
+    },
+  };
+}
 
 export default defineConfig({
   plugins: [
+    fotogritDevProxy(),
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
