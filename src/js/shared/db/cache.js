@@ -17,6 +17,19 @@ export const _matchFilterMetaCache = new Map();
 let _outbox = []; // [{op:'upsert'|'delete'|'clear', store, rows?, id?}]
 let _saveTimer = null;
 let _dbRevision = 0;
+let _dbPromise = null;
+const _dirtyStores = new Set();
+let _outboxDirty = false;
+
+const storeKey = s => `${LS_KEY}_${s}`;
+
+export function markStoreDirty(storeName) {
+  if (storeName) _dirtyStores.add(storeName);
+}
+
+export function markAllStoresDirty() {
+  for (const s of STORE_NAMES) _dirtyStores.add(s);
+}
 
 export function getOutbox() {
   return _outbox;
@@ -24,6 +37,7 @@ export function getOutbox() {
 
 export function setOutbox(next) {
   _outbox = next;
+  _outboxDirty = true;
 }
 
 export function getDbRevision() {
@@ -37,17 +51,33 @@ export function bumpDbRevision() {
 if (typeof window !== 'undefined') window.getDbRevision = getDbRevision;
 
 function _openCacheDB() {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') return reject(new Error('No IndexedDB'));
+  if (_dbPromise) return _dbPromise;
+  _dbPromise = new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      _dbPromise = null;
+      return reject(new Error('No IndexedDB'));
+    }
     const req = indexedDB.open(IDB_NAME, 1);
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(IDB_STORE)) {
         req.result.createObjectStore(IDB_STORE);
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onclose = () => { _dbPromise = null; };
+      db.onversionchange = () => {
+        db.close();
+        _dbPromise = null;
+      };
+      resolve(db);
+    };
+    req.onerror = () => {
+      _dbPromise = null;
+      reject(req.error);
+    };
   });
+  return _dbPromise;
 }
 
 export async function idbGet(key) {
@@ -74,15 +104,24 @@ export async function idbSet(key, val) {
   } catch (e) { console.warn('[BSM] IDB save failed:', e.message); }
 }
 
-export function scheduleSave() {
+export function scheduleSave(storeName) {
+  if (storeName) _dirtyStores.add(storeName);
   if (_saveTimer) clearTimeout(_saveTimer);
   _saveTimer = setTimeout(_persistNow, 300);
 }
 
 export function _persistNow() {
-  idbSet(LS_KEY, _mem);
-  idbSet(OUTBOX_KEY, _outbox);
-  try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(_outbox)); } catch (e) { /* ignore */ }
+  if (_dirtyStores.size > 0) {
+    const dirty = [..._dirtyStores];
+    _dirtyStores.clear();
+    for (const s of dirty) {
+      idbSet(storeKey(s), _mem[s]);
+    }
+  }
+  if (_outboxDirty) {
+    _outboxDirty = false;
+    idbSet(OUTBOX_KEY, _outbox);
+  }
 }
 
 export function persistMatchFilterMetaCache() {
@@ -98,18 +137,39 @@ export function persistMatchFilterMetaCache() {
 export async function _loadFromStorage() {
   let ok = false;
   try {
-    let parsed = await idbGet(LS_KEY);
-    if (!parsed) {
-      const raw = localStorage.getItem(LS_KEY);
-      if (raw) parsed = JSON.parse(raw);
+    const [storeValues, metaCached, obIdb] = await Promise.all([
+      Promise.all(STORE_NAMES.map(s => idbGet(storeKey(s)))),
+      idbGet(MATCH_FILTER_META_KEY),
+      idbGet(OUTBOX_KEY),
+    ]);
+
+    const missingStores = [];
+    STORE_NAMES.forEach((s, i) => {
+      if (storeValues[i] && typeof storeValues[i] === 'object') {
+        _mem[s] = storeValues[i];
+      } else {
+        missingStores.push(s);
+      }
+    });
+
+    if (missingStores.length > 0) {
+      let legacy = await idbGet(LS_KEY);
+      if (!legacy) {
+        const raw = localStorage.getItem(LS_KEY);
+        if (raw) legacy = JSON.parse(raw);
+      }
+      if (legacy && typeof legacy === 'object') {
+        for (const s of missingStores) {
+          if (legacy[s]) {
+            _mem[s] = legacy[s];
+            _dirtyStores.add(s);
+          }
+        }
+      }
     }
-    if (parsed) {
-      for (const s of STORE_NAMES) if (parsed[s]) _mem[s] = parsed[s];
-      ok = STORE_NAMES.some(s => Object.keys(_mem[s]).length > 0);
-    }
-  } catch (e) { /* ignore */ }
-  try {
-    const metaCached = await idbGet(MATCH_FILTER_META_KEY);
+
+    ok = STORE_NAMES.some(s => Object.keys(_mem[s]).length > 0);
+
     if (metaCached && typeof metaCached === 'object') {
       const nowMs = Date.now();
       for (const [id, entry] of Object.entries(metaCached)) {
@@ -121,16 +181,17 @@ export async function _loadFromStorage() {
         }
       }
     }
-  } catch (e) { /* ignore */ }
-  try {
-    const obIdb = await idbGet(OUTBOX_KEY);
+
     if (Array.isArray(obIdb)) {
       _outbox = sanitizeOutbox(obIdb);
     } else {
       const ob = localStorage.getItem(OUTBOX_KEY);
-      if (ob) _outbox = sanitizeOutbox(JSON.parse(ob) || []);
+      if (ob) {
+        _outbox = sanitizeOutbox(JSON.parse(ob) || []);
+        _outboxDirty = true;
+      }
     }
-  } catch (e) { _outbox = []; }
+  } catch (e) { /* ignore */ }
   return ok;
 }
 

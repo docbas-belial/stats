@@ -42,6 +42,7 @@ export default defineConfig({
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,woff2}'],
+        globIgnores: ['**/images/ys-mark.png', '**/images/your-stats-logo.png'],
         navigateFallbackDenylist: [/^\/api\//],
       },
     }),

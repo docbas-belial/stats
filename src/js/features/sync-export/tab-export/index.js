@@ -1,4 +1,3 @@
-import { toPng } from 'html-to-image';
 import { css, ensureReportStyles, pdfA4Css, reportCss } from './styles.js';
 import { esc, logo, renderFooter, renderHeader } from './charts.js';
 import { renderBody } from './sections.js';
@@ -46,6 +45,7 @@ export function addTabExport(container, section, data = {}) {
         return;
       }
       await document.fonts.ready;
+      const { toPng } = await import('html-to-image');
       const url = await toPng(root, { pixelRatio: 2, backgroundColor: '#070d19', cacheBust: true });
       const a = document.createElement('a');
       a.download = `${String(team).replace(/[^\w-]+/g, '_')}_${String(section).replace(/[^\w-]+/g, '_')}_${year}.png`;
@@ -117,6 +117,7 @@ export async function exportReportStage(stage, format) {
   document.body.append(host);
   try {
     await document.fonts.ready;
+    const { toPng } = await import('html-to-image');
     const url = await toPng(clone, { pixelRatio: 1, cacheBust: true });
     const image = new Image();
     image.src = url;

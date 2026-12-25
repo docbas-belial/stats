@@ -1,6 +1,35 @@
 import { _clone, keyOf, now, uuid } from './schema.js';
-import { _mem, bumpDbRevision, scheduleSave } from './cache.js';
+import { _mem, bumpDbRevision, getDbRevision, scheduleSave } from './cache.js';
 import { _enqueue } from './sync.js';
+
+let _indexRevision = -1;
+const _secondaryIndexCache = new Map();
+
+function _getSecondaryIndex(storeName, indexField) {
+  const rev = getDbRevision();
+  if (_indexRevision !== rev) {
+    _secondaryIndexCache.clear();
+    _indexRevision = rev;
+  }
+  const cacheKey = `${storeName}\0${indexField}`;
+  let indexMap = _secondaryIndexCache.get(cacheKey);
+  if (!indexMap) {
+    indexMap = new Map();
+    const storeObj = _mem[storeName] || {};
+    for (const id in storeObj) {
+      const row = storeObj[id];
+      const val = row[indexField];
+      let bucket = indexMap.get(val);
+      if (!bucket) {
+        bucket = [];
+        indexMap.set(val, bucket);
+      }
+      bucket.push(row);
+    }
+    _secondaryIndexCache.set(cacheKey, indexMap);
+  }
+  return indexMap;
+}
 
 export async function txGet(storeName, id) {
   return _mem[storeName]?.[id] ?? null;
@@ -10,7 +39,7 @@ export async function txPut(storeName, obj) {
   _mem[storeName][obj[keyOf(storeName)]] = obj;
   bumpDbRevision();
   _enqueue({ op: 'upsert', store: storeName, rows: [_clone(obj)] });
-  scheduleSave();
+  scheduleSave(storeName);
   return obj;
 }
 
@@ -18,7 +47,7 @@ export async function txDelete(storeName, id) {
   delete _mem[storeName][id];
   bumpDbRevision();
   _enqueue({ op: 'delete', store: storeName, id });
-  scheduleSave();
+  scheduleSave(storeName);
 }
 
 export async function txMultiDelete(storeName, ids) {
@@ -28,15 +57,15 @@ export async function txMultiDelete(storeName, ids) {
   for (let i = 0; i < ids.length; i += 500) {
     _enqueue({ op: 'delete', store: storeName, ids: ids.slice(i, i + 500) });
   }
-  scheduleSave();
+  scheduleSave(storeName);
 }
 
 export async function txGetAll(storeName, indexField, value) {
-  const all = Object.values(_mem[storeName] || {});
   if (indexField !== undefined && value !== undefined) {
-    return all.filter(r => r[indexField] === value);
+    const matched = _getSecondaryIndex(storeName, indexField).get(value);
+    return matched ? matched.slice() : [];
   }
-  return all;
+  return Object.values(_mem[storeName] || {});
 }
 
 export async function txMultiPut(storeName, objs) {
@@ -47,14 +76,14 @@ export async function txMultiPut(storeName, objs) {
   for (let i = 0; i < objs.length; i += 500) {
     _enqueue({ op: 'upsert', store: storeName, rows: objs.slice(i, i + 500).map(_clone) });
   }
-  scheduleSave();
+  scheduleSave(storeName);
 }
 
 export async function txClear(storeName) {
   _mem[storeName] = {};
   bumpDbRevision();
   _enqueue({ op: 'clear', store: storeName });
-  scheduleSave();
+  scheduleSave(storeName);
 }
 
 // Idempotent per gs_match_id: re-syncing a match deletes existing rows then

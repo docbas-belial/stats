@@ -113,6 +113,8 @@ export async function initApp() {
     return;
   }
 
+  const storagePromise = _loadFromStorage();
+
   try {
     await _initSupabase();
     if (isSupabaseEnabled()) {
@@ -127,10 +129,10 @@ export async function initApp() {
     console.warn('[BSM] Auth gate check failed:', err);
   }
 
-  await bootAuthenticatedApp();
+  await bootAuthenticatedApp(storagePromise);
 }
 
-async function bootAuthenticatedApp() {
+async function bootAuthenticatedApp(storagePromise = null) {
   const progressEl = document.getElementById('init-progress');
   const statusEl   = document.getElementById('init-status');
 
@@ -142,8 +144,8 @@ async function bootAuthenticatedApp() {
   try {
     setProgress(20, 'Loading local cache…');
 
-    // 1) Load local cache first (instant from IndexedDB / localStorage)
-    let hadData = await _loadFromStorage();
+    // 1) Load local cache first (already started in parallel during auth check)
+    let hadData = await (storagePromise || _loadFromStorage());
     let pullOk = true;
 
     // 2) If local cache is empty, initialize Supabase and pull data before opening UI

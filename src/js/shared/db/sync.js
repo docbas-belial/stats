@@ -26,6 +26,8 @@ import {
   _persistNow,
   bumpDbRevision,
   getOutbox,
+  idbSet,
+  markStoreDirty,
   persistMatchFilterMetaCache,
   scheduleSave,
   setOutbox,
@@ -207,7 +209,12 @@ function _refreshUI() {
   if (state.currentPage === 'live' || state.currentPage === 'video-analysis' || state.currentPage === 'sync') return;
   const contentEl = document.getElementById('content');
   if (contentEl && document.activeElement && contentEl.contains(document.activeElement)) return;
-  renderPage(state.currentPage).catch(e => console.warn('[BSM] refresh failed', e));
+  const prevScrollTop = contentEl ? contentEl.scrollTop : 0;
+  renderPage(state.currentPage)
+    .then(() => {
+      if (contentEl) contentEl.scrollTop = prevScrollTop;
+    })
+    .catch(e => console.warn('[BSM] refresh failed', e));
   updateStatusBar();
 }
 
@@ -311,7 +318,7 @@ export async function _pullAll({ silent = false, includeHeavy = false } = {}) {
     let changed = false;
 
     if (firstSync && localHas && !serverEmpty) {
-      try { localStorage.setItem('bsm_pre_sync', JSON.stringify(_mem)); } catch (e) { }
+      idbSet('bsm_pre_sync', _mem);
     }
     if (firstSync && serverEmpty) {
       // An empty cloud on first sync is authoritative; discard stale local writes.
@@ -329,7 +336,10 @@ export async function _pullAll({ silent = false, includeHeavy = false } = {}) {
       for (const o of getOutbox()) _applyToMem(fresh, o);
     }
     for (const s of STORE_NAMES) {
-      if (_sig(fresh[s]) !== _sig(_mem[s])) changed = true;
+      if (_sig(fresh[s]) !== _sig(_mem[s])) {
+        changed = true;
+        markStoreDirty(s);
+      }
       _mem[s] = fresh[s];
     }
     try { localStorage.setItem(SYNC_FLAG, '1'); } catch (e) { }
@@ -338,7 +348,10 @@ export async function _pullAll({ silent = false, includeHeavy = false } = {}) {
     if (failed.length === 0) {
       _pulledOnce = true;
       ok = true;
-      try { localStorage.setItem(LAST_PULL_ISO_KEY, pullStartedIso); } catch { /* ignore */ }
+      try {
+        localStorage.setItem(LAST_PULL_ISO_KEY, pullStartedIso);
+        localStorage.setItem('bsm_last_pull_at_v1', String(_lastPullAt));
+      } catch { /* ignore */ }
       if (includeHeavy) _matchShotsLoaded = true;
     } else {
       partialError = failed.map(f => f.error).join('; ');
@@ -377,7 +390,16 @@ export async function _bgSync() {
   try {
     await _flush();
     if (!_pulledOnce) {
-      pulledOk = await _pullAll();
+      const hasLocalCache = STORE_NAMES.some(s => Object.keys(_mem[s]).length > 0);
+      let savedPullAt = 0;
+      try { savedPullAt = Number(localStorage.getItem('bsm_last_pull_at_v1') || 0); } catch { /* ignore */ }
+      if (hasLocalCache && savedPullAt > 0 && (Date.now() - savedPullAt < PULL_COOLDOWN_MS)) {
+        _lastPullAt = savedPullAt;
+        _pulledOnce = true;
+        pulledOk = true;
+      } else {
+        pulledOk = await _pullAll();
+      }
     }
   } finally {
     _bgBusy = false;
@@ -486,6 +508,7 @@ export async function ensureMatchShotsLoaded() {
       for (const r of rows) next[r[k]] = r;
       if (_sig(next) !== _sig(_mem.match_shots)) {
         _mem.match_shots = next;
+        markStoreDirty('match_shots');
         bumpDbRevision();
         _persistNow();
       }
