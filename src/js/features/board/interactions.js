@@ -13,6 +13,10 @@ import {
   writeSavedPlays,
 } from './state.js';
 import {
+  deleteBoardPlayFromCloud,
+  pushBoardPlayToCloud,
+} from './sync.js';
+import {
   buildBoardSvgMarkup,
   buildMiniFrameSvg,
   handlesMarkup,
@@ -445,10 +449,14 @@ export function saveBoardPlay() {
     updatedAt: new Date().toISOString(),
   };
   const existingIdx = plays.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
-  if (existingIdx >= 0) plays[existingIdx] = { ...plays[existingIdx], ...entry, id: plays[existingIdx].id };
-  else plays.unshift(entry);
+  const savedEntry = existingIdx >= 0
+    ? { ...plays[existingIdx], ...entry, id: plays[existingIdx].id }
+    : entry;
+  if (existingIdx >= 0) plays[existingIdx] = savedEntry;
+  else plays.unshift(savedEntry);
   writeSavedPlays(plays);
-  toast(`Saved play "${name}" (${entry.frames.length} ${entry.frames.length === 1 ? 'part' : 'parts'})`, 'success');
+  pushBoardPlayToCloud(savedEntry);
+  toast(`Saved play "${name}" (${savedEntry.frames.length} ${savedEntry.frames.length === 1 ? 'part' : 'parts'})`, 'success');
   triggerBoardRender();
 }
 
@@ -470,6 +478,7 @@ export function loadBoardPlay(playId) {
 export function deleteBoardPlay(playId) {
   const plays = readSavedPlays().filter(p => p.id !== playId);
   writeSavedPlays(plays);
+  deleteBoardPlayFromCloud(playId);
   triggerBoardRender();
 }
 

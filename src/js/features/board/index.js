@@ -6,6 +6,7 @@ import {
   iconPlus,
   iconReset,
   iconSave,
+  iconSync,
   iconTrash,
   iconVideo,
   iconX,
@@ -68,6 +69,11 @@ import {
   buildBoardSvgMarkup,
   buildMiniFrameSvg,
 } from './svg-renderer.js';
+import {
+  boardSyncState,
+  ensureBoardUserSynced,
+  refreshBoardCloudSync,
+} from './sync.js';
 
 export { buildPresetTokens, interpolateBoardTokens };
 
@@ -240,6 +246,9 @@ export async function renderBoardPage() {
         <div class="border-t border-border-subtle pt-3">
           <div class="mb-2 flex items-center justify-between">
             <span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Saved Plays (${plays.length})</span>
+            <button type="button" class="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-border-subtle bg-elevated px-2 text-[10px] font-semibold text-slate-300 transition hover:text-white" title="Sync plays with your account" onclick="refreshBoardCloudSync()">
+              ${iconSync(11)}<span>${boardSyncState.status === 'syncing' ? 'Syncing…' : 'Sync'}</span>
+            </button>
           </div>
           ${plays.length === 0
             ? `<div class="rounded-lg border border-dashed border-border-subtle bg-elevated/50 px-3 py-5 text-center text-xs text-slate-400">No saved plays yet. Draw a diagram and click Save Play.</div>`
@@ -258,13 +267,18 @@ export async function renderBoardPage() {
               </div>`}
         </div>
         <div class="mt-auto rounded-lg border border-border-subtle bg-elevated/60 px-3 py-2 text-[11px] text-slate-400">
-          ${iconCheck(11)} Plays are saved locally in this browser for instant offline access.
+          ${iconCheck(11)} ${boardSyncState.status === 'synced'
+            ? 'Synced privately to your account across devices.'
+            : boardSyncState.status === 'error'
+              ? escapeHtml(boardSyncState.lastError || 'Cloud sync paused — saved locally.')
+              : 'Saved locally in this browser. Sign in to sync across devices.'}
         </div>
       </aside>
     </div>
   </div>`;
 
   bindBoardCanvasEvents();
+  ensureBoardUserSynced();
 }
 
 setBoardRenderCallback(renderBoardPage);
@@ -302,6 +316,7 @@ if (typeof window !== 'undefined') {
     downloadBoardPngFromPreview,
     replayBoardVideoPreview,
     downloadBoardVideoFromPreview,
+    refreshBoardCloudSync,
     _boardSetPlayName,
     _boardSetPlayNotes,
   });
