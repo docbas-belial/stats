@@ -10,10 +10,13 @@ import {
 
 const HUE_BINS = 12;
 const SAT_BINS = 3;
-const GRAY_BINS = 4;
+const GRAY_BINS = 8;
 const HIST_TOTAL_BINS = HUE_BINS * SAT_BINS + GRAY_BINS;
 const JERSEY_SAMPLE_W = 640;
 const JERSEY_SAMPLE_H = 360;
+
+export const BYTETRACK_HIGH_CONF = 0.45;
+export const BYTETRACK_LOW_CONF = 0.15;
 
 let jerseyCanvas = null;
 let jerseyCtx = null;
@@ -187,10 +190,11 @@ export function extractJerseyHistogram(rgbaData, frameW, frameH, normBox) {
  */
 export function extractPlayerSignature(rgbaData, frameW, frameH, normBox) {
   if (!rgbaData || !normBox || frameW <= 0 || frameH <= 0) return null;
-  const jersey = extractRegionHistogram(rgbaData, frameW, frameH, normBox, 0.18, 0.48, 0.26, 0.74);
+  // Tighter torso crop avoids sampling background paint/court on distant camera angles.
+  const jersey = extractRegionHistogram(rgbaData, frameW, frameH, normBox, 0.22, 0.46, 0.32, 0.68);
   if (!jersey) return null;
-  const shorts = extractRegionHistogram(rgbaData, frameW, frameH, normBox, 0.5, 0.72, 0.24, 0.76);
-  const shoes = extractRegionHistogram(rgbaData, frameW, frameH, normBox, 0.78, 0.98, 0.24, 0.76);
+  const shorts = extractRegionHistogram(rgbaData, frameW, frameH, normBox, 0.52, 0.72, 0.3, 0.7);
+  const shoes = extractRegionHistogram(rgbaData, frameW, frameH, normBox, 0.8, 0.96, 0.32, 0.68);
   const boxW = Math.max(1e-4, normBox.x2 - normBox.x1);
   const boxH = Math.max(1e-4, normBox.y2 - normBox.y1);
   return {
@@ -207,16 +211,16 @@ export function extractPlayerSignature(rgbaData, frameW, frameH, normBox) {
  */
 export function comparePlayerSignatures(sigA, sigB) {
   if (!sigA?.jersey || !sigB?.jersey) return 0;
-  let weightedSum = 0.55 * compareHistograms(sigA.jersey, sigB.jersey);
-  let totalWeight = 0.55;
+  let weightedSum = 0.65 * compareHistograms(sigA.jersey, sigB.jersey);
+  let totalWeight = 0.65;
 
   if (sigA.shorts && sigB.shorts) {
-    weightedSum += 0.25 * compareHistograms(sigA.shorts, sigB.shorts);
-    totalWeight += 0.25;
+    weightedSum += 0.22 * compareHistograms(sigA.shorts, sigB.shorts);
+    totalWeight += 0.22;
   }
   if (sigA.shoes && sigB.shoes) {
-    weightedSum += 0.2 * compareHistograms(sigA.shoes, sigB.shoes);
-    totalWeight += 0.2;
+    weightedSum += 0.13 * compareHistograms(sigA.shoes, sigB.shoes);
+    totalWeight += 0.13;
   }
   return clamp(weightedSum / totalWeight, 0, 1);
 }
@@ -411,6 +415,7 @@ export function matchTargetDetection({
   frameH = 0,
   missedFrames = 0,
   minColorSimilarity = 0.45,
+  minIou = 0,
 }) {
   if (!Array.isArray(detections) || detections.length === 0) return null;
 
@@ -426,8 +431,14 @@ export function matchTargetDetection({
 
     const distScore = Math.max(0, 1 - dist / maxGateDist);
     const iouScore = lastBox ? computeIoU(det, lastBox) : 0;
+    if (lastBox && minIou > 0 && iouScore < minIou) continue;
     const heightScore = lastBox?.h
       ? Math.max(0, 1 - Math.abs((det.h || refHeight) - refHeight) / Math.max(40, refHeight))
+      : 1;
+    const refAspect = lastBox?.w && lastBox?.h ? lastBox.w / Math.max(1, lastBox.h) : null;
+    const detAspect = det.w && det.h ? det.w / Math.max(1, det.h) : null;
+    const aspectScore = refAspect && detAspect
+      ? Math.max(0, 1 - Math.abs(detAspect - refAspect) / Math.max(0.25, refAspect))
       : 1;
 
     let colorSim = 1;
@@ -437,6 +448,10 @@ export function matchTargetDetection({
       if (refSignature) {
         detSignature = extractPlayerSignature(frameData, frameW, frameH, det.normBox);
         if (detSignature) {
+          // Hard gate on upper-torso jersey color alone so shared court/paint backgrounds
+          // under shorts/shoes can never let an opponent jersey pass.
+          const jerseySim = compareHistograms(refSignature.jersey, detSignature.jersey);
+          if (jerseySim < Math.max(0.45, minColorSimilarity * 0.9)) continue;
           colorSim = comparePlayerSignatures(refSignature, detSignature);
           if (colorSim < minColorSimilarity) continue;
         }
@@ -451,8 +466,8 @@ export function matchTargetDetection({
 
     const hasAppearance = Boolean(refSignature || refHistogram);
     const totalScore = hasAppearance
-      ? 0.35 * distScore + 0.2 * iouScore + 0.35 * colorSim + 0.1 * heightScore
-      : 0.65 * distScore + 0.25 * iouScore + 0.1 * heightScore;
+      ? 0.32 * distScore + 0.2 * iouScore + 0.33 * colorSim + 0.08 * heightScore + 0.07 * aspectScore
+      : 0.6 * distScore + 0.22 * iouScore + 0.1 * heightScore + 0.08 * aspectScore;
 
     if (totalScore > bestScore) {
       bestScore = totalScore;
@@ -467,6 +482,138 @@ export function matchTargetDetection({
   }
 
   return bestMatch;
+}
+
+/**
+ * Splits detections into ByteTrack high-score and low-score buckets.
+ * Detections below `lowThresh` are discarded as background noise.
+ * @param {Array<object>} detections
+ * @param {number} [highThresh=BYTETRACK_HIGH_CONF]
+ * @param {number} [lowThresh=BYTETRACK_LOW_CONF]
+ * @returns {{ high: Array<object>, low: Array<object> }}
+ */
+export function splitDetectionsByScore(
+  detections,
+  highThresh = BYTETRACK_HIGH_CONF,
+  lowThresh = BYTETRACK_LOW_CONF
+) {
+  const high = [];
+  const low = [];
+  if (!Array.isArray(detections)) return { high, low };
+
+  for (const det of detections) {
+    const score = Number(det?.score ?? det?.confidence ?? 1);
+    if (score >= highThresh) high.push(det);
+    else if (score >= lowThresh) low.push(det);
+  }
+  return { high, low };
+}
+
+/**
+ * ByteTrack-style two-stage target matcher.
+ * Stage 1 matches high-confidence detections normally.
+ * Stage 2 recovers occluded/blurred targets using low-confidence detections
+ * with stricter appearance and IoU gates so tracks survive short drops without ID switches.
+ * @param {object} params
+ * @returns {(object & { stage: 'high' | 'low' }) | null}
+ */
+export function matchTargetByteTrack({
+  detections,
+  predictedX,
+  predictedY,
+  lastBox = null,
+  refHistogram = null,
+  refSignature = null,
+  frameData = null,
+  frameW = 0,
+  frameH = 0,
+  missedFrames = 0,
+  highThresh = BYTETRACK_HIGH_CONF,
+  lowThresh = BYTETRACK_LOW_CONF,
+  minColorSimilarity = 0.45,
+  lowStageMinIou = 0.15,
+  lowStageMinColorSimilarity = 0.62,
+}) {
+  const { high, low } = splitDetectionsByScore(detections, highThresh, lowThresh);
+
+  const highMatch = matchTargetDetection({
+    detections: high,
+    predictedX,
+    predictedY,
+    lastBox,
+    refHistogram,
+    refSignature,
+    frameData,
+    frameW,
+    frameH,
+    missedFrames,
+    minColorSimilarity,
+    minIou: 0,
+  });
+  if (highMatch) return { ...highMatch, stage: 'high' };
+
+  if (low.length === 0) return null;
+
+  const lowMatch = matchTargetDetection({
+    detections: low,
+    predictedX,
+    predictedY,
+    lastBox,
+    refHistogram,
+    refSignature,
+    frameData,
+    frameW,
+    frameH,
+    missedFrames,
+    minColorSimilarity: Math.max(minColorSimilarity, lowStageMinColorSimilarity),
+    minIou: missedFrames > 2 ? 0 : lowStageMinIou,
+  });
+  return lowMatch ? { ...lowMatch, stage: 'low' } : null;
+}
+
+/**
+ * Flags sudden single-step jumps or merged/widened bounding boxes typical of
+ * two players crossing paths so the tracker holds its predicted position briefly.
+ * @param {{
+ *   prevBox?: { footX?: number, footY?: number, w?: number, h?: number, x1?: number, x2?: number, y1?: number, y2?: number }|null,
+ *   nextDet: { footX: number, footY: number, w?: number, h?: number },
+ *   camShift?: { dx: number, dy: number },
+ *   stepSec?: number,
+ *   missedFrames?: number,
+ * }} params
+ * @returns {boolean}
+ */
+export function isSuspiciousJumpOrOcclusion({
+  prevBox,
+  nextDet,
+  camShift = { dx: 0, dy: 0 },
+  stepSec = 0.2,
+  missedFrames = 0,
+}) {
+  if (!prevBox || !nextDet || missedFrames > 2) return false;
+
+  const prevFootX = prevBox.footX ?? ((prevBox.x1 + prevBox.x2) / 2);
+  const prevFootY = prevBox.footY ?? prevBox.y2;
+  const worldDx = nextDet.footX - prevFootX - (camShift.dx || 0);
+  const worldDy = nextDet.footY - prevFootY - (camShift.dy || 0);
+  const worldDist = Math.hypot(worldDx, worldDy);
+  const speed = worldDist / Math.max(0.02, stepSec);
+
+  // Unrealistic single-frame teleport during active tracking (fast breaks can hit 850-1200 px/s).
+  if (missedFrames === 0 && speed > 1400) return true;
+
+  // Sudden box width/height surge during overlap (striding limbs can reach ~1.7x width).
+  const prevW = prevBox.w ?? ((prevBox.x2 ?? 0) - (prevBox.x1 ?? 0));
+  const prevH = prevBox.h ?? ((prevBox.y2 ?? 0) - (prevBox.y1 ?? 0));
+  if (missedFrames <= 1 && prevW > 10 && prevH > 20 && nextDet.w && nextDet.h) {
+    const heightRatio = nextDet.h / prevH;
+    const widthRatio = nextDet.w / prevW;
+    if (heightRatio > 2.0 || heightRatio < 0.5 || widthRatio > 2.2) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function seekVideoToTime(videoEl, targetTime, signal) {
@@ -551,7 +698,7 @@ export async function trackLocalPlayerWithAI({
   startTime,
   maxDurationSec = 5,
   stepSec = 0.2,
-  maxMissedFrames = 10,
+  maxMissedFrames = 15,
   signal,
   detector: providedDetector,
   onKeyframe,
@@ -650,11 +797,11 @@ export async function trackLocalPlayerWithAI({
 
       const { detections } = await detectPeopleInFrame(videoEl, {
         detector,
-        confThreshold: 0.25,
+        confThreshold: BYTETRACK_LOW_CONF,
         signal,
       });
 
-      const match = matchTargetDetection({
+      const match = matchTargetByteTrack({
         detections,
         predictedX,
         predictedY,
@@ -666,11 +813,21 @@ export async function trackLocalPlayerWithAI({
         missedFrames,
       });
 
-      if (!match) {
+      const isSpike = match && (match.stage === 'low' || match.colorSim < 0.78) && isSuspiciousJumpOrOcclusion({
+        prevBox: lastBox,
+        nextDet: match.detection,
+        camShift,
+        stepSec,
+        missedFrames,
+      });
+
+      if (!match || isSpike) {
         missedFrames += 1;
         lastFootX = predictedX;
         lastFootY = predictedY;
         lastBox = shiftedLastBox;
+        velX *= 0.85;
+        velY *= 0.85;
         if (missedFrames > maxMissedFrames) break;
         onProgress?.(step / totalSteps);
         continue;
@@ -686,7 +843,8 @@ export async function trackLocalPlayerWithAI({
       lastFootY = rawFootY;
       lastBox = match.detection;
 
-      if (match.signature && match.colorSim >= 0.8 && initSignature) {
+      // Only update the appearance reference from high-confidence detections.
+      if (match.stage === 'high' && match.signature && match.colorSim >= 0.8 && initSignature) {
         refSignature = blendSignatures(initSignature, match.signature, 0.25);
       }
 

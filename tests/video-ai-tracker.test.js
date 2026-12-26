@@ -6,9 +6,12 @@ import {
   estimateCameraShift,
   extractJerseyHistogram,
   extractPlayerSignature,
+  isSuspiciousJumpOrOcclusion,
+  matchTargetByteTrack,
   matchTargetDetection,
   selectInitialTarget,
   smoothKeyframesZeroPhase,
+  splitDetectionsByScore,
   toPercentageCoords,
   toViewBoxCoords,
 } from '../src/js/features/video-analysis/ai-tracker.js';
@@ -230,5 +233,196 @@ describe('video-ai-tracker', () => {
     expect(smoothed[0]).toEqual({ t: 0, x: 10, y: 20 });
     expect(smoothed[1]).toEqual({ t: 0.07, x: 15, y: 25 });
     expect(smoothed[2]).toEqual({ t: 0.14, x: 20, y: 30 });
+  });
+
+  it('splits detections into ByteTrack high and low score buckets', () => {
+    const dets = [
+      { id: 'h1', score: 0.82 },
+      { id: 'h2', score: 0.45 },
+      { id: 'l1', score: 0.3 },
+      { id: 'l2', score: 0.15 },
+      { id: 'drop', score: 0.1 },
+    ];
+    const { high, low } = splitDetectionsByScore(dets);
+    expect(high.map(d => d.id)).toEqual(['h1', 'h2']);
+    expect(low.map(d => d.id)).toEqual(['l1', 'l2']);
+  });
+
+  it('recovers occluded targets via ByteTrack Stage 2 low-score matching without switching jerseys', () => {
+    const w = 160;
+    const h = 90;
+    const boxNorm = { x1: 0.4, y1: 0.2, x2: 0.5, y2: 0.7 };
+    const refFrame = createSolidBoxFrame(w, h, boxNorm, [20, 90, 230]);
+    const refHist = extractJerseyHistogram(refFrame, w, h, boxNorm);
+
+    const oppNorm = { x1: 0.1, y1: 0.2, x2: 0.2, y2: 0.7 };
+    const oppFrame = createSolidBoxFrame(w, h, oppNorm, [220, 30, 30]);
+    const combined = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < combined.length; i += 1) {
+      combined[i] = Math.max(refFrame[i], oppFrame[i]);
+    }
+
+    const lowTarget = {
+      x1: 650,
+      y1: 185,
+      x2: 810,
+      y2: 635,
+      w: 160,
+      h: 450,
+      footX: 730,
+      footY: 635,
+      score: 0.24,
+      normBox: boxNorm,
+    };
+    const highWrongColor = {
+      x1: 640,
+      y1: 180,
+      x2: 800,
+      y2: 630,
+      w: 160,
+      h: 450,
+      footX: 720,
+      footY: 630,
+      score: 0.78,
+      normBox: oppNorm,
+    };
+
+    const match = matchTargetByteTrack({
+      detections: [highWrongColor, lowTarget],
+      predictedX: 720,
+      predictedY: 630,
+      lastBox: { x1: 640, y1: 180, x2: 800, y2: 630, h: 450 },
+      refHistogram: refHist,
+      frameData: combined,
+      frameW: w,
+      frameH: h,
+    });
+
+    expect(match).not.toBeNull();
+    expect(match.stage).toBe('low');
+    expect(match.detection.footX).toBe(730);
+  });
+
+  it('rejects low-score noise detections that have insufficient IoU overlap', () => {
+    const lowFar = {
+      x1: 900,
+      y1: 180,
+      x2: 1020,
+      y2: 540,
+      w: 120,
+      h: 360,
+      footX: 960,
+      footY: 540,
+      score: 0.2,
+    };
+
+    const match = matchTargetByteTrack({
+      detections: [lowFar],
+      predictedX: 780,
+      predictedY: 540,
+      lastBox: { x1: 720, y1: 180, x2: 840, y2: 540, h: 360 },
+      missedFrames: 0,
+    });
+
+    expect(match).toBeNull();
+  });
+
+  it('flags suspicious single-frame jumps and merged occlusion boxes', () => {
+    const prevBox = { x1: 700, y1: 200, x2: 800, y2: 500, w: 100, h: 300, footX: 750, footY: 500 };
+
+    // Clean small move -> OK
+    expect(isSuspiciousJumpOrOcclusion({
+      prevBox,
+      nextDet: { footX: 785, footY: 505, w: 104, h: 305 },
+      stepSec: 0.2,
+      missedFrames: 0,
+    })).toBe(false);
+
+    // Fast break sprint (200px in 0.2s = 1000px/s) with wide stride (1.7x width) -> OK
+    expect(isSuspiciousJumpOrOcclusion({
+      prevBox,
+      nextDet: { footX: 950, footY: 505, w: 170, h: 305 },
+      stepSec: 0.2,
+      missedFrames: 0,
+    })).toBe(false);
+
+    // Unrealistic single-step jump (320px in 0.2s = 1600px/s) -> flagged
+    expect(isSuspiciousJumpOrOcclusion({
+      prevBox,
+      nextDet: { footX: 1070, footY: 500, w: 100, h: 300 },
+      stepSec: 0.2,
+      missedFrames: 0,
+    })).toBe(true);
+
+    // Extreme widened box (merged overlapping players, 2.4x width) -> flagged
+    expect(isSuspiciousJumpOrOcclusion({
+      prevBox,
+      nextDet: { footX: 760, footY: 502, w: 240, h: 310 },
+      stepSec: 0.2,
+      missedFrames: 0,
+    })).toBe(true);
+
+    // After prolonged occlusion (missedFrames > 2), allow recovery freely
+    expect(isSuspiciousJumpOrOcclusion({
+      prevBox,
+      nextDet: { footX: 970, footY: 500, w: 185, h: 310 },
+      stepSec: 0.2,
+      missedFrames: 3,
+    })).toBe(false);
+  });
+
+  it('rejects an opponent wearing a different jersey even on identical court background', () => {
+    const w = 160;
+    const h = 90;
+    const normBox = { x1: 0.4, y1: 0.2, x2: 0.5, y2: 0.8 };
+    const makePlayerOnBluePaint = (jerseyRgb) => {
+      const buf = new Uint8ClampedArray(w * h * 4);
+      // Paint entire background with light blue court paint.
+      for (let i = 0; i < buf.length; i += 4) {
+        buf[i] = 95;
+        buf[i + 1] = 160;
+        buf[i + 2] = 225;
+        buf[i + 3] = 255;
+      }
+      for (let y = Math.floor(normBox.y1 * h); y < Math.ceil(normBox.y2 * h); y += 1) {
+        const relY = (y / h - normBox.y1) / (normBox.y2 - normBox.y1);
+        // Same shoes/legs background, only upper jersey differs (white vs red).
+        const rgb = relY < 0.5 ? jerseyRgb : relY < 0.72 ? [30, 30, 30] : [95, 160, 225];
+        for (let x = Math.floor((normBox.x1 + 0.025) * w); x < Math.ceil((normBox.x2 - 0.025) * w); x += 1) {
+          const idx = (y * w + x) * 4;
+          buf[idx] = rgb[0];
+          buf[idx + 1] = rgb[1];
+          buf[idx + 2] = rgb[2];
+          buf[idx + 3] = 255;
+        }
+      }
+      return buf;
+    };
+
+    const whiteSig = extractPlayerSignature(makePlayerOnBluePaint([240, 242, 245]), w, h, normBox);
+    const redFrame = makePlayerOnBluePaint([210, 35, 35]);
+
+    const match = matchTargetDetection({
+      detections: [{
+        x1: 640,
+        y1: 180,
+        x2: 800,
+        y2: 720,
+        w: 160,
+        h: 540,
+        footX: 720,
+        footY: 720,
+        normBox,
+      }],
+      predictedX: 720,
+      predictedY: 720,
+      lastBox: { x1: 640, y1: 180, x2: 800, y2: 720, w: 160, h: 540 },
+      refSignature: whiteSig,
+      frameData: redFrame,
+      frameW: w,
+      frameH: h,
+    });
+
+    expect(match).toBeNull();
   });
 });
