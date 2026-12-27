@@ -1,3 +1,5 @@
+import { getSupabaseClient } from '../../../shared/db/index.js';
+
 // ============================================================
 // COMPETITIONS — Cascade deletion helper
 // ============================================================
@@ -208,6 +210,28 @@ export async function deleteCompetitionCascade(compId, deps = {}) {
   const uniqueShotIds = [...shotIds];
   if (uniqueShotIds.length) {
     await txMultiDeleteFn('match_shots', uniqueShotIds);
+  }
+
+  // Delete lazy-loaded match_shots directly in Supabase so unloaded rows
+  // for this competition are not left behind on the server.
+  const getSbFn = deps.getSupabaseClient || getSupabaseClient;
+  const sb = typeof getSbFn === 'function' ? getSbFn() : null;
+  if (sb && typeof sb.from === 'function') {
+    const compIdList = [...compIds];
+    const gsMatchIdList = [...gsMatchIds];
+    const runRemoteDelete = async (column, values) => {
+      for (let i = 0; i < values.length; i += 200) {
+        const chunk = values.slice(i, i + 200);
+        const { error } = await sb.from('match_shots').delete().in(column, chunk);
+        if (error) throw error;
+      }
+    };
+    try {
+      if (compIdList.length) await runRemoteDelete('competition_id', compIdList);
+      if (gsMatchIdList.length) await runRemoteDelete('gs_match_id', gsMatchIdList);
+    } catch (err) {
+      console.warn('[BSM] Failed to delete remote match_shots:', err?.message || err);
+    }
   }
 
   // Delete matches themselves.

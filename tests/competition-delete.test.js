@@ -180,4 +180,39 @@ describe('deleteCompetitionCascade', () => {
     const res = await deleteCompetitionCascade('missing', mem.deps);
     expect(res).toEqual({ deleted: false, reason: 'not_found' });
   });
+
+  it('deletes unloaded match_shots directly in Supabase scoped to the deleted competition', async () => {
+    const remoteDeletes = [];
+    const fakeSb = {
+      from: (table) => ({
+        delete: () => ({
+          in: async (col, vals) => {
+            remoteDeletes.push({ table, col, vals });
+            return { error: null };
+          },
+        }),
+      }),
+    };
+    const mem = createMemoryDeps({
+      matches: [{ id: 'm1', competition_id: 'comp-a', competition: 'Cup A' }],
+      settings: {
+        gs_competitions: [
+          { id: 'comp-a', compId: 'gs-a', name: 'Cup A', matches: [{ gsMatchId: '101' }] },
+          { id: 'comp-b', compId: 'gs-b', name: 'Cup B', matches: [{ gsMatchId: '201' }] },
+        ],
+        gs_match_index: { '101': 'm1' },
+      },
+    });
+
+    const res = await deleteCompetitionCascade('comp-a', {
+      ...mem.deps,
+      getSupabaseClient: () => fakeSb,
+    });
+
+    expect(res.deleted).toBe(true);
+    expect(remoteDeletes).toEqual([
+      { table: 'match_shots', col: 'competition_id', vals: ['comp-a', 'gs-a'] },
+      { table: 'match_shots', col: 'gs_match_id', vals: ['101'] },
+    ]);
+  });
 });
