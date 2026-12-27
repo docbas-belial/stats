@@ -1,5 +1,6 @@
 import { applyScheduleSnapshot } from '../competition-sync.js';
-import { iconSearch, iconClock, iconSync, iconX, iconCourt, iconSave, iconCheck, iconDownload } from '../../../shared/ui/icons.js';
+import { countCompetitionMatches, deleteCompetitionCascade } from '../../matches/competitions/delete.js';
+import { iconSearch, iconClock, iconSync, iconCourt, iconSave, iconCheck, iconDownload, iconTrash } from '../../../shared/ui/icons.js';
 import {
   _syncRuntime,
   _updateCompScheduleStats,
@@ -154,7 +155,7 @@ async function renderSync() {
           <span class="cursor-pointer text-[13px] font-semibold text-slate-100" onclick="selectSavedCompetition('${c.id}')">${c.name}</span>
           <span class="inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${isCompleted ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300' : 'border-blue-500/30 bg-brand/15 text-brand-light'}">${badgeText}</span>
           ${allDone ? `<button type="button" class="cursor-pointer rounded-md border border-emerald-500/40 bg-emerald-600/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-600/30" onclick="markCompCompleted('${c.id}')" title="All matches finished">All finishes — Mark Completed?</button>` : ''}
-          <button type="button" class="inline-flex cursor-pointer items-center justify-center rounded-md border border-border-subtle bg-card px-1.5 py-1 text-[11px] text-slate-300 transition hover:border-slate-600 hover:text-white" onclick="deleteSavedCompetition('${c.id}')" title="Remove from list" aria-label="Remove competition">${iconX(12)}</button>
+          <button type="button" class="inline-flex cursor-pointer items-center justify-center rounded-md border border-border-subtle bg-card px-1.5 py-1 text-[11px] text-slate-300 transition hover:border-red-500/60 hover:bg-red-500/15 hover:text-red-300" onclick="deleteSavedCompetition('${c.id}')" title="Delete competition and all matches" aria-label="Delete competition">${iconTrash(12)}</button>
         </div>`;
       }).join('')}
     </div>`}
@@ -571,12 +572,24 @@ async function selectSavedCompetition(compId) {
 }
 
 async function deleteSavedCompetition(compId) {
-  const comps = ((await getSetting('gs_competitions', [])) || []).filter(c => c.id !== compId);
-  await setSetting('gs_competitions', comps);
+  const { comp, matchCount } = await countCompetitionMatches(compId);
+  if (!comp) return;
+  const label = comp.name || comp.compId || compId;
+  const ok = confirm(
+    `Delete competition "${label}"?\n\nThis will permanently delete ${matchCount} match(es) and all related rosters, player stats, team stats, period scores, events, and shot charts.\n\nPlayer profiles will remain intact.\n\nContinue?`,
+  );
+  if (!ok) return;
+
+  const res = await deleteCompetitionCascade(compId);
+  if (!res?.deleted) {
+    toast('Competition not found', 'error');
+    return;
+  }
   if (_syncRuntime.activeCompId === compId) {
-    _syncRuntime.activeCompId = comps[0]?.id || null;
+    _syncRuntime.activeCompId = res.remainingComps?.[0]?.id || null;
     _syncRuntime.fetchedSchedule = null;
   }
+  toast(`Deleted "${label}" and ${res.deletedMatches} match(es).`, 'success');
   await renderSync();
 }
 

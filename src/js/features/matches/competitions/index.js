@@ -15,8 +15,10 @@ import {
   iconClock,
   iconFlame,
   iconSync,
+  iconTrash,
   iconTrophy,
 } from '../../../shared/ui/icons.js';
+import { countCompetitionMatches, deleteCompetitionCascade } from './delete.js';
 import { UI_FIELD_CLS, uiBadge } from '../../../shared/ui/ui.js';
 import { getFacetedFilterOptions, sortAgeGroups } from '../../../shared/ui/filter-options.js';
 import {
@@ -219,10 +221,16 @@ function _renderOngoingCards(competitions) {
         </div>
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <span class="inline-flex items-center gap-1 text-[11px] text-slate-400">${iconClock(12)} ${_esc(_formatSynced(comp.lastSyncedAt || comp.lastCheckedAt))}</span>
-          <button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed px-2.5 py-1 text-xs gap-1.5 rounded-md ${isSyncing ? 'bg-elevated hover:bg-slate-800 text-slate-100 border border-border-subtle' : 'bg-brand hover:bg-blue-500 text-white border border-transparent'}"
-            onclick="syncCompetitionNow('${_esc(comp.id)}')" ${disabled ? 'disabled' : ''}>
-            ${isSyncing ? `${iconClock(13)} Syncing…` : `${iconSync(13)} Sync Now`}
-          </button>
+          <div class="flex items-center gap-1.5">
+            <button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed px-2 py-1 text-xs rounded-md border border-border-subtle bg-card text-slate-300 hover:border-red-500/60 hover:bg-red-500/15 hover:text-red-300"
+              onclick="deleteCompetitionFromView('${_esc(comp.id)}')" title="Delete competition and all matches" aria-label="Delete competition" ${disabled ? 'disabled' : ''}>
+              ${iconTrash(13)}
+            </button>
+            <button type="button" class="inline-flex items-center justify-center font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed px-2.5 py-1 text-xs gap-1.5 rounded-md ${isSyncing ? 'bg-elevated hover:bg-slate-800 text-slate-100 border border-border-subtle' : 'bg-brand hover:bg-blue-500 text-white border border-transparent'}"
+              onclick="syncCompetitionNow('${_esc(comp.id)}')" ${disabled ? 'disabled' : ''}>
+              ${isSyncing ? `${iconClock(13)} Syncing…` : `${iconSync(13)} Sync Now`}
+            </button>
+          </div>
         </div>
       </div>`;
     }).join('')}
@@ -539,6 +547,37 @@ export async function renderCompetitions() {
   </div>`;
 }
 
+async function deleteCompetitionFromView(compId) {
+  if (_runtime.syncingCompId != null || _runtime.syncingAll) return;
+  const { comp, matchCount } = await countCompetitionMatches(compId);
+  if (!comp) {
+    toast('Competition not found', 'error');
+    return;
+  }
+  const label = comp.name || comp.compId || compId;
+  const ok = confirm(
+    `Delete competition "${label}"?\n\nThis will permanently delete ${matchCount} match(es) and all related rosters, player stats, team stats, period scores, events, and shot charts.\n\nPlayer profiles will remain intact.\n\nContinue?`,
+  );
+  if (!ok) return;
+
+  try {
+    const res = await deleteCompetitionCascade(compId);
+    if (!res?.deleted) {
+      toast('Competition not found', 'error');
+      return;
+    }
+    if (state.competitionsCompetition && state.competitionsCompetition === comp.name) {
+      state.competitionsCompetition = '';
+    }
+    toast(`Deleted "${label}" and ${res.deletedMatches} match(es).`, 'success');
+  } catch (err) {
+    console.error('[BSM] Delete competition failed:', err);
+    toast('Failed to delete competition: ' + (err?.message || err), 'error');
+  } finally {
+    await renderCompetitions();
+  }
+}
+
 if (typeof window !== 'undefined') {
   Object.assign(window, {
     renderCompetitions,
@@ -547,6 +586,7 @@ if (typeof window !== 'undefined') {
     setCompetitionFilter,
     setCompetitionMinGp,
     openCompetitionPlayerReport,
+    deleteCompetitionFromView,
   });
 }
 
@@ -561,4 +601,5 @@ export {
   competitionGroupLabel,
   syncCompetitionNow as syncCompetitionFromView,
   syncAllOngoingCompetitions,
+  deleteCompetitionFromView,
 };
