@@ -3,13 +3,13 @@ import {
   fmtMinutesAvg,
   fmtMinutesTotal,
   fmtPctStr,
-} from '../../../shared/utils/match-utils.js';
-import { normalizeGenderForLevel } from '../../../shared/config/constants.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
-import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
-import { UI_FIELD_CLS, uiButton, closeModal } from '../../../shared/ui/ui.js';
-import { openPlayerReport } from '../../../app/router.js';
-import { iconDownload, iconReset, iconUsers } from '../../../shared/ui/icons.js';
+} from '../../../../shared/utils/match-utils.js';
+import { normalizeGenderForLevel } from '../../../../shared/config/constants.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../../shared/ui/filter-options.js';
+import { setActiveTeam, syncActiveTeam } from '../../../../shared/ui/active-team.js';
+import { UI_FIELD_CLS, uiButton, closeModal } from '../../../../shared/ui/ui.js';
+import { openPlayerReport } from '../../../../app/router.js';
+import { iconDownload, iconReset, iconUsers } from '../../../../shared/ui/icons.js';
 import { getPlayerAnalyticsBaseData, buildPlayerAnalyticsRows } from './data.js';
 import { showPlayerAnalyticsFibaModal } from './modal.js';
 

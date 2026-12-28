@@ -16,8 +16,8 @@ import {
   iconVolume,
   iconVolumeOff,
   iconX,
-} from '../../shared/ui/icons.js';
-import { escapeHtml } from '../../shared/ui/ui.js';
+} from '../../../shared/ui/icons.js';
+import { escapeHtml } from '../../../shared/ui/ui.js';
 import {
   TELESTRATOR_COLORS,
   TELESTRATOR_TOOLS,

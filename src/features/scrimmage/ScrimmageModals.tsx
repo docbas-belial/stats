@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { now, txPut, uuid } from '@/js/shared/db/index.js';
+import { now, txPut, uuid } from '@/shared/db/index.js';
 import { normalizeScrimmageStatRow } from '@/js/features/scrimmage/data.js';
 import type { Player, PlayerMatchStat } from '@/types';
 

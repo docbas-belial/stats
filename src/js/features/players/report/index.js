@@ -1,10 +1,10 @@
-import { state } from '../../../shared/config/state.js';
-import { normalizeGenderForLevel } from '../../../shared/config/constants.js';
-import { escapeHtml } from '../../../shared/ui/ui.js';
-import { filterMatchesByScope, filterMatchesByPlayer, aggregatePlayerStats } from '../../../shared/utils/match-utils.js';
+import { state } from '../../../../shared/config/state.js';
+import { normalizeGenderForLevel } from '../../../../shared/config/constants.js';
+import { escapeHtml } from '../../../../shared/ui/ui.js';
+import { filterMatchesByScope, filterMatchesByPlayer, aggregatePlayerStats } from '../../../../shared/utils/match-utils.js';
 import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../report-cards/index.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
-import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../../shared/ui/filter-options.js';
+import { setActiveTeam, syncActiveTeam } from '../../../../shared/ui/active-team.js';
 import {
   iconReset,
   iconCard,
@@ -13,7 +13,7 @@ import {
   iconUsers,
   iconTrophy,
   iconTarget,
-} from '../../../shared/ui/icons.js';
+} from '../../../../shared/ui/icons.js';
 import { renderDetailTab, renderRatingTab, renderRecapTab, renderTeamContributionTab } from './tabs.js';
 import {
   _PR_CARD_FORMAT_KEY,

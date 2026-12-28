@@ -1,8 +1,8 @@
-import { loadMatchMetaMap } from '../../../shared/utils/match-utils.js';
+import { loadMatchMetaMap } from '../../../../shared/utils/match-utils.js';
 import { renderReportStage, exportReportStage, ensureReportStyles } from '../tab-export/index.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
-import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
-import { iconDownload } from '../../../shared/ui/icons.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../../shared/ui/filter-options.js';
+import { setActiveTeam, syncActiveTeam } from '../../../../shared/ui/active-team.js';
+import { iconDownload } from '../../../../shared/ui/icons.js';
 import { buildVrcReport, vrcSections, vrcYear } from './vrc-builder.js';
 import {
   downloadFile,

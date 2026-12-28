@@ -1,5 +1,5 @@
-import { state } from '../../shared/config/state.js';
-import { UI_FIELD_CLS, UI_FORM_GROUP_CLS, UI_FORM_ROW_CLS, UI_LABEL_CLS } from '../../shared/ui/ui.js';
+import { state } from '../../../shared/config/state.js';
+import { UI_FIELD_CLS, UI_FORM_GROUP_CLS, UI_FORM_ROW_CLS, UI_LABEL_CLS } from '../../../shared/ui/ui.js';
 import { filterMatches } from './list.js';
 
 let _renderMatchesHandler = null;

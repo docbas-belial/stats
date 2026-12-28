@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { audit, getSetting, now, txGetAll, txPut, uuid } from '@/js/shared/db/index.js';
+import { audit, getSetting, now, txGetAll, txPut, uuid } from '@/shared/db/index.js';
 import type { Match } from '@/types';
 
 const FIELD_CLS =

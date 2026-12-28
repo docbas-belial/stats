@@ -1,8 +1,8 @@
-import { state } from '../../../shared/config/state.js';
-import { escapeHtml, toast } from '../../../shared/ui/ui.js';
+import { state } from '../../../../shared/config/state.js';
+import { escapeHtml, toast } from '../../../../shared/ui/ui.js';
 import { downloadElementAsJpg } from '../player-report.js';
 import { buildHexHeatmapMarkup, buildHalfCourtSvgMarkup, buildCompactZoneGridHtml, extractShotHalfCourtPoint } from '../../stats/shot-heatmap.js';
-import { iconCard, iconStats, iconDownload, iconX } from '../../../shared/ui/icons.js';
+import { iconCard, iconStats, iconDownload, iconX } from '../../../../shared/ui/icons.js';
 import { fmt1, fmtPct, fmtPct1, formatShortTeamCode } from './formatters.js';
 
 export const _PR_CARD_FORMAT_KEY = 'ys_pr_card_format';

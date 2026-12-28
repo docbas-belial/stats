@@ -1,7 +1,7 @@
 // ============================================================
 // VIDEO ANALYSIS — LOCAL INDEXEDDB STORAGE & FILE HANDLES
 // ============================================================
-import { idbGet, idbSet } from '../../shared/db/index.js';
+import { idbGet, idbSet } from '../../../shared/db/index.js';
 import { IDB_VIDEO_HANDLES_KEY, IDB_VIDEO_KEY } from './constants.js';
 
 /** Load persisted cuts, annotations, and history from IndexedDB, migrating legacy keys. */

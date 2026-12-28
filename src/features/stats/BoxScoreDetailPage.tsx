@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { canWriteData } from '@/js/app/auth.js';
-import { navigate, showManualStatsModal } from '@/js/app/router.js';
-import { state } from '@/js/shared/config/state.js';
-import { audit, getSetting, now, txGet, txGetAll, txPut, uuid } from '@/js/shared/db/index.js';
-import { loadMatchMetaMap } from '@/js/shared/utils/match-utils.js';
+import { canWriteData } from '@/app/auth.js';
+import { navigate, showManualStatsModal } from '@/app/router.js';
+import { state } from '@/shared/config/state.js';
+import { audit, getSetting, now, txGet, txGetAll, txPut, uuid } from '@/shared/db/index.js';
+import { loadMatchMetaMap } from '@/shared/utils/match-utils.js';
 import {
   _BS_FILTER_STORAGE_KEY,
   _buildGsHomeNumberMap,

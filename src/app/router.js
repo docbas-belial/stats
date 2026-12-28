@@ -277,7 +277,7 @@ export async function openPlayerReport({
 }
 
 export async function showManualStatsModal(matchId) {
-  const m = await import('../features/matches/manual-stats.js');
+  const m = await import('../js/features/matches/manual-stats.js');
   return m.showManualStatsModal(matchId);
 }
 

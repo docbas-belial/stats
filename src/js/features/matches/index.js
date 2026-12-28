@@ -1,6 +1,6 @@
-import { state } from '../../shared/config/state.js';
-import { loadMatchMetaMap } from '../../shared/utils/match-utils.js';
-import { normalizeGenderForLevel } from '../../shared/config/constants.js';
+import { state } from '../../../shared/config/state.js';
+import { loadMatchMetaMap } from '../../../shared/utils/match-utils.js';
+import { normalizeGenderForLevel } from '../../../shared/config/constants.js';
 import { renderHeadToHeadTab } from './h2h.js';
 import { renderLeaderboardTab } from './leaderboard.js';
 import {

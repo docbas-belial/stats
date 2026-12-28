@@ -10,8 +10,8 @@ import {
   iconTrash,
   iconVideo,
   iconX,
-} from '../../shared/ui/icons.js';
-import { UI_FIELD_CLS, escapeHtml } from '../../shared/ui/ui.js';
+} from '../../../shared/ui/icons.js';
+import { UI_FIELD_CLS, escapeHtml } from '../../../shared/ui/ui.js';
 import { getToolIconSvg } from '../video-analysis/telestrator/constants.js';
 import {
   COURT_DIMS,

@@ -1,4 +1,4 @@
-import { UI_FIELD_CLS, UI_FORM_GROUP_CLS, UI_LABEL_CLS } from '../../shared/ui/ui.js';
+import { UI_FIELD_CLS, UI_FORM_GROUP_CLS, UI_LABEL_CLS } from '../../../shared/ui/ui.js';
 
 // ============================================================
 // MERGE SERVICE — Team & Player Alias + Deduplication

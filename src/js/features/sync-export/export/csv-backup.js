@@ -1,5 +1,5 @@
-import { aggregatePlayerStats, loadMatchMetaMap } from '../../../shared/utils/match-utils.js';
-import { iconDownload, iconStats } from '../../../shared/ui/icons.js';
+import { aggregatePlayerStats, loadMatchMetaMap } from '../../../../shared/utils/match-utils.js';
+import { iconDownload, iconStats } from '../../../../shared/ui/icons.js';
 
 export function renderBackupTabHtml(data, seasons) {
   return `

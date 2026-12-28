@@ -1,5 +1,5 @@
-import { UI_CARD_CLS, UI_CARD_HEADER_CLS, UI_CARD_TITLE_CLS, escapeHtml } from '../../../shared/ui/ui.js';
-import { fmtMinutesAvg } from '../../../shared/utils/match-utils.js';
+import { UI_CARD_CLS, UI_CARD_HEADER_CLS, UI_CARD_TITLE_CLS, escapeHtml } from '../../../../shared/ui/ui.js';
+import { fmtMinutesAvg } from '../../../../shared/utils/match-utils.js';
 import { buildHexHeatmapMarkup, buildZoneBreakdownHtml } from '../../stats/shot-heatmap.js';
 import { fmt1, fmtPct, renderDonutSvg, renderGameByGameChart, renderRadarSvg } from './formatters.js';
 

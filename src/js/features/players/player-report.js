@@ -1,4 +1,4 @@
-import { computePlayerDerived, matchRecordKeys, normalizeBoxRow, resolvePmsTeam } from '../../shared/utils/match-utils.js';
+import { computePlayerDerived, matchRecordKeys, normalizeBoxRow, resolvePmsTeam } from '../../../shared/utils/match-utils.js';
 
 export function fmtMinutesAvg(totalMins, gp) {
   if (!gp || totalMins == null || totalMins <= 0) return '—';

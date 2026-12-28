@@ -1,7 +1,7 @@
 // ============================================================
 // VIDEO ANALYSIS — TELESTRATOR OVERLAY, FREEZE & AUTO-TRACK
 // ============================================================
-import { toast } from '../../shared/ui/ui.js';
+import { toast } from '../../../shared/ui/ui.js';
 import { trackLocalPlayerWithAI } from './ai-tracker.js';
 import {
   getCirclePositionAtTime,

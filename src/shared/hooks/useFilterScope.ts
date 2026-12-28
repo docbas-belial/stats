@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { normalizeGenderForLevel } from '@/js/shared/config/constants.js';
+import { normalizeGenderForLevel } from '@/shared/config/constants.js';
 import type { ClubAgeGroup, FilterScope, Gender, Level } from '@/types';
 
 const EMPTY_SCOPE: FilterScope = {

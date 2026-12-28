@@ -1,4 +1,4 @@
-import { aggregatePlayerStats } from '../../shared/utils/match-utils.js';
+import { aggregatePlayerStats } from '../../../shared/utils/match-utils.js';
 
 const SLOTS = ['PG', 'SG', 'SF', 'PF', 'C'];
 

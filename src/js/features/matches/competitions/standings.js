@@ -1,7 +1,7 @@
 import {
   isMixGenderAllowed,
   normalizeGenderForLevel,
-} from '../../../shared/config/constants.js';
+} from '../../../../shared/config/constants.js';
 
 export const LEADER_CATEGORIES = [
   { id: 'pts', label: 'PTS', title: 'Points', key: 'ppg', fmt: p => p.ppg.toFixed(1) },

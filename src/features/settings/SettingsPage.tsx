@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { canWriteData } from '@/js/app/auth.js';
-import { SCHEMA_VERSION } from '@/js/shared/config/constants.js';
-import { state } from '@/js/shared/config/state.js';
-import { getSetting, setSetting, STORES, txClear } from '@/js/shared/db/index.js';
+import { canWriteData } from '@/app/auth.js';
+import { SCHEMA_VERSION } from '@/shared/config/constants.js';
+import { state } from '@/shared/config/state.js';
+import { getSetting, setSetting, STORES, txClear } from '@/shared/db/index.js';
 import { renderBackup } from '@/js/features/sync-export/backup.js';
 import { useModal, useToast } from '@/components/shell';
 

@@ -2,7 +2,7 @@
 // MANUAL STATS INPUT  (Home + Opponent tabs, with MIN column)
 // ============================================================
 
-import { UI_FIELD_CLS, uiButton } from '../../shared/ui/ui.js';
+import { UI_FIELD_CLS, uiButton } from '../../../shared/ui/ui.js';
 
 import {
   iconAlert,
@@ -11,7 +11,7 @@ import {
   iconSave,
   iconX,
   iconZap,
-} from '../../shared/ui/icons.js';
+} from '../../../shared/ui/icons.js';
 
 // Input columns follow FIBA order:
 // # | Player | MIN | PTS | 2PT M | 2PT A | 3PT M | 3PT A | FT A | FT M | ORB | DRB | REB | AST | TO | STL | BLK | PF

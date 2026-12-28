@@ -1,4 +1,4 @@
-import { loadMatchMetaMap, aggregateTeamMatches, dedupeMatchesBySourceId } from '../../../shared/utils/match-utils.js';
+import { loadMatchMetaMap, aggregateTeamMatches, dedupeMatchesBySourceId } from '../../../../shared/utils/match-utils.js';
 
 let _taBaseCache = { rev: -1, data: null };
 

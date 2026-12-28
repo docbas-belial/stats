@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { BSM_LEVELS, BSM_POSITIONS, isMixGenderAllowed, normalizeGenderForLevel } from '@/js/shared/config/constants.js';
-import { audit, now, txPut, uuid } from '@/js/shared/db/index.js';
+import { BSM_LEVELS, BSM_POSITIONS, isMixGenderAllowed, normalizeGenderForLevel } from '@/shared/config/constants.js';
+import { audit, now, txPut, uuid } from '@/shared/db/index.js';
 import type { Player } from '@/types';
 
 const FIELD_CLS =

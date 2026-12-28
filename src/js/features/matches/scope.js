@@ -1,14 +1,14 @@
-import { state } from '../../shared/config/state.js';
+import { state } from '../../../shared/config/state.js';
 import {
   extractMatchYear,
   extractMatchAgeGroup,
   normalizeGender,
-} from '../../shared/utils/match-utils.js';
-import { canWriteData } from '../../app/auth.js';
-import { isMixGenderAllowed } from '../../shared/config/constants.js';
-import { getFacetedFilterOptions, sortAgeGroups } from '../../shared/ui/filter-options.js';
-import { iconFilter, iconReset } from '../../shared/ui/icons.js';
-import { UI_FIELD_CLS, uiBadge, uiButton, uiEmptyState } from '../../shared/ui/ui.js';
+} from '../../../shared/utils/match-utils.js';
+import { canWriteData } from '../../../app/auth.js';
+import { isMixGenderAllowed } from '../../../shared/config/constants.js';
+import { getFacetedFilterOptions, sortAgeGroups } from '../../../shared/ui/filter-options.js';
+import { iconFilter, iconReset } from '../../../shared/ui/icons.js';
+import { UI_FIELD_CLS, uiBadge, uiButton, uiEmptyState } from '../../../shared/ui/ui.js';
 
 const _matchYear = extractMatchYear;
 const _matchAgeGroup = extractMatchAgeGroup;

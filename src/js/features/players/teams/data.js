@@ -7,7 +7,7 @@ import {
   normalizeGender,
   normalizeMatchLevel,
   resolvePmsTeam,
-} from '../../../shared/utils/match-utils.js';
+} from '../../../../shared/utils/match-utils.js';
 
 export function getTeamMatchGender(match, gs, compMeta = null) {
   return normalizeGender(

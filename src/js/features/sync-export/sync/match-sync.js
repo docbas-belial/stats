@@ -3,7 +3,7 @@ import {
   parseMatchShots,
   _fetchJson,
 } from '../competition-sync.js';
-import { saveMatchShots } from '../../../shared/db/index.js';
+import { saveMatchShots } from '../../../../shared/db/index.js';
 import { _scheduleCloudFlush } from './state.js';
 import {
   _fetchGeniusDoc,

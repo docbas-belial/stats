@@ -1,8 +1,8 @@
 // ============================================================
 // VIDEO ANALYSIS — TIMELINE, RANGE & CUT LIST CONTROLLER
 // ============================================================
-import { iconEdit, iconPlay, iconTrash, iconX } from '../../shared/ui/icons.js';
-import { escapeHtml, toast } from '../../shared/ui/ui.js';
+import { iconEdit, iconPlay, iconTrash, iconX } from '../../../shared/ui/icons.js';
+import { escapeHtml, toast } from '../../../shared/ui/ui.js';
 import { buildAnnotationBadgeLabel, getAnnotationsForCut, getToolIconSvg } from './video-telestrator.js';
 import {
   MARKER_COLORS,

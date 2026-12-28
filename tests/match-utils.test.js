@@ -9,7 +9,7 @@ import {
   aggregateTeamMatches,
   aggregatePlayerStats,
   filterMatchesByPlayer,
-} from '../src/js/shared/utils/match-utils.js';
+} from '../src/shared/utils/match-utils.js';
 
 describe('match-utils', () => {
   it('extracts match year and ageGroup from gs_match_ or match fallback', () => {

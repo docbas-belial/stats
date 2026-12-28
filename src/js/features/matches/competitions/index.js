@@ -1,13 +1,13 @@
-import { state } from '../../../shared/config/state.js';
+import { state } from '../../../../shared/config/state.js';
 import {
   BSM_LEVELS,
   BSM_CLUB_AGES,
-} from '../../../shared/config/constants.js';
+} from '../../../../shared/config/constants.js';
 import {
   loadMatchMetaMap,
   filterMatchesByScope,
   aggregatePlayerStats,
-} from '../../../shared/utils/match-utils.js';
+} from '../../../../shared/utils/match-utils.js';
 import { computeScheduleCounts } from '../../sync-export/competition-sync.js';
 import {
   iconCalendar,
@@ -17,10 +17,10 @@ import {
   iconSync,
   iconTrash,
   iconTrophy,
-} from '../../../shared/ui/icons.js';
+} from '../../../../shared/ui/icons.js';
 import { countCompetitionMatches, deleteCompetitionCascade } from './delete.js';
-import { UI_FIELD_CLS, uiBadge } from '../../../shared/ui/ui.js';
-import { getFacetedFilterOptions, sortAgeGroups } from '../../../shared/ui/filter-options.js';
+import { UI_FIELD_CLS, uiBadge } from '../../../../shared/ui/ui.js';
+import { getFacetedFilterOptions, sortAgeGroups } from '../../../../shared/ui/filter-options.js';
 import {
   LEADER_CATEGORIES,
   dateValue,

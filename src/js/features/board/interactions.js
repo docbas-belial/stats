@@ -1,4 +1,4 @@
-import { toast } from '../../shared/ui/ui.js';
+import { toast } from '../../../shared/ui/ui.js';
 import { COURT_DIMS, TOOLS, buildPresetTokens } from './constants.js';
 import { computeNextFrameTokensFromStrokes, stopBoardPlay } from './player.js';
 import {

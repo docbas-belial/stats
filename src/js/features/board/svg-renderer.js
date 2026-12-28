@@ -1,4 +1,4 @@
-import { escapeHtml } from '../../shared/ui/ui.js';
+import { escapeHtml } from '../../../shared/ui/ui.js';
 import { sampleDribbleWavePoints } from '../video-analysis/telestrator/constants.js';
 import { COURT_DIMS } from './constants.js';
 import { boardState } from './state.js';

@@ -1,5 +1,5 @@
-import { iconClock, iconPlay, iconTrash } from '../../shared/ui/icons.js';
-import { escapeHtml } from '../../shared/ui/ui.js';
+import { iconClock, iconPlay, iconTrash } from '../../../shared/ui/icons.js';
+import { escapeHtml } from '../../../shared/ui/ui.js';
 import { fmtTime, formatHistoryDate } from './constants.js';
 
 export function renderHistoryView(vaState, $) {

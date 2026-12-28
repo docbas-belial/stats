@@ -1,6 +1,6 @@
 import { applyScheduleSnapshot } from '../competition-sync.js';
 import { countCompetitionMatches, deleteCompetitionCascade } from '../../matches/competitions/delete.js';
-import { iconSearch, iconClock, iconSync, iconCourt, iconSave, iconCheck, iconDownload, iconTrash } from '../../../shared/ui/icons.js';
+import { iconSearch, iconClock, iconSync, iconCourt, iconSave, iconCheck, iconDownload, iconTrash } from '../../../../shared/ui/icons.js';
 import {
   _syncRuntime,
   _updateCompScheduleStats,

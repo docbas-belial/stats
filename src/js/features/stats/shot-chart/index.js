@@ -1,7 +1,7 @@
-import { loadMatchMetaMap, extractMatchYear, normalizeGender } from '../../../shared/utils/match-utils.js';
-import { syncActiveTeam } from '../../../shared/ui/active-team.js';
-import { iconReset, iconTarget } from '../../../shared/ui/icons.js';
-import { UI_FIELD_CLS, uiButton } from '../../../shared/ui/ui.js';
+import { loadMatchMetaMap, extractMatchYear, normalizeGender } from '../../../../shared/utils/match-utils.js';
+import { syncActiveTeam } from '../../../../shared/ui/active-team.js';
+import { iconReset, iconTarget } from '../../../../shared/ui/icons.js';
+import { UI_FIELD_CLS, uiButton } from '../../../../shared/ui/ui.js';
 import {
   _cleanPlayerLabel,
   _normTokenStr,

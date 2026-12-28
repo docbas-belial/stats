@@ -1,4 +1,4 @@
-import { isMixGenderAllowed } from '@/js/shared/config/constants.js';
+import { isMixGenderAllowed } from '@/shared/config/constants.js';
 import type { ClubAgeGroup, FilterScope, Gender, Level } from '@/types';
 
 const FIELD_CLS =

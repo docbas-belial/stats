@@ -1,18 +1,18 @@
-import { state } from '../../shared/config/state.js';
+import { state } from '../../../shared/config/state.js';
 import {
   filterMatchesByScope,
   aggregateTeamMatches,
   aggregatePlayerStats,
   fmtMinutesAvg,
   fmtPctStr,
-} from '../../shared/utils/match-utils.js';
+} from '../../../shared/utils/match-utils.js';
 import {
   buildHalfCourtSvgMarkup,
   buildHexHeatmapMarkup,
   extractShotHalfCourtPoint,
 } from '../stats/shot-heatmap.js';
-import { iconCourt, iconFilter, iconSwap } from '../../shared/ui/icons.js';
-import { UI_CARD_HEADER_CLS, UI_CARD_TITLE_CLS, UI_FIELD_CLS, UI_LABEL_CLS, uiBadge, uiEmptyState } from '../../shared/ui/ui.js';
+import { iconCourt, iconFilter, iconSwap } from '../../../shared/ui/icons.js';
+import { UI_CARD_HEADER_CLS, UI_CARD_TITLE_CLS, UI_FIELD_CLS, UI_LABEL_CLS, uiBadge, uiEmptyState } from '../../../shared/ui/ui.js';
 
 const _CATEGORY_KEYS = new Set(['regular', 'friendly', 'playoff', 'tournament']);
 

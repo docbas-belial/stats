@@ -1,4 +1,4 @@
-import { toast } from '../../shared/ui/ui.js';
+import { toast } from '../../../shared/ui/ui.js';
 import { fmtTime } from './constants.js';
 
 export function createYouTubeBridge(ctx) {

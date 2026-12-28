@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { openBoxScore } from '@/js/app/router.js';
-import { state } from '@/js/shared/config/state.js';
-import { setActiveTeam, syncActiveTeam } from '@/js/shared/ui/active-team.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/js/shared/ui/filter-options.js';
-import { filterMatchesByScope } from '@/js/shared/utils/match-utils.js';
+import { openBoxScore } from '@/app/router.js';
+import { state } from '@/shared/config/state.js';
+import { setActiveTeam, syncActiveTeam } from '@/shared/ui/active-team.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
+import { filterMatchesByScope } from '@/shared/utils/match-utils.js';
 import { buildTeamLineupData } from '@/js/features/players/team-lineup.js';
 import { buildTeamAnalyticsMetrics, getTeamAnalyticsBaseData } from '@/js/features/stats/team-analytics/data.js';
 import { renderTeamLineupSection } from '@/js/features/stats/team-analytics/lineup.js';

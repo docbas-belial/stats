@@ -1,5 +1,5 @@
-import { iconDownload, iconReset, iconVideo, iconX } from '../../shared/ui/icons.js';
-import { escapeHtml, toast } from '../../shared/ui/ui.js';
+import { iconDownload, iconReset, iconVideo, iconX } from '../../../shared/ui/icons.js';
+import { escapeHtml, toast } from '../../../shared/ui/ui.js';
 import { COURT_DIMS, FRAME_DURATION_MS } from './constants.js';
 import { interpolateBoardTokens, stopBoardPlay } from './player.js';
 import {

@@ -1,4 +1,4 @@
-import { getMatchFilterMetadata, getSupabaseClient } from '../../../shared/db/index.js';
+import { getMatchFilterMetadata, getSupabaseClient } from '../../../../shared/db/index.js';
 
 const _escHtml = s => String(s ?? '')
   .replace(/&/g, '&amp;')

@@ -27,7 +27,7 @@ describe('boxscore per-match jersey number (setPlayerNumber)', () => {
     ];
     events = [];
 
-    const stateMod = await import('../src/js/shared/config/state.js');
+    const stateMod = await import('../src/shared/config/state.js');
     state = stateMod.state;
     state.selectedMatchId = 'm1';
     state.bsView = 'detail';

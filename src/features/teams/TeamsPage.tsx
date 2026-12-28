@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { state } from '@/js/shared/config/state.js';
-import { normalizeGender } from '@/js/shared/utils/match-utils.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/js/shared/ui/filter-options.js';
-import { setActiveTeam, syncActiveTeam } from '@/js/shared/ui/active-team.js';
+import { state } from '@/shared/config/state.js';
+import { normalizeGender } from '@/shared/utils/match-utils.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
+import { setActiveTeam, syncActiveTeam } from '@/shared/ui/active-team.js';
 import {
   buildTeamProfileData,
   getTeamMatchGender,

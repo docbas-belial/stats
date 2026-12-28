@@ -1,4 +1,4 @@
-import { state } from '../../../shared/config/state.js';
+import { state } from '../../../../shared/config/state.js';
 import { extractMatchYear } from '../player-report.js';
 import {
   dedupeMatchesBySourceId,
@@ -7,7 +7,7 @@ import {
   matchRecordKeys,
   normalizeBoxRow,
   resolvePmsTeam,
-} from '../../../shared/utils/match-utils.js';
+} from '../../../../shared/utils/match-utils.js';
 
 export const PLAYERS_FILTER_STORAGE_KEY = 'ys_players_filters_v1';
 

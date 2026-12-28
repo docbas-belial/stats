@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { state } from '../src/js/shared/config/state.js';
+import { state } from '../src/shared/config/state.js';
 
 function setupGlobals() {
   const tabContent = { innerHTML: '' };

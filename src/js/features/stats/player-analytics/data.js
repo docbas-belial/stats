@@ -5,7 +5,7 @@ import {
   computePlayerDerived,
   createEmptyBox,
   mergeBoxInto,
-} from '../../../shared/utils/match-utils.js';
+} from '../../../../shared/utils/match-utils.js';
 
 let _paBaseCache = { rev: -1, data: null };
 

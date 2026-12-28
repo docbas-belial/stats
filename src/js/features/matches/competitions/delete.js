@@ -1,4 +1,4 @@
-import { getSupabaseClient } from '../../../shared/db/index.js';
+import { getSupabaseClient } from '../../../../shared/db/index.js';
 
 // ============================================================
 // COMPETITIONS — Cascade deletion helper

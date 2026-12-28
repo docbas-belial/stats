@@ -1,11 +1,11 @@
-import { state } from '../../shared/config/state.js';
+import { state } from '../../../shared/config/state.js';
 import {
   filterMatchesByScope,
   aggregatePlayerStats,
   fmtPctStr,
-} from '../../shared/utils/match-utils.js';
-import { iconFilter, iconTrophy } from '../../shared/ui/icons.js';
-import { UI_CARD_HEADER_CLS, UI_CARD_TITLE_CLS, uiButton, uiEmptyState } from '../../shared/ui/ui.js';
+} from '../../../shared/utils/match-utils.js';
+import { iconFilter, iconTrophy } from '../../../shared/ui/icons.js';
+import { UI_CARD_HEADER_CLS, UI_CARD_TITLE_CLS, uiButton, uiEmptyState } from '../../../shared/ui/ui.js';
 
 const _CATEGORY_KEYS = new Set(['regular', 'friendly', 'playoff', 'tournament']);
 

@@ -1,5 +1,5 @@
-import { canWriteData } from '../../app/auth.js';
-import { iconSave, iconCheck, iconAlert, iconUpload, iconDownload, iconCopy, iconEdit } from '../../shared/ui/icons.js';
+import { canWriteData } from '../../../app/auth.js';
+import { iconSave, iconCheck, iconAlert, iconUpload, iconDownload, iconCopy, iconEdit } from '../../../shared/ui/icons.js';
 
 // ============================================================
 // BACKUP & RESTORE

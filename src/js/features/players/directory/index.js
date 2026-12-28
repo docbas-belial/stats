@@ -1,10 +1,10 @@
-import { state } from '../../../shared/config/state.js';
-import { canWriteData } from '../../../app/auth.js';
-import { BSM_CLUB_AGES, BSM_LEVELS, isMixGenderAllowed } from '../../../shared/config/constants.js';
-import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
-import { UI_FIELD_CLS, uiButton } from '../../../shared/ui/ui.js';
-import { iconCard, iconLink, iconPlus, iconX } from '../../../shared/ui/icons.js';
+import { state } from '../../../../shared/config/state.js';
+import { canWriteData } from '../../../../app/auth.js';
+import { BSM_CLUB_AGES, BSM_LEVELS, isMixGenderAllowed } from '../../../../shared/config/constants.js';
+import { setActiveTeam, syncActiveTeam } from '../../../../shared/ui/active-team.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../../shared/ui/filter-options.js';
+import { UI_FIELD_CLS, uiButton } from '../../../../shared/ui/ui.js';
+import { iconCard, iconLink, iconPlus, iconX } from '../../../../shared/ui/icons.js';
 import {
   _aggregateScopedEntries,
   _buildPlayerDirectoryData,

@@ -1,10 +1,10 @@
-import { filterMatchesByScope } from '../../../shared/utils/match-utils.js';
-import { normalizeGenderForLevel } from '../../../shared/config/constants.js';
-import { UI_FIELD_CLS, escapeHtml, uiButton } from '../../../shared/ui/ui.js';
-import { iconDownload, iconReset, iconStats } from '../../../shared/ui/icons.js';
+import { filterMatchesByScope } from '../../../../shared/utils/match-utils.js';
+import { normalizeGenderForLevel } from '../../../../shared/config/constants.js';
+import { UI_FIELD_CLS, escapeHtml, uiButton } from '../../../../shared/ui/ui.js';
+import { iconDownload, iconReset, iconStats } from '../../../../shared/ui/icons.js';
 import { buildTeamLineupData } from '../../players/team-lineup.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
-import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../../shared/ui/filter-options.js';
+import { setActiveTeam, syncActiveTeam } from '../../../../shared/ui/active-team.js';
 import { getTeamAnalyticsBaseData, buildTeamAnalyticsMetrics } from './data.js';
 import { renderTeamLineupSection } from './lineup.js';
 

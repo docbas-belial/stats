@@ -1,5 +1,5 @@
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
-import { setActiveTeam } from '../../../shared/ui/active-team.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../../shared/ui/filter-options.js';
+import { setActiveTeam } from '../../../../shared/ui/active-team.js';
 import { filterGlobalShotChart } from './canvas.js';
 
 function _syncShotChartMixGenderOption(level) {

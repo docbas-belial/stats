@@ -1,4 +1,4 @@
-import { escapeHtml } from '../../../shared/ui/ui.js';
+import { escapeHtml } from '../../../../shared/ui/ui.js';
 
 function renderTop5Column(title, list, scoreKey, accentColor, subFn) {
   const maxVal = Math.max(1, ...list.map(p => Math.abs(p[scoreKey] || 0)));

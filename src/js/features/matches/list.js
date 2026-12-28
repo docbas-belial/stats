@@ -1,7 +1,7 @@
-import { canWriteData } from '../../app/auth.js';
-import { filterMatchesByScope } from '../../shared/utils/match-utils.js';
-import { iconCalendar, iconPlay, iconStats, iconTrash } from '../../shared/ui/icons.js';
-import { UI_FIELD_CLS, uiBadge, uiButton, uiEmptyState } from '../../shared/ui/ui.js';
+import { canWriteData } from '../../../app/auth.js';
+import { filterMatchesByScope } from '../../../shared/utils/match-utils.js';
+import { iconCalendar, iconPlay, iconStats, iconTrash } from '../../../shared/ui/icons.js';
+import { UI_FIELD_CLS, uiBadge, uiButton, uiEmptyState } from '../../../shared/ui/ui.js';
 import {
   MATCH_PAGE_SIZE,
   _matchUi,

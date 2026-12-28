@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { state } from '@/js/shared/config/state.js';
-import { setActiveTeam, syncActiveTeam } from '@/js/shared/ui/active-team.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/js/shared/ui/filter-options.js';
-import { filterMatchesByScope, fmtMinutesAvg, fmtMinutesTotal, fmtPctStr } from '@/js/shared/utils/match-utils.js';
+import { state } from '@/shared/config/state.js';
+import { setActiveTeam, syncActiveTeam } from '@/shared/ui/active-team.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
+import { filterMatchesByScope, fmtMinutesAvg, fmtMinutesTotal, fmtPctStr } from '@/shared/utils/match-utils.js';
 import { buildPlayerAnalyticsRows, getPlayerAnalyticsBaseData } from '@/js/features/stats/player-analytics/data.js';
 import { showPlayerAnalyticsFibaModal } from '@/js/features/stats/player-analytics/modal.js';
 import { useFilterScope, writeStoredScope } from '@/shared/hooks/useFilterScope';

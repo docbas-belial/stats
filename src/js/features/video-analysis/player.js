@@ -1,8 +1,8 @@
 // ============================================================
 // VIDEO ANALYSIS — PLAYER, PLAYBACK LOOP & HISTORY CONTROLLER
 // ============================================================
-import { idbSet } from '../../shared/db/index.js';
-import { toast } from '../../shared/ui/ui.js';
+import { idbSet } from '../../../shared/db/index.js';
+import { toast } from '../../../shared/ui/ui.js';
 import { IDB_VIDEO_KEY, fmtTime, parseYouTubeId } from './constants.js';
 import { deleteLocalFileHandle, getLocalFileHandle, saveLocalFileHandle } from './storage.js';
 import { renderHistoryView } from './player-history.js';

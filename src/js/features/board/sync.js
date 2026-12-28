@@ -1,5 +1,5 @@
-import { getSupabaseClient, isSupabaseEnabled } from '../../shared/db/index.js';
-import { toast } from '../../shared/ui/ui.js';
+import { getSupabaseClient, isSupabaseEnabled } from '../../../shared/db/index.js';
+import { toast } from '../../../shared/ui/ui.js';
 import {
   getBoardLastPullIso,
   getBoardSyncUserId,

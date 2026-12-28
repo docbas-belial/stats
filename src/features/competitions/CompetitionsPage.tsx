@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { state } from '@/js/shared/config/state.js';
-import { BSM_CLUB_AGES, BSM_LEVELS } from '@/js/shared/config/constants.js';
-import { getSetting, txGetAll } from '@/js/shared/db/index.js';
-import { aggregatePlayerStats, filterMatchesByScope, loadMatchMetaMap } from '@/js/shared/utils/match-utils.js';
-import { getFacetedFilterOptions, sortAgeGroups } from '@/js/shared/ui/filter-options.js';
+import { state } from '@/shared/config/state.js';
+import { BSM_CLUB_AGES, BSM_LEVELS } from '@/shared/config/constants.js';
+import { getSetting, txGetAll } from '@/shared/db/index.js';
+import { aggregatePlayerStats, filterMatchesByScope, loadMatchMetaMap } from '@/shared/utils/match-utils.js';
+import { getFacetedFilterOptions, sortAgeGroups } from '@/shared/ui/filter-options.js';
 import { computeScheduleCounts } from '@/js/features/sync-export/competition-sync.js';
 import { countCompetitionMatches, deleteCompetitionCascade } from '@/js/features/matches/competitions/delete.js';
 import {
@@ -17,7 +17,7 @@ import {
   getCompetitionFilterOptions,
   groupMatchesByCompetition,
 } from '@/js/features/matches/competitions/standings.js';
-import { openPlayerReport } from '@/js/app/router.js';
+import { openPlayerReport } from '@/app/router.js';
 import { useModal, useToast } from '@/components/shell';
 import {
   CalendarIcon,

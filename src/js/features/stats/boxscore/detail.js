@@ -1,12 +1,12 @@
-import { canWriteData } from '../../../app/auth.js';
-import { loadMatchMetaMap } from '../../../shared/utils/match-utils.js';
+import { canWriteData } from '../../../../app/auth.js';
+import { loadMatchMetaMap } from '../../../../shared/utils/match-utils.js';
 import {
   iconAlert,
   iconEdit,
   iconStats,
   iconTarget,
-} from '../../../shared/ui/icons.js';
-import { uiBadge, uiButton } from '../../../shared/ui/ui.js';
+} from '../../../../shared/ui/icons.js';
+import { uiBadge, uiButton } from '../../../../shared/ui/ui.js';
 import {
   _escHtml,
   _BS_FILTER_STORAGE_KEY,

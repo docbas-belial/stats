@@ -3,7 +3,7 @@ import {
   detectCompStatus,
   selectMatchesToSync,
 } from '../competition-sync.js';
-import { iconAlert } from '../../../shared/ui/icons.js';
+import { iconAlert } from '../../../../shared/ui/icons.js';
 
 const AUTO_SYNC_SETTING_KEY = 'gs_last_auto_sync_at';
 

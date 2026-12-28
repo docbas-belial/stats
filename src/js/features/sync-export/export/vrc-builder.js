@@ -6,7 +6,7 @@ import {
   pmsRowsByMatch,
   resolvePmsTeam,
   rowsForMatch,
-} from '../../../shared/utils/match-utils.js';
+} from '../../../../shared/utils/match-utils.js';
 import { buildVrcShotChart } from './shot-court.js';
 
 export const vrcSections = ['Team Overview', 'Team Analytics', 'Player Analytics', 'Box Score', 'Shooting Chart', 'Team Trends'];

@@ -1,6 +1,6 @@
-import { BSM_LEVELS, isMixGenderAllowed } from '../../../shared/config/constants.js';
-import { UI_FIELD_CLS, UI_FORM_GROUP_CLS, UI_FORM_ROW_CLS, UI_LABEL_CLS } from '../../../shared/ui/ui.js';
-import { iconAlert } from '../../../shared/ui/icons.js';
+import { BSM_LEVELS, isMixGenderAllowed } from '../../../../shared/config/constants.js';
+import { UI_FIELD_CLS, UI_FORM_GROUP_CLS, UI_FORM_ROW_CLS, UI_LABEL_CLS } from '../../../../shared/ui/ui.js';
+import { iconAlert } from '../../../../shared/ui/icons.js';
 
 export function syncPlayerFormMixGenderOption(level) {
   const sel = document.getElementById('p-gender');

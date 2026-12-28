@@ -1,5 +1,5 @@
-import { iconReset, iconTarget } from '../../../shared/ui/icons.js';
-import { UI_FIELD_CLS, uiButton } from '../../../shared/ui/ui.js';
+import { iconReset, iconTarget } from '../../../../shared/ui/icons.js';
+import { UI_FIELD_CLS, uiButton } from '../../../../shared/ui/ui.js';
 import { buildHexHeatmapMarkup, buildZoneBreakdownHtml } from '../shot-heatmap.js';
 import { _escHtml } from './helpers.js';
 

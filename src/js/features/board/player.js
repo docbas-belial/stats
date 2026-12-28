@@ -1,5 +1,5 @@
-import { iconPause, iconPlay } from '../../shared/ui/icons.js';
-import { toast } from '../../shared/ui/ui.js';
+import { iconPause, iconPlay } from '../../../shared/ui/icons.js';
+import { toast } from '../../../shared/ui/ui.js';
 import { FRAME_DURATION_MS, SPEED_OPTIONS } from './constants.js';
 import {
   boardState,

@@ -1,4 +1,4 @@
-import { toast } from '../../shared/ui/ui.js';
+import { toast } from '../../../shared/ui/ui.js';
 import { PLAYS_STORAGE_KEY } from './constants.js';
 
 // ============================================================

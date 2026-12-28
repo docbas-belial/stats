@@ -1,13 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('../src/js/shared/db/index.js', () => ({
+vi.mock('../src/shared/db/index.js', () => ({
   _renderSyncStatus: vi.fn(),
   getSetting: vi.fn(),
   isSupabaseEnabled: () => false,
   getSupabaseClient: () => null,
 }));
 
-import { PAGES, parseLocationHash, buildRouteHash, buildRouteState } from '../src/js/app/router.js';
+import { PAGES, parseLocationHash, buildRouteHash, buildRouteState } from '../src/app/router.js';
 import { buildPresetTokens } from '../src/js/features/board/index.js';
 import {
   aggregateScrimmagePlayers,

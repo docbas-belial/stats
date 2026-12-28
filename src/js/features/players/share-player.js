@@ -1,4 +1,4 @@
-import { UI_FIELD_CLS, escapeHtml, toast, uiButton } from '../../shared/ui/ui.js';
+import { UI_FIELD_CLS, escapeHtml, toast, uiButton } from '../../../shared/ui/ui.js';
 import {
   renderPlayerStatsBodyHtml,
   downloadElementAsJpg,

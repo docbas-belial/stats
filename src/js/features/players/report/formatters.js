@@ -1,4 +1,4 @@
-import { escapeHtml } from '../../../shared/ui/ui.js';
+import { escapeHtml } from '../../../../shared/ui/ui.js';
 
 export const fmt1 = v => (v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(1));
 export const fmtPct = v => (v == null || Number.isNaN(v) ? '—' : `${Math.round(v)}%`);

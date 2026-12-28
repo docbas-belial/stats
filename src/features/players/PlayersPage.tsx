@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { canWriteData } from '@/js/app/auth.js';
-import { state } from '@/js/shared/config/state.js';
-import { audit, now, txGet, txPut } from '@/js/shared/db/index.js';
-import { setActiveTeam, syncActiveTeam } from '@/js/shared/ui/active-team.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/js/shared/ui/filter-options.js';
+import { canWriteData } from '@/app/auth.js';
+import { state } from '@/shared/config/state.js';
+import { audit, now, txGet, txPut } from '@/shared/db/index.js';
+import { setActiveTeam, syncActiveTeam } from '@/shared/ui/active-team.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
 import {
   _aggregateScopedEntries,
   _buildPlayerDirectoryData,

@@ -2,9 +2,9 @@ import {
   computePlayerDerived,
   fmtMinutesAvg,
   fmtMinutesTotal,
-} from '../../../shared/utils/match-utils.js';
-import { uiButton } from '../../../shared/ui/ui.js';
-import { iconX } from '../../../shared/ui/icons.js';
+} from '../../../../shared/utils/match-utils.js';
+import { uiButton } from '../../../../shared/ui/ui.js';
+import { iconX } from '../../../../shared/ui/icons.js';
 
 const safeHtml = value => (typeof escapeHtml === 'function'
   ? escapeHtml(value)

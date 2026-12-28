@@ -11,7 +11,7 @@ import {
   resolvePmsTeam,
   fmtMinutesAvg,
   fmtMinutesTotal,
-} from '../../../shared/utils/match-utils.js';
+} from '../../../../shared/utils/match-utils.js';
 import { extractShotHalfCourtPoint, computeShotZones } from '../../stats/shot-heatmap.js';
 import {
   normName,

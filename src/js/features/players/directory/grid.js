@@ -1,7 +1,7 @@
-import { canWriteData } from '../../../app/auth.js';
-import { computePlayerDerived } from '../../../shared/utils/match-utils.js';
-import { uiButton } from '../../../shared/ui/ui.js';
-import { iconCheck, iconPlus } from '../../../shared/ui/icons.js';
+import { canWriteData } from '../../../../app/auth.js';
+import { computePlayerDerived } from '../../../../shared/utils/match-utils.js';
+import { uiButton } from '../../../../shared/ui/ui.js';
+import { iconCheck, iconPlus } from '../../../../shared/ui/icons.js';
 import { _fmtMinutes, safeHtml } from './data.js';
 
 export function renderPlayersGrid(active, inactive, careerByPid = {}, {
