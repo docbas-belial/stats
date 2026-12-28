@@ -4,6 +4,7 @@ const TeamsPage = lazy(() => import('@/features/teams').then(m => ({ default: m.
 const PlayersPage = lazy(() => import('@/features/players').then(m => ({ default: m.PlayersPage })));
 const PlayerReportPage = lazy(() => import('@/features/players').then(m => ({ default: m.PlayerReportPage })));
 const BoardPage = lazy(() => import('@/features/board').then(m => ({ default: m.BoardPage })));
+const VideoAnalysisPage = lazy(() => import('@/features/video-analysis').then(m => ({ default: m.VideoAnalysisPage })));
 const CompetitionsPage = lazy(() => import('@/features/competitions').then(m => ({ default: m.CompetitionsPage })));
 const MatchesPage = lazy(() => import('@/features/matches').then(m => ({ default: m.MatchesPage })));
 const ScrimmagePage = lazy(() => import('@/features/scrimmage').then(m => ({ default: m.ScrimmagePage })));
@@ -24,6 +25,7 @@ const REACT_ROUTE_SET = new Set([
   'live-competition',
   'matches',
   'scrimmage',
+  'video-analysis',
   'team-analytics',
   'player-analytics',
   'boxscore-list',
@@ -42,6 +44,7 @@ type ReactRouteId =
   | 'live-competition'
   | 'matches'
   | 'scrimmage'
+  | 'video-analysis'
   | 'team-analytics'
   | 'player-analytics'
   | 'boxscore-list'
@@ -92,6 +95,7 @@ export function LegacyRouteHost() {
         {reactRoute === 'live-competition' && <CompetitionsPage />}
         {reactRoute === 'matches' && <MatchesPage />}
         {reactRoute === 'scrimmage' && <ScrimmagePage />}
+        {reactRoute === 'video-analysis' && <VideoAnalysisPage />}
         {reactRoute === 'team-analytics' && <TeamAnalyticsPage />}
         {reactRoute === 'player-analytics' && <PlayerAnalyticsPage />}
         {reactRoute === 'boxscore-list' && <BoxScoreListPage />}

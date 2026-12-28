@@ -10,19 +10,32 @@ import { buildVideoAnalysisHTML } from './template.js';
 import { createTimelineController } from './timeline.js';
 
 let _cleanupActiveView = null;
+let _renderGeneration = 0;
 
-/** Render the Video Analysis studio view inside #content. */
-export async function renderVideoAnalysis() {
+/** Clean up active Video Analysis listeners, loops, and media resources. */
+export function cleanupVideoAnalysis() {
+  _renderGeneration += 1;
   if (_cleanupActiveView) {
     _cleanupActiveView();
     _cleanupActiveView = null;
   }
+}
 
-  const content = document.getElementById('content');
+/**
+ * Render the Video Analysis studio view inside targetEl or #content.
+ * @param {HTMLElement | null} [targetEl]
+ */
+export async function renderVideoAnalysis(targetEl = null) {
+  cleanupVideoAnalysis();
+  const gen = _renderGeneration;
+
+  const content = targetEl || document.getElementById('content');
+  if (!content) return;
   const topbarActions = document.getElementById('topbar-actions');
   if (topbarActions) topbarActions.innerHTML = '';
 
   const store = await loadVideoAnalysisStore();
+  if (gen !== _renderGeneration || !content.isConnected) return;
 
   const vaState = {
     viewMode: 'empty', // 'active' | 'empty' | 'history'

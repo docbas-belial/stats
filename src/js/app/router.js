@@ -293,6 +293,7 @@ const REACT_ROUTES = new Set([
   'live-competition',
   'matches',
   'scrimmage',
+  'video-analysis',
   'team-analytics',
   'player-analytics',
   'shotchart',
@@ -301,9 +302,7 @@ const REACT_ROUTES = new Set([
   'settings',
 ]);
 
-const VIEW_LOADERS = {
-  'video-analysis': () => import('../features/video-analysis/index.js').then(m => m.renderVideoAnalysis()),
-};
+const VIEW_LOADERS = {};
 
 function notifyReactRoute(pageId) {
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
