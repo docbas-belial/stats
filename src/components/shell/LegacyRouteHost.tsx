@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { CompetitionsPage } from '@/features/competitions';
+import { PlayersPage } from '@/features/players';
 import { ScrimmagePage } from '@/features/scrimmage';
 import { TeamsPage } from '@/features/teams';
 
-type ReactRouteId = 'team' | 'scrimmage' | null;
+type ReactRouteId = 'team' | 'players' | 'live-competition' | 'scrimmage' | null;
 
 /**
  * Mount boundary between React-migrated routes and legacy Vanilla JS views.
@@ -15,7 +17,7 @@ export function LegacyRouteHost() {
     const handleRouteChange = (event: Event) => {
       const detail = (event as CustomEvent<{ pageId?: string | null }>).detail;
       const pageId = detail?.pageId;
-      if (pageId === 'team' || pageId === 'scrimmage') {
+      if (pageId === 'team' || pageId === 'players' || pageId === 'live-competition' || pageId === 'scrimmage') {
         setReactRoute(pageId);
       } else {
         setReactRoute(null);
@@ -28,6 +30,8 @@ export function LegacyRouteHost() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3.5 pt-4 pb-[calc(72px+env(safe-area-inset-bottom,0px))] md:px-6 md:pt-5 md:pb-6">
       {reactRoute === 'team' && <TeamsPage />}
+      {reactRoute === 'players' && <PlayersPage />}
+      {reactRoute === 'live-competition' && <CompetitionsPage />}
       {reactRoute === 'scrimmage' && <ScrimmagePage />}
       <div id="content" className={reactRoute ? 'hidden' : ''} />
     </div>
