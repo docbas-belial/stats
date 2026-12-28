@@ -5,6 +5,7 @@ interface ModalOptions {
   content: ReactNode;
   confirmLabel?: string;
   onConfirm?: () => void;
+  hideFooter?: boolean;
 }
 
 interface ModalContextValue {
@@ -67,6 +68,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
                 </button>
               </div>
               <div>{modal.content}</div>
+              {!modal.hideFooter && (
               <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle pt-4">
                 <button
                   type="button"
@@ -93,6 +95,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
                   {modal.confirmLabel || 'Save'}
                 </button>
               </div>
+              )}
             </div>
           </div>
         )}

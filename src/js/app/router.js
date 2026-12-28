@@ -285,8 +285,9 @@ export async function showManualStatsModal(matchId) {
   return m.showManualStatsModal(matchId);
 }
 
+const REACT_ROUTES = new Set(['team', 'scrimmage']);
+
 const VIEW_LOADERS = {
-  team: () => import('../features/players/teams/index.js').then(m => m.renderTeams()),
   players: () => import('../features/players/directory/index.js').then(m => m.renderPlayers()),
   matches: () => import('../features/matches/index.js').then(m => m.renderMatches()),
   'live-competition': () => import('../features/matches/competitions/index.js').then(m => m.renderCompetitions()),
@@ -297,13 +298,23 @@ const VIEW_LOADERS = {
   'player-analytics': () => import('../features/stats/player-analytics/index.js').then(m => m.renderPlayerAnalytics()),
   'player-report': () => import('../features/players/report/index.js').then(m => m.renderPlayerReportPage()),
   board: () => import('../features/board/index.js').then(m => m.renderBoardPage()),
-  scrimmage: () => import('../features/scrimmage/index.js').then(m => m.renderScrimmagePage()),
   export: () => import('../features/sync-export/export/index.js').then(m => m.renderReports()),
   sync: () => import('../features/sync-export/sync/index.js').then(m => m.renderSync()),
   settings: () => import('../features/sync-export/settings.js').then(m => m.renderSettings()),
 };
 
+function notifyReactRoute(pageId) {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('ys:route-change', { detail: { pageId } }));
+  }
+}
+
 export async function renderPage(pageId) {
+  if (REACT_ROUTES.has(pageId)) {
+    notifyReactRoute(pageId);
+    return;
+  }
+  notifyReactRoute(null);
   const content = document.getElementById('content');
   const loader = VIEW_LOADERS[pageId];
   if (!loader) {

@@ -1,12 +1,35 @@
+import { useEffect, useState } from 'react';
+import { ScrimmagePage } from '@/features/scrimmage';
+import { TeamsPage } from '@/features/teams';
+
+type ReactRouteId = 'team' | 'scrimmage' | null;
+
 /**
- * Mount boundary for legacy Vanilla JS route modules.
- * Existing views render directly into `#content` until migrated to React.
+ * Mount boundary between React-migrated routes and legacy Vanilla JS views.
+ * Legacy routes continue rendering into `#content` without touching React's DOM.
  */
 export function LegacyRouteHost() {
+  const [reactRoute, setReactRoute] = useState<ReactRouteId>(null);
+
+  useEffect(() => {
+    const handleRouteChange = (event: Event) => {
+      const detail = (event as CustomEvent<{ pageId?: string | null }>).detail;
+      const pageId = detail?.pageId;
+      if (pageId === 'team' || pageId === 'scrimmage') {
+        setReactRoute(pageId);
+      } else {
+        setReactRoute(null);
+      }
+    };
+    window.addEventListener('ys:route-change', handleRouteChange);
+    return () => window.removeEventListener('ys:route-change', handleRouteChange);
+  }, []);
+
   return (
-    <div
-      id="content"
-      className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3.5 pt-4 pb-[calc(72px+env(safe-area-inset-bottom,0px))] md:px-6 md:pt-5 md:pb-6"
-    />
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3.5 pt-4 pb-[calc(72px+env(safe-area-inset-bottom,0px))] md:px-6 md:pt-5 md:pb-6">
+      {reactRoute === 'team' && <TeamsPage />}
+      {reactRoute === 'scrimmage' && <ScrimmagePage />}
+      <div id="content" className={reactRoute ? 'hidden' : ''} />
+    </div>
   );
 }

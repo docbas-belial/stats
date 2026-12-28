@@ -17,5 +17,7 @@ interface Window {
   forceSyncNow?: () => Promise<void> | void;
   navigateFromMenu?: (pageId: string) => Promise<void> | void;
   navigate?: (pageId: string, options?: { historyMode?: 'push' | 'replace' | 'none' }) => Promise<void>;
+  openBoxScore?: (matchId: string) => Promise<void> | void;
+  showPlayerStats?: (playerId: string) => Promise<void> | void;
   _modalConfirm?: (() => void) | null;
 }
