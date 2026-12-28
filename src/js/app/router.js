@@ -288,6 +288,7 @@ export async function showManualStatsModal(matchId) {
 const REACT_ROUTES = new Set([
   'team',
   'players',
+  'player-report',
   'live-competition',
   'matches',
   'scrimmage',
@@ -301,7 +302,6 @@ const REACT_ROUTES = new Set([
 
 const VIEW_LOADERS = {
   'video-analysis': () => import('../features/video-analysis/index.js').then(m => m.renderVideoAnalysis()),
-  'player-report': () => import('../features/players/report/index.js').then(m => m.renderPlayerReportPage()),
   board: () => import('../features/board/index.js').then(m => m.renderBoardPage()),
 };
 

@@ -159,9 +159,16 @@ function _collectScopedPlayerOptions(scoped, { gsMap, players, pmsMap }) {
   return [...byName.values()];
 }
 
-export async function renderPlayerReportPage() {
+let _activePrContainer = null;
+
+/** @param {HTMLElement | null} [targetEl] */
+export async function renderPlayerReportPage(targetEl = null) {
   syncActiveTeam('prTeam');
-  const content = document.getElementById('content');
+  if (targetEl) _activePrContainer = targetEl;
+  const content = (_activePrContainer && _activePrContainer.isConnected)
+    ? _activePrContainer
+    : document.getElementById('content');
+  if (!content) return;
   if (content && !content.querySelector('[data-pr-page]')) {
     content.innerHTML = `<div data-pr-page="true" class="flex flex-col gap-5">
       <section class="p-4 sm:px-5 sm:py-4 rounded-xl border border-border-subtle bg-surface animate-pulse">
