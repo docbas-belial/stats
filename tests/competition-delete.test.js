@@ -3,7 +3,7 @@ import {
   countCompetitionMatches,
   deleteCompetitionCascade,
   findCompetitionMatches,
-} from '../src/js/features/matches/competitions/delete.js';
+} from '../src/features/matches/competitions/delete.js';
 
 function createMemoryDeps(seed = {}) {
   const stores = {

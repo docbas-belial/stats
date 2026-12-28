@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { state } from '@/shared/config/state.js';
 import { getSetting, now, txGet, txGetAll, txPut } from '@/shared/db/index.js';
-import { buildHexHeatmapMarkup, buildZoneBreakdownHtml } from '@/js/features/stats/shot-heatmap.js';
+import { buildHexHeatmapMarkup, buildZoneBreakdownHtml } from '@/features/stats/shot-heatmap.js';
 import {
   aggregateScrimmagePlayers,
   buildTeamEvaluation,
@@ -11,7 +11,7 @@ import {
   getScrimmageShots,
   saveScrimmageShots,
   sumScrimmageStats,
-} from '@/js/features/scrimmage/data.js';
+} from '@/features/scrimmage/data.js';
 import { useModal, useToast } from '@/components/shell';
 import {
   AlertIcon,

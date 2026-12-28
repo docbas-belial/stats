@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { renderBoardPage } from '@/js/features/board/index.js';
-import { stopBoardPlay } from '@/js/features/board/player.js';
+import { renderBoardPage } from '@/features/board/view.js';
+import { stopBoardPlay } from '@/features/board/player.js';
 
 /**
  * React route host for the Digital Strategy Board, keeping SVG canvas events,

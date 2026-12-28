@@ -48,7 +48,7 @@ const {
   _syncSingleMatch,
   syncCompetitionNow,
   _syncRuntime,
-} = await import('../src/js/features/sync-export/sync/index.js');
+} = await import('../src/features/sync-export/sync/index.js');
 
 function makeScheduleDoc(compName, matches) {
   const wrapHtml = matches.map(m => {

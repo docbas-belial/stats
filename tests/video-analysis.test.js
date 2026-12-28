@@ -5,13 +5,13 @@ import {
   fmtTime,
   fmtTimeFull,
   parseYouTubeId,
-} from '../src/js/features/video-analysis/index.js';
+} from '../src/features/video-analysis/view.js';
 import {
   buildCutFilename,
   buildFFmpegFastTrimArgs,
   buildFFmpegTrimArgs,
   fmtFFmpegSeek,
-} from '../src/js/features/video-analysis/video-export.js';
+} from '../src/features/video-analysis/video-export.js';
 
 describe('video-analysis helpers', () => {
   it('parses YouTube IDs across supported URL formats', () => {

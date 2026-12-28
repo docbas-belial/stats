@@ -113,7 +113,7 @@ describe('players directory multi-level & scoped stats filter', () => {
     });
     vi.stubGlobal('getSetting', async (key, fallback = null) => gsSettings[key] ?? fallback);
 
-    const mod = await import('../src/js/features/players/directory/index.js');
+    const mod = await import('../src/features/players/directory/index.js');
     _buildPlayerDirectoryData = mod._buildPlayerDirectoryData;
     filterPlayers = mod.filterPlayers;
   });

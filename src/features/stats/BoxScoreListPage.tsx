@@ -11,7 +11,7 @@ import {
   _normalizePlayerBox,
   _saveBoxScoreFilters,
   _sumPlayerBoxes,
-} from '@/js/features/stats/boxscore/helpers.js';
+} from '@/features/stats/boxscore/helpers.js';
 import { useFilterScope } from '@/shared/hooks/useFilterScope';
 import { FilterBar, ResetIcon, StatsIcon } from '@/components/ui';
 import type { ClubAgeGroup, FilterScope, Gender, Level, Match } from '@/types';

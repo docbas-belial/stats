@@ -14,7 +14,7 @@ import {
   splitDetectionsByScore,
   toPercentageCoords,
   toViewBoxCoords,
-} from '../src/js/features/video-analysis/ai-tracker.js';
+} from '../src/features/video-analysis/ai-tracker.js';
 
 function createSolidBoxFrame(w, h, normBox, rgba) {
   const data = new Uint8ClampedArray(w * h * 4);

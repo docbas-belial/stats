@@ -3,7 +3,7 @@ import { canWriteData } from '@/app/auth.js';
 import { SCHEMA_VERSION } from '@/shared/config/constants.js';
 import { state } from '@/shared/config/state.js';
 import { getSetting, setSetting, STORES, txClear } from '@/shared/db/index.js';
-import { renderBackup } from '@/js/features/sync-export/backup.js';
+import { renderBackup } from '@/features/sync-export/backup.js';
 import { useModal, useToast } from '@/components/shell';
 
 type SettingsTab = 'general' | 'backup';
@@ -133,7 +133,7 @@ export function SettingsPage() {
           onConfirmReset={async () => {
             closeModal();
             try {
-              const { createBackup } = await import('@/js/features/sync-export/backup.js');
+              const { createBackup } = await import('@/features/sync-export/backup.js');
               await createBackup('pre_reset');
               for (const store of Object.keys(STORES)) await txClear(store);
               pushToast('All data reset. A pre-reset backup was created.', 'success');

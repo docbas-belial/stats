@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { renderPlayerReportPage } from '@/js/features/players/report/index.js';
+import { renderPlayerReportPage } from '@/features/players/report/index.js';
 
 /**
  * React route host for Player Report, preserving fixed-pixel `1120x630` and

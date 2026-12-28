@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { now, txPut, uuid } from '@/shared/db/index.js';
-import { normalizeScrimmageStatRow } from '@/js/features/scrimmage/data.js';
+import { normalizeScrimmageStatRow } from '@/features/scrimmage/data.js';
 import type { Player, PlayerMatchStat } from '@/types';
 
 const FIELD_CLS =

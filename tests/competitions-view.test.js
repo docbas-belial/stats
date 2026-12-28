@@ -7,7 +7,7 @@ import {
   filterCompetitions,
   getCompetitionFilterOptions,
   groupMatchesByCompetition,
-} from '../src/js/features/matches/competitions/index.js';
+} from '../src/features/matches/competitions/index.js';
 
 const match = (id, home, away, homeScore, awayScore, status = 'completed') => ({
   id,

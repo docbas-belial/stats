@@ -14,14 +14,14 @@ import {
   _normalizePlayerBox,
   _saveBoxScoreFilters,
   _sumPlayerBoxes,
-} from '@/js/features/stats/boxscore/helpers.js';
+} from '@/features/stats/boxscore/helpers.js';
 import {
   _filterMatchShotChart,
   _renderMatchShotChart,
   setBoxScoreShotChartViewMode,
   toggleBoxScoreShotChartZonePct,
-} from '@/js/features/stats/boxscore/shot-chart.js';
-import { exportBoxScoreCSV } from '@/js/features/stats/boxscore/detail.js';
+} from '@/features/stats/boxscore/shot-chart.js';
+import { exportBoxScoreCSV } from '@/features/stats/boxscore/detail.js';
 import { useToast } from '@/components/shell';
 import { AlertIcon, EditIcon, StatsIcon, TargetIcon } from '@/components/ui';
 import type { Match, MatchRoster, Player, PlayerMatchStat } from '@/types';

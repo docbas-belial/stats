@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { renderSync } from '@/js/features/sync-export/sync/index.js';
+import { renderSync } from '@/features/sync-export/sync/index.js';
 
 /**
  * React route host for Sync Competitions (Genius Sports & Fotogrit),

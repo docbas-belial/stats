@@ -3,7 +3,7 @@ import {
   buildPlayerMatchEntries,
   computePlayerScopeStats,
   renderPlayerStatsBodyHtml,
-} from '../src/js/features/players/player-report.js';
+} from '../src/features/players/player-report.js';
 
 describe('player-report service', () => {
   const player = { id: 'p1', name: 'Daniel Abimanyu SATRIANING', number: 9 };

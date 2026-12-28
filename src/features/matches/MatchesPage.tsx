@@ -12,8 +12,8 @@ import {
   loadMatchMetaMap,
   normalizeGender,
 } from '@/shared/utils/match-utils.js';
-import { renderHeadToHeadTab } from '@/js/features/matches/h2h.js';
-import { renderLeaderboardTab } from '@/js/features/matches/leaderboard.js';
+import { renderHeadToHeadTab } from '@/features/matches/h2h.js';
+import { renderLeaderboardTab } from '@/features/matches/leaderboard.js';
 import { useModal, useToast } from '@/components/shell';
 import {
   CalendarIcon,

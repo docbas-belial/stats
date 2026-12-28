@@ -85,7 +85,7 @@ if (typeof window !== 'undefined') window.signOutApp = signOutApp;
 
 function triggerCompetitionAutoSync() {
   if (!isAdminRole()) return;
-  import('../js/features/sync-export/sync/index.js')
+  import('../features/sync-export/sync/index.js')
     .then(m => m.autoSyncOngoingCompetitions?.())
     .catch(e => console.warn('[BSM] Auto-sync ongoing skipped:', e));
 }
@@ -108,7 +108,7 @@ export async function initApp() {
     const appEl = document.getElementById('app');
     if (dbInit) dbInit.style.display = 'none';
     if (appEl) appEl.style.display = 'none';
-    const { renderSharedPlayerReport } = await import('../js/features/players/share-player.js');
+    const { renderSharedPlayerReport } = await import('../features/players/share-player.js');
     await renderSharedPlayerReport(shareToken);
     return;
   }
@@ -207,7 +207,7 @@ async function bootAuthenticatedApp(storagePromise = null) {
     }, 1500);
     runWhenIdle(() => {
       if (!canWriteData()) return;
-      import('../js/features/sync-export/merge.js')
+      import('../features/sync-export/merge.js')
         .then(m => m.autoMergeObviousDuplicates?.())
         .catch(e => console.warn('[BSM] Auto-merge skipped:', e));
     }, 5000);

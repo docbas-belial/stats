@@ -8,7 +8,7 @@ import {
   getTeamMatchGender,
   getTeamMatchLevel,
   getTeamsBaseData,
-} from '@/js/features/players/teams/data.js';
+} from '@/features/players/teams/data.js';
 import { useFilterScope, writeStoredScope } from '@/shared/hooks/useFilterScope';
 import { DownloadIcon, FilterBar, ShieldIcon, XIcon } from '@/components/ui';
 import type { ClubAgeGroup, FilterScope, Gender, Level } from '@/types';
@@ -521,7 +521,7 @@ export function TeamsPage() {
                           <div
                             key={p.id || p.name}
                             onClick={p.id ? () => {
-                              void import('@/js/features/players/directory/stats-modal.js').then(m => m.showPlayerStats(p.id!));
+                              void import('@/features/players/directory/stats-modal.js').then(m => m.showPlayerStats(p.id!));
                             } : undefined}
                             className={`flex min-w-0 items-center justify-between gap-2 py-1.5 ${p.id ? 'cursor-pointer transition hover:text-brand-light' : ''}`}
                           >

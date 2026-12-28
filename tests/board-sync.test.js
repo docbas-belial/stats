@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { PLAYS_STORAGE_KEY } from '../src/js/features/board/constants.js';
+import { PLAYS_STORAGE_KEY } from '../src/features/board/constants.js';
 import {
   mergeBoardPlays,
   readSavedPlays,
   setBoardSyncUser,
   writeSavedPlays,
-} from '../src/js/features/board/state.js';
+} from '../src/features/board/state.js';
 
 function createMemoryStorage() {
   const store = new Map();

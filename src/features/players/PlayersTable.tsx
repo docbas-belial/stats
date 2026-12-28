@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { computePlayerDerived } from '@/shared/utils/match-utils.js';
-import { _fmtMinutes } from '@/js/features/players/directory/data.js';
+import { _fmtMinutes } from '@/features/players/directory/data.js';
 import { canWriteData } from '@/app/auth.js';
 import { CheckIcon, PlusIcon, UsersIcon } from '@/components/ui';
 import type { Player } from '@/types';
