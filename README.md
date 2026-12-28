@@ -1,52 +1,75 @@
-# Basketball Stats Manager (BSM)
+# Your Stats — Basketball Stats Manager
 
-Offline-first Progressive Web App (PWA) built with Vite + Vanilla ES Modules, IndexedDB local cache, and Supabase background sync.
+Offline-first Progressive Web App (PWA) built with Vite, Tailwind CSS v4, IndexedDB local cache, and Supabase PostgreSQL background sync.
+
+## Features
+
+- **Overview:** Team, Players, Player Report, Tactical Board
+- **Competition:** Live Competition, Matches, Scrimmage, Video Analysis (with FFmpeg & ONNX AI tracking)
+- **Stats:** Box Score, Team Analytics, Player Analytics, Shooting Chart
+- **System:** Report & Export, Sync Competitions (FIBA LiveStats & Fotogrit), Settings & Backup
 
 ## Folder Structure
 
 ```text
 stats/
-├── index.html                    # App shell & module entry
-├── package.json                  # Scripts & dependencies (Vite, PWA, Vitest, Supabase)
-├── vite.config.js                # Vite + PWA Service Worker configuration
-├── vercel.json                   # Vercel Vite build/output configuration
-├── public/
-│   └── icons/icon.svg            # App & PWA icon
-├── tests/
-│   └── stats.test.js             # Unit tests for statistics engine
+├── api/                          # Vercel serverless endpoints (fibalivestats, fotogrit, player-report)
+├── public/                       # Static assets & PWA icons
+├── supabase/                     # PostgreSQL migrations & schema
+├── tests/                        # Vitest unit tests (24 files)
+├── .github/workflows/ci.yml      # CI workflow
+├── index.html                    # App shell & entry HTML
+├── vite.config.js                # Vite, Tailwind v4, PWA & local API proxies
+├── vercel.json                   # Vercel build/output configuration
+├── eslint.config.js              # ESLint flat config
+├── jsconfig.json                 # JS type-checking & @/* path alias config
 └── src/
-    ├── main.js                   # App bootstrap, CSS imports, PWA SW registration
+    ├── main.js                   # App bootstrap, CSS import, PWA registration
     ├── css/
-    │   ├── base.css              # CSS variables, typography, reset
-    │   ├── layout.css            # Sidebar, topbar, responsive mobile drawer
-    │   ├── components.css        # Cards, modals, tables, badges, buttons
-    │   └── live-tracker.css      # Live game tracker UI
+    │   └── tailwind.css          # Tailwind v4 entry & @theme design tokens
     └── js/
-        ├── config/
-        │   ├── constants.js      # App constants, Supabase config, filter options
-        │   └── state.js          # Global UI/filter state
-        ├── core/
-        │   ├── db.js             # IndexedDB/localStorage cache + Supabase outbox sync
-        │   ├── stats.js          # Box score & advanced basketball metrics
-        │   ├── ui.js             # Modals, toasts, lazy route loader, shared UI helpers
-        │   └── app.js            # App bootstrap & online/offline listeners
-        ├── services/
-        │   └── merge.js          # Team & player deduplication + persistent aliases
-        └── views/                # Lazy-loaded feature modules
-            ├── overview/         # dashboard.js
-            ├── roster/           # players.js, teams.js, seasons.js
-            ├── games/            # matches.js, live.js, manual-stats.js, boxscore.js
-            ├── analytics/        # shot-chart.js, team-analytics.js, player-analytics.js
-            ├── reports/          # history.js, export.js
-            └── system/           # backup.js, sync.js, settings.js
+        ├── app/                  # Auth, login, bootstrap & hash router
+        ├── shared/
+        │   ├── config/           # Constants & global UI filter state
+        │   ├── db/               # IndexedDB cache, CRUD, schema & Supabase outbox sync
+        │   ├── ui/               # Shared UI helpers, icons, active team & filter options
+        │   └── utils/            # Match/player aggregation & basketball stats engine
+        └── features/
+            ├── board/            # Tactical board & SVG/image export
+            ├── matches/          # Matches, competitions, H2H, leaderboard, manual stats
+            ├── players/          # Player directory, teams, reports, report cards, share links
+            ├── scrimmage/        # Scrimmage tracking & stats
+            ├── stats/            # Box score, analytics, shot chart & heatmap
+            ├── sync-export/      # Competition sync, backup, merge, settings & report export
+            └── video-analysis/   # Video player, timeline, telestrator, AI tracking & export
 ```
 
-## Development
+## Setup & Development
 
 ```bash
 npm install
-npm run dev      # Start Vite dev server
-npm test         # Run unit tests (Vitest)
-npm run build    # Build production bundle into dist/
-npm run preview  # Preview production build locally
+cp .env.example .env   # Optional: set VITE_SUPABASE_URL & VITE_SUPABASE_KEY
+npm run dev            # Start Vite dev server (includes local /api proxies)
 ```
+
+## Scripts
+
+```bash
+npm run lint           # Run ESLint on src/ and tests/
+npm test               # Run unit tests (Vitest)
+npm run build          # Build production bundle into dist/
+npm run preview        # Preview production build locally
+```
+
+## Environment Variables
+
+See `.env.example`:
+
+- `VITE_SUPABASE_URL` — Supabase project URL (optional override)
+- `VITE_SUPABASE_KEY` — Supabase publishable/anon key (optional override)
+
+## Data & Sync Notes
+
+- Local-first storage uses IndexedDB with background outbox sync to Supabase.
+- `game_events` is excluded from Supabase pulls to protect egress usage.
+- `match_shots` is lazy-loaded and cached on demand.

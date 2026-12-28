@@ -286,15 +286,15 @@ export async function showManualStatsModal(matchId) {
 }
 
 const VIEW_LOADERS = {
-  team: () => import('../features/players/teams.js').then(m => m.renderTeams()),
+  team: () => import('../features/players/teams/index.js').then(m => m.renderTeams()),
   players: () => import('../features/players/directory/index.js').then(m => m.renderPlayers()),
   matches: () => import('../features/matches/index.js').then(m => m.renderMatches()),
-  'live-competition': () => import('../features/matches/competitions.js').then(m => m.renderCompetitions()),
+  'live-competition': () => import('../features/matches/competitions/index.js').then(m => m.renderCompetitions()),
   'video-analysis': () => import('../features/video-analysis/index.js').then(m => m.renderVideoAnalysis()),
   boxscore: () => import('../features/stats/boxscore/index.js').then(m => m.renderBoxScore()),
   shotchart: () => import('../features/stats/shot-chart/index.js').then(m => m.renderShotChartPage()),
-  'team-analytics': () => import('../features/stats/team-analytics.js').then(m => m.renderAnalytics()),
-  'player-analytics': () => import('../features/stats/player-analytics.js').then(m => m.renderPlayerAnalytics()),
+  'team-analytics': () => import('../features/stats/team-analytics/index.js').then(m => m.renderAnalytics()),
+  'player-analytics': () => import('../features/stats/player-analytics/index.js').then(m => m.renderPlayerAnalytics()),
   'player-report': () => import('../features/players/report/index.js').then(m => m.renderPlayerReportPage()),
   board: () => import('../features/board/index.js').then(m => m.renderBoardPage()),
   scrimmage: () => import('../features/scrimmage/index.js').then(m => m.renderScrimmagePage()),

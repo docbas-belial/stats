@@ -8,7 +8,7 @@ import { canWriteData } from '../../../app/auth.js';
 import { setActiveTeam } from '../../../shared/ui/active-team.js';
 import { openPlayerReport } from '../../../app/router.js';
 import { UI_FIELD_CLS, uiButton } from '../../../shared/ui/ui.js';
-import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../player-report-cards.js';
+import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../report-cards/index.js';
 import { buildHalfCourtSvgMarkup, buildHexHeatmapMarkup, computeShotZones, extractShotHalfCourtPoint } from '../../stats/shot-heatmap.js';
 import { iconX } from '../../../shared/ui/icons.js';
 import { _buildPlayerDirectoryData } from './data.js';
