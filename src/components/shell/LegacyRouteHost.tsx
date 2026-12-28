@@ -8,6 +8,8 @@ const ScrimmagePage = lazy(() => import('@/features/scrimmage').then(m => ({ def
 const TeamAnalyticsPage = lazy(() => import('@/features/stats').then(m => ({ default: m.TeamAnalyticsPage })));
 const PlayerAnalyticsPage = lazy(() => import('@/features/stats').then(m => ({ default: m.PlayerAnalyticsPage })));
 const BoxScoreListPage = lazy(() => import('@/features/stats').then(m => ({ default: m.BoxScoreListPage })));
+const BoxScoreDetailPage = lazy(() => import('@/features/stats').then(m => ({ default: m.BoxScoreDetailPage })));
+const ShotChartPage = lazy(() => import('@/features/stats').then(m => ({ default: m.ShotChartPage })));
 const SettingsPage = lazy(() => import('@/features/settings').then(m => ({ default: m.SettingsPage })));
 
 const REACT_ROUTE_SET = new Set([
@@ -19,6 +21,8 @@ const REACT_ROUTE_SET = new Set([
   'team-analytics',
   'player-analytics',
   'boxscore-list',
+  'boxscore-detail',
+  'shotchart',
   'settings',
 ]);
 
@@ -31,6 +35,8 @@ type ReactRouteId =
   | 'team-analytics'
   | 'player-analytics'
   | 'boxscore-list'
+  | 'boxscore-detail'
+  | 'shotchart'
   | 'settings'
   | null;
 
@@ -75,6 +81,8 @@ export function LegacyRouteHost() {
         {reactRoute === 'team-analytics' && <TeamAnalyticsPage />}
         {reactRoute === 'player-analytics' && <PlayerAnalyticsPage />}
         {reactRoute === 'boxscore-list' && <BoxScoreListPage />}
+        {reactRoute === 'boxscore-detail' && <BoxScoreDetailPage />}
+        {reactRoute === 'shotchart' && <ShotChartPage />}
         {reactRoute === 'settings' && <SettingsPage />}
       </Suspense>
       <div id="content" className={reactRoute ? 'hidden' : ''} />

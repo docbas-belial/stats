@@ -293,13 +293,12 @@ const REACT_ROUTES = new Set([
   'scrimmage',
   'team-analytics',
   'player-analytics',
+  'shotchart',
   'settings',
 ]);
 
 const VIEW_LOADERS = {
   'video-analysis': () => import('../features/video-analysis/index.js').then(m => m.renderVideoAnalysis()),
-  boxscore: () => import('../features/stats/boxscore/index.js').then(m => m.renderBoxScore()),
-  shotchart: () => import('../features/stats/shot-chart/index.js').then(m => m.renderShotChartPage()),
   'player-report': () => import('../features/players/report/index.js').then(m => m.renderPlayerReportPage()),
   board: () => import('../features/board/index.js').then(m => m.renderBoardPage()),
   export: () => import('../features/sync-export/export/index.js').then(m => m.renderReports()),
@@ -313,8 +312,8 @@ function notifyReactRoute(pageId) {
 }
 
 export async function renderPage(pageId) {
-  if (pageId === 'boxscore' && (state.bsView !== 'detail' || !state.selectedMatchId)) {
-    notifyReactRoute('boxscore-list');
+  if (pageId === 'boxscore') {
+    notifyReactRoute(state.bsView === 'detail' && state.selectedMatchId ? 'boxscore-detail' : 'boxscore-list');
     return;
   }
   if (REACT_ROUTES.has(pageId)) {
