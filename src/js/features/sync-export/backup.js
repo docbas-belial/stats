@@ -140,8 +140,9 @@ async function createBackup(type = 'manual') {
   
   if (state.currentPage === 'settings') {
     state.settingsTab = 'backup';
-    const { renderSettings } = await import('./settings.js');
-    await renderSettings();
+    if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('ys:backup-refresh'));
+    }
   }
 }
 

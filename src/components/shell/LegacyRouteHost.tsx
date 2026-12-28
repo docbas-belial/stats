@@ -8,6 +8,7 @@ const ScrimmagePage = lazy(() => import('@/features/scrimmage').then(m => ({ def
 const TeamAnalyticsPage = lazy(() => import('@/features/stats').then(m => ({ default: m.TeamAnalyticsPage })));
 const PlayerAnalyticsPage = lazy(() => import('@/features/stats').then(m => ({ default: m.PlayerAnalyticsPage })));
 const BoxScoreListPage = lazy(() => import('@/features/stats').then(m => ({ default: m.BoxScoreListPage })));
+const SettingsPage = lazy(() => import('@/features/settings').then(m => ({ default: m.SettingsPage })));
 
 const REACT_ROUTE_SET = new Set([
   'team',
@@ -18,6 +19,7 @@ const REACT_ROUTE_SET = new Set([
   'team-analytics',
   'player-analytics',
   'boxscore-list',
+  'settings',
 ]);
 
 type ReactRouteId =
@@ -29,6 +31,7 @@ type ReactRouteId =
   | 'team-analytics'
   | 'player-analytics'
   | 'boxscore-list'
+  | 'settings'
   | null;
 
 function RouteFallback() {
@@ -72,6 +75,7 @@ export function LegacyRouteHost() {
         {reactRoute === 'team-analytics' && <TeamAnalyticsPage />}
         {reactRoute === 'player-analytics' && <PlayerAnalyticsPage />}
         {reactRoute === 'boxscore-list' && <BoxScoreListPage />}
+        {reactRoute === 'settings' && <SettingsPage />}
       </Suspense>
       <div id="content" className={reactRoute ? 'hidden' : ''} />
     </div>

@@ -293,6 +293,7 @@ const REACT_ROUTES = new Set([
   'scrimmage',
   'team-analytics',
   'player-analytics',
+  'settings',
 ]);
 
 const VIEW_LOADERS = {
@@ -303,7 +304,6 @@ const VIEW_LOADERS = {
   board: () => import('../features/board/index.js').then(m => m.renderBoardPage()),
   export: () => import('../features/sync-export/export/index.js').then(m => m.renderReports()),
   sync: () => import('../features/sync-export/sync/index.js').then(m => m.renderSync()),
-  settings: () => import('../features/sync-export/settings.js').then(m => m.renderSettings()),
 };
 
 function notifyReactRoute(pageId) {
