@@ -312,7 +312,7 @@ export async function _pullAll({ silent = false, includeHeavy = false } = {}) {
     }
 
     let firstSync = true;
-    try { firstSync = !localStorage.getItem(SYNC_FLAG); } catch (e) { }
+    try { firstSync = !localStorage.getItem(SYNC_FLAG); } catch { /* ignore */ }
     const serverEmpty = failed.length === 0 && succeeded.every(r => r.rows.length === 0);
     const localHas = STORE_NAMES.some(s => Object.keys(_mem[s]).length > 0);
     let changed = false;
@@ -342,7 +342,7 @@ export async function _pullAll({ silent = false, includeHeavy = false } = {}) {
       }
       _mem[s] = fresh[s];
     }
-    try { localStorage.setItem(SYNC_FLAG, '1'); } catch (e) { }
+    try { localStorage.setItem(SYNC_FLAG, '1'); } catch { /* ignore */ }
     _persistNow();
     _lastPullAt = Date.now();
     if (failed.length === 0) {

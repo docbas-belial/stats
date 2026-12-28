@@ -30,7 +30,11 @@ export default [
       'no-unsafe-finally': 'error',
       'no-const-assign': 'error',
       'no-debugger': 'warn',
-      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      'no-unused-vars': ['warn', {
+        argsIgnorePattern: '^_',
+        varsIgnorePattern: '^_',
+        caughtErrorsIgnorePattern: '^_',
+      }],
       'eqeqeq': ['warn', 'smart'],
     },
   },

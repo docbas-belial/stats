@@ -1,5 +1,5 @@
 import { state } from '../../../shared/config/state.js';
-import { BSM_CLUB_AGES, normalizeGenderForLevel } from '../../../shared/config/constants.js';
+import { normalizeGenderForLevel } from '../../../shared/config/constants.js';
 import { escapeHtml } from '../../../shared/ui/ui.js';
 import { filterMatchesByScope, filterMatchesByPlayer, aggregatePlayerStats } from '../../../shared/utils/match-utils.js';
 import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../report-cards/index.js';

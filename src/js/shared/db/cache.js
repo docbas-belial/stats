@@ -191,7 +191,7 @@ export async function _loadFromStorage() {
         _outboxDirty = true;
       }
     }
-  } catch (e) { /* ignore */ }
+  } catch { /* ignore */ }
   return ok;
 }
 

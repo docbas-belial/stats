@@ -19,7 +19,6 @@ export function extractMatchYear(m) {
 
 export function buildPlayerMatchEntries({ player, completed, gsMap, rosters, pmsMap, defaultTeamName = 'My Team' }) {
   const playerId = player.id;
-  const pNameLower = String(player.name || '').trim().toLowerCase();
   const pmsRows = Object.values(pmsMap || {});
   const entries = [];
   const entryByGame = new Map();

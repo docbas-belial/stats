@@ -1,13 +1,9 @@
 import { state } from '../shared/config/state.js';
 import { isPageAllowed } from './auth.js';
 import {
-  UI_CARD_CLS,
   closeModal,
-  escapeHtml,
   toast,
   toggleSidebar,
-  uiButton,
-  uiEmptyState,
 } from '../shared/ui/ui.js';
 
 // ============================================================
@@ -302,8 +298,6 @@ const REACT_ROUTES = new Set([
   'settings',
 ]);
 
-const VIEW_LOADERS = {};
-
 function notifyReactRoute(pageId) {
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
     window.dispatchEvent(new CustomEvent('ys:route-change', { detail: { pageId } }));
@@ -319,22 +313,5 @@ export async function renderPage(pageId) {
     notifyReactRoute(pageId);
     return;
   }
-  notifyReactRoute(null);
-  const content = document.getElementById('content');
-  const loader = VIEW_LOADERS[pageId];
-  if (!loader) {
-    content.innerHTML = uiEmptyState({ title: 'Page not found' });
-    return;
-  }
-  try {
-    await loader();
-  } catch (err) {
-    console.error(`[BSM] Failed to load page "${pageId}":`, err);
-    content.innerHTML = `
-      <div class="${UI_CARD_CLS} max-w-[460px] mx-auto my-8 text-center p-7">
-        <div class="text-base font-bold text-slate-100 mb-2">Failed to load page</div>
-        <div class="text-[13px] text-slate-400 mb-4">${escapeHtml(err?.message || 'Check your connection and try again.')}</div>
-        ${uiButton({ label: 'Retry', variant: 'primary', onclick: `navigate('${escapeHtml(pageId)}')` })}
-      </div>`;
-  }
+  notifyReactRoute('team');
 }
