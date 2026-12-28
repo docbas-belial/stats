@@ -34,8 +34,15 @@ function dismissSyncSummary() {
   renderSync();
 }
 
-async function renderSync() {
-  const content = document.getElementById('content');
+let _activeSyncContainer = null;
+
+/** @param {HTMLElement | null} [targetEl] */
+async function renderSync(targetEl = null) {
+  if (targetEl) _activeSyncContainer = targetEl;
+  const content = (_activeSyncContainer && _activeSyncContainer.isConnected)
+    ? _activeSyncContainer
+    : document.getElementById('content');
+  if (!content) return;
   const [savedComps, seasons, gsMatchIndex, fgMatchIndex] = await Promise.all([
     getSetting('gs_competitions', []),
     txGetAll('seasons'),

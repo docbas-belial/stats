@@ -47,7 +47,6 @@ const {
   _fetchGeniusDoc,
   _syncSingleMatch,
   syncCompetitionNow,
-  renderSync,
   _syncRuntime,
 } = await import('../src/js/features/sync-export/sync/index.js');
 

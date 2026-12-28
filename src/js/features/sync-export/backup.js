@@ -140,8 +140,9 @@ async function createBackup(type = 'manual') {
   
   if (state.currentPage === 'settings') {
     state.settingsTab = 'backup';
-    const { renderSettings } = await import('./settings.js');
-    await renderSettings();
+    if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('ys:backup-refresh'));
+    }
   }
 }
 
@@ -156,7 +157,7 @@ async function applyBackup(backup) {
   if (!backup || !backup.manifest || !backup.data) throw new Error('Invalid backup file (missing manifest/data)');
   if (backup.manifest.schema_version > SCHEMA_VERSION) throw new Error('Backup schema version is newer than the app');
   // Safety snapshot (localStorage only, best-effort)
-  try { localStorage.setItem('bsm_pre_restore', JSON.stringify(_mem)); } catch (e) {}
+  try { localStorage.setItem('bsm_pre_restore', JSON.stringify(_mem)); } catch { /* ignore */ }
   for (const [storeName, records] of Object.entries(backup.data)) {
     if (!STORES[storeName]) continue;
     await txClear(storeName);
@@ -219,7 +220,7 @@ async function backupAsText() {
       const ta = document.getElementById('bk-text');
       ta.select(); ta.setSelectionRange(0, ta.value.length);
       let ok = false;
-      try { ok = document.execCommand('copy'); } catch (e) {}
+      try { ok = document.execCommand('copy'); } catch { /* ignore */ }
       toast(ok ? 'Backup copied to clipboard' : 'Copy manually: text is selected, press Copy on keyboard', ok ? 'success' : 'info');
     }, 'Copy');
 }
@@ -231,7 +232,7 @@ function restoreFromText() {
     () => {
       const raw = document.getElementById('rs-text').value.trim();
       try { const b = JSON.parse(raw); closeModal(); confirmRestore(b); }
-      catch (err) { toast('Text is not valid backup JSON', 'error'); }
+      catch { toast('Text is not valid backup JSON', 'error'); }
     }, 'Continue');
 }
 

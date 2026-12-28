@@ -1,5 +1,5 @@
 import { state } from '../../../shared/config/state.js';
-import { BSM_CLUB_AGES, normalizeGenderForLevel } from '../../../shared/config/constants.js';
+import { normalizeGenderForLevel } from '../../../shared/config/constants.js';
 import { escapeHtml } from '../../../shared/ui/ui.js';
 import { filterMatchesByScope, filterMatchesByPlayer, aggregatePlayerStats } from '../../../shared/utils/match-utils.js';
 import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../report-cards/index.js';
@@ -159,9 +159,16 @@ function _collectScopedPlayerOptions(scoped, { gsMap, players, pmsMap }) {
   return [...byName.values()];
 }
 
-export async function renderPlayerReportPage() {
+let _activePrContainer = null;
+
+/** @param {HTMLElement | null} [targetEl] */
+export async function renderPlayerReportPage(targetEl = null) {
   syncActiveTeam('prTeam');
-  const content = document.getElementById('content');
+  if (targetEl) _activePrContainer = targetEl;
+  const content = (_activePrContainer && _activePrContainer.isConnected)
+    ? _activePrContainer
+    : document.getElementById('content');
+  if (!content) return;
   if (content && !content.querySelector('[data-pr-page]')) {
     content.innerHTML = `<div data-pr-page="true" class="flex flex-col gap-5">
       <section class="p-4 sm:px-5 sm:py-4 rounded-xl border border-border-subtle bg-surface animate-pulse">

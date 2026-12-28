@@ -1,0 +1,1 @@
+export { CompetitionsPage } from './CompetitionsPage';

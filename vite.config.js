@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath, URL } from 'node:url';
+import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import tailwindcss from '@tailwindcss/vite';
 import fotogritHandler from './api/fotogrit.js';
@@ -35,6 +36,7 @@ export default defineConfig({
   },
   plugins: [
     fotogritDevProxy(),
+    react(),
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',

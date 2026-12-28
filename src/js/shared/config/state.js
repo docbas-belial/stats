@@ -14,12 +14,6 @@ export const state = {
   bsYear: '',              // Box Score: year filter
   bsTeam: '',              // Box Score: team filter
   bsGender: '',            // Box Score: gender filter (Men/Women)
-  dashCompetition: '',     // Dashboard: competition filter (competition name or '')
-  dashLevel: '',           // Dashboard: level filter (Elementary, Junior High School, Senior High School, Universitas, Club)
-  dashAgeGroup: '',        // Dashboard: age group filter for Club (U8-U18)
-  dashYear: '',            // Dashboard: year filter
-  dashTeam: '',            // Dashboard: team filter (team name or '')
-  dashGender: '',          // Dashboard: gender filter (Men/Women)
   teamsTeam: '',           // Teams page: selected team
   teamsComp: '',           // Teams page: competition filter
   teamsLevel: '',          // Teams page: level filter

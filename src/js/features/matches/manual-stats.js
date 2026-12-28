@@ -124,7 +124,7 @@ async function showManualStatsModal(matchId) {
   const pmStats = await txGetAll('player_match_stats', 'match_id', matchId);
   const pmMap = Object.fromEntries(pmStats.map(s => [s.player_id, s]));
 
-  function prefill(pid, team='home') {
+  function prefill(pid, _team='home') {
     // Without game_events, use match score reference only; min from PM stats
     s.min = pmMap[pid]?.minutes ?? null;
     return s;

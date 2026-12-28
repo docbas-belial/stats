@@ -26,9 +26,11 @@ import {
   resetGlobalShotChartFilters,
 } from './filters.js';
 
-async function renderShotChartPage() {
+/** @param {HTMLElement | null} [targetEl] */
+async function renderShotChartPage(targetEl = null) {
   const activeTeam = syncActiveTeam('');
-  const content = document.getElementById('content');
+  const content = targetEl || document.getElementById('content');
+  if (!content) return;
   content.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
 
   if (typeof window !== 'undefined' && typeof window.ensureMatchShotsLoaded === 'function') {

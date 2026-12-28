@@ -1,13 +1,9 @@
 import { state } from '../shared/config/state.js';
 import { isPageAllowed } from './auth.js';
 import {
-  UI_CARD_CLS,
   closeModal,
-  escapeHtml,
   toast,
   toggleSidebar,
-  uiButton,
-  uiEmptyState,
 } from '../shared/ui/ui.js';
 
 // ============================================================
@@ -285,40 +281,37 @@ export async function showManualStatsModal(matchId) {
   return m.showManualStatsModal(matchId);
 }
 
-const VIEW_LOADERS = {
-  team: () => import('../features/players/teams/index.js').then(m => m.renderTeams()),
-  players: () => import('../features/players/directory/index.js').then(m => m.renderPlayers()),
-  matches: () => import('../features/matches/index.js').then(m => m.renderMatches()),
-  'live-competition': () => import('../features/matches/competitions/index.js').then(m => m.renderCompetitions()),
-  'video-analysis': () => import('../features/video-analysis/index.js').then(m => m.renderVideoAnalysis()),
-  boxscore: () => import('../features/stats/boxscore/index.js').then(m => m.renderBoxScore()),
-  shotchart: () => import('../features/stats/shot-chart/index.js').then(m => m.renderShotChartPage()),
-  'team-analytics': () => import('../features/stats/team-analytics/index.js').then(m => m.renderAnalytics()),
-  'player-analytics': () => import('../features/stats/player-analytics/index.js').then(m => m.renderPlayerAnalytics()),
-  'player-report': () => import('../features/players/report/index.js').then(m => m.renderPlayerReportPage()),
-  board: () => import('../features/board/index.js').then(m => m.renderBoardPage()),
-  scrimmage: () => import('../features/scrimmage/index.js').then(m => m.renderScrimmagePage()),
-  export: () => import('../features/sync-export/export/index.js').then(m => m.renderReports()),
-  sync: () => import('../features/sync-export/sync/index.js').then(m => m.renderSync()),
-  settings: () => import('../features/sync-export/settings.js').then(m => m.renderSettings()),
-};
+const REACT_ROUTES = new Set([
+  'team',
+  'players',
+  'player-report',
+  'board',
+  'live-competition',
+  'matches',
+  'scrimmage',
+  'video-analysis',
+  'team-analytics',
+  'player-analytics',
+  'shotchart',
+  'export',
+  'sync',
+  'settings',
+]);
+
+function notifyReactRoute(pageId) {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('ys:route-change', { detail: { pageId } }));
+  }
+}
 
 export async function renderPage(pageId) {
-  const content = document.getElementById('content');
-  const loader = VIEW_LOADERS[pageId];
-  if (!loader) {
-    content.innerHTML = uiEmptyState({ title: 'Page not found' });
+  if (pageId === 'boxscore') {
+    notifyReactRoute(state.bsView === 'detail' && state.selectedMatchId ? 'boxscore-detail' : 'boxscore-list');
     return;
   }
-  try {
-    await loader();
-  } catch (err) {
-    console.error(`[BSM] Failed to load page "${pageId}":`, err);
-    content.innerHTML = `
-      <div class="${UI_CARD_CLS} max-w-[460px] mx-auto my-8 text-center p-7">
-        <div class="text-base font-bold text-slate-100 mb-2">Failed to load page</div>
-        <div class="text-[13px] text-slate-400 mb-4">${escapeHtml(err?.message || 'Check your connection and try again.')}</div>
-        ${uiButton({ label: 'Retry', variant: 'primary', onclick: `navigate('${escapeHtml(pageId)}')` })}
-      </div>`;
+  if (REACT_ROUTES.has(pageId)) {
+    notifyReactRoute(pageId);
+    return;
   }
+  notifyReactRoute('team');
 }

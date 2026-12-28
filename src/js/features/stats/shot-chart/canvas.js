@@ -1,5 +1,4 @@
 import { buildHexHeatmapMarkup, buildZoneBreakdownHtml } from '../shot-heatmap.js';
-import { uiBadge } from '../../../shared/ui/ui.js';
 
 let _shotChartViewMode = 'dots'; // 'dots' | 'heatmap'
 let _shotChartShowZonePct = true;

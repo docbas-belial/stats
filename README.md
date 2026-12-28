@@ -1,13 +1,13 @@
 # Your Stats — Basketball Stats Manager
 
-Offline-first Progressive Web App (PWA) built with Vite, Tailwind CSS v4, IndexedDB local cache, and Supabase PostgreSQL background sync.
+Offline-first Progressive Web App (PWA) built with **Vite 6**, **React 19**, **TypeScript**, **Tailwind CSS v4**, IndexedDB local cache, and Supabase PostgreSQL background sync.
 
 ## Features
 
 - **Overview:** Team, Players, Player Report, Tactical Board
-- **Competition:** Live Competition, Matches, Scrimmage, Video Analysis (with FFmpeg & ONNX AI tracking)
-- **Stats:** Box Score, Team Analytics, Player Analytics, Shooting Chart
-- **System:** Report & Export, Sync Competitions (FIBA LiveStats & Fotogrit), Settings & Backup
+- **Competition:** Live Competition, Matches (List, H2H, Leaderboard), Scrimmage, Video Analysis (FFmpeg & ONNX AI tracking)
+- **Stats:** Box Score (List & Detail), Team Analytics, Player Analytics, Shooting Chart
+- **System:** Report & Export (PNG / PDF / CSV / JSON), Sync Competitions (FIBA LiveStats & Fotogrit), Settings & Backup
 
 ## Folder Structure
 
@@ -18,30 +18,36 @@ stats/
 ├── supabase/                     # PostgreSQL migrations & schema
 ├── tests/                        # Vitest unit tests (24 files)
 ├── .github/workflows/ci.yml      # CI workflow
-├── index.html                    # App shell & entry HTML
-├── vite.config.js                # Vite, Tailwind v4, PWA & local API proxies
-├── vercel.json                   # Vercel build/output configuration
+├── index.html                    # Minimal HTML mount (#root)
+├── vite.config.js                # Vite, React, Tailwind v4, PWA & local API proxies
+├── tsconfig.json                 # TypeScript strict config (@/* -> src/*)
+├── jsconfig.json                 # JS config & @/* path alias
 ├── eslint.config.js              # ESLint flat config
-├── jsconfig.json                 # JS type-checking & @/* path alias config
 └── src/
-    ├── main.js                   # App bootstrap, CSS import, PWA registration
+    ├── app/                      # React entry (main.tsx) & root component (App.tsx)
+    ├── components/
+    │   ├── shell/                # AppShell, Sidebar, Topbar, BottomNav, Modal/Toast providers
+    │   └── ui/                   # Reusable React UI (FilterBar, Icons, FibaFullCourtSvg)
+    ├── features/                 # Lazy-loaded React route pages
+    │   ├── board/                # Tactical board route
+    │   ├── competitions/         # Live Competition Center
+    │   ├── matches/              # Matches, H2H, Leaderboard & Match modal
+    │   ├── players/              # Players Directory, table, form modal & Player Report
+    │   ├── scrimmage/            # Scrimmage tracking & modals
+    │   ├── settings/             # System Settings & Reset modal
+    │   ├── stats/                # Box Score (list & detail), Team/Player Analytics, Shot Chart
+    │   ├── sync-export/          # Report & Export and Sync Competitions routes
+    │   ├── teams/                # Team Profile & leaders
+    │   └── video-analysis/       # Video Analysis studio route
+    ├── shared/
+    │   └── hooks/                # Reusable React hooks (useFilterScope)
+    ├── types/                    # Shared TypeScript domain & global types
     ├── css/
     │   └── tailwind.css          # Tailwind v4 entry & @theme design tokens
-    └── js/
+    └── js/                       # Core engines, IndexedDB/Supabase sync & legacy modules
         ├── app/                  # Auth, login, bootstrap & hash router
-        ├── shared/
-        │   ├── config/           # Constants & global UI filter state
-        │   ├── db/               # IndexedDB cache, CRUD, schema & Supabase outbox sync
-        │   ├── ui/               # Shared UI helpers, icons, active team & filter options
-        │   └── utils/            # Match/player aggregation & basketball stats engine
-        └── features/
-            ├── board/            # Tactical board & SVG/image export
-            ├── matches/          # Matches, competitions, H2H, leaderboard, manual stats
-            ├── players/          # Player directory, teams, reports, report cards, share links
-            ├── scrimmage/        # Scrimmage tracking & stats
-            ├── stats/            # Box score, analytics, shot chart & heatmap
-            ├── sync-export/      # Competition sync, backup, merge, settings & report export
-            └── video-analysis/   # Video player, timeline, telestrator, AI tracking & export
+        ├── shared/               # Constants, state, DB/sync, UI helpers & stats engine
+        └── features/             # Domain engines & export/canvas modules
 ```
 
 ## Setup & Development
@@ -56,6 +62,7 @@ npm run dev            # Start Vite dev server (includes local /api proxies)
 
 ```bash
 npm run lint           # Run ESLint on src/ and tests/
+npm run typecheck      # Run TypeScript check (tsc --noEmit)
 npm test               # Run unit tests (Vitest)
 npm run build          # Build production bundle into dist/
 npm run preview        # Preview production build locally

@@ -240,10 +240,3 @@ window.addEventListener('online', () => {
   triggerCompetitionAutoSync();
 });
 window.addEventListener('offline', () => { updateStatusBar(); });
-
-// ---- Boot ----
-if (document.readyState === 'loading') {
-  window.addEventListener('DOMContentLoaded', () => initApp());
-} else {
-  initApp();
-}
