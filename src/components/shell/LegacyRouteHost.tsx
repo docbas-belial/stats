@@ -1,14 +1,47 @@
-import { useEffect, useState } from 'react';
-import { CompetitionsPage } from '@/features/competitions';
-import { MatchesPage } from '@/features/matches';
-import { PlayersPage } from '@/features/players';
-import { ScrimmagePage } from '@/features/scrimmage';
-import { TeamsPage } from '@/features/teams';
+import { lazy, Suspense, useEffect, useState } from 'react';
 
-type ReactRouteId = 'team' | 'players' | 'live-competition' | 'matches' | 'scrimmage' | null;
+const TeamsPage = lazy(() => import('@/features/teams').then(m => ({ default: m.TeamsPage })));
+const PlayersPage = lazy(() => import('@/features/players').then(m => ({ default: m.PlayersPage })));
+const CompetitionsPage = lazy(() => import('@/features/competitions').then(m => ({ default: m.CompetitionsPage })));
+const MatchesPage = lazy(() => import('@/features/matches').then(m => ({ default: m.MatchesPage })));
+const ScrimmagePage = lazy(() => import('@/features/scrimmage').then(m => ({ default: m.ScrimmagePage })));
+const TeamAnalyticsPage = lazy(() => import('@/features/stats').then(m => ({ default: m.TeamAnalyticsPage })));
+const PlayerAnalyticsPage = lazy(() => import('@/features/stats').then(m => ({ default: m.PlayerAnalyticsPage })));
+const BoxScoreListPage = lazy(() => import('@/features/stats').then(m => ({ default: m.BoxScoreListPage })));
+
+const REACT_ROUTE_SET = new Set([
+  'team',
+  'players',
+  'live-competition',
+  'matches',
+  'scrimmage',
+  'team-analytics',
+  'player-analytics',
+  'boxscore-list',
+]);
+
+type ReactRouteId =
+  | 'team'
+  | 'players'
+  | 'live-competition'
+  | 'matches'
+  | 'scrimmage'
+  | 'team-analytics'
+  | 'player-analytics'
+  | 'boxscore-list'
+  | null;
+
+function RouteFallback() {
+  return (
+    <div className="loading">
+      <div className="spinner" />
+      <span>Loading…</span>
+    </div>
+  );
+}
 
 /**
- * Mount boundary between React-migrated routes and legacy Vanilla JS views.
+ * Mount boundary between lazy-loaded React routes and legacy Vanilla JS views.
  * Legacy routes continue rendering into `#content` without touching React's DOM.
  */
 export function LegacyRouteHost() {
@@ -18,14 +51,8 @@ export function LegacyRouteHost() {
     const handleRouteChange = (event: Event) => {
       const detail = (event as CustomEvent<{ pageId?: string | null }>).detail;
       const pageId = detail?.pageId;
-      if (
-        pageId === 'team'
-        || pageId === 'players'
-        || pageId === 'live-competition'
-        || pageId === 'matches'
-        || pageId === 'scrimmage'
-      ) {
-        setReactRoute(pageId);
+      if (pageId && REACT_ROUTE_SET.has(pageId)) {
+        setReactRoute(pageId as ReactRouteId);
       } else {
         setReactRoute(null);
       }
@@ -36,11 +63,16 @@ export function LegacyRouteHost() {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3.5 pt-4 pb-[calc(72px+env(safe-area-inset-bottom,0px))] md:px-6 md:pt-5 md:pb-6">
-      {reactRoute === 'team' && <TeamsPage />}
-      {reactRoute === 'players' && <PlayersPage />}
-      {reactRoute === 'live-competition' && <CompetitionsPage />}
-      {reactRoute === 'matches' && <MatchesPage />}
-      {reactRoute === 'scrimmage' && <ScrimmagePage />}
+      <Suspense fallback={<RouteFallback />}>
+        {reactRoute === 'team' && <TeamsPage />}
+        {reactRoute === 'players' && <PlayersPage />}
+        {reactRoute === 'live-competition' && <CompetitionsPage />}
+        {reactRoute === 'matches' && <MatchesPage />}
+        {reactRoute === 'scrimmage' && <ScrimmagePage />}
+        {reactRoute === 'team-analytics' && <TeamAnalyticsPage />}
+        {reactRoute === 'player-analytics' && <PlayerAnalyticsPage />}
+        {reactRoute === 'boxscore-list' && <BoxScoreListPage />}
+      </Suspense>
       <div id="content" className={reactRoute ? 'hidden' : ''} />
     </div>
   );

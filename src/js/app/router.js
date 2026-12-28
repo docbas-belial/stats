@@ -285,14 +285,20 @@ export async function showManualStatsModal(matchId) {
   return m.showManualStatsModal(matchId);
 }
 
-const REACT_ROUTES = new Set(['team', 'players', 'live-competition', 'matches', 'scrimmage']);
+const REACT_ROUTES = new Set([
+  'team',
+  'players',
+  'live-competition',
+  'matches',
+  'scrimmage',
+  'team-analytics',
+  'player-analytics',
+]);
 
 const VIEW_LOADERS = {
   'video-analysis': () => import('../features/video-analysis/index.js').then(m => m.renderVideoAnalysis()),
   boxscore: () => import('../features/stats/boxscore/index.js').then(m => m.renderBoxScore()),
   shotchart: () => import('../features/stats/shot-chart/index.js').then(m => m.renderShotChartPage()),
-  'team-analytics': () => import('../features/stats/team-analytics/index.js').then(m => m.renderAnalytics()),
-  'player-analytics': () => import('../features/stats/player-analytics/index.js').then(m => m.renderPlayerAnalytics()),
   'player-report': () => import('../features/players/report/index.js').then(m => m.renderPlayerReportPage()),
   board: () => import('../features/board/index.js').then(m => m.renderBoardPage()),
   export: () => import('../features/sync-export/export/index.js').then(m => m.renderReports()),
@@ -307,6 +313,10 @@ function notifyReactRoute(pageId) {
 }
 
 export async function renderPage(pageId) {
+  if (pageId === 'boxscore' && (state.bsView !== 'detail' || !state.selectedMatchId)) {
+    notifyReactRoute('boxscore-list');
+    return;
+  }
   if (REACT_ROUTES.has(pageId)) {
     notifyReactRoute(pageId);
     return;
