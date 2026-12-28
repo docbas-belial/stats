@@ -81,8 +81,14 @@ export { buildPresetTokens, interpolateBoardTokens };
 // DIGITAL STRATEGY BOARD (#board)
 // ============================================================
 
-export async function renderBoardPage() {
-  const content = document.getElementById('content');
+let _activeBoardContainer = null;
+
+/** @param {HTMLElement | null} [targetEl] */
+export async function renderBoardPage(targetEl = null) {
+  if (targetEl) _activeBoardContainer = targetEl;
+  const content = (_activeBoardContainer && _activeBoardContainer.isConnected)
+    ? _activeBoardContainer
+    : document.getElementById('content');
   if (!content) return;
   const plays = readSavedPlays();
   const { aspect } = COURT_DIMS[boardState.courtMode] || COURT_DIMS.half;

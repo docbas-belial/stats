@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 const TeamsPage = lazy(() => import('@/features/teams').then(m => ({ default: m.TeamsPage })));
 const PlayersPage = lazy(() => import('@/features/players').then(m => ({ default: m.PlayersPage })));
 const PlayerReportPage = lazy(() => import('@/features/players').then(m => ({ default: m.PlayerReportPage })));
+const BoardPage = lazy(() => import('@/features/board').then(m => ({ default: m.BoardPage })));
 const CompetitionsPage = lazy(() => import('@/features/competitions').then(m => ({ default: m.CompetitionsPage })));
 const MatchesPage = lazy(() => import('@/features/matches').then(m => ({ default: m.MatchesPage })));
 const ScrimmagePage = lazy(() => import('@/features/scrimmage').then(m => ({ default: m.ScrimmagePage })));
@@ -19,6 +20,7 @@ const REACT_ROUTE_SET = new Set([
   'team',
   'players',
   'player-report',
+  'board',
   'live-competition',
   'matches',
   'scrimmage',
@@ -36,6 +38,7 @@ type ReactRouteId =
   | 'team'
   | 'players'
   | 'player-report'
+  | 'board'
   | 'live-competition'
   | 'matches'
   | 'scrimmage'
@@ -85,6 +88,7 @@ export function LegacyRouteHost() {
         {reactRoute === 'team' && <TeamsPage />}
         {reactRoute === 'players' && <PlayersPage />}
         {reactRoute === 'player-report' && <PlayerReportPage />}
+        {reactRoute === 'board' && <BoardPage />}
         {reactRoute === 'live-competition' && <CompetitionsPage />}
         {reactRoute === 'matches' && <MatchesPage />}
         {reactRoute === 'scrimmage' && <ScrimmagePage />}

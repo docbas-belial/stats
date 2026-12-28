@@ -289,6 +289,7 @@ const REACT_ROUTES = new Set([
   'team',
   'players',
   'player-report',
+  'board',
   'live-competition',
   'matches',
   'scrimmage',
@@ -302,7 +303,6 @@ const REACT_ROUTES = new Set([
 
 const VIEW_LOADERS = {
   'video-analysis': () => import('../features/video-analysis/index.js').then(m => m.renderVideoAnalysis()),
-  board: () => import('../features/board/index.js').then(m => m.renderBoardPage()),
 };
 
 function notifyReactRoute(pageId) {
