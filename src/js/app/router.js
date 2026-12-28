@@ -285,10 +285,9 @@ export async function showManualStatsModal(matchId) {
   return m.showManualStatsModal(matchId);
 }
 
-const REACT_ROUTES = new Set(['team', 'players', 'live-competition', 'scrimmage']);
+const REACT_ROUTES = new Set(['team', 'players', 'live-competition', 'matches', 'scrimmage']);
 
 const VIEW_LOADERS = {
-  matches: () => import('../features/matches/index.js').then(m => m.renderMatches()),
   'video-analysis': () => import('../features/video-analysis/index.js').then(m => m.renderVideoAnalysis()),
   boxscore: () => import('../features/stats/boxscore/index.js').then(m => m.renderBoxScore()),
   shotchart: () => import('../features/stats/shot-chart/index.js').then(m => m.renderShotChartPage()),

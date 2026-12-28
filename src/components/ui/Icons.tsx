@@ -213,3 +213,19 @@ export function SyncIcon({ size = 14, className }: IconProps) {
     </svg>
   );
 }
+
+export function PlayIcon({ size = 14, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <polygon points="6 3 20 12 6 21 6 3" />
+    </svg>
+  );
+}
+
+export function FilterIcon({ size = 24, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+    </svg>
+  );
+}
