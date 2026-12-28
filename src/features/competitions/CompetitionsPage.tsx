@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { state } from '@/js/shared/config/state.js';
-import { BSM_CLUB_AGES, BSM_LEVELS } from '@/js/shared/config/constants.js';
-import { getSetting, txGetAll } from '@/js/shared/db/index.js';
-import { aggregatePlayerStats, filterMatchesByScope, loadMatchMetaMap } from '@/js/shared/utils/match-utils.js';
-import { getFacetedFilterOptions, sortAgeGroups } from '@/js/shared/ui/filter-options.js';
-import { computeScheduleCounts } from '@/js/features/sync-export/competition-sync.js';
-import { countCompetitionMatches, deleteCompetitionCascade } from '@/js/features/matches/competitions/delete.js';
+import { state } from '@/shared/config/state.js';
+import { BSM_CLUB_AGES, BSM_LEVELS } from '@/shared/config/constants.js';
+import { getSetting, txGetAll } from '@/shared/db/index.js';
+import { aggregatePlayerStats, filterMatchesByScope, loadMatchMetaMap } from '@/shared/utils/match-utils.js';
+import { getFacetedFilterOptions, sortAgeGroups } from '@/shared/ui/filter-options.js';
+import { computeScheduleCounts } from '@/features/sync-export/competition-sync.js';
+import { countCompetitionMatches, deleteCompetitionCascade } from '@/features/matches/competitions/delete.js';
 import {
   applyCompetitionFilterChange,
   buildCompetitionLeaders,
@@ -16,8 +16,8 @@ import {
   filterCompetitions,
   getCompetitionFilterOptions,
   groupMatchesByCompetition,
-} from '@/js/features/matches/competitions/standings.js';
-import { openPlayerReport } from '@/js/app/router.js';
+} from '@/features/matches/competitions/standings.js';
+import { openPlayerReport } from '@/app/router.js';
 import { useModal, useToast } from '@/components/shell';
 import {
   CalendarIcon,
@@ -315,7 +315,7 @@ export function CompetitionsPage() {
     if (syncingAll || syncingCompId != null) return;
     setSyncingAll(true);
     try {
-      const mod = await import('@/js/features/sync-export/sync/index.js');
+      const mod = await import('@/features/sync-export/sync/index.js');
       await mod.syncOngoingCompetitions();
       await loadData();
     } catch (err) {
@@ -329,7 +329,7 @@ export function CompetitionsPage() {
     if (syncingCompId != null || syncingAll) return;
     setSyncingCompId(compId);
     try {
-      const mod = await import('@/js/features/sync-export/sync/index.js');
+      const mod = await import('@/features/sync-export/sync/index.js');
       const res = await mod.syncCompetitionNow(compId);
       if (res?.skipped === 'offline') pushToast('Device is offline', 'error');
       else if (res?.skipped === 'busy') pushToast('Another sync is already running', 'info');

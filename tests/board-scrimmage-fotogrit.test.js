@@ -1,26 +1,26 @@
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('../src/js/shared/db/index.js', () => ({
+vi.mock('../src/shared/db/index.js', () => ({
   _renderSyncStatus: vi.fn(),
   getSetting: vi.fn(),
   isSupabaseEnabled: () => false,
   getSupabaseClient: () => null,
 }));
 
-import { PAGES, parseLocationHash, buildRouteHash, buildRouteState } from '../src/js/app/router.js';
-import { buildPresetTokens } from '../src/js/features/board/index.js';
+import { PAGES, parseLocationHash, buildRouteHash, buildRouteState } from '../src/app/router.js';
+import { buildPresetTokens } from '../src/features/board/view.js';
 import {
   aggregateScrimmagePlayers,
   buildTeamEvaluation,
   buildTop3Rankings,
   filterScrimmageMatches,
   sumScrimmageStats,
-} from '../src/js/features/scrimmage/data.js';
+} from '../src/features/scrimmage/data.js';
 import {
   _normalizeFotogritEventUrl,
   _parseFotogritSchedule,
   _splitFotogritBoxByTeam,
-} from '../src/js/features/sync-export/sync/fotogrit.js';
+} from '../src/features/sync-export/sync/fotogrit.js';
 
 describe('New features: board, scrimmage, fotogrit', () => {
   it('places board at the bottom of Overview and scrimmage as its own route', () => {

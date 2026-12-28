@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { canWriteData } from '@/js/app/auth.js';
-import { state } from '@/js/shared/config/state.js';
-import { audit, now, txGet, txPut } from '@/js/shared/db/index.js';
-import { setActiveTeam, syncActiveTeam } from '@/js/shared/ui/active-team.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/js/shared/ui/filter-options.js';
+import { canWriteData } from '@/app/auth.js';
+import { state } from '@/shared/config/state.js';
+import { audit, now, txGet, txPut } from '@/shared/db/index.js';
+import { setActiveTeam, syncActiveTeam } from '@/shared/ui/active-team.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
 import {
   _aggregateScopedEntries,
   _buildPlayerDirectoryData,
   _isLegacyOpponentOrphan,
   PLAYERS_FILTER_STORAGE_KEY,
-} from '@/js/features/players/directory/data.js';
+} from '@/features/players/directory/data.js';
 import { useFilterScope, writeStoredScope } from '@/shared/hooks/useFilterScope';
 import { useModal, useToast } from '@/components/shell';
 import { BasketballIcon, CardIcon, LinkIcon, PlusIcon, XIcon } from '@/components/ui';
@@ -316,7 +316,7 @@ export function PlayersPage() {
   };
 
   const handleOpenPlayerStats = (playerId: string) => {
-    void import('@/js/features/players/directory/stats-modal.js').then(m => m.showPlayerStats(playerId));
+    void import('@/features/players/directory/stats-modal.js').then(m => m.showPlayerStats(playerId));
   };
 
   const handleExportRoster = () => {
@@ -382,7 +382,7 @@ export function PlayersPage() {
               <>
                 <button
                   type="button"
-                  onClick={() => { void import('@/js/features/sync-export/merge.js').then(m => m.showMergeTeamsModal()); }}
+                  onClick={() => { void import('@/features/sync-export/merge.js').then(m => m.showMergeTeamsModal()); }}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border-subtle bg-elevated px-2.5 py-1.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-zinc-800"
                 >
                   <LinkIcon size={14} />
@@ -390,7 +390,7 @@ export function PlayersPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => { void import('@/js/features/sync-export/merge.js').then(m => m.showMergePlayersModal()); }}
+                  onClick={() => { void import('@/features/sync-export/merge.js').then(m => m.showMergePlayersModal()); }}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border-subtle bg-elevated px-2.5 py-1.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-zinc-800"
                 >
                   <LinkIcon size={14} />

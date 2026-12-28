@@ -4,7 +4,7 @@ import {
   buildHalfCourtSvgMarkup,
   buildHexHeatmapMarkup,
   extractShotHalfCourtPoint,
-} from '../src/js/features/stats/shot-heatmap.js';
+} from '../src/features/stats/shot-heatmap.js';
 
 describe('computeShotZones', () => {
   it('classifies all 10 FIBA zones accurately and computes rounded FG%', () => {

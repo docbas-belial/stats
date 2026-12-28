@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { canWriteData } from '@/js/app/auth.js';
-import { openBoxScore, showManualStatsModal } from '@/js/app/router.js';
-import { BSM_LEVELS, isMixGenderAllowed, normalizeGenderForLevel } from '@/js/shared/config/constants.js';
-import { state } from '@/js/shared/config/state.js';
-import { audit, getSetting, txDelete, txGet, txGetAll, txPut } from '@/js/shared/db/index.js';
-import { getFacetedFilterOptions, sortAgeGroups } from '@/js/shared/ui/filter-options.js';
+import { canWriteData } from '@/app/auth.js';
+import { openBoxScore, showManualStatsModal } from '@/app/router.js';
+import { BSM_LEVELS, isMixGenderAllowed, normalizeGenderForLevel } from '@/shared/config/constants.js';
+import { state } from '@/shared/config/state.js';
+import { audit, getSetting, txDelete, txGet, txGetAll, txPut } from '@/shared/db/index.js';
+import { getFacetedFilterOptions, sortAgeGroups } from '@/shared/ui/filter-options.js';
 import {
   extractMatchAgeGroup,
   extractMatchYear,
   filterMatchesByScope,
   loadMatchMetaMap,
   normalizeGender,
-} from '@/js/shared/utils/match-utils.js';
-import { renderHeadToHeadTab } from '@/js/features/matches/h2h.js';
-import { renderLeaderboardTab } from '@/js/features/matches/leaderboard.js';
+} from '@/shared/utils/match-utils.js';
+import { renderHeadToHeadTab } from '@/features/matches/h2h.js';
+import { renderLeaderboardTab } from '@/features/matches/leaderboard.js';
 import { useModal, useToast } from '@/components/shell';
 import {
   CalendarIcon,

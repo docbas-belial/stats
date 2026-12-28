@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { openBoxScore } from '@/js/app/router.js';
-import { state } from '@/js/shared/config/state.js';
-import { getSetting, txGetAll } from '@/js/shared/db/index.js';
-import { setActiveTeam, syncActiveTeam } from '@/js/shared/ui/active-team.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/js/shared/ui/filter-options.js';
-import { loadMatchMetaMap } from '@/js/shared/utils/match-utils.js';
+import { openBoxScore } from '@/app/router.js';
+import { state } from '@/shared/config/state.js';
+import { getSetting, txGetAll } from '@/shared/db/index.js';
+import { setActiveTeam, syncActiveTeam } from '@/shared/ui/active-team.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
+import { loadMatchMetaMap } from '@/shared/utils/match-utils.js';
 import {
   _clearSavedBoxScoreFilters,
   _loadSavedBoxScoreFilters,
   _normalizePlayerBox,
   _saveBoxScoreFilters,
   _sumPlayerBoxes,
-} from '@/js/features/stats/boxscore/helpers.js';
+} from '@/features/stats/boxscore/helpers.js';
 import { useFilterScope } from '@/shared/hooks/useFilterScope';
 import { FilterBar, ResetIcon, StatsIcon } from '@/components/ui';
 import type { ClubAgeGroup, FilterScope, Gender, Level, Match } from '@/types';

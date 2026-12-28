@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AppShell, AuthGate, DbInitScreen, ModalProvider, ToastProvider } from '@/components/shell';
-import { initApp } from '@/js/app/main.js';
+import { initApp } from '@/app/boot.js';
 
 export function App() {
   const bootedRef = useRef(false);

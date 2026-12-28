@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { state } from '@/js/shared/config/state.js';
-import { normalizeGender } from '@/js/shared/utils/match-utils.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/js/shared/ui/filter-options.js';
-import { setActiveTeam, syncActiveTeam } from '@/js/shared/ui/active-team.js';
+import { state } from '@/shared/config/state.js';
+import { normalizeGender } from '@/shared/utils/match-utils.js';
+import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
+import { setActiveTeam, syncActiveTeam } from '@/shared/ui/active-team.js';
 import {
   buildTeamProfileData,
   getTeamMatchGender,
   getTeamMatchLevel,
   getTeamsBaseData,
-} from '@/js/features/players/teams/data.js';
+} from '@/features/players/teams/data.js';
 import { useFilterScope, writeStoredScope } from '@/shared/hooks/useFilterScope';
 import { DownloadIcon, FilterBar, ShieldIcon, XIcon } from '@/components/ui';
 import type { ClubAgeGroup, FilterScope, Gender, Level } from '@/types';
@@ -521,7 +521,7 @@ export function TeamsPage() {
                           <div
                             key={p.id || p.name}
                             onClick={p.id ? () => {
-                              void import('@/js/features/players/directory/stats-modal.js').then(m => m.showPlayerStats(p.id!));
+                              void import('@/features/players/directory/stats-modal.js').then(m => m.showPlayerStats(p.id!));
                             } : undefined}
                             className={`flex min-w-0 items-center justify-between gap-2 py-1.5 ${p.id ? 'cursor-pointer transition hover:text-brand-light' : ''}`}
                           >

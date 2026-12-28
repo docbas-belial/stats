@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { cleanupVideoAnalysis, renderVideoAnalysis } from '@/js/features/video-analysis/index.js';
+import { cleanupVideoAnalysis, renderVideoAnalysis } from '@/features/video-analysis/view.js';
 
 /**
  * React route host for the Video Analysis studio, keeping video playback,

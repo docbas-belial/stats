@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { renderReports } from '@/js/features/sync-export/export/index.js';
+import { renderReports } from '@/features/sync-export/export/index.js';
 
 /**
  * React route host for Report & Export, preserving html-to-image styling,
