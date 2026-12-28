@@ -10,6 +10,8 @@ const PlayerAnalyticsPage = lazy(() => import('@/features/stats').then(m => ({ d
 const BoxScoreListPage = lazy(() => import('@/features/stats').then(m => ({ default: m.BoxScoreListPage })));
 const BoxScoreDetailPage = lazy(() => import('@/features/stats').then(m => ({ default: m.BoxScoreDetailPage })));
 const ShotChartPage = lazy(() => import('@/features/stats').then(m => ({ default: m.ShotChartPage })));
+const ExportPage = lazy(() => import('@/features/sync-export').then(m => ({ default: m.ExportPage })));
+const SyncPage = lazy(() => import('@/features/sync-export').then(m => ({ default: m.SyncPage })));
 const SettingsPage = lazy(() => import('@/features/settings').then(m => ({ default: m.SettingsPage })));
 
 const REACT_ROUTE_SET = new Set([
@@ -23,6 +25,8 @@ const REACT_ROUTE_SET = new Set([
   'boxscore-list',
   'boxscore-detail',
   'shotchart',
+  'export',
+  'sync',
   'settings',
 ]);
 
@@ -37,6 +41,8 @@ type ReactRouteId =
   | 'boxscore-list'
   | 'boxscore-detail'
   | 'shotchart'
+  | 'export'
+  | 'sync'
   | 'settings'
   | null;
 
@@ -83,6 +89,8 @@ export function LegacyRouteHost() {
         {reactRoute === 'boxscore-list' && <BoxScoreListPage />}
         {reactRoute === 'boxscore-detail' && <BoxScoreDetailPage />}
         {reactRoute === 'shotchart' && <ShotChartPage />}
+        {reactRoute === 'export' && <ExportPage />}
+        {reactRoute === 'sync' && <SyncPage />}
         {reactRoute === 'settings' && <SettingsPage />}
       </Suspense>
       <div id="content" className={reactRoute ? 'hidden' : ''} />

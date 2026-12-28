@@ -166,9 +166,16 @@ function handleVrcClick(event) {
   exportReportStage(stage, _vrcFormat);
 }
 
-export async function renderReports() {
+let _activeReportsContainer = null;
+
+/** @param {HTMLElement | null} [targetEl] */
+export async function renderReports(targetEl = null) {
   ensureReportStyles();
-  const content = document.getElementById('content');
+  if (targetEl) _activeReportsContainer = targetEl;
+  const content = (_activeReportsContainer && _activeReportsContainer.isConnected)
+    ? _activeReportsContainer
+    : document.getElementById('content');
+  if (!content) return;
   if (!_vrcData) await loadVisualReportData();
   try {
     const prefillRaw = sessionStorage.getItem('ys_vrc_prefill_v1');

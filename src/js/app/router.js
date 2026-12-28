@@ -294,6 +294,8 @@ const REACT_ROUTES = new Set([
   'team-analytics',
   'player-analytics',
   'shotchart',
+  'export',
+  'sync',
   'settings',
 ]);
 
@@ -301,8 +303,6 @@ const VIEW_LOADERS = {
   'video-analysis': () => import('../features/video-analysis/index.js').then(m => m.renderVideoAnalysis()),
   'player-report': () => import('../features/players/report/index.js').then(m => m.renderPlayerReportPage()),
   board: () => import('../features/board/index.js').then(m => m.renderBoardPage()),
-  export: () => import('../features/sync-export/export/index.js').then(m => m.renderReports()),
-  sync: () => import('../features/sync-export/sync/index.js').then(m => m.renderSync()),
 };
 
 function notifyReactRoute(pageId) {
