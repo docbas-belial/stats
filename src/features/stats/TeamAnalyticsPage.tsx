@@ -20,11 +20,27 @@ interface TeamAnalyticsBaseData {
   players: unknown[];
   rosters: unknown[];
   pmsList: Array<{ match_id: string; player_id: string }>;
+  teamStatsList?: unknown[];
   defaultTeamName: string;
   gsMap: Record<string, unknown>;
   metaByMatch: Record<string, Record<string, string | undefined>>;
   completed: Match[];
   filterRows: Array<{ year: string; competition: string; level: string; ageGroup: string; gender: string; team: string }>;
+}
+
+interface ScoringBreakdownCard {
+  key: string;
+  label: string;
+  teamAvg: string;
+  oppAvg: string;
+  teamTotal: number;
+  oppTotal: number;
+  teamGames: number;
+  oppGames: number;
+  share: string | null;
+  barPct: number;
+  better: boolean;
+  hasData: boolean;
 }
 
 interface FourFactorCard {
@@ -74,6 +90,11 @@ interface MetricsResult {
   pctStr: (made: number, att: number) => string;
   shootingRows: ShootingRow[];
   fourFactorCards: FourFactorCard[];
+  scoringBreakdown: {
+    trackedGp: number;
+    totalGp: number;
+    cards: ScoringBreakdownCard[];
+  };
 }
 
 function LegacyLineupBridge({ lineupData, selectedTeam }: { lineupData: unknown; selectedTeam: string }) {
@@ -127,7 +148,7 @@ export function TeamAnalyticsPage() {
 
   const derived = useMemo(() => {
     if (!baseData || baseData.empty) return null;
-    const { completed, filterRows, metaByMatch, gsMap, defaultTeamName, rosters, pmsList, players } = baseData;
+    const { completed, filterRows, metaByMatch, gsMap, defaultTeamName, rosters, pmsList, teamStatsList, players } = baseData;
     const facets = getFacetedFilterOptions(filterRows, {
       year: scope.year,
       competition: scope.competition,
@@ -172,6 +193,7 @@ export function TeamAnalyticsPage() {
       defaultTeamName,
       rosters,
       pmsMap,
+      teamStatsList: teamStatsList || [],
       metaByMatch,
       levelFilter: effectiveLevel,
       genderFilter: effectiveGender,
@@ -496,6 +518,52 @@ export function TeamAnalyticsPage() {
                     </table>
                   </div>
                 </div>
+              </section>
+
+              <section className="rounded-2xl border border-subtle bg-surface p-4 sm:px-5.5 sm:py-5">
+                <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold tracking-wider text-slate-200 uppercase">Scoring Breakdown</span>
+                  <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-400">
+                    {metrics.scoringBreakdown.trackedGp > 0 && metrics.scoringBreakdown.trackedGp < metrics.scoringBreakdown.totalGp && (
+                      <span className="rounded-md border border-subtle bg-elevated px-2 py-0.5 text-slate-300 tabular-nums">
+                        {metrics.scoringBreakdown.trackedGp} / {metrics.scoringBreakdown.totalGp} Games
+                      </span>
+                    )}
+                    <span>{selectedTeam} vs Opponents · Per Game</span>
+                  </div>
+                </div>
+                {metrics.scoringBreakdown.trackedGp === 0 ? (
+                  <div className="rounded-xl border border-subtle bg-elevated px-4 py-5 text-center text-xs text-slate-400">
+                    No scoring breakdown data synced for these matches yet. Run <strong className="text-slate-200">Sync Now</strong> in Sync Competitions to populate Points in the Paint, Turnovers, Fastbreak, Second Chance, and Bench points.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                    {metrics.scoringBreakdown.cards.map(c => (
+                      <div key={c.key} className="flex flex-col rounded-xl border border-subtle bg-elevated p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs leading-tight font-extrabold text-brand-light">{c.label}</span>
+                          <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-slate-400 tabular-nums">
+                            Opp <strong className="text-slate-200">{c.oppAvg}</strong>
+                          </span>
+                        </div>
+                        <div className="mt-auto pt-2.5">
+                          <div className="flex items-baseline gap-1 font-mono text-2xl font-extrabold text-white tabular-nums">
+                            <span>{c.teamAvg}</span>
+                            {c.hasData && <span className="text-xs font-semibold text-slate-400">PPG</span>}
+                          </div>
+                          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                            <div className={`h-full rounded-full ${c.better ? 'bg-brand' : 'bg-amber-court'}`} style={{ width: `${c.barPct}%` }} />
+                          </div>
+                          <div className="mt-2 text-[11px] text-slate-400 tabular-nums">
+                            {c.hasData
+                              ? `${c.teamTotal} total${c.share ? ` · ${c.share} PTS` : ''}`
+                              : 'Not synced'}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </section>
 
               <section className="rounded-2xl border border-subtle bg-surface p-4 sm:px-5.5 sm:py-5">

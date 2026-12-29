@@ -24,7 +24,7 @@ export const SUPABASE_COLUMNS = {
   matches: ['id', 'date', 'home_team', 'opponent', 'competition', 'season_id', 'venue', 'category', 'quarter_duration', 'status', 'home_score', 'away_score', 'opp_stats', 'notes', 'current_period', 'created_at', 'updated_at'],
   match_rosters: ['id', 'match_id', 'player_id', 'number', 'jersey_number', 'created_at', 'updated_at'],
   player_match_stats: ['id', 'match_id', 'player_id', 'minutes', 'pts', 'pm2', 'pa2', 'pm3', 'pa3', 'ftm', 'fta', 'orb', 'drb', 'trb', 'ast', 'stl', 'blk', 'tov', 'pf', 'created_at', 'updated_at'],
-  team_match_stats: ['id', 'match_id', 'team_id', 'team_name', 'pts', 'fgm', 'fga', 'pm2', 'pa2', 'pm3', 'pa3', 'ftm', 'fta', 'orb', 'drb', 'trb', 'ast', 'stl', 'blk', 'tov', 'pf', 'created_at', 'updated_at'],
+  team_match_stats: ['id', 'match_id', 'team_id', 'team_name', 'pts', 'fgm', 'fga', 'pm2', 'pa2', 'pm3', 'pa3', 'ftm', 'fta', 'orb', 'drb', 'trb', 'ast', 'stl', 'blk', 'tov', 'pf', 'pts_paint', 'pts_from_tov', 'pts_fastbreak', 'pts_second_chance', 'pts_bench', 'created_at', 'updated_at'],
   period_scores: ['id', 'match_id', 'period', 'home_score', 'away_score', 'created_at', 'updated_at'],
   match_shots: ['id', 'gs_match_id', 'competition_id', 'team_name', 'team_code', 'player_number', 'player_name', 'quarter', 'made', 'shot_type', 'norm_x', 'norm_y', 'synced_at'],
   settings: ['key', 'value', 'updated_at'],

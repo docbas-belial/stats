@@ -364,3 +364,78 @@ export function parseMatchShots(data, { gsMatchId, competitionId = '', homeName 
   for (const s of shots2) push(s, 2);
   return out;
 }
+
+function _toNullableInt(val) {
+  if (val === null || val === undefined || val === '' || typeof val === 'boolean') return null;
+  const n = Number(val);
+  return Number.isFinite(n) ? Math.round(n) : null;
+}
+
+function _computeBenchPointsFromPlayers(rawPl) {
+  const players = Array.isArray(rawPl)
+    ? rawPl
+    : (rawPl && typeof rawPl === 'object' ? Object.values(rawPl) : []);
+  if (!players.length) return null;
+  const hasStarterFlag = players.some(p => p && p.starter !== undefined && p.starter !== null && p.starter !== '');
+  if (!hasStarterFlag) return null;
+  let total = 0;
+  for (const p of players) {
+    if (!p) continue;
+    const isStarter = Number(p.starter) === 1 || p.starter === true;
+    if (isStarter) continue;
+    const pts = Number(p.sPoints ?? p.pts ?? 0);
+    if (Number.isFinite(pts)) total += pts;
+  }
+  return Math.round(total);
+}
+
+export const TEAM_SCORING_KEYS = [
+  'pts_paint',
+  'pts_from_tov',
+  'pts_fastbreak',
+  'pts_second_chance',
+  'pts_bench',
+];
+
+export function hasTeamScoringBreakdown(rows = []) {
+  return Array.isArray(rows) && rows.some(r => r && TEAM_SCORING_KEYS.some(k => r[k] != null));
+}
+
+export function parseTeamScoringBreakdown(data, {
+  matchId,
+  homeName = 'Home',
+  awayName = 'Away',
+  swapped = false,
+} = {}) {
+  if (!data || !data.tm || !matchId) return [];
+  const tms = data.tm;
+  const team1 = tms['1'] ?? tms[1] ?? null;
+  const team2 = tms['2'] ?? tms[2] ?? null;
+  const sides = [
+    { side: 'home', src: swapped ? team2 : team1, fallbackName: homeName },
+    { side: 'away', src: swapped ? team1 : team2, fallbackName: awayName },
+  ];
+
+  const ts = new Date().toISOString();
+  const out = [];
+  for (const { side, src, fallbackName } of sides) {
+    if (!src || typeof src !== 'object') continue;
+    const ptsBench = _toNullableInt(src.tot_sBenchPoints) ?? _computeBenchPointsFromPlayers(src.pl);
+    const entry = {
+      id: `${String(matchId)}|${side}`,
+      match_id: String(matchId),
+      team_id: side,
+      team_name: String(fallbackName || src.name || (side === 'home' ? 'Home' : 'Away')).trim(),
+      pts_paint: _toNullableInt(src.tot_sPointsInThePaint),
+      pts_from_tov: _toNullableInt(src.tot_sPointsFromTurnovers),
+      pts_fastbreak: _toNullableInt(src.tot_sPointsFastBreak),
+      pts_second_chance: _toNullableInt(src.tot_sPointsSecondChance),
+      pts_bench: ptsBench,
+      updated_at: ts,
+    };
+    if (TEAM_SCORING_KEYS.some(k => entry[k] != null)) {
+      out.push(entry);
+    }
+  }
+  return out;
+}

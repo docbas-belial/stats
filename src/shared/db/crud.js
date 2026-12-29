@@ -114,6 +114,41 @@ export async function saveMatchShots(gsMatchId, competitionId, shots) {
   return rows;
 }
 
+// Idempotent per match_id: merges incoming team scoring breakdown fields into
+// deterministic `${matchId}|${team_id}` rows and removes superseded duplicates.
+export async function saveTeamMatchStats(matchId, statsRows) {
+  if (!matchId || !Array.isArray(statsRows) || !statsRows.length) return [];
+  const store = 'team_match_stats';
+  const mid = String(matchId);
+  const existing = await txGetAll(store, 'match_id', mid);
+  const timestamp = now();
+  const staleIds = [];
+  const rows = statsRows.map(s => {
+    const teamId = String(s.team_id || 'home');
+    const targetId = s.id || `${mid}|${teamId}`;
+    const nameKey = String(s.team_name || '').trim().toLowerCase();
+    const prev = existing.find(r => r.id === targetId)
+      || existing.find(r => String(r.team_id || '') === teamId)
+      || (nameKey ? existing.find(r => String(r.team_name || '').trim().toLowerCase() === nameKey) : null);
+    if (prev && prev.id !== targetId) staleIds.push(prev.id);
+    return {
+      ...(prev || {}),
+      ...s,
+      id: targetId,
+      match_id: mid,
+      team_id: teamId,
+      team_name: s.team_name ?? prev?.team_name ?? '',
+      created_at: prev?.created_at ?? s.created_at ?? timestamp,
+      updated_at: timestamp,
+    };
+  });
+  if (staleIds.length) {
+    await txMultiDelete(store, [...new Set(staleIds)]);
+  }
+  await txMultiPut(store, rows);
+  return rows;
+}
+
 export async function getSetting(key, def = null) {
   const r = await txGet('settings', key);
   if (r) return r.value;

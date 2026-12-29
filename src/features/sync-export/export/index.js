@@ -25,16 +25,17 @@ let _vrcData = null;
 const safe = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 
 async function loadVisualReportData() {
-  const [matches, players, rosters, pmsList] = await Promise.all([
+  const [matches, players, rosters, pmsList, teamStatsList] = await Promise.all([
     txGetAll('matches'),
     txGetAll('players'),
     txGetAll('match_rosters'),
     txGetAll('player_match_stats'),
+    txGetAll('team_match_stats'),
   ]);
   const completed = matches.filter(match => match.status === 'completed' || match.status === 'archived');
   const { gsMap: gsByMatch, metaByMatch } = await loadMatchMetaMap(completed, getSetting);
   const gsIdByMatchId = Object.fromEntries(completed.map(match => [match.id, gsByMatch[match.id]?.gsMatchId]).filter(([, id]) => id));
-  _vrcData = { completed, allMatches: matches, players, rosters, pmsList, gsByMatch, gsIdByMatchId, metaByMatch, defaultTeamName: await getSetting('team_name', 'My Team') };
+  _vrcData = { completed, allMatches: matches, players, rosters, pmsList, teamStatsList, gsByMatch, gsIdByMatchId, metaByMatch, defaultTeamName: await getSetting('team_name', 'My Team') };
 }
 
 function renderVisualReportView() {
