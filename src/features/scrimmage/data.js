@@ -1,8 +1,7 @@
 // ============================================================
-// SCRIMMAGE DATA HELPERS
-// Scrimmage matches are stored in `matches` with category === 'scrimmage'.
-// Scrimmage shot charts are kept locally in localStorage to avoid
-// extra Supabase egress or schema changes.
+// SCRIMMAGE DATA HELPERS (PURE CALCULATIONS & VALIDATION)
+// Scrimmage sessions live in isolated `scrimmage_*` tables,
+// completely separate from official `matches` and `player_match_stats`.
 // ============================================================
 
 function pct(made, attempts) {
@@ -14,6 +13,27 @@ function computeEfficiency(s) {
     - Math.max((s.fga || 0) - (s.fgm || 0), 0)
     - Math.max((s.fta || 0) - (s.ftm || 0), 0)
     - (s.tov || 0);
+}
+
+/**
+ * Format a Date/ISO string into a local `YYYY-MM-DDTHH:mm` value
+ * suitable for `<input type="datetime-local">` without UTC drift.
+ * @param {Date | string | number} [value]
+ */
+export function toLocalDateTimeInput(value = new Date()) {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return toLocalDateTimeInput(new Date());
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
+ * Convert a local `datetime-local` string into a valid ISO timestamp.
+ */
+export function localDateTimeToIso(value) {
+  if (!value) return new Date().toISOString();
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
 }
 
 export const SCRIMMAGE_SHOTS_KEY = 'ys_scrimmage_shots_v1';
@@ -62,10 +82,57 @@ export function getCombinedScrimmageShots(matches = [], selectedMatchId = '') {
   return out;
 }
 
+/** Legacy filter kept for compatibility with existing callers/tests. */
 export function filterScrimmageMatches(matches = []) {
   return (Array.isArray(matches) ? matches : [])
     .filter(m => String(m?.category || '').toLowerCase() === 'scrimmage')
     .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+}
+
+export function filterScrimmageSessions(sessions = [], filters = {}) {
+  const { category = '', gender = '', years = '', sessionType = '' } = filters;
+  return (Array.isArray(sessions) ? sessions : [])
+    .filter(s => {
+      if (category && s.category !== category) return false;
+      if (gender && s.gender !== gender) return false;
+      if (years && String(s.years ?? '') !== String(years)) return false;
+      if (sessionType && s.session_type !== sessionType) return false;
+      return true;
+    })
+    .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+}
+
+export function filterScrimmageShots(shots = [], filters = {}) {
+  const { teamSide = '', period = '', playerKey = '' } = filters;
+  return (Array.isArray(shots) ? shots : []).filter(s => {
+    const side = s.team_side || s.team || 'home';
+    if (teamSide && side !== teamSide) return false;
+    if (period && Number(s.period) !== Number(period)) return false;
+    if (playerKey) {
+      const pid = s.player_id || '';
+      const pname = String(s.player_name || s.playerName || '').trim().toLowerCase();
+      const target = String(playerKey).trim();
+      if (pid && pid === target) return true;
+      return pname !== '' && pname === target.toLowerCase();
+    }
+    return true;
+  });
+}
+
+export function normalizeShotForChart(shot = {}) {
+  return {
+    id: shot.id,
+    session_id: shot.session_id || shot.matchId || '',
+    player_id: shot.player_id || null,
+    player_name: shot.player_name || shot.playerName || '',
+    playerName: shot.player_name || shot.playerName || '',
+    team_side: shot.team_side || shot.team || 'home',
+    team: shot.team_side || shot.team || 'home',
+    period: Number(shot.period) || 1,
+    made: Boolean(shot.made),
+    left: Number(shot.pos_left ?? shot.left ?? 50),
+    top: Number(shot.pos_top ?? shot.top ?? 50),
+  };
 }
 
 export function emptyStatLine() {
@@ -77,24 +144,38 @@ export function emptyStatLine() {
 }
 
 export function normalizeScrimmageStatRow(row = {}) {
+  const pm2 = Math.max(0, Number(row.pm2) || 0);
+  const pa2 = Math.max(0, Number(row.pa2) || 0);
+  const pm3 = Math.max(0, Number(row.pm3) || 0);
+  const pa3 = Math.max(0, Number(row.pa3) || 0);
+  const ftm = Math.max(0, Number(row.ftm) || 0);
+  const fta = Math.max(0, Number(row.fta) || 0);
+  const orb = Math.max(0, Number(row.orb) || 0);
+  const drb = Math.max(0, Number(row.drb) || 0);
+  const trb = orb + drb > 0 || row.trb == null ? orb + drb : Math.max(0, Number(row.trb) || 0);
+  const ast = Math.max(0, Number(row.ast) || 0);
+  const stl = Math.max(0, Number(row.stl) || 0);
+  const blk = Math.max(0, Number(row.blk) || 0);
+  const tov = Math.max(0, Number(row.tov) || 0);
+  const pf = Math.max(0, Number(row.pf) || 0);
+  const pts = pm2 * 2 + pm3 * 3 + ftm;
+  const fgm = pm2 + pm3;
+  const fga = pa2 + pa3;
+  return { pts, pm2, pa2, pm3, pa3, ftm, fta, orb, drb, trb, ast, stl, blk, tov, pf, fgm, fga };
+}
+
+export function validateScrimmageStatRow(row = {}) {
   const pm2 = Number(row.pm2) || 0;
   const pa2 = Number(row.pa2) || 0;
   const pm3 = Number(row.pm3) || 0;
   const pa3 = Number(row.pa3) || 0;
   const ftm = Number(row.ftm) || 0;
   const fta = Number(row.fta) || 0;
-  const orb = Number(row.orb) || 0;
-  const drb = Number(row.drb) || 0;
-  const trb = Number(row.trb) || (orb + drb);
-  const ast = Number(row.ast) || 0;
-  const stl = Number(row.stl) || 0;
-  const blk = Number(row.blk) || 0;
-  const tov = Number(row.tov) || 0;
-  const pf = Number(row.pf) || 0;
-  const pts = Number(row.pts) || (pm2 * 2 + pm3 * 3 + ftm);
-  const fgm = pm2 + pm3;
-  const fga = pa2 + pa3;
-  return { pts, pm2, pa2, pm3, pa3, ftm, fta, orb, drb, trb, ast, stl, blk, tov, pf, fgm, fga };
+  const issues = [];
+  if (pm2 > pa2) issues.push('2PM > 2PA');
+  if (pm3 > pa3) issues.push('3PM > 3PA');
+  if (ftm > fta) issues.push('FTM > FTA');
+  return issues;
 }
 
 export function sumScrimmageStats(rows = []) {
@@ -122,28 +203,42 @@ export function sumScrimmageStats(rows = []) {
   return tot;
 }
 
-export function aggregateScrimmagePlayers(matches = [], pmsList = [], players = []) {
-  const matchIds = new Set(matches.map(m => m.id));
+/**
+ * Aggregate player stats across one or more scrimmage sessions.
+ * Supports both new isolated `scrimmage_player_stats` rows (`session_id`, `player_name`, `team_side`)
+ * and legacy `player_match_stats` rows (`match_id`, `player_id`).
+ */
+export function aggregateScrimmagePlayers(sessions = [], statRows = [], players = [], options = {}) {
+  const { teamSide = '' } = options;
+  const sessionIds = new Set(sessions.map(s => s.id));
   const playerMap = new Map(players.map(p => [p.id, p]));
   const agg = new Map();
 
-  for (const row of pmsList) {
-    if (!matchIds.has(row.match_id)) continue;
-    const pid = row.player_id;
-    if (!pid) continue;
-    const p = playerMap.get(pid);
-    if (!agg.has(pid)) {
-      agg.set(pid, {
-        playerId: pid,
-        name: p?.name || 'Player',
-        number: p?.number ?? '',
+  for (const row of statRows) {
+    const sid = row.session_id || row.match_id;
+    if (!sessionIds.has(sid)) continue;
+    const rowSide = row.team_side || 'home';
+    if (teamSide && rowSide !== teamSide) continue;
+
+    const pid = row.player_id || null;
+    const fallbackName = String(row.player_name || '').trim();
+    const p = pid ? playerMap.get(pid) : null;
+    const displayName = p?.name || fallbackName || 'Guest Player';
+    const key = pid ? `id:${pid}` : `guest:${displayName.toLowerCase()}`;
+
+    if (!agg.has(key)) {
+      agg.set(key, {
+        playerId: pid || key,
+        isGuest: !pid,
+        name: displayName,
+        number: p?.number ?? row.jersey_number ?? '',
         gpSet: new Set(),
         totals: emptyStatLine(),
         effTotal: 0,
       });
     }
-    const entry = agg.get(pid);
-    entry.gpSet.add(row.match_id);
+    const entry = agg.get(key);
+    entry.gpSet.add(sid);
     const n = normalizeScrimmageStatRow(row);
     for (const k of Object.keys(entry.totals)) entry.totals[k] += n[k];
     entry.effTotal += computeEfficiency(n);
@@ -155,6 +250,7 @@ export function aggregateScrimmagePlayers(matches = [], pmsList = [], players = 
     const fgPctVal = t.fga > 0 ? (t.fgm / t.fga) * 100 : 0;
     return {
       playerId: e.playerId,
+      isGuest: e.isGuest,
       name: e.name,
       number: e.number,
       gp: e.gpSet.size,
@@ -174,30 +270,38 @@ export function aggregateScrimmagePlayers(matches = [], pmsList = [], players = 
   }).sort((a, b) => b.pts - a.pts || b.effTotal - a.effTotal);
 }
 
-export function buildTeamEvaluation(matches = [], teamTotals = emptyStatLine()) {
-  const gp = matches.length;
+export function buildTeamEvaluation(sessions = [], teamTotals = emptyStatLine()) {
+  const gp = sessions.length;
   let ptsFor = 0;
   let ptsAgainst = 0;
+  let hasRecordedScore = false;
   let wins = 0;
   let losses = 0;
   let ties = 0;
 
-  for (const m of matches) {
-    const h = m.home_score != null ? Number(m.home_score) : null;
-    const a = m.away_score != null ? Number(m.away_score) : null;
-    if (h != null && a != null) {
-      ptsFor += h;
-      ptsAgainst += a;
-      if (h > a) wins++;
-      else if (h < a) losses++;
-      else ties++;
+  for (const s of sessions) {
+    const hasHome = s.home_score !== null && s.home_score !== undefined && s.home_score !== '';
+    const hasAway = s.away_score !== null && s.away_score !== undefined && s.away_score !== '';
+    if (hasHome && hasAway) {
+      const h = Number(s.home_score);
+      const a = Number(s.away_score);
+      if (Number.isFinite(h) && Number.isFinite(a)) {
+        hasRecordedScore = true;
+        ptsFor += h;
+        ptsAgainst += a;
+        if (h > a) wins++;
+        else if (h < a) losses++;
+        else ties++;
+      }
     }
   }
 
-  const effectivePts = ptsFor > 0 ? ptsFor : teamTotals.pts;
+  // Keep an explicit 0 recorded score instead of falling back to box score sum.
+  const effectivePts = hasRecordedScore ? ptsFor : teamTotals.pts;
   const poss = Math.max(teamTotals.fga - teamTotals.orb + teamTotals.tov + 0.44 * teamTotals.fta, 0);
-  const offRtg = poss > 0 ? (effectivePts / poss) * 100 : null;
-  const defRtg = poss > 0 && ptsAgainst > 0 ? (ptsAgainst / poss) * 100 : null;
+  const validPoss = poss >= 5;
+  const offRtg = validPoss ? (effectivePts / poss) * 100 : null;
+  const defRtg = validPoss && hasRecordedScore ? (ptsAgainst / poss) * 100 : null;
   const netRtg = offRtg != null && defRtg != null ? offRtg - defRtg : null;
   const efgPct = teamTotals.fga > 0 ? ((teamTotals.fgm + 0.5 * teamTotals.pm3) / teamTotals.fga) * 100 : null;
   const tsDenom = 2 * (teamTotals.fga + 0.44 * teamTotals.fta);
@@ -221,6 +325,13 @@ export function buildTeamEvaluation(matches = [], teamTotals = emptyStatLine()) 
   if (teamTotals.fta === 0 && gp > 0 && teamTotals.fga > 0) {
     insights.push({ tone: 'info', text: 'No free throws logged yet. Track drives and fouls drawn for fuller evaluation.' });
   }
+  if (hasRecordedScore && teamTotals.pts > 0 && ptsFor !== teamTotals.pts) {
+    const diff = teamTotals.pts - ptsFor;
+    insights.push({
+      tone: 'warn',
+      text: `Box score total (${teamTotals.pts} PTS) differs from recorded score (${ptsFor}) by ${diff > 0 ? '+' : ''}${diff}.`,
+    });
+  }
 
   return {
     gp,
@@ -229,8 +340,9 @@ export function buildTeamEvaluation(matches = [], teamTotals = emptyStatLine()) 
     ties,
     ptsFor: effectivePts,
     ptsAgainst,
+    hasRecordedScore,
     avgPts: gp > 0 ? effectivePts / gp : 0,
-    avgOpp: gp > 0 ? ptsAgainst / gp : 0,
+    avgOpp: gp > 0 && hasRecordedScore ? ptsAgainst / gp : 0,
     poss,
     offRtg,
     defRtg,
@@ -254,14 +366,14 @@ export function buildTop3Rankings(playerRows = [], mode = 'total') {
     { key: 'fg', label: 'FG%', accent: 'text-blue-400', val: p => (p.fga > 0 ? p.fgPctVal : -1), fmt: v => (v >= 0 ? `${v.toFixed(1)}%` : '—'), minFilter: p => p.fga > 0 },
     { key: 'reb', label: 'REB', accent: 'text-amber-400', val: p => (isAvg ? p.rpg : p.trb), fmt: v => (isAvg ? v.toFixed(1) : String(Math.round(v))) },
     { key: 'ast', label: 'AST', accent: 'text-slate-100', val: p => (isAvg ? p.apg : p.ast), fmt: v => (isAvg ? v.toFixed(1) : String(Math.round(v))) },
-    { key: 'tov', label: 'TO', accent: 'text-rose-400', val: p => (isAvg ? p.tpg : p.tov), fmt: v => (isAvg ? v.toFixed(1) : String(Math.round(v))) },
+    { key: 'tov', label: 'LOW TO', accent: 'text-rose-400', asc: true, val: p => (isAvg ? p.tpg : p.tov), fmt: v => (isAvg ? v.toFixed(1) : String(Math.round(v))), minFilter: p => p.gp > 0 },
     { key: 'eff', label: 'EFF', accent: 'text-brand-light', val: p => (isAvg ? p.effAvg : p.effTotal), fmt: v => (isAvg ? v.toFixed(1) : String(Math.round(v))) },
   ];
 
   return categories.map(cat => {
     const pool = cat.minFilter ? playerRows.filter(cat.minFilter) : playerRows;
     const leaders = [...pool]
-      .sort((a, b) => cat.val(b) - cat.val(a) || b.pts - a.pts)
+      .sort((a, b) => (cat.asc ? cat.val(a) - cat.val(b) : cat.val(b) - cat.val(a)) || b.effTotal - a.effTotal || b.pts - a.pts)
       .slice(0, 3)
       .map((p, idx) => ({
         rank: idx + 1,
