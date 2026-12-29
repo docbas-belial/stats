@@ -7,7 +7,7 @@ import {
 import { canWriteData } from '../../../app/auth.js';
 import { setActiveTeam } from '../../../shared/ui/active-team.js';
 import { openPlayerReport } from '../../../app/router.js';
-import { UI_FIELD_CLS, uiButton } from '../../../shared/ui/ui.js';
+import { UI_FIELD_CLS, bindModalEscape, uiButton } from '../../../shared/ui/ui.js';
 import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../report-cards/index.js';
 import { buildHalfCourtSvgMarkup, buildHexHeatmapMarkup, computeShotZones, extractShotHalfCourtPoint } from '../../stats/shot-heatmap.js';
 import { iconX } from '../../../shared/ui/icons.js';
@@ -385,13 +385,13 @@ export async function showPlayerStats(id) {
 
   const root = document.getElementById('modal-root');
   root.innerHTML = `
-  <div class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/75 p-4 backdrop-blur-xs" onclick="if(event.target===this)closeModal()">
+  <div class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/85 p-4" onclick="if(event.target===this)closeModal()">
     <div class="relative w-full max-w-[640px] max-h-[88vh] overflow-y-auto rounded-[14px] border border-slate-700 bg-surface p-6 text-slate-100 shadow-2xl" role="dialog" aria-modal="true">
       <div id="stats-export-card" class="bg-surface rounded-[10px] p-1">
         <div class="mb-5 flex items-center justify-between gap-3">
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <div class="text-base font-bold text-slate-100">${escapeHtml(player.name)} — Stats</div>
+              <div class="text-base font-bold text-slate-100">${escapeHtml(player.name)}: Stats</div>
               <span id="stats-header-scouting-badges" class="inline-flex items-center gap-1.5 flex-wrap">${initView.badgesHtml}</span>
             </div>
             <div class="text-[11px] text-slate-400">${escapeHtml([player.position || '', pTeams.length ? pTeams.join(', ') : ''].filter(Boolean).join(' · '))}</div>
@@ -433,6 +433,7 @@ export async function showPlayerStats(id) {
   </div>`;
 
   window._statsCtx = { renderStatsForScope, player, targetTeam: initView.scouting.targetTeam };
+  bindModalEscape();
 }
 
 export function refreshPlayerStatsView() {

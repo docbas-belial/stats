@@ -291,7 +291,7 @@ export function PlayersTable({
         <td className={`${BODY_CELL_CLS} text-slate-300`}>{fmtStat(c?.tov || 0)}</td>
         <td className={`${BODY_CELL_CLS} text-amber-court`}>{fmtStat(c?.pf || 0)}</td>
         <td className={`${BODY_CELL_CLS} font-bold ${effColor}`}>{gp > 0 ? (isTotal ? String(Math.round(effTotal)) : (effTotal / gp).toFixed(1)) : '—'}</td>
-        <td className={`${BODY_CELL_CLS} font-semibold text-cyan-400`}>{derived?.efgPctVal != null ? `${derived.efgPctVal.toFixed(1)}%` : '—'}</td>
+        <td className={`${BODY_CELL_CLS} font-semibold text-brand-light`}>{derived?.efgPctVal != null ? `${derived.efgPctVal.toFixed(1)}%` : '—'}</td>
       </tr>
     );
   };
@@ -348,7 +348,7 @@ export function PlayersTable({
           <td className={BODY_CELL_CLS}>{totTov}</td>
           <td className={`${BODY_CELL_CLS} text-amber-court`}>{totPf}</td>
           <td className={`${BODY_CELL_CLS} text-emerald-400`}>{totEff}</td>
-          <td className={`${BODY_CELL_CLS} text-cyan-400`}>{derived.efgPctVal != null ? `${derived.efgPctVal.toFixed(1)}%` : '—'}</td>
+          <td className={`${BODY_CELL_CLS} text-brand-light`}>{derived.efgPctVal != null ? `${derived.efgPctVal.toFixed(1)}%` : '—'}</td>
         </tr>
       </tfoot>
     );

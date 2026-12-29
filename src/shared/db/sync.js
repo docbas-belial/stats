@@ -50,7 +50,7 @@ export async function _initSupabase() {
       _useSupabase = true;
       console.log('[BSM] Supabase connected');
     } else {
-      console.warn('[BSM] Supabase credentials not set — using localStorage only');
+      console.warn('[BSM] Supabase credentials not set; using localStorage only');
     }
   } catch (e) {
     console.warn('[BSM] Supabase init failed, using localStorage only:', e.message);

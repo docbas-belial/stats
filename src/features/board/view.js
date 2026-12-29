@@ -103,8 +103,7 @@ export async function renderBoardPage(targetEl = null) {
     <section class="rounded-xl border border-border-subtle bg-surface p-4 sm:px-5 sm:py-4">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div class="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">OVERVIEW · STRATEGY BOARD</div>
-          <h1 class="mt-0.5 text-lg font-extrabold tracking-tight text-white sm:text-xl">Digital Strategy Board</h1>
+          <h1 class="text-lg font-extrabold tracking-tight text-white sm:text-xl">Digital Strategy Board</h1>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <div class="inline-flex rounded-lg border border-border-subtle bg-elevated p-0.5">
@@ -276,7 +275,7 @@ export async function renderBoardPage(targetEl = null) {
           ${iconCheck(11)} ${boardSyncState.status === 'synced'
             ? 'Synced privately to your account across devices.'
             : boardSyncState.status === 'error'
-              ? escapeHtml(boardSyncState.lastError || 'Cloud sync paused — saved locally.')
+              ? escapeHtml(boardSyncState.lastError || 'Cloud sync paused: saved locally.')
               : 'Saved locally in this browser. Sign in to sync across devices.'}
         </div>
       </aside>

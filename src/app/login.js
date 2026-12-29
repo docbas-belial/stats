@@ -11,12 +11,11 @@ export function renderLoginScreen(container, { onSuccess } = {}) {
   let mode = 'login'; // 'login' | 'register'
 
   container.innerHTML = `
-    <div class="min-h-dvh flex flex-col items-center justify-center p-4 sm:p-6 bg-[radial-gradient(circle_at_50%_0%,rgba(59,130,246,0.12)_0%,transparent_55%)]">
+    <div class="min-h-dvh flex flex-col items-center justify-center p-4 sm:p-6 bg-surface">
       <div class="w-full max-w-sm space-y-4">
         <div class="flex flex-col items-center text-center py-2">
           <div class="relative flex items-center justify-center">
-            <div class="pointer-events-none absolute -inset-x-8 -inset-y-4 rounded-full bg-[radial-gradient(closest-side,rgba(255,255,255,0.16),rgba(245,158,11,0.08)_55%,transparent)]" aria-hidden="true"></div>
-            <img src="/images/your-stats-logo.webp" alt="Your Stats" width="240" height="160" fetchpriority="high" decoding="async" class="relative h-auto w-[190px] sm:w-[220px] object-contain brightness-125 drop-shadow-[0_4px_18px_rgba(245,158,11,0.2)]" />
+            <img src="/images/your-stats-logo.webp" alt="Your Stats" width="240" height="160" fetchpriority="high" decoding="async" class="relative h-auto w-[190px] sm:w-[220px] object-contain brightness-110" />
           </div>
         </div>
 

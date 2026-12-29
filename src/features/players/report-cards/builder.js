@@ -129,7 +129,7 @@ function buildInsights({ playerAgg, teamRanks, eventRanks, eventSize, gameRows, 
   // 03 Big Game
   const bigGameTitle = bestGame ? `VS ${bestGame.opponent.toUpperCase()}` : 'BEST PERFORMANCE';
   const bigGameDesc = bestGame
-    ? `${bestGame.pts} pts, ${bestGame.trb} reb, ${bestGame.ast} ast, ${bestGame.stl} stl — EFF ${bestGame.eff}.`
+    ? `${bestGame.pts} pts, ${bestGame.trb} reb, ${bestGame.ast} ast, ${bestGame.stl} stl (EFF ${bestGame.eff}).`
     : 'No match data available yet.';
 
   // 04 Weakness / Area to improve
@@ -137,7 +137,7 @@ function buildInsights({ playerAgg, teamRanks, eventRanks, eventSize, gameRows, 
   if (playerAgg.fta >= 3 && (playerAgg.ftPctVal ?? 100) < 65) {
     weaknesses.push({
       title: 'FREE THROW ACCURACY',
-      desc: `FT ${playerAgg.ftm}/${playerAgg.fta} (${playerAgg.ftPctVal.toFixed(1)}%) — target benchmark >= 70%.`,
+      desc: `FT ${playerAgg.ftm}/${playerAgg.fta} (${playerAgg.ftPctVal.toFixed(1)}%). Target benchmark >= 70%.`,
       metric: `${playerAgg.ftPctVal.toFixed(0)}%`,
       unit: 'FT%',
     });
@@ -145,7 +145,7 @@ function buildInsights({ playerAgg, teamRanks, eventRanks, eventSize, gameRows, 
   if (playerAgg.pa3 >= 3 && (playerAgg.p3PctVal ?? 100) < 28) {
     weaknesses.push({
       title: '3-POINT SHOOTING',
-      desc: `3PT ${playerAgg.pm3}/${playerAgg.pa3} (${playerAgg.p3PctVal.toFixed(1)}%) — improve perimeter consistency.`,
+      desc: `3PT ${playerAgg.pm3}/${playerAgg.pa3} (${playerAgg.p3PctVal.toFixed(1)}%). Improve perimeter consistency.`,
       metric: `${playerAgg.p3PctVal.toFixed(0)}%`,
       unit: '3P%',
     });
@@ -153,7 +153,7 @@ function buildInsights({ playerAgg, teamRanks, eventRanks, eventSize, gameRows, 
   if (playerAgg.tov > 0 && playerAgg.ast / playerAgg.tov < 1) {
     weaknesses.push({
       title: 'BALL SECURITY & PLAYMAKING',
-      desc: `AST ${playerAgg.ast} vs TO ${playerAgg.tov} (${(playerAgg.ast / playerAgg.tov).toFixed(2)} ratio) — reduce turnovers.`,
+      desc: `AST ${playerAgg.ast} vs TO ${playerAgg.tov} (${(playerAgg.ast / playerAgg.tov).toFixed(2)} ratio). Reduce turnovers.`,
       metric: `${(playerAgg.ast / playerAgg.tov).toFixed(2)}`,
       unit: 'AST/TO',
     });
@@ -161,7 +161,7 @@ function buildInsights({ playerAgg, teamRanks, eventRanks, eventSize, gameRows, 
   if (shotZones.cold) {
     weaknesses.push({
       title: `COLD ZONE: ${shotZones.cold.label.toUpperCase()}`,
-      desc: `${shotZones.cold.made}/${shotZones.cold.att} FG (${shotZones.cold.pct}%) from ${shotZones.cold.label} — improve shot selection & reps.`,
+      desc: `${shotZones.cold.made}/${shotZones.cold.att} FG (${shotZones.cold.pct}%) from ${shotZones.cold.label}. Improve shot selection & reps.`,
       metric: `${shotZones.cold.pct}%`,
       unit: shotZones.cold.label.toUpperCase(),
     });
@@ -169,7 +169,7 @@ function buildInsights({ playerAgg, teamRanks, eventRanks, eventSize, gameRows, 
   if (!weaknesses.length) {
     weaknesses.push({
       title: 'EFFICIENCY & DISCIPLINE',
-      desc: `TS% ${playerAgg.tsPctVal != null ? playerAgg.tsPctVal.toFixed(1) + '%' : '—'} with ${playerAgg.pfPg.toFixed(1)} fouls/game — maintain consistency.`,
+      desc: `TS% ${playerAgg.tsPctVal != null ? playerAgg.tsPctVal.toFixed(1) + '%' : '—'} with ${playerAgg.pfPg.toFixed(1)} fouls/game. Maintain consistency.`,
       metric: playerAgg.tsPctVal != null ? `${playerAgg.tsPctVal.toFixed(0)}%` : '—',
       unit: 'TS%',
     });

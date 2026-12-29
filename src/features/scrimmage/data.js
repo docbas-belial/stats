@@ -253,9 +253,9 @@ export function buildTop3Rankings(playerRows = [], mode = 'total') {
     { key: 'pts', label: 'PTS', accent: 'text-emerald-400', val: p => (isAvg ? p.ppg : p.pts), fmt: v => (isAvg ? v.toFixed(1) : String(Math.round(v))) },
     { key: 'fg', label: 'FG%', accent: 'text-blue-400', val: p => (p.fga > 0 ? p.fgPctVal : -1), fmt: v => (v >= 0 ? `${v.toFixed(1)}%` : '—'), minFilter: p => p.fga > 0 },
     { key: 'reb', label: 'REB', accent: 'text-amber-400', val: p => (isAvg ? p.rpg : p.trb), fmt: v => (isAvg ? v.toFixed(1) : String(Math.round(v))) },
-    { key: 'ast', label: 'AST', accent: 'text-purple-400', val: p => (isAvg ? p.apg : p.ast), fmt: v => (isAvg ? v.toFixed(1) : String(Math.round(v))) },
+    { key: 'ast', label: 'AST', accent: 'text-slate-100', val: p => (isAvg ? p.apg : p.ast), fmt: v => (isAvg ? v.toFixed(1) : String(Math.round(v))) },
     { key: 'tov', label: 'TO', accent: 'text-rose-400', val: p => (isAvg ? p.tpg : p.tov), fmt: v => (isAvg ? v.toFixed(1) : String(Math.round(v))) },
-    { key: 'eff', label: 'EFF', accent: 'text-cyan-400', val: p => (isAvg ? p.effAvg : p.effTotal), fmt: v => (isAvg ? v.toFixed(1) : String(Math.round(v))) },
+    { key: 'eff', label: 'EFF', accent: 'text-brand-light', val: p => (isAvg ? p.effAvg : p.effTotal), fmt: v => (isAvg ? v.toFixed(1) : String(Math.round(v))) },
   ];
 
   return categories.map(cat => {

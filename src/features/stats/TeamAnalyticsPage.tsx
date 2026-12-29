@@ -432,7 +432,7 @@ export function TeamAnalyticsPage() {
                 </div>
                 <div className="rounded-xl border border-subtle bg-elevated px-4.5 py-4">
                   <div className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">Pace</div>
-                  <div className="mt-1.5 font-mono text-2xl leading-tight font-extrabold text-purple-400 tabular-nums sm:text-3xl">{metrics.adv.pace}</div>
+                  <div className="mt-1.5 font-mono text-2xl leading-tight font-extrabold text-slate-100 tabular-nums sm:text-3xl">{metrics.adv.pace}</div>
                   <div className="mt-1.5 text-xs text-slate-400">Possessions per 40 min</div>
                 </div>
               </section>
@@ -575,8 +575,8 @@ export function TeamAnalyticsPage() {
                     ['Forced TOV%', metrics.advOpp.tovPct !== 'N/A' ? `${metrics.advOpp.tovPct}%` : 'N/A', 'Opp turnovers / play', 'text-emerald-400'],
                     ['DRB%', metrics.drbPct, 'Team DRB / (DRB + Opp ORB)', 'text-emerald-400'],
                     ['Opp FT Rate', metrics.advOpp.ftRate, 'Opp FTA / Opp FGA', 'text-amber-court'],
-                    ['SPG', metrics.spg, 'Steals per game', 'text-cyan-400'],
-                    ['BPG', metrics.bpg, 'Blocks per game', 'text-purple-400'],
+                    ['SPG', metrics.spg, 'Steals per game', 'text-brand-light'],
+                    ['BPG', metrics.bpg, 'Blocks per game', 'text-slate-100'],
                     ['PF/G', metrics.pfPg, 'Personal fouls / game', 'text-rose-400'],
                   ].map(([label, val, sub, color]) => (
                     <div key={String(label)} className="rounded-xl border border-subtle bg-elevated px-3.5 py-3">

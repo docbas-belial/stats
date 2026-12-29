@@ -99,9 +99,9 @@ const PERFORMANCE_CATEGORIES = [
   { key: 'pts', label: 'PTS', accent: 'text-emerald-400', fg: false, total: (p: TeamPlayerRow) => p.pts, average: (p: TeamPlayerRow) => p.ppg },
   { key: 'fg', label: 'FG%', accent: 'text-blue-400', fg: true, total: (p: TeamPlayerRow) => p.fgPctVal, average: (p: TeamPlayerRow) => p.fgPctVal },
   { key: 'reb', label: 'REB', accent: 'text-amber-400', fg: false, total: (p: TeamPlayerRow) => p.trb, average: (p: TeamPlayerRow) => p.rpg },
-  { key: 'ast', label: 'AST', accent: 'text-purple-400', fg: false, total: (p: TeamPlayerRow) => p.ast, average: (p: TeamPlayerRow) => p.ast / p.gp },
+  { key: 'ast', label: 'AST', accent: 'text-slate-100', fg: false, total: (p: TeamPlayerRow) => p.ast, average: (p: TeamPlayerRow) => p.ast / p.gp },
   { key: 'tov', label: 'TO', accent: 'text-rose-400', fg: false, total: (p: TeamPlayerRow) => p.tov, average: (p: TeamPlayerRow) => p.tov / p.gp },
-  { key: 'eff', label: 'EFF', accent: 'text-cyan-400', fg: false, total: (p: TeamPlayerRow) => p.effTotal, average: (p: TeamPlayerRow) => p.effAvg },
+  { key: 'eff', label: 'EFF', accent: 'text-brand-light', fg: false, total: (p: TeamPlayerRow) => p.effTotal, average: (p: TeamPlayerRow) => p.effAvg },
 ] as const;
 
 export function TeamsPage() {
@@ -413,7 +413,7 @@ export function TeamsPage() {
 
             <div className="rounded-xl border border-border-subtle bg-card px-4.5 py-4">
               <div className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">Competitions</div>
-              <div className="mt-1.5 font-mono text-2xl leading-[1.15] font-extrabold text-purple-400 tabular-nums sm:text-3xl">
+              <div className="mt-1.5 font-mono text-2xl leading-[1.15] font-extrabold text-slate-100 tabular-nums sm:text-3xl">
                 {profile.compList.length}
               </div>
               <div className="mt-1.5 text-xs text-slate-400">{profile.views.length} total matches</div>
@@ -619,10 +619,7 @@ export function TeamsPage() {
                             className={`cursor-pointer transition hover:bg-elevated/70 ${effectiveScope.competition === c.name ? 'bg-brand/15' : ''}`}
                           >
                             <td className="px-3.5 py-[11px] text-[13px] font-semibold text-white">
-                              <span className="inline-flex items-center gap-1.5">
-                                <span>{c.name}</span>
-                                <span className="text-[11px] text-brand-light">→</span>
-                              </span>
+                              {c.name}
                             </td>
                             <td className="px-3.5 py-[11px] text-[13px] text-slate-400">
                               {c.level}{c.gender !== '—' ? ` · ${formatGenderLabel(c.gender)}` : ''}

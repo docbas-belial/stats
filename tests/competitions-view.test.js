@@ -83,12 +83,12 @@ describe('FIBA team standings', () => {
     });
 
     expect(groups.map(g => competitionGroupLabel(g))).toEqual([
-      'Champion Hoops League — Junior High School · Men',
-      'Champion Hoops League — Senior High School · Men',
-      'Champion Hoops League — Senior High School · Women',
-      'DBL U12 — Club · MIX · U12',
-      'DBL U12 — Club · MIX · U14',
-      'SD Cup — Elementary · Men',
+      'Champion Hoops League (Junior High School · Men)',
+      'Champion Hoops League (Senior High School · Men)',
+      'Champion Hoops League (Senior High School · Women)',
+      'DBL U12 (Club · MIX · U12)',
+      'DBL U12 (Club · MIX · U14)',
+      'SD Cup (Elementary · Men)',
     ]);
     expect(groups.find(g => g.competition === 'SD Cup').matches).toHaveLength(2);
   });

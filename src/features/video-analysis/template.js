@@ -281,7 +281,7 @@ export function buildVideoAnalysisHTML(vaState) {
                 step="0.5"
                 value="4"
                 aria-label="Freeze and sign duration in seconds"
-                class="w-9 bg-transparent text-[11px] font-mono text-center text-slate-100 focus:outline-none"
+                class="w-9 bg-transparent text-[11px] font-mono text-center text-slate-100 rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-brand-light"
               />
               <span class="text-[10px] font-mono text-slate-400 select-none">s</span>
             </div>
@@ -407,9 +407,9 @@ export function buildVideoAnalysisHTML(vaState) {
                 <kbd class="text-[10px] font-mono px-1 rounded bg-surface text-slate-400">O</kbd>
               </button>
               <div id="va-range-display" class="h-8 px-1.5 rounded-md bg-surface border border-border-subtle focus-within:border-brand flex items-center gap-1 font-mono text-[11px] tabular-nums transition-colors">
-                <input id="va-in-input" type="text" placeholder="--:--" title="Custom IN time (MM:SS or seconds)" class="w-12 bg-transparent text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:bg-elevated rounded px-0.5" />
+                <input id="va-in-input" type="text" placeholder="--:--" title="Custom IN time (MM:SS or seconds)" class="w-12 bg-transparent text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:bg-elevated focus-visible:ring-1 focus-visible:ring-brand-light rounded px-0.5" />
                 <span class="text-slate-500">→</span>
-                <input id="va-out-input" type="text" placeholder="--:--" title="Custom OUT time (MM:SS or seconds)" class="w-12 bg-transparent text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:bg-elevated rounded px-0.5" />
+                <input id="va-out-input" type="text" placeholder="--:--" title="Custom OUT time (MM:SS or seconds)" class="w-12 bg-transparent text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:bg-elevated focus-visible:ring-1 focus-visible:ring-brand-light rounded px-0.5" />
                 <span id="va-range-dur" class="px-1.5 py-0.5 rounded bg-elevated text-amber-court text-[10px] font-semibold">0s</span>
               </div>
               <button id="va-btn-clear-range" type="button" title="Clear IN/OUT" class="hidden h-8 px-2 rounded-md bg-surface hover:bg-elevated border border-border-subtle text-[11px] text-slate-400 hover:text-slate-100 transition-colors items-center gap-1">

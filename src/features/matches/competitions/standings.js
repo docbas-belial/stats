@@ -196,5 +196,5 @@ export function groupMatchesByCompetition(matches = [], metaByMatch = {}) {
 export function competitionGroupLabel(group) {
   const meta = [group?.level, formatGenderLabel(group?.gender), group?.ageGroup].filter(Boolean);
   const name = group?.competition || 'Other';
-  return meta.length ? `${name} — ${meta.join(' · ')}` : name;
+  return meta.length ? `${name} (${meta.join(' · ')})` : name;
 }

@@ -159,7 +159,7 @@ function filterGlobalShotChart() {
         top = flipCourt ? s.ny : (100 - s.ny);
       }
       const qLabel = s.period <= 4 ? `Q${s.period}` : `OT${s.period - 4}`;
-      const label = `[${s.date} · ${s.homeName || 'Home'} vs ${s.awayName || 'Away'}] ${qLabel} · #${s.playerNo || '?'} ${s.playerName || ''} (${s.teamName}) — ${s.shotDesc} (${s.made ? 'MADE' : 'MISSED'})`;
+      const label = `[${s.date} · ${s.homeName || 'Home'} vs ${s.awayName || 'Away'}] ${qLabel} · #${s.playerNo || '?'} ${s.playerName || ''} (${s.teamName}): ${s.shotDesc} (${s.made ? 'MADE' : 'MISSED'})`;
       const span = document.createElement('span');
       span.className = `sc-dot ${s.made ? 'made' : 'missed'}`;
       span.style.top = `${top}%`;

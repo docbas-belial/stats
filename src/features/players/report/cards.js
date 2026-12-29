@@ -178,7 +178,7 @@ export function _buildProTradingCardHtml(d, courtMode = 'dots') {
   ];
 
   return `
-  <div style="width:1080px;height:1350px;box-sizing:border-box;padding:54px;background-color:#0b1120;background-image:radial-gradient(circle at 88% 10%, rgba(59,130,246,0.22), transparent 46%),linear-gradient(to right, rgba(255,255,255,0.025) 1px, transparent 1px),linear-gradient(to bottom, rgba(255,255,255,0.025) 1px, transparent 1px);background-size:100% 100%, 36px 36px, 36px 36px;color:#f8fafc;font-family:'Inter',system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;border:2px solid #1e293b">
+  <div style="width:1080px;height:1350px;box-sizing:border-box;padding:54px;background-color:#0b1120;color:#f8fafc;font-family:'Inter',system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;border:2px solid #1e293b;border-top:6px solid #2563eb">
     <div style="position:absolute;right:-16px;top:95px;font-family:'JetBrains Mono',monospace;font-size:340px;font-weight:900;line-height:1;color:rgba(255,255,255,0.032);pointer-events:none;user-select:none">${escapeHtml(watermarkTxt)}</div>
 
     <!-- Header & OVR Shield -->
@@ -336,7 +336,7 @@ export function _buildScoutingOnePagerHtml(d, courtMode = 'dots') {
   ];
 
   return `
-  <div style="width:1600px;height:900px;box-sizing:border-box;padding:42px 46px;background-color:#0b1120;background-image:radial-gradient(circle at 90% 8%, rgba(59,130,246,0.2), transparent 45%),linear-gradient(to right, rgba(255,255,255,0.022) 1px, transparent 1px),linear-gradient(to bottom, rgba(255,255,255,0.022) 1px, transparent 1px);background-size:100% 100%, 32px 32px, 32px 32px;color:#f8fafc;font-family:'Inter',system-ui,-apple-system,sans-serif;display:grid;grid-template-columns:1fr 1.06fr 1fr;gap:34px;border:2px solid #1e293b">
+  <div style="width:1600px;height:900px;box-sizing:border-box;padding:42px 46px;background-color:#0b1120;color:#f8fafc;font-family:'Inter',system-ui,-apple-system,sans-serif;display:grid;grid-template-columns:1fr 1.06fr 1fr;gap:34px;border:2px solid #1e293b;border-top:6px solid #2563eb">
 
     <!-- COLUMN 1: Identity, OVR, 3 Pillar Grades, Shooting Splits & Scouting Verdict -->
     <div style="display:flex;flex-direction:column;gap:16px;border-right:1px solid #1e293b;padding-right:34px;min-width:0">
@@ -390,7 +390,7 @@ export function _buildScoutingOnePagerHtml(d, courtMode = 'dots') {
 
       <!-- Scouting Verdict (fills remaining height cleanly) -->
       <div style="flex:1;border-radius:16px;background:#131c31;border:1px solid #1e293b;padding:20px;display:flex;flex-direction:column;justify-content:center">
-        <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#60a5fa;margin-bottom:8px">SCOUTING VERDICT</div>
+        <div style="font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#60a5fa;margin-bottom:8px">Scouting Verdict</div>
         <div style="font-size:18px;font-weight:900;line-height:1.25;color:#ffffff">${escapeHtml(insights.verdictTitle)}</div>
         <div style="font-size:13.5px;color:#cbd5e1;line-height:1.6;margin-top:8px">${escapeHtml(insights.verdictDesc)}</div>
       </div>
@@ -519,7 +519,7 @@ export function openPlayerCardPreviewModal(report, courtMode = 'dots') {
 
   const modal = document.createElement('div');
   modal.id = 'ys-pr-card-preview-modal';
-  modal.className = 'fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4';
+  modal.className = 'fixed inset-0 z-[9999] bg-slate-950/88 flex items-center justify-center p-4';
   modal.onclick = (e) => {
     if (e.target === modal) closePlayerCardPreviewModal();
   };

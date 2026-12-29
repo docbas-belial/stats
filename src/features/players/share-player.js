@@ -55,7 +55,7 @@ export async function renderSharedPlayerReport(token) {
       <div id="share-report-card" class="w-full max-w-[640px] bg-card border border-subtle rounded-[14px] p-5.5 shadow-[0_16px_40px_rgba(0,0,0,0.35)]">
         <div class="flex justify-between items-start gap-3 mb-3.5">
           <div>
-            <div class="text-lg font-extrabold text-white leading-tight">${escapeHtml(player.name)} — Stats</div>
+            <div class="text-lg font-extrabold text-white leading-tight">${escapeHtml(player.name)}: Stats</div>
             <div class="text-xs text-slate-400 mt-0.5">${escapeHtml(subtitleParts.join(' · '))}</div>
           </div>
           ${uiButton({ label: 'Download JPG', variant: 'secondary', size: 'sm', className: 'whitespace-nowrap shrink-0', attrs: 'id="share-download-jpg-btn" data-export-ignore="true"' })}
@@ -84,7 +84,7 @@ export async function renderSharedPlayerReport(token) {
         </div>
       </div>`;
 
-    document.title = `${player.name} — Player Stats`;
+    document.title = `${player.name}: Player Stats`;
 
     const yearSel = document.getElementById('share-year-sel');
     const compSel = document.getElementById('share-comp-sel');

@@ -16,6 +16,19 @@ export function escapeHtml(str) {
 // ============================================================
 let _modalEscHandler = null;
 
+export function bindModalEscape() {
+  if (typeof document === 'undefined') return;
+  if (_modalEscHandler && typeof document.removeEventListener === 'function') {
+    document.removeEventListener('keydown', _modalEscHandler);
+  }
+  _modalEscHandler = (e) => {
+    if (e.key === 'Escape') closeModal();
+  };
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('keydown', _modalEscHandler);
+  }
+}
+
 export function showModal(title, bodyHtml, onConfirm, confirmLabel = 'Save') {
   const root = document.getElementById('modal-root');
   root.innerHTML = `
@@ -35,18 +48,16 @@ export function showModal(title, bodyHtml, onConfirm, confirmLabel = 'Save') {
     </div>
   </div>`;
   window._modalConfirm = onConfirm;
-  if (_modalEscHandler) document.removeEventListener('keydown', _modalEscHandler);
-  _modalEscHandler = (e) => {
-    if (e.key === 'Escape') closeModal();
-  };
-  document.addEventListener('keydown', _modalEscHandler);
+  bindModalEscape();
 }
 
 export function closeModal() {
   document.getElementById('modal-root').innerHTML = '';
   window._modalConfirm = null;
   if (_modalEscHandler) {
-    document.removeEventListener('keydown', _modalEscHandler);
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('keydown', _modalEscHandler);
+    }
     _modalEscHandler = null;
   }
 }

@@ -143,8 +143,12 @@ export function renderTeamLineupSection(data, teamName) {
         <section class="p-4 sm:px-5.5 sm:py-5 rounded-2xl border border-subtle bg-surface">
           <div class="mb-3.5"><span class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Main Defense Lineup</span></div>
           <div class="flex flex-col gap-2">
-            ${data.mainDefense.map(p => `
-              <div class="px-3 py-2 rounded-xl bg-elevated border border-subtle flex items-center justify-between text-xs ${p.id ? 'cursor-pointer hover:border-brand/50 transition' : ''}" ${p.id ? `onclick="if(typeof showPlayerStats==='function')showPlayerStats('${escapeHtml(String(p.id))}')"` : ''}>
+            ${data.mainDefense.map(p => p.id ? `
+              <button type="button" class="w-full text-left px-3 py-2 rounded-xl bg-elevated border border-subtle flex items-center justify-between text-xs cursor-pointer hover:border-brand/50 transition" onclick="if(typeof showPlayerStats==='function')showPlayerStats('${escapeHtml(String(p.id))}')">
+                <span class="text-white font-semibold"><strong class="font-mono text-slate-400">${p.number != null ? `#${p.number} ` : ''}</strong>${escapeHtml(p.name)}</span>
+                <span class="font-mono tabular-nums text-[11px] text-emerald-400 font-bold">${escapeHtml(p.position || '—')} · ${p.defScore}</span>
+              </button>` : `
+              <div class="px-3 py-2 rounded-xl bg-elevated border border-subtle flex items-center justify-between text-xs">
                 <span class="text-white font-semibold"><strong class="font-mono text-slate-400">${p.number != null ? `#${p.number} ` : ''}</strong>${escapeHtml(p.name)}</span>
                 <span class="font-mono tabular-nums text-[11px] text-emerald-400 font-bold">${escapeHtml(p.position || '—')} · ${p.defScore}</span>
               </div>`).join('')}
@@ -153,8 +157,12 @@ export function renderTeamLineupSection(data, teamName) {
         <section class="p-4 sm:px-5.5 sm:py-5 rounded-2xl border border-subtle bg-surface">
           <div class="mb-3.5"><span class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Main Offense Lineup</span></div>
           <div class="flex flex-col gap-2">
-            ${data.mainOffense.map(p => `
-              <div class="px-3 py-2 rounded-xl bg-elevated border border-subtle flex items-center justify-between text-xs ${p.id ? 'cursor-pointer hover:border-brand/50 transition' : ''}" ${p.id ? `onclick="if(typeof showPlayerStats==='function')showPlayerStats('${escapeHtml(String(p.id))}')"` : ''}>
+            ${data.mainOffense.map(p => p.id ? `
+              <button type="button" class="w-full text-left px-3 py-2 rounded-xl bg-elevated border border-subtle flex items-center justify-between text-xs cursor-pointer hover:border-brand/50 transition" onclick="if(typeof showPlayerStats==='function')showPlayerStats('${escapeHtml(String(p.id))}')">
+                <span class="text-white font-semibold"><strong class="font-mono text-slate-400">${p.number != null ? `#${p.number} ` : ''}</strong>${escapeHtml(p.name)}</span>
+                <span class="font-mono tabular-nums text-[11px] text-brand-light font-bold">${escapeHtml(p.position || '—')} · ${p.offScore}</span>
+              </button>` : `
+              <div class="px-3 py-2 rounded-xl bg-elevated border border-subtle flex items-center justify-between text-xs">
                 <span class="text-white font-semibold"><strong class="font-mono text-slate-400">${p.number != null ? `#${p.number} ` : ''}</strong>${escapeHtml(p.name)}</span>
                 <span class="font-mono tabular-nums text-[11px] text-brand-light font-bold">${escapeHtml(p.position || '—')} · ${p.offScore}</span>
               </div>`).join('')}

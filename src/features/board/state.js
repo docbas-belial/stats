@@ -131,7 +131,7 @@ function _writeJson(key, value) {
     localStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
-    toast('Storage full — could not save play locally.', 'error');
+    toast('Storage full: could not save play locally.', 'error');
     return false;
   }
 }

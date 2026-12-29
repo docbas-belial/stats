@@ -368,7 +368,7 @@ async function renderPlayerAnalytics() {
 
       <div class="px-4.5 py-4 rounded-xl bg-elevated border border-subtle">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">True Shooting Leader</div>
-        <div class="mt-1.5 leading-tight text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-cyan-400">${topTs && topTs.s.tsPctVal != null ? `${topTs.s.tsPctVal.toFixed(1)}% TS` : '—'}</div>
+        <div class="mt-1.5 leading-tight text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-brand-light">${topTs && topTs.s.tsPctVal != null ? `${topTs.s.tsPctVal.toFixed(1)}% TS` : '—'}</div>
         <div class="mt-1.5 text-xs text-slate-300 truncate">${topTs ? `${safeHtml(topTs.p.name)}${topTs.s.efgPctVal != null ? ` · eFG ${topTs.s.efgPctVal.toFixed(1)}%` : ''}` : '—'}</div>
       </div>
 
@@ -431,8 +431,8 @@ async function renderPlayerAnalytics() {
       ${isTotal ? `<td class="${tdBase} text-rose-400">${fmtStat(s.tov, gpVal)}</td>` : ''}
       <td class="${tdBase} text-slate-300">${fmtAstTov(s)}</td>` : ''}
     ${showShooting ? `
-      <td class="${tdBase} font-semibold text-cyan-400">${fmtEfg(s)}</td>
-      <td class="${tdBase} font-semibold text-cyan-300">${fmtTs(s)}</td>
+      <td class="${tdBase} font-semibold text-brand-light">${fmtEfg(s)}</td>
+      <td class="${tdBase} font-semibold text-slate-100">${fmtTs(s)}</td>
       <td class="${tdBase} font-bold text-amber-court">${fmtPpp(s)}</td>` : ''}
     ${showAllAround ? `
       <td class="${tdBase} font-bold ${s.eff >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmtEffVal(s)}</td>` : ''}`;

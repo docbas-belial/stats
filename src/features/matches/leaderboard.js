@@ -322,7 +322,7 @@ export function renderLeaderboardTab(ctx) {
           .map(([, text]) => text);
         const secondaryLine = secondaryParts.join(' · ');
         return `
-          <div class="rounded-xl border px-[18px] py-4 cursor-pointer tabular-nums transition-colors ${m.card}" onclick="openLeaderboardPlayer(${idx})">
+          <button type="button" class="block w-full text-left rounded-xl border px-[18px] py-4 cursor-pointer tabular-nums transition-colors ${m.card}" onclick="openLeaderboardPlayer(${idx})">
             <div class="mb-2 flex items-center justify-between">
               <span class="font-mono text-xs font-bold tracking-wider uppercase ${m.rank}">#${idx + 1} · ${cat.label}</span>
               <span class="text-[11px] font-mono text-zinc-400">${p.gp} GP</span>
@@ -331,7 +331,7 @@ export function renderLeaderboardTab(ctx) {
             <div class="mb-2 truncate text-xs text-zinc-400">${_esc(p.team || '—')}</div>
             <div class="text-[28px] font-extrabold leading-[1.1] tabular-nums text-white">${cat.fmt(p)}</div>
             <div class="mt-1.5 text-[11px] text-zinc-400">${(isEfg || isFgPct) ? `${p.fgm}/${p.fga} FG · ` : is3pPct ? `${p.pm3}/${p.pa3} 3P · ` : isFtPct ? `${p.ftm}/${p.fta} FT · ` : ''}${secondaryLine}</div>
-          </div>`;
+          </button>`;
       }).join('')}
     </div>`;
 
@@ -355,7 +355,7 @@ export function renderLeaderboardTab(ctx) {
   const tableHtml = `
     <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 shadow-sm">
       <div class="${UI_CARD_HEADER_CLS}">
-        <span class="${UI_CARD_TITLE_CLS}">Competition Leaderboard — ${cat.title}</span>
+        <span class="${UI_CARD_TITLE_CLS}">Competition Leaderboard: ${cat.title}</span>
         ${qualBadgeText ? `<span class="text-xs text-slate-400">${qualBadgeText}</span>` : ''}
       </div>
       <div class="overflow-x-auto border-t border-border-subtle"><table class="bs-tbl">

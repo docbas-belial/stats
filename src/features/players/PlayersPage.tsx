@@ -514,7 +514,7 @@ export function PlayersPage() {
           <label className="flex flex-col gap-1.5">
             <span className="text-[10px] font-bold tracking-wider text-brand-light uppercase">Team</span>
             <select className={SEARCH_FIELD_CLS} value={effectiveScope.team || ''} onChange={e => handleFilterChange('team', e.target.value)}>
-              <option value="">— Select Team —</option>
+              <option value="">Select Team</option>
               <option value="__no_match__">Not Yet Playing (New Roster)</option>
               {filterOptions.teams.map(t => <option key={t} value={t}>{t}</option>)}
             </select>

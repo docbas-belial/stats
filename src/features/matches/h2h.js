@@ -151,7 +151,7 @@ function _renderTeamHistoryCard(teamName, views) {
   return `
     <div class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5 shadow-sm">
       <div class="${UI_CARD_HEADER_CLS}">
-        <span class="${UI_CARD_TITLE_CLS}">Match History — ${_esc(teamName)} (${sorted.length})</span>
+        <span class="${UI_CARD_TITLE_CLS}">Match History: ${_esc(teamName)} (${sorted.length})</span>
         <span class="text-xs text-slate-400">Click row for Box Score</span>
       </div>
       ${sorted.length ? `
@@ -246,7 +246,7 @@ function _renderTeamComparison(ctx, scoped) {
         <div>
           <label class="${UI_LABEL_CLS}">Team A</label>
           <select class="${UI_FIELD_CLS}" onchange="setH2hField('teamA', this.value)">
-            <option value="">— Select Team A —</option>
+            <option value="">Select Team A</option>
             ${teams.map(t => `<option value="${_esc(t)}" ${_h2h.teamA === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
           </select>
         </div>
@@ -256,7 +256,7 @@ function _renderTeamComparison(ctx, scoped) {
         <div>
           <label class="${UI_LABEL_CLS}">Team B</label>
           <select class="${UI_FIELD_CLS}" onchange="setH2hField('teamB', this.value)">
-            <option value="">— Select Team B —</option>
+            <option value="">Select Team B</option>
             ${teams.map(t => `<option value="${_esc(t)}" ${_h2h.teamB === t ? 'selected' : ''}>${_esc(t)}</option>`).join('')}
           </select>
         </div>
@@ -564,7 +564,7 @@ function _renderPlayerComparison(ctx, scoped) {
   if (_h2h.playerA && !playersA.some(p => p.key === _h2h.playerA)) _h2h.playerA = '';
   if (_h2h.playerB && !playersB.some(p => p.key === _h2h.playerB)) _h2h.playerB = '';
 
-  const optLabel = p => `${p.name}${p.team ? ` (${p.team})` : ''} — ${p.gp} GP`;
+  const optLabel = p => `${p.name}${p.team ? ` (${p.team})` : ''} · ${p.gp} GP`;
 
   const selectorsHtml = `
     <section class="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
@@ -577,7 +577,7 @@ function _renderPlayerComparison(ctx, scoped) {
           </select>
           <label class="${UI_LABEL_CLS} !mb-1">Player A</label>
           <select class="${UI_FIELD_CLS}" onchange="setH2hField('playerA', this.value)">
-            <option value="">— Select Player A —</option>
+            <option value="">Select Player A</option>
             ${playersA.map(p => `<option value="${_esc(p.key)}" ${_h2h.playerA === p.key ? 'selected' : ''}>${_esc(optLabel(p))}</option>`).join('')}
           </select>
         </div>
@@ -590,7 +590,7 @@ function _renderPlayerComparison(ctx, scoped) {
           </select>
           <label class="${UI_LABEL_CLS} !mb-1">Player B</label>
           <select class="${UI_FIELD_CLS}" onchange="setH2hField('playerB', this.value)">
-            <option value="">— Select Player B —</option>
+            <option value="">Select Player B</option>
             ${playersB.map(p => `<option value="${_esc(p.key)}" ${_h2h.playerB === p.key ? 'selected' : ''}>${_esc(optLabel(p))}</option>`).join('')}
           </select>
         </div>

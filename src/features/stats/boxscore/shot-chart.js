@@ -166,11 +166,11 @@ function _filterMatchShotChart() {
         left = flipCourt ? (100 - s.nx) : s.nx;
         top = flipCourt ? s.ny : (100 - s.ny);
       }
-      const label = `Q${s.period} · #${s.playerNo || '?'} ${s.playerName || ''} — ${s.shotDesc} (${s.made ? 'MADE' : 'MISSED'})`;
+      const label = `Q${s.period} · #${s.playerNo || '?'} ${s.playerName || ''}: ${s.shotDesc} (${s.made ? 'MADE' : 'MISSED'})`;
       const dotTone = s.side === 'home'
-        ? (s.made ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.7)]' : 'bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.65)]')
-        : (s.made ? 'bg-blue-500 shadow-[0_0_6px_rgba(59,130,246,0.7)]' : 'bg-amber-court shadow-[0_0_6px_rgba(245,158,11,0.65)]');
-      return `<span class="absolute w-[11px] h-[11px] rounded-full -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer border-[1.5px] border-surface/90 transition-transform duration-100 hover:scale-150 hover:z-[5] ${dotTone}"
+        ? (s.made ? 'bg-emerald-500 border-emerald-100' : 'bg-rose-500 border-rose-100')
+        : (s.made ? 'bg-blue-500 border-blue-100' : 'bg-amber-court border-amber-100');
+      return `<span class="absolute w-[11px] h-[11px] rounded-full -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer border-[1.5px] transition-transform duration-100 hover:scale-150 hover:z-[5] ${dotTone}"
         style="top:${top}%;left:${left}%"
         title="${_escHtml(label)}"
         onmouseenter="document.getElementById('sc-hover-info').textContent=this.title"

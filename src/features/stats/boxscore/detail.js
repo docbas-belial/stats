@@ -299,7 +299,7 @@ async function renderBoxScore() {
   <!-- Opponent team stats fallback (when individual player rows are unavailable) -->
   <div class="p-4 sm:p-5 border border-border-subtle rounded-2xl bg-surface">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <span class="text-sm font-extrabold text-white">${_escHtml(match.opponent)} — Team Stats</span>
+      <span class="text-sm font-extrabold text-white">${_escHtml(match.opponent)}: Team Stats</span>
       <span class="text-[11px] text-slate-400">${oppStored ? 'Manual input' : 'No data yet'}</span>
     </div>
     <div class="overflow-x-auto border-t border-border-subtle">
@@ -364,7 +364,7 @@ async function renderBoxScore() {
       </div>
 
       <div class="flex flex-col items-center gap-1 px-3 py-1.5 rounded-[10px] bg-surface/85 border border-border-subtle">
-        <span class="text-slate-400 text-[11px] font-extrabold tracking-widest">${match.status === 'live' ? 'LIVE' : 'FINAL'}</span>
+        <span class="text-slate-400 text-[11px] font-extrabold tracking-wide">${match.status === 'live' ? 'LIVE' : 'FINAL'}</span>
         <span class="text-slate-500 text-[10px] font-mono tabular-nums">${diff !== 0 ? `${diff > 0 ? '+' : ''}${diff} PTS` : 'VS'}</span>
       </div>
 
