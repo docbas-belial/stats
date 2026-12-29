@@ -501,3 +501,64 @@ export function buildCompactZoneGridHtml(shots = []) {
     }).join('');
     return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:8px">${cells}</div>`;
 }
+
+/**
+ * Inline-styled 10-zone FG% breakdown (3-Point Zones + 2-Point Zones) for fixed-dimension PNG exports.
+ */
+export function buildInlineZoneSplitHtml(shots = [], baselineShots = null) {
+    const pts = shots.map(extractShotHalfCourtPoint).filter(Boolean);
+    if (!pts.length) return '';
+
+    const basePts = (baselineShots && baselineShots.length ? baselineShots : shots)
+        .map(extractShotHalfCourtPoint)
+        .filter(Boolean);
+    const baselines = _computeBaselines(basePts);
+    const byId = new Map(computeShotZones(pts).map(z => [z.id, z]));
+
+    const threeIds = ['left_corner_3', 'right_corner_3', 'left_wing_3', 'right_wing_3', 'top_key_3'];
+    const twoIds = ['restricted_paint', 'left_midrange', 'right_midrange', 'left_elbow', 'right_elbow'];
+
+    const renderRow = (id, is3) => {
+        const z = byId.get(id);
+        if (!z) return '';
+        const ref = is3 ? baselines.fg3 : baselines.fg2;
+        const hasAtt = z.att > 0;
+        const pctVal = hasAtt ? (z.made / z.att) * 100 : 0;
+        const diff = hasAtt ? pctVal - ref : 0;
+        const color = !hasAtt
+            ? '#52525b'
+            : _fibaHeatColor(diff * (z.att / (z.att + 2.5)));
+        const pctText = hasAtt ? `${z.pct}%` : '—';
+        const attText = hasAtt ? `${z.made}/${z.att}` : '0/0';
+        const diffColor = diff >= 0 ? '#34d399' : '#38bdf8';
+        const diffText = hasAtt ? `${diff >= 0 ? '+' : ''}${diff.toFixed(0)}%` : '';
+
+        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:8px;border:1px solid #27272a;background:#18181b;padding:7px 11px">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0">
+            <span style="width:9px;height:9px;border-radius:50%;background:${color};flex-shrink:0"></span>
+            <span style="font-size:11.5px;font-weight:600;color:#e4e4e7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${z.label}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums">
+            <span style="font-size:11px;color:#a1a1aa">${attText}</span>
+            <span style="width:38px;text-align:right;font-size:11.5px;font-weight:800;color:${hasAtt ? '#ffffff' : '#71717a'}">${pctText}</span>
+            <span style="width:38px;text-align:right;font-size:10.5px;font-weight:700;color:${diffColor}">${diffText}</span>
+          </div>
+        </div>`;
+    };
+
+    const renderGroup = (title, ids, is3, avgVal) => `
+      <div style="min-width:0">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#a1a1aa">
+          <span>${title}</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-weight:700;color:#d4d4d8">Avg ${avgVal.toFixed(1)}%</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          ${ids.map(id => renderRow(id, is3)).join('')}
+        </div>
+      </div>`;
+
+    return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;min-width:0">
+      ${renderGroup('3-Point Zones', threeIds, true, baselines.fg3)}
+      ${renderGroup('2-Point Zones', twoIds, false, baselines.fg2)}
+    </div>`;
+}

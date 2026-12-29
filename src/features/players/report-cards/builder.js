@@ -392,6 +392,7 @@ export function buildPlayerReportData({
         gameLabel: m.round_label || `Game ${i + 1}`,
         date: m.date || '',
         competition: m.competition || '',
+        team: matchTeamName || '',
         hasBoxScore: Boolean(rawPlayerRow),
         opponent,
         stage: m.stage || null,

@@ -43,27 +43,83 @@ let _autoPickPlayer = false;
 let _prAllTeamsMode = false;
 let _latestPlayerReport = null;
 
+async function _buildAllCareerReportForExport(playerName) {
+  const cleanName = String(playerName || '').trim();
+  if (!cleanName) return _latestPlayerReport;
+  const { completed, gsMap, players, rosters, pmsMap } = await _getPlayerReportBaseData();
+  const careerReport = buildPlayerReportData({
+    scopedMatches: completed,
+    teamName: '',
+    playerName: cleanName,
+    gsMap,
+    players,
+    rosters,
+    pmsMap,
+  });
+  if (!careerReport) return _latestPlayerReport;
+
+  const careerMatchIds = new Set(completed.map(m => String(m.id || '')).filter(Boolean));
+  const careerGsIds = new Set(
+    completed.map(m => {
+      const gs = gsMap[m.id];
+      const raw = m?.gs_match_id ?? m?.external_id ?? gs?.gsMatchId ?? gs?.matchId ?? '';
+      if (raw !== '' && raw != null) return String(raw).trim();
+      const hit = String(m?.id || '').match(/(\d{5,})$/);
+      return hit ? hit[1] : '';
+    }).filter(Boolean),
+  );
+  const { eventShots } = await _loadMatchShotsForScope(careerGsIds, careerMatchIds);
+  const normName = str => String(str || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const targetPlayer = normName(careerReport.player.name);
+  const playerTeamSet = new Set(
+    (careerReport.gameRows || []).map(g => normName(g.team)).filter(Boolean),
+  );
+
+  careerReport.eventShots = eventShots;
+  careerReport.playerShots = eventShots.filter(s => {
+    const st = normName(s.team_name);
+    if (st && playerTeamSet.size > 0 && ![...playerTeamSet].some(t => st === t || st.includes(t) || t.includes(st))) {
+      return false;
+    }
+    return normName(s.player_name) === targetPlayer;
+  });
+  return careerReport;
+}
+
 function changePlayerCardFormat(fmt) {
-  state.prCardFormat = fmt === 'scouting-16x9' ? 'scouting-16x9' : 'pro-4x5';
+  const next = (fmt === 'scouting-16x9' || fmt === 'career-png') ? fmt : 'pro-4x5';
+  state.prCardFormat = next;
   try {
-    localStorage.setItem(_PR_CARD_FORMAT_KEY, state.prCardFormat);
+    localStorage.setItem(_PR_CARD_FORMAT_KEY, next);
   } catch (_) { }
+  const dlBtn = document.getElementById('pr-download-btn');
+  if (dlBtn) {
+    dlBtn.innerHTML = `${iconDownload(14)} ${next === 'career-png' ? 'Download PNG' : 'Download JPG'}`;
+  }
   const modal = document.getElementById('ys-pr-card-preview-modal');
-  if (modal) openPlayerCardPreviewModal();
+  if (modal) void openPlayerCardPreviewModal();
 }
 
 function changePlayerCardCourtMode(mode) {
   _playerCardCourtMode = mode === 'heatmap' ? 'heatmap' : 'dots';
   const modal = document.getElementById('ys-pr-card-preview-modal');
-  if (modal) openPlayerCardPreviewModal();
+  if (modal) void openPlayerCardPreviewModal();
 }
 
-function openPlayerCardPreviewModal() {
-  showPlayerCardPreviewModal(_latestPlayerReport, _playerCardCourtMode);
+async function openPlayerCardPreviewModal() {
+  const fmt = _getSelectedCardFormat();
+  const report = fmt === 'career-png'
+    ? await _buildAllCareerReportForExport(state.prPlayer)
+    : _latestPlayerReport;
+  showPlayerCardPreviewModal(report, _playerCardCourtMode);
 }
 
 async function exportPlayerReportJpg(formatOverride) {
-  return runExportPlayerReportJpg(_latestPlayerReport, formatOverride, _playerCardCourtMode);
+  const fmt = formatOverride || _getSelectedCardFormat();
+  const report = fmt === 'career-png'
+    ? await _buildAllCareerReportForExport(state.prPlayer)
+    : _latestPlayerReport;
+  return runExportPlayerReportJpg(report, fmt, _playerCardCourtMode);
 }
 
 async function resetPlayerReportFilters() {
@@ -422,9 +478,10 @@ export async function renderPlayerReportPage(targetEl = null) {
               <select class="h-8 px-2.5 text-xs font-bold rounded-lg bg-elevated border border-border-subtle text-slate-200 focus:outline-none focus:border-brand" aria-label="Player Card Format" onchange="changePlayerCardFormat(this.value)">
                 <option value="pro-4x5" ${selectedCardFmt === 'pro-4x5' ? 'selected' : ''}>Pro Card (4:5 IG)</option>
                 <option value="scouting-16x9" ${selectedCardFmt === 'scouting-16x9' ? 'selected' : ''}>Scouting Sheet (16:9)</option>
+                <option value="career-png" ${selectedCardFmt === 'career-png' ? 'selected' : ''}>All Career Sheet (PNG)</option>
               </select>
               <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-elevated hover:bg-card border border-border-subtle text-slate-200 transition-colors" onclick="openPlayerCardPreviewModal()">${iconCard(14)} Preview</button>
-              <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-brand hover:bg-blue-500 text-white transition-colors" onclick="exportPlayerReportJpg()">${iconDownload(14)} Download JPG</button>
+              <button id="pr-download-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-brand hover:bg-blue-500 text-white transition-colors" onclick="exportPlayerReportJpg()">${iconDownload(14)} ${selectedCardFmt === 'career-png' ? 'Download PNG' : 'Download JPG'}</button>
             </div>` : ''}
         </div>
       </div>
