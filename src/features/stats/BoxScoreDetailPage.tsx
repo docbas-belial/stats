@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { canWriteData } from '@/app/auth.js';
-import { navigate, showManualStatsModal } from '@/app/router.js';
+import { navigate } from '@/app/router.js';
 import { state } from '@/shared/config/state.js';
 import { audit, getSetting, now, txGet, txGetAll, txPut, uuid } from '@/shared/db/index.js';
 import { loadMatchMetaMap } from '@/shared/utils/match-utils.js';
@@ -21,9 +20,8 @@ import {
   setBoxScoreShotChartViewMode,
   toggleBoxScoreShotChartZonePct,
 } from '@/features/stats/boxscore/shot-chart.js';
-import { exportBoxScoreCSV } from '@/features/stats/boxscore/detail.js';
 import { useToast } from '@/components/shell';
-import { AlertIcon, EditIcon, StatsIcon, TargetIcon } from '@/components/ui';
+import { AlertIcon, DownloadIcon, StatsIcon, TargetIcon } from '@/components/ui';
 import type { Match, MatchRoster, Player, PlayerMatchStat, TeamMatchStat } from '@/types';
 
 interface BoxRowStats {
@@ -100,6 +98,13 @@ function minFmt(m: number | string | null | undefined) {
 
 function effOf(s: BoxRowStats) {
   return (s.pts + s.trb + s.ast + s.stl + s.blk) - (s.fga - s.fgm) - (s.fta - s.ftm) - s.tov;
+}
+
+function slugPart(val: string) {
+  return String(val || 'team')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'team';
 }
 
 function FibaHead({ first }: { first: React.ReactNode }) {
@@ -209,6 +214,285 @@ function TeamScoringBreakdownCards({
   );
 }
 
+function BoxScoreExportSheet({
+  exportRef,
+  match,
+  homeDisplay,
+  awayDisplay,
+  calcHomeScore,
+  calcAwayScore,
+  homeWon,
+  awayWon,
+  diff,
+  playerStats,
+  awayNormalizedList,
+  ts,
+  awayTotalS,
+  oppS,
+  homeTeamStat,
+  awayTeamStat,
+}: {
+  exportRef: React.RefObject<HTMLDivElement | null>;
+  match: Match;
+  homeDisplay: string;
+  awayDisplay: string;
+  calcHomeScore: number;
+  calcAwayScore: number;
+  homeWon: boolean;
+  awayWon: boolean;
+  diff: number;
+  playerStats: PlayerStatItem[];
+  awayNormalizedList: Array<{ ap: GsBoxRow; s: BoxRowStats }>;
+  ts: BoxRowStats;
+  awayTotalS: BoxRowStats;
+  oppS: BoxRowStats;
+  homeTeamStat: TeamMatchStat | null;
+  awayTeamStat: TeamMatchStat | null;
+}) {
+  const thStyle = 'px-2 py-2 text-[10px] font-bold tracking-wider uppercase whitespace-nowrap border-r border-zinc-800 last:border-r-0 text-center bg-[#18181b] text-zinc-400';
+  const tdBase = 'px-2 py-1.5 text-[11px] font-mono border-r border-zinc-800/90 border-b border-zinc-800/70 last:border-r-0 whitespace-nowrap';
+  const tdNum = `${tdBase} text-center`;
+  const dateLabel = match.date?.split('T')[0] || '—';
+  const metaLine = [match.category, dateLabel, match.venue].filter(Boolean).join(' · ');
+
+  const renderBreakdown = (teamStat: TeamMatchStat | null, oppStat: TeamMatchStat | null, totalPts: number, vsName: string) => {
+    const hasAny = Boolean(teamStat && SCORING_BREAKDOWN_ITEMS.some(item => teamStat[item.key] != null));
+    if (!hasAny) return null;
+    return (
+      <div className="pt-1">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-[11px] font-extrabold tracking-wider text-zinc-300 uppercase">Scoring Breakdown</span>
+          <span className="font-mono text-[10px] text-zinc-400">vs {vsName}</span>
+        </div>
+        <div className="grid grid-cols-5 gap-2.5">
+          {SCORING_BREAKDOWN_ITEMS.map(item => {
+            const rawTeam = teamStat?.[item.key];
+            const rawOpp = oppStat?.[item.key];
+            const hasTeam = rawTeam != null && Number.isFinite(Number(rawTeam));
+            const hasOpp = rawOpp != null && Number.isFinite(Number(rawOpp));
+            const teamVal = hasTeam ? Number(rawTeam) : 0;
+            const oppVal = hasOpp ? Number(rawOpp) : 0;
+            let barPct = 0;
+            if (hasTeam && hasOpp) {
+              barPct = (teamVal + oppVal) > 0
+                ? Math.max(8, Math.min(92, (teamVal / (teamVal + oppVal)) * 100))
+                : 50;
+            } else if (hasTeam) {
+              barPct = teamVal > 0 ? 100 : 0;
+            }
+            const better = hasTeam && hasOpp ? teamVal >= oppVal : true;
+            const share = hasTeam && totalPts > 0 ? `${((teamVal / totalPts) * 100).toFixed(1)}% of PTS` : 'Single match';
+            return (
+              <div key={item.key} className="flex flex-col rounded-lg border border-zinc-800 bg-[#18181b] p-3">
+                <div className="flex items-start justify-between gap-1.5">
+                  <span className="text-[11px] leading-tight font-extrabold text-[#38bdf8]">{item.label}</span>
+                  <span className="shrink-0 font-mono text-[10px] whitespace-nowrap text-zinc-400 tabular-nums">
+                    Opp <strong className="text-zinc-200">{hasOpp ? oppVal : '—'}</strong>
+                  </span>
+                </div>
+                <div className="mt-2.5 flex items-baseline gap-1 font-mono tabular-nums">
+                  <span className="text-xl font-extrabold text-white">{hasTeam ? teamVal : '—'}</span>
+                  {hasTeam && <span className="text-[10px] font-semibold text-zinc-400">PTS</span>}
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+                  <div className={`h-full rounded-full ${better ? 'bg-[#2563eb]' : 'bg-[#f59e0b]'}`} style={{ width: `${barPct}%` }} />
+                </div>
+                <div className="mt-1.5 font-mono text-[10px] text-zinc-400 tabular-nums">{hasTeam ? share : 'Not synced'}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  const renderCells = (s: BoxRowStats) => {
+    const eff = effOf(s);
+    return (
+      <>
+        <td className={tdNum}>{s.fga}</td><td className={tdNum}>{s.fgm}</td><td className={`${tdNum} text-[#38bdf8]`}>{pct(s.fgm, s.fga)}</td>
+        <td className={tdNum}>{s.pm2}</td><td className={tdNum}>{s.pa2}</td><td className={tdNum}>{pct(s.pm2, s.pa2)}</td>
+        <td className={tdNum}>{s.pm3}</td><td className={tdNum}>{s.pa3}</td><td className={tdNum}>{pct(s.pm3, s.pa3)}</td>
+        <td className={tdNum}>{s.fta}</td><td className={tdNum}>{s.ftm}</td><td className={tdNum}>{pct(s.ftm, s.fta)}</td>
+        <td className={tdNum}>{s.orb}</td><td className={tdNum}>{s.drb}</td><td className={`${tdNum} font-bold text-white`}>{s.trb}</td>
+        <td className={tdNum}>{s.ast}</td><td className={`${tdNum} text-rose-400`}>{s.tov}</td>
+        <td className={tdNum}>{s.stl}</td><td className={tdNum}>{s.blk}</td>
+        <td className={`${tdNum} text-[#f59e0b]`}>{s.pf}</td>
+        <td className={`${tdNum} font-extrabold ${eff >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{eff}</td>
+      </>
+    );
+  };
+
+  const renderHead = (firstLabel: React.ReactNode) => (
+    <tr className="border-b border-zinc-800">
+      {firstLabel}
+      <th className={thStyle}>PTS</th>
+      <th className={thStyle}>FGA</th><th className={thStyle}>FGM</th><th className={thStyle}>FG%</th>
+      <th className={thStyle}>2PT M</th><th className={thStyle}>2PT A</th><th className={thStyle}>2PT%</th>
+      <th className={thStyle}>3PT M</th><th className={thStyle}>3PT A</th><th className={thStyle}>3PT%</th>
+      <th className={thStyle}>FT A</th><th className={thStyle}>FT M</th><th className={thStyle}>FT%</th>
+      <th className={thStyle}>ORB</th><th className={thStyle}>DRB</th><th className={thStyle}>REB</th>
+      <th className={thStyle}>AST</th><th className={thStyle}>TO</th><th className={thStyle}>STL</th>
+      <th className={thStyle}>BLK</th><th className={thStyle}>PF</th><th className={thStyle}>EFF</th>
+    </tr>
+  );
+
+  return (
+    <div style={{ position: 'fixed', left: '-99999px', top: 0, pointerEvents: 'none', zIndex: -1 }} aria-hidden="true">
+      <div
+        ref={exportRef}
+        className="w-[1280px] space-y-5 bg-[#09090b] p-7 text-zinc-100"
+        style={{ fontFamily: "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" }}
+      >
+        <div className="flex items-center justify-between border-b border-zinc-800 pb-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#2563eb]/40 bg-[#2563eb]/20 text-xs font-extrabold text-[#38bdf8]">
+              YS
+            </div>
+            <div>
+              <div className="text-xs font-extrabold tracking-wider text-white uppercase">YOUR STATS</div>
+              <div className="text-[11px] text-zinc-400">Official Match Box Score</div>
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-xs font-bold text-zinc-200">{match.competition || 'Match Box Score'}</div>
+            <div className="text-[11px] text-zinc-400">{metaLine}</div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 rounded-xl border border-zinc-800 bg-[#18181b] px-6 py-4">
+          <div className="text-center">
+            <div className="mb-1 inline-flex items-center gap-2">
+              <span className={`text-sm font-extrabold tracking-wider uppercase ${awayWon ? 'text-zinc-400' : 'text-[#38bdf8]'}`}>{homeDisplay}</span>
+              {homeWon && (
+                <span className="rounded border border-emerald-500/35 bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wider text-emerald-400">WIN</span>
+              )}
+            </div>
+            <div className={`font-mono text-5xl leading-none font-extrabold tabular-nums ${awayWon ? 'text-zinc-400' : 'text-white'}`}>{calcHomeScore}</div>
+          </div>
+          <div className="flex flex-col items-center gap-1 rounded-lg border border-zinc-800 bg-[#09090b] px-4 py-2">
+            <span className="text-xs font-extrabold tracking-wider text-zinc-400">{match.status === 'live' ? 'LIVE' : 'FINAL'}</span>
+            <span className="font-mono text-[11px] text-zinc-500 tabular-nums">{diff !== 0 ? `${diff > 0 ? '+' : ''}${diff} PTS` : 'VS'}</span>
+          </div>
+          <div className="text-center">
+            <div className="mb-1 inline-flex items-center gap-2">
+              <span className={`text-sm font-extrabold tracking-wider uppercase ${homeWon ? 'text-zinc-400' : 'text-rose-400'}`}>{awayDisplay}</span>
+              {awayWon && (
+                <span className="rounded border border-emerald-500/35 bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wider text-emerald-400">WIN</span>
+              )}
+            </div>
+            <div className={`font-mono text-5xl leading-none font-extrabold tabular-nums ${homeWon ? 'text-zinc-400' : 'text-white'}`}>{calcAwayScore}</div>
+          </div>
+        </div>
+
+        <div className="space-y-3.5 rounded-xl border border-zinc-800 bg-[#111114] p-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#38bdf8]" />
+              <span className="text-sm font-extrabold tracking-wide text-white uppercase">{homeDisplay}</span>
+            </div>
+            <span className="font-mono text-xs font-bold text-[#38bdf8] tabular-nums">{calcHomeScore} PTS</span>
+          </div>
+          <table className="w-full border-collapse tabular-nums">
+            <thead>
+              {renderHead(
+                <>
+                  <th className={`${thStyle} w-[40px]`}>#</th>
+                  <th className="border-r border-zinc-800 bg-[#18181b] px-2.5 py-2 text-left font-sans text-[10px] font-bold tracking-wider whitespace-nowrap text-zinc-400 uppercase">Player</th>
+                  <th className={thStyle}>MIN</th>
+                </>,
+              )}
+            </thead>
+            <tbody>
+              {playerStats.map(({ p, matchNumber, stats: s, minutes, minsText }, idx) => (
+                <tr key={p.id} className={idx % 2 === 1 ? 'bg-[#18181b]/45' : ''}>
+                  <td className={`${tdNum} font-semibold text-zinc-400`}>{matchNumber ?? '—'}</td>
+                  <td className={`${tdBase} px-2.5 text-left font-sans font-semibold text-zinc-100`}>{p.name}</td>
+                  <td className={`${tdNum} text-zinc-400`}>{minsText || minFmt(minutes)}</td>
+                  <td className={`${tdNum} font-extrabold text-white`}>{s.pts}</td>
+                  {renderCells(s)}
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-zinc-700 bg-[#18181b] font-extrabold text-white">
+                <td className={tdNum} />
+                <td className={`${tdBase} px-2.5 text-left font-sans`}>TEAM TOTAL</td>
+                <td className={tdNum}>—</td>
+                <td className={tdNum}>{ts.pts}</td>
+                {renderCells(ts)}
+              </tr>
+            </tfoot>
+          </table>
+          {renderBreakdown(homeTeamStat, awayTeamStat, calcHomeScore, awayDisplay)}
+        </div>
+
+        <div className="space-y-3.5 rounded-xl border border-zinc-800 bg-[#111114] p-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
+              <span className="text-sm font-extrabold tracking-wide text-white uppercase">{awayDisplay}</span>
+            </div>
+            <span className="font-mono text-xs font-bold text-zinc-400 tabular-nums">{calcAwayScore} PTS</span>
+          </div>
+          {awayNormalizedList.length > 0 ? (
+            <table className="w-full border-collapse tabular-nums">
+              <thead>
+                {renderHead(
+                  <>
+                    <th className={`${thStyle} w-[40px]`}>#</th>
+                    <th className="border-r border-zinc-800 bg-[#18181b] px-2.5 py-2 text-left font-sans text-[10px] font-bold tracking-wider whitespace-nowrap text-zinc-400 uppercase">Player</th>
+                    <th className={thStyle}>MIN</th>
+                  </>,
+                )}
+              </thead>
+              <tbody>
+                {awayNormalizedList.map(({ ap, s }, idx) => (
+                  <tr key={`${ap.name || 'away'}-${idx}`} className={idx % 2 === 1 ? 'bg-[#18181b]/45' : ''}>
+                    <td className={`${tdNum} font-semibold text-zinc-400`}>{ap.number ?? '—'}</td>
+                    <td className={`${tdBase} px-2.5 text-left font-sans font-semibold text-zinc-100`}>{ap.name}</td>
+                    <td className={`${tdNum} text-zinc-400`}>{ap.minsText || minFmt(ap.minutes)}</td>
+                    <td className={`${tdNum} font-extrabold text-white`}>{s.pts}</td>
+                    {renderCells(s)}
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-zinc-700 bg-[#18181b] font-extrabold text-white">
+                  <td className={tdNum} />
+                  <td className={`${tdBase} px-2.5 text-left font-sans`}>TEAM TOTAL</td>
+                  <td className={tdNum}>—</td>
+                  <td className={tdNum}>{awayTotalS.pts}</td>
+                  {renderCells(awayTotalS)}
+                </tr>
+              </tfoot>
+            </table>
+          ) : (
+            <table className="w-full border-collapse tabular-nums">
+              <thead>
+                {renderHead(<th className="border-r border-zinc-800 bg-[#18181b] px-2.5 py-2 text-left font-sans text-[10px] font-bold tracking-wider whitespace-nowrap text-zinc-400 uppercase">Team</th>)}
+              </thead>
+              <tbody>
+                <tr>
+                  <td className={`${tdBase} px-2.5 text-left font-sans font-bold text-rose-400`}>{awayDisplay}</td>
+                  <td className={`${tdNum} font-extrabold text-white`}>{oppS.pts}</td>
+                  {renderCells(oppS)}
+                </tr>
+              </tbody>
+            </table>
+          )}
+          {renderBreakdown(awayTeamStat, homeTeamStat, calcAwayScore, homeDisplay)}
+        </div>
+
+        <div className="flex items-center justify-between border-t border-zinc-800 pt-3 text-[11px] text-zinc-500">
+          <span>Generated by <strong className="text-zinc-400">Your Stats</strong></span>
+          <span className="font-mono">{[match.competition, dateLabel].filter(Boolean).join(' · ')}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Dedicated DOM host for legacy shot chart markup so React never collides with innerHTML writes. */
 function MatchShotChartBridge({
   mergedGs,
@@ -252,6 +536,8 @@ export function BoxScoreDetailPage() {
     (state as Record<string, unknown>).bsTab === 'shotchart' ? 'shotchart' : 'boxscore'
   ));
   const [matchId, setMatchId] = useState<string | null>(() => state.selectedMatchId || null);
+  const [exporting, setExporting] = useState(false);
+  const exportRef = useRef<HTMLDivElement>(null);
 
   // React to match ID changes pushed via router history while staying mounted
   useEffect(() => {
@@ -510,6 +796,33 @@ export function BoxScoreDetailPage() {
   const homeWon = calcHomeScore > calcAwayScore;
   const awayWon = calcAwayScore > calcHomeScore;
   const diff = calcHomeScore - calcAwayScore;
+  const awayDisplay = match.opponent || 'Away';
+
+  const handleDownloadPng = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const node = exportRef.current;
+      if (!node) throw new Error('Export layout not ready.');
+      const { toPng } = await import('html-to-image');
+      const dataUrl = await toPng(node, {
+        pixelRatio: 2,
+        backgroundColor: '#09090b',
+        cacheBust: true,
+      });
+      const dateStr = match.date?.split('T')[0] || 'match';
+      const link = document.createElement('a');
+      link.download = `boxscore-${slugPart(homeDisplay)}-vs-${slugPart(awayDisplay)}-${dateStr}.png`;
+      link.href = dataUrl;
+      link.click();
+      pushToast('Box score PNG downloaded.', 'success');
+    } catch (err) {
+      pushToast(`Failed to download PNG: ${err instanceof Error ? err.message : String(err)}`, 'error');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className="mx-auto flex max-w-[1320px] flex-col gap-5">
@@ -543,21 +856,14 @@ export function BoxScoreDetailPage() {
             >
               ← Matches
             </button>
-            {canWriteData() && (
-              <button
-                type="button"
-                onClick={() => { void showManualStatsModal(match.id); }}
-                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-amber-court/30 bg-amber-court/15 px-2.5 py-1 text-xs font-medium text-amber-court transition-colors hover:bg-amber-court/25"
-              >
-                <EditIcon size={13} /> Edit Stats
-              </button>
-            )}
             <button
               type="button"
-              onClick={() => { void exportBoxScoreCSV(); }}
-              className="inline-flex cursor-pointer items-center justify-center rounded-md border border-border-subtle bg-elevated px-2.5 py-1 text-xs font-medium text-zinc-100 transition-colors hover:bg-zinc-800"
+              disabled={exporting}
+              onClick={() => { void handleDownloadPng(); }}
+              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-transparent bg-brand px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              CSV
+              <DownloadIcon size={13} />
+              <span>{exporting ? 'Exporting…' : 'Download Box Score'}</span>
             </button>
           </div>
         </div>
@@ -648,7 +954,6 @@ export function BoxScoreDetailPage() {
           <div className="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-extrabold text-white">{homeDisplay}</span>
-              <span className="text-[11px] text-slate-400">{playerStats.length} players · sorted by jersey #</span>
             </div>
             <div className="overflow-x-auto border-t border-border-subtle">
               <table className="w-full border-collapse text-[11.5px] tabular-nums">
@@ -721,7 +1026,6 @@ export function BoxScoreDetailPage() {
             <div className="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm font-extrabold text-white">{match.opponent}</span>
-                <span className="text-[11px] text-slate-400">{awayNormalizedList.length} players · sorted by jersey #</span>
               </div>
               <div className="overflow-x-auto border-t border-border-subtle">
                 <table className="w-full border-collapse text-[11.5px] tabular-nums">
@@ -730,7 +1034,7 @@ export function BoxScoreDetailPage() {
                       <>
                         <th className={`${TH_CLS} sticky left-0 z-[3] min-w-[42px] bg-surface text-center`}>#</th>
                         <th className={`${TH_CLS} sticky left-[42px] z-[3] max-w-[115px] truncate bg-surface px-2.5 text-left font-sans shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] sm:max-w-none sm:px-3`}>Player</th>
-                        <th className={TH_CLS}>MIN</th>
+                        <th className={TH_NUM_CLS}>MIN</th>
                       </>
                     } />
                   </thead>
@@ -797,6 +1101,27 @@ export function BoxScoreDetailPage() {
             </div>
           )}
         </div>
+      )}
+
+      {exporting && (
+        <BoxScoreExportSheet
+          exportRef={exportRef}
+          match={match}
+          homeDisplay={homeDisplay}
+          awayDisplay={awayDisplay}
+          calcHomeScore={calcHomeScore}
+          calcAwayScore={calcAwayScore}
+          homeWon={homeWon}
+          awayWon={awayWon}
+          diff={diff}
+          playerStats={playerStats}
+          awayNormalizedList={awayNormalizedList}
+          ts={ts}
+          awayTotalS={awayTotalS}
+          oppS={oppS}
+          homeTeamStat={homeTeamStat}
+          awayTeamStat={awayTeamStat}
+        />
       )}
     </div>
   );
