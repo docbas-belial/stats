@@ -5,7 +5,7 @@ import {
   normalizeGender,
 } from '../../shared/utils/match-utils.js';
 import { canWriteData } from '../../app/auth.js';
-import { isMixGenderAllowed } from '../../shared/config/constants.js';
+import { formatGenderLabel, isMixGenderAllowed } from '../../shared/config/constants.js';
 import { getFacetedFilterOptions, sortAgeGroups } from '../../shared/ui/filter-options.js';
 import { iconFilter, iconReset } from '../../shared/ui/icons.js';
 import { UI_FIELD_CLS, uiBadge, uiButton, uiEmptyState } from '../../shared/ui/ui.js';
@@ -30,11 +30,7 @@ function _esc(s) {
 }
 
 function _genderLabel(g) {
-  const norm = normalizeGender(g);
-  if (norm === 'Putra') return 'Men';
-  if (norm === 'Putri') return 'Women';
-  if (norm === 'MIX') return 'MIX';
-  return g || '';
+  return formatGenderLabel(normalizeGender(g) || g);
 }
 
 function getGamesScope() {

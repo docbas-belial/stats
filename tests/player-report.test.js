@@ -4,6 +4,8 @@ import {
   computePlayerScopeStats,
   renderPlayerStatsBodyHtml,
 } from '../src/features/players/player-report.js';
+import { _collectScopedPlayerOptions, _resolvePlayerTeamsInMatch } from '../src/features/players/report/index.js';
+import { pmsRowsByMatch } from '../src/shared/utils/match-utils.js';
 
 describe('player-report service', () => {
   const player = { id: 'p1', name: 'Daniel Abimanyu SATRIANING', number: 9 };
@@ -90,5 +92,50 @@ describe('player-report service', () => {
     expect(html).toContain('24.5%');
     // Personal Fouls appears before PLAYMAKING
     expect(html.indexOf('Personal Fouls')).toBeLessThan(html.indexOf('PLAYMAKING'));
+  });
+
+  it('collects player options across homeBox, awayBox, composite pmsMap, and rosters when All Teams is selected', () => {
+    const options = _collectScopedPlayerOptions(
+      [{ id: 'm1' }, { id: 'm2' }],
+      {
+        players: [
+          { id: 'p2', name: 'Budi', number: 12 },
+          { id: 'p3', name: 'Citra', number: 5 },
+        ],
+        gsMap: {
+          m1: {
+            homeBox: [{ name: 'Andi', number: 7 }],
+            awayBox: [{ name: 'Raka', number: 9 }],
+          },
+        },
+        pmsMap: {
+          m2_p2: { match_id: 'm2', player_id: 'p2', pts: 10 },
+        },
+        rosters: [{ match_id: 'm2', player_id: 'p3' }],
+      },
+    );
+    expect(options).toEqual([
+      { name: 'Andi', number: 7 },
+      { name: 'Raka', number: 9 },
+      { name: 'Budi', number: 12 },
+      { name: 'Citra', number: 5 },
+    ]);
+  });
+
+  it('resolves only the team a player actually played for in each match (excludes opponents)', () => {
+    const match1 = { id: 'm1', home_team: 'SPARTAN JOGJA', opponent: 'ASTRO BASKETBALL TEAM' };
+    const match2 = { id: 'm2', home_team: 'CLS SURABAYA', opponent: 'SMP OLIFANT' };
+    const pmsByMatch = pmsRowsByMatch({
+      m2_p1: { match_id: 'm2', player_id: 'p1', team: 'away' },
+    });
+    const players = [{ id: 'p1', name: 'Jayden IMAM' }];
+    const gsMap = {
+      m1: {
+        homeBox: [{ name: 'Jayden IMAM', number: 17 }],
+        awayBox: [{ name: 'Opponent Kid', number: 4 }],
+      },
+    };
+    expect(_resolvePlayerTeamsInMatch(match1, 'Jayden IMAM', { gsMap, players, pmsByMatch })).toEqual(['SPARTAN JOGJA']);
+    expect(_resolvePlayerTeamsInMatch(match2, 'Jayden IMAM', { gsMap, players, pmsByMatch })).toEqual(['SMP OLIFANT']);
   });
 });

@@ -49,8 +49,8 @@ export async function showPlayerModal(id = null, onSaved = null) {
       <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Gender</label>
         <select class="${UI_FIELD_CLS}" id="p-gender">
           <option value="">Select…</option>
-          <option value="Putra" ${player?.gender === 'Putra' ? 'selected' : ''}>Putra</option>
-          <option value="Putri" ${player?.gender === 'Putri' ? 'selected' : ''}>Putri</option>
+          <option value="Putra" ${player?.gender === 'Putra' ? 'selected' : ''}>Men</option>
+          <option value="Putri" ${player?.gender === 'Putri' ? 'selected' : ''}>Women</option>
           ${isMixGenderAllowed(player?.level) ? `<option value="MIX" ${player?.gender === 'MIX' ? 'selected' : ''}>MIX</option>` : ''}
         </select></div>
       <div class="${UI_FORM_GROUP_CLS}"><label class="${UI_LABEL_CLS}">Level</label>

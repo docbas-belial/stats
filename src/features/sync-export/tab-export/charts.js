@@ -1,3 +1,5 @@
+import { formatGenderLabel } from '../../../shared/config/constants.js';
+
 export const logo = `<svg viewBox="0 0 180 124" width="38" height="28" xmlns="http://www.w3.org/2000/svg" aria-label="YS"><defs><linearGradient id="yr" x2="1" y2="1"><stop stop-color="#ef4444"/><stop offset="1" stop-color="#7f1d1d"/></linearGradient><linearGradient id="yg" x2="1" y2="1"><stop stop-color="#fef08a"/><stop offset=".5" stop-color="#f59e0b"/><stop offset="1" stop-color="#b45309"/></linearGradient></defs><path d="M76 18C110 8 152 24 166 56 148 34 114 20 76 18Z" fill="url(#yr)"/><path d="M68 22C114-4 174 18 174 66c0 16-8 28-20 36 8-12 12-24 12-38 0-40-50-58-98-42Z" fill="url(#yg)"/><polygon points="22,46 62,46 78,66 62,78" fill="url(#yr)"/><polygon points="128,46 106,46 62,78 34,116 74,86" fill="#b91c1c"/><path d="M168 62h-60c-14 0-24 6-34 18h48c12 0 14 10 0 14H64c-16 0-28 10-38 24 18-10 38-14 62-14h40c26 0 38-18 22-30h-46l10-6h46Z" fill="url(#yg)"/></svg>`;
 export const esc = value => String(value ?? '—').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const num = value => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -144,7 +146,7 @@ export function renderHeader(isPdf, section, data) {
               <span>•</span>
               <span>${esc(data.level)}</span>
               <span>•</span>
-              <span>${esc(data.gender)}</span>
+              <span>${esc(formatGenderLabel(data.gender) || 'All Genders')}</span>
             </div>
           </div>
           <div class="sm:text-right text-xs">
@@ -168,7 +170,7 @@ export function renderHeader(isPdf, section, data) {
           <span>•</span>
           <span>${esc(data.level)}</span>
           <span>•</span>
-          <span>${esc(data.gender)}</span>
+          <span>${esc(formatGenderLabel(data.gender) || 'All Genders')}</span>
         </div>
       </div>
     </header>

@@ -1,3 +1,4 @@
+import { formatGenderLabel } from '../../../shared/config/constants.js';
 import { applyScheduleSnapshot } from '../competition-sync.js';
 import { countCompetitionMatches, deleteCompetitionCascade } from '../../matches/competitions/delete.js';
 import { iconSearch, iconClock, iconSync, iconCourt, iconSave, iconCheck, iconDownload, iconTrash } from '../../../shared/ui/icons.js';
@@ -276,7 +277,7 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
           <label class="flex min-w-[135px] flex-col gap-1"><span class="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Gender</span>
             <select class="h-9 w-full rounded-lg border border-border-subtle bg-elevated px-3 text-[13px] text-slate-100 outline-none focus:border-brand" onchange="_syncRuntime.genderFilter=this.value;renderSync()">
               <option value="">All Genders</option>
-              ${sched.genders.map(g => `<option value="${g}" ${_syncRuntime.genderFilter === g ? 'selected' : ''}>${g === 'Putra' ? 'Men (Male)' : g === 'Putri' ? 'Women (Female)' : 'MIX'}</option>`).join('')}
+              ${sched.genders.map(g => `<option value="${g}" ${_syncRuntime.genderFilter === g ? 'selected' : ''}>${formatGenderLabel(g)}</option>`).join('')}
             </select>
           </label>` : ''}
           ${sched.categories?.length ? `

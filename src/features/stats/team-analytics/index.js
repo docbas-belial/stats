@@ -1,5 +1,5 @@
 import { filterMatchesByScope } from '../../../shared/utils/match-utils.js';
-import { normalizeGenderForLevel } from '../../../shared/config/constants.js';
+import { formatGenderLabel, normalizeGenderForLevel } from '../../../shared/config/constants.js';
 import { UI_FIELD_CLS, escapeHtml, uiButton } from '../../../shared/ui/ui.js';
 import { iconDownload, iconReset, iconStats } from '../../../shared/ui/icons.js';
 import { buildTeamLineupData } from '../../players/team-lineup.js';
@@ -265,7 +265,7 @@ async function renderAnalytics() {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
           <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changeTeamAnalyticsFilter('gender', this.value)">
             <option value="">All Genders</option>
-            ${availableGenders.map(g => `<option value="${g}" ${state.taGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : g}</option>`).join('')}
+            ${availableGenders.map(g => `<option value="${g}" ${state.taGender === g ? 'selected' : ''}>${formatGenderLabel(g)}</option>`).join('')}
           </select>
         </label>
 

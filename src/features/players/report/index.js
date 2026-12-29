@@ -1,10 +1,18 @@
 import { state } from '../../../shared/config/state.js';
-import { normalizeGenderForLevel } from '../../../shared/config/constants.js';
+import { formatGenderLabel, isMixGenderAllowed, normalizeGenderForLevel } from '../../../shared/config/constants.js';
 import { escapeHtml } from '../../../shared/ui/ui.js';
-import { filterMatchesByScope, filterMatchesByPlayer, aggregatePlayerStats } from '../../../shared/utils/match-utils.js';
+import {
+  filterMatchesByScope,
+  filterMatchesByPlayer,
+  aggregatePlayerStats,
+  matchRecordKeys,
+  pmsRowsByMatch,
+  resolvePmsTeam,
+  rowsForMatch,
+} from '../../../shared/utils/match-utils.js';
 import { buildPlayerReportData, computeAtRimFreq, derivePlayerArchetype } from '../report-cards/index.js';
 import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
-import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
+import { getGlobalFilterScope, resetGlobalFilterScope, updateGlobalFilterScope } from '../../../shared/ui/active-team.js';
 import {
   iconReset,
   iconCard,
@@ -32,6 +40,7 @@ import {
 
 let _playerCardCourtMode = 'dots'; // 'dots' | 'heatmap'
 let _autoPickPlayer = false;
+let _prAllTeamsMode = false;
 let _latestPlayerReport = null;
 
 function changePlayerCardFormat(fmt) {
@@ -64,8 +73,20 @@ async function resetPlayerReportFilters() {
   state.prAgeGroup = '';
   state.prGender = '';
   state.prTeam = '';
-  setActiveTeam('');
+  _prAllTeamsMode = false;
+  resetGlobalFilterScope();
   state.prPlayer = '';
+  await renderPlayerReportPage();
+}
+
+export async function viewPlayerCareerMatches() {
+  state.prYear = '';
+  state.prCompetition = '';
+  state.prLevel = '';
+  state.prAgeGroup = '';
+  state.prGender = '';
+  state.prTeam = '';
+  _prAllTeamsMode = true;
   await renderPlayerReportPage();
 }
 
@@ -81,11 +102,15 @@ async function changePlayerReportFilter(type, value) {
   if (type === 'gender') state.prGender = value;
   if (type === 'team') {
     const nextTeam = decodeURIComponent(value);
-    state.prTeam = setActiveTeam(nextTeam);
     if (nextTeam) {
-      state.prPlayer = '';
-      _autoPickPlayer = true;
+      _prAllTeamsMode = false;
+      state.prTeam = nextTeam;
+      updateGlobalFilterScope({ team: nextTeam });
+      // Keep the selected player when narrowing to one of their own teams; otherwise auto-pick.
+      if (!state.prPlayer) _autoPickPlayer = true;
     } else {
+      _prAllTeamsMode = true;
+      state.prTeam = '';
       _autoPickPlayer = false;
     }
   }
@@ -96,7 +121,7 @@ async function changePlayerReportFilter(type, value) {
     if (exportRoot) {
       exportRoot.innerHTML = loaderHtml;
     } else {
-      const container = document.querySelector('#content > div');
+      const container = _activePrContainer?.querySelector?.('[data-pr-page]') || document.querySelector('[data-pr-page]');
       if (container && container.lastElementChild) {
         container.lastElementChild.outerHTML = loaderHtml;
       }
@@ -128,8 +153,9 @@ async function changePlayerReportTab(tab) {
   await renderPlayerReportPage();
 }
 
-function _collectScopedPlayerOptions(scoped, { gsMap, players, pmsMap }) {
-  const playerById = new Map((players || []).map(p => [p.id, p]));
+export function _collectScopedPlayerOptions(scoped, { gsMap = {}, players = [], rosters = [], pmsMap = {} } = {}) {
+  const playerById = new Map((players || []).map(p => [String(p.id), p]));
+  const pmsByMatch = pmsRowsByMatch(pmsMap);
   const byName = new Map();
   const addOption = (name, number = null) => {
     const clean = String(name || '').trim();
@@ -142,29 +168,87 @@ function _collectScopedPlayerOptions(scoped, { gsMap, players, pmsMap }) {
       existing.number = number;
     }
   };
-  for (const m of scoped) {
-    const pmsRows = pmsMap[m.id] || [];
-    if (pmsRows.length) {
-      for (const r of pmsRows) {
-        const p = playerById.get(r.player_id);
-        addOption(r.player_name || p?.name, r.player_number ?? p?.number ?? null);
+  for (const m of scoped || []) {
+    const gs = gsMap[m.id];
+    const hasGsBoxes = Boolean(gs && (gs.homeBox?.length || gs.awayBox?.length));
+    if (hasGsBoxes) {
+      for (const box of [gs.homeBox, gs.awayBox]) {
+        for (const row of box || []) {
+          const pid = String(row.player_id ?? row.playerId ?? row.id ?? '');
+          const p = pid ? playerById.get(pid) : null;
+          addOption(p?.name || row.name, row.number ?? row.player_number ?? p?.number ?? null);
+        }
       }
-    } else {
-      const gs = gsMap[m.id];
-      for (const gp of gs?.players || []) {
-        addOption(gp.name, gp.number ?? gp.jersey_number ?? null);
-      }
+    }
+    for (const r of rowsForMatch(pmsByMatch, m, gs)) {
+      const p = r.player_id != null ? playerById.get(String(r.player_id)) : null;
+      addOption(p?.name || r.player_name || r.name, r.player_number ?? r.number ?? p?.number ?? null);
+    }
+    const keys = matchRecordKeys(m, gs);
+    for (const r of rosters || []) {
+      if (!r.player_id || !keys.includes(String(r.match_id))) continue;
+      const p = playerById.get(String(r.player_id));
+      if (p) addOption(p.name, p.number ?? null);
     }
   }
   return [...byName.values()];
+}
+
+export function _resolvePlayerTeamsInMatch(m, playerName, { gsMap = {}, players = [], rosters = [], pmsByMatch = new Map(), defaultTeamName = 'My Team' } = {}) {
+  const target = String(playerName || '').trim().toLowerCase();
+  if (!target || !m) return [];
+  const playerById = new Map((players || []).map(p => [String(p.id), p]));
+  const teams = new Set();
+  const gs = gsMap[m.id];
+
+  const rowMatchesPlayer = (row) => {
+    const pid = String(row?.player_id ?? row?.playerId ?? row?.id ?? '');
+    const p = pid ? playerById.get(pid) : null;
+    const resolved = String(p?.name || row?.player_name || row?.name || '').trim().toLowerCase();
+    return resolved === target;
+  };
+
+  if (gs && (gs.homeBox?.length || gs.awayBox?.length)) {
+    if ((gs.homeBox || []).some(rowMatchesPlayer) && m.home_team) teams.add(m.home_team);
+    if ((gs.awayBox || []).some(rowMatchesPlayer) && m.opponent) teams.add(m.opponent);
+  }
+
+  const keys = matchRecordKeys(m, gs);
+  for (const rec of rowsForMatch(pmsByMatch, m, gs)) {
+    if (!rowMatchesPlayer(rec)) continue;
+    const roster = (rosters || []).find(r => keys.includes(String(r.match_id)) && String(r.player_id || '') === String(rec.player_id || ''));
+    const team = resolvePmsTeam(m, rec, roster, defaultTeamName);
+    if (team) teams.add(team);
+  }
+
+  for (const r of rosters || []) {
+    if (!r.player_id || !keys.includes(String(r.match_id))) continue;
+    const p = playerById.get(String(r.player_id));
+    if (!p || String(p.name || '').trim().toLowerCase() !== target) continue;
+    const team = resolvePmsTeam(m, null, r, defaultTeamName);
+    if (team) teams.add(team);
+  }
+
+  return [...teams];
 }
 
 let _activePrContainer = null;
 
 /** @param {HTMLElement | null} [targetEl] */
 export async function renderPlayerReportPage(targetEl = null) {
-  syncActiveTeam('prTeam');
-  if (targetEl) _activePrContainer = targetEl;
+  if (targetEl) {
+    _activePrContainer = targetEl;
+    _prAllTeamsMode = Boolean(state.prPlayer && !state.prTeam);
+    if (!state.prPlayer) {
+      const global = getGlobalFilterScope();
+      state.prYear = global.year || state.prYear || '';
+      state.prCompetition = global.competition || state.prCompetition || '';
+      state.prLevel = global.level || state.prLevel || '';
+      state.prAgeGroup = global.ageGroup || state.prAgeGroup || '';
+      state.prGender = global.gender || state.prGender || '';
+      state.prTeam = global.team || state.prTeam || '';
+    }
+  }
   const content = (_activePrContainer && _activePrContainer.isConnected)
     ? _activePrContainer
     : document.getElementById('content');
@@ -227,10 +311,8 @@ export async function renderPlayerReportPage(targetEl = null) {
   let availableTeams = teams;
   if (state.prTeam && !teams.includes(state.prTeam)) {
     state.prTeam = '';
-    state.prPlayer = '';
-    setActiveTeam('');
   }
-  if (!state.prTeam && teams.length === 1) {
+  if (!state.prTeam && teams.length === 1 && !state.prPlayer && !_prAllTeamsMode) {
     state.prTeam = teams[0];
     _autoPickPlayer = true;
   }
@@ -248,7 +330,7 @@ export async function renderPlayerReportPage(targetEl = null) {
         scoped.filter(m => m.home_team === state.prTeam || m.opponent === state.prTeam),
         { gsMap, players, rosters, pmsMap, teamFilter: state.prTeam },
       )
-      : _collectScopedPlayerOptions(scoped, { gsMap, players, pmsMap });
+      : _collectScopedPlayerOptions(scoped, { gsMap, players, rosters, pmsMap });
     if (rev >= 0) {
       _prRosterAggCache.key = rosterAggKey;
       _prRosterAggCache.rows = rawTeamPlayers;
@@ -270,6 +352,7 @@ export async function renderPlayerReportPage(targetEl = null) {
   _autoPickPlayer = false;
 
   if (state.prPlayer) {
+    const pmsByMatch = pmsRowsByMatch(pmsMap);
     const playerMatches = filterMatchesByPlayer(reportMatches, {
       gsMap,
       players,
@@ -289,7 +372,7 @@ export async function renderPlayerReportPage(targetEl = null) {
       };
       const rowTeams = state.prTeam
         ? [state.prTeam]
-        : [...new Set([m.home_team, m.opponent].filter(Boolean))];
+        : _resolvePlayerTeamsInMatch(m, state.prPlayer, { gsMap, players, rosters, pmsByMatch });
       return rowTeams.map(team => ({ ...base, team }));
     });
     const playerFilterOptions = getFacetedFilterOptions(playerFilterRows, {
@@ -310,11 +393,16 @@ export async function renderPlayerReportPage(targetEl = null) {
     }
   }
 
-  const hasActiveFilter = Boolean(
-    state.prYear || state.prCompetition || state.prLevel || state.prAgeGroup || state.prGender || state.prTeam || state.prPlayer,
+  const hasScopeFilter = Boolean(
+    state.prYear || state.prCompetition || state.prLevel || state.prAgeGroup || state.prGender || state.prTeam,
   );
+  const hasActiveFilter = Boolean(hasScopeFilter || state.prPlayer);
   const selectedCardFmt = _getSelectedCardFormat();
 
+  const isLevelLocked = Boolean(state.prTeam) && availableLevels.length === 1;
+  const genderOptions = isMixGenderAllowed(state.prLevel) && !availableGenders.includes('MIX')
+    ? [...availableGenders, 'MIX']
+    : availableGenders;
   const filterColumnsClass = state.prLevel === 'Club'
     ? 'mt-4 pt-4 gap-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 border-t border-border-subtle'
     : 'mt-4 pt-4 gap-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 border-t border-border-subtle';
@@ -327,7 +415,8 @@ export async function renderPlayerReportPage(targetEl = null) {
           <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-tight mt-0.5 mb-0">Player Performance</h1>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          ${hasActiveFilter ? `<button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-elevated hover:bg-card border border-border-subtle text-slate-200 transition-colors" onclick="resetPlayerReportFilters()">${iconReset(14)} Reset Filters</button>` : ''}
+          ${state.prPlayer && hasScopeFilter ? `<button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-brand/15 hover:bg-brand/25 border border-brand/40 text-brand-light transition-colors cursor-pointer" onclick="viewPlayerCareerMatches()">All Matches (Career)</button>` : ''}
+          ${hasActiveFilter ? `<button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-elevated hover:bg-card border border-border-subtle text-slate-200 transition-colors cursor-pointer" onclick="resetPlayerReportFilters()">${iconReset(14)} Reset Filters</button>` : ''}
           ${state.prPlayer ? `
             <div class="inline-flex items-center gap-2 flex-wrap">
               <select class="h-8 px-2.5 text-xs font-bold rounded-lg bg-elevated border border-border-subtle text-slate-200 focus:outline-none focus:border-brand" aria-label="Player Card Format" onchange="changePlayerCardFormat(this.value)">
@@ -357,8 +446,8 @@ export async function renderPlayerReportPage(targetEl = null) {
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
-          <select class="${selectClass}" onchange="changePlayerReportFilter('level', this.value)">
-            <option value="">All Levels</option>
+          <select class="${selectClass}" ${isLevelLocked ? 'disabled title="Fixed level for the selected team"' : ''} onchange="changePlayerReportFilter('level', this.value)">
+            ${isLevelLocked ? '' : '<option value="">All Levels</option>'}
             ${availableLevels.map(lv => `<option value="${lv}" ${state.prLevel === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
         </label>
@@ -374,7 +463,7 @@ export async function renderPlayerReportPage(targetEl = null) {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
           <select class="${selectClass}" onchange="changePlayerReportFilter('gender', this.value)">
             <option value="">All Genders</option>
-            ${availableGenders.map(g => `<option value="${g}" ${state.prGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : g}</option>`).join('')}
+            ${genderOptions.map(g => `<option value="${g}" ${state.prGender === g ? 'selected' : ''}>${formatGenderLabel(g)}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
@@ -541,14 +630,17 @@ export async function renderPlayerReportPage(targetEl = null) {
     </div></div>`;
 }
 
-Object.assign(window, {
-  resetPlayerReportFilters,
-  changePlayerReportFilter,
-  changePlayerReportTab,
-  changePlayerCardFormat,
-  changePlayerCardCourtMode,
-  openPlayerCardPreviewModal,
-  closePlayerCardPreviewModal,
-  exportPlayerReportJpg,
-  renderPlayerReportPage,
-});
+if (typeof window !== 'undefined') {
+  Object.assign(window, {
+    resetPlayerReportFilters,
+    viewPlayerCareerMatches,
+    changePlayerReportFilter,
+    changePlayerReportTab,
+    changePlayerCardFormat,
+    changePlayerCardCourtMode,
+    openPlayerCardPreviewModal,
+    closePlayerCardPreviewModal,
+    exportPlayerReportJpg,
+    renderPlayerReportPage,
+  });
+}

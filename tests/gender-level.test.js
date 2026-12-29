@@ -4,9 +4,11 @@ import {
   BSM_CLUB_AGES,
   BSM_GENDERS,
   BSM_MIX_LEVELS,
+  formatGenderLabel,
   isMixGenderAllowed,
   normalizeGenderForLevel,
 } from '../src/shared/config/constants.js';
+import { getFacetedFilterOptions } from '../src/shared/ui/filter-options.js';
 import { inferMatchLevel, extractMatchAgeGroup } from '../src/shared/utils/match-utils.js';
 
 describe('level and gender configuration', () => {
@@ -46,6 +48,27 @@ describe('level and gender configuration', () => {
     expect(normalizeGenderForLevel('Senior High School', 'MIX', 'Putra')).toBe('Putra');
     expect(normalizeGenderForLevel('Universitas', 'Putri')).toBe('Putri');
     expect(normalizeGenderForLevel('Club', 'Putra')).toBe('Putra');
+  });
+
+  it('formats gender values consistently as Men, Women, and MIX', () => {
+    expect(formatGenderLabel('Putra')).toBe('Men');
+    expect(formatGenderLabel('Male')).toBe('Men');
+    expect(formatGenderLabel('Men')).toBe('Men');
+    expect(formatGenderLabel('Putri')).toBe('Women');
+    expect(formatGenderLabel('Female')).toBe('Women');
+    expect(formatGenderLabel('MIX')).toBe('MIX');
+    expect(formatGenderLabel('')).toBe('');
+  });
+
+  it('normalizes gender and level aliases in faceted filter options', () => {
+    const rows = [
+      { year: '2026', competition: 'Cup A', level: 'SMA', ageGroup: '', gender: 'Men', team: 'Team A' },
+      { year: '2026', competition: 'Cup A', level: 'Senior High School', ageGroup: '', gender: 'Putra', team: 'Team B' },
+    ];
+    const facets = getFacetedFilterOptions(rows, { level: 'Senior High School', gender: 'Men' });
+    expect(facets.level).toEqual(['Senior High School']);
+    expect(facets.gender).toEqual(['Putra']);
+    expect(facets.team).toEqual(['Team A', 'Team B']);
   });
 });
 

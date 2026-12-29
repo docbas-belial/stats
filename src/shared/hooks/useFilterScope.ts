@@ -1,5 +1,10 @@
 import { useCallback, useState } from 'react';
 import { normalizeGenderForLevel } from '@/shared/config/constants.js';
+import {
+  getGlobalFilterScope,
+  resetGlobalFilterScope,
+  updateGlobalFilterScope,
+} from '@/shared/ui/active-team.js';
 import type { ClubAgeGroup, FilterScope, Gender, Level } from '@/types';
 
 const EMPTY_SCOPE: FilterScope = {
@@ -14,6 +19,7 @@ const EMPTY_SCOPE: FilterScope = {
 interface UseFilterScopeOptions {
   storageKey?: string;
   initialScope?: Partial<FilterScope>;
+  syncGlobal?: boolean;
   onScopeChange?: (next: FilterScope) => void;
 }
 
@@ -39,6 +45,18 @@ function readStoredScope(storageKey?: string): Partial<FilterScope> {
   }
 }
 
+function pickNonEmpty(source?: Partial<FilterScope>): Partial<FilterScope> {
+  if (!source) return {};
+  const picked: Partial<FilterScope> = {};
+  if (source.year) picked.year = source.year;
+  if (source.competition) picked.competition = source.competition;
+  if (source.level) picked.level = source.level;
+  if (source.ageGroup) picked.ageGroup = source.ageGroup;
+  if (source.gender) picked.gender = source.gender;
+  if (source.team) picked.team = source.team;
+  return picked;
+}
+
 export function writeStoredScope(storageKey: string | undefined, scope: FilterScope, extra?: Record<string, unknown>) {
   if (!storageKey || typeof sessionStorage === 'undefined') return;
   try {
@@ -57,14 +75,29 @@ export function writeStoredScope(storageKey: string | undefined, scope: FilterSc
   }
 }
 
-export function useFilterScope(options: UseFilterScopeOptions = {}) {
-  const { storageKey, initialScope, onScopeChange } = options;
+function clearStoredScope(storageKey?: string) {
+  if (!storageKey || typeof sessionStorage === 'undefined') return;
+  try {
+    sessionStorage.removeItem(storageKey);
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
 
-  const [scope, setScopeState] = useState<FilterScope>(() => ({
-    ...EMPTY_SCOPE,
-    ...readStoredScope(storageKey),
-    ...initialScope,
-  }));
+export function useFilterScope(options: UseFilterScopeOptions = {}) {
+  const { storageKey, initialScope, syncGlobal = true, onScopeChange } = options;
+
+  const [scope, setScopeState] = useState<FilterScope>(() => {
+    const stored = readStoredScope(storageKey);
+    const global = syncGlobal ? (getGlobalFilterScope() as Partial<FilterScope>) : {};
+    // Preserve session-persisted values: only non-empty fallbacks from memory can fill gaps.
+    return {
+      ...EMPTY_SCOPE,
+      ...pickNonEmpty(initialScope),
+      ...pickNonEmpty(stored),
+      ...pickNonEmpty(global),
+    };
+  });
 
   const updateField = useCallback(<K extends keyof FilterScope>(field: K, value: FilterScope[K]) => {
     setScopeState(prev => {
@@ -74,24 +107,30 @@ export function useFilterScope(options: UseFilterScopeOptions = {}) {
         if (nextLevel !== 'Club') next.ageGroup = '';
         next.gender = normalizeGenderForLevel(nextLevel, next.gender) as Gender | '';
       }
+      if (syncGlobal) updateGlobalFilterScope(next);
+      writeStoredScope(storageKey, next);
       onScopeChange?.(next);
       return next;
     });
-  }, [onScopeChange]);
+  }, [onScopeChange, storageKey, syncGlobal]);
 
   const setScope = useCallback((updater: FilterScope | ((prev: FilterScope) => FilterScope)) => {
     setScopeState(prev => {
       const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (syncGlobal) updateGlobalFilterScope(next);
+      writeStoredScope(storageKey, next);
       onScopeChange?.(next);
       return next;
     });
-  }, [onScopeChange]);
+  }, [onScopeChange, storageKey, syncGlobal]);
 
   const reset = useCallback(() => {
     const next: FilterScope = { ...EMPTY_SCOPE };
     setScopeState(next);
+    if (syncGlobal) resetGlobalFilterScope();
+    clearStoredScope(storageKey);
     onScopeChange?.(next);
-  }, [onScopeChange]);
+  }, [onScopeChange, storageKey, syncGlobal]);
 
   const hasFilters = Boolean(
     scope.year || scope.competition || scope.level || scope.ageGroup || scope.gender || scope.team,

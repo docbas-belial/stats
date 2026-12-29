@@ -1,5 +1,5 @@
 import { loadMatchMetaMap, extractMatchYear, normalizeGender } from '../../../shared/utils/match-utils.js';
-import { syncActiveTeam } from '../../../shared/ui/active-team.js';
+import { getGlobalFilterScope } from '../../../shared/ui/active-team.js';
 import { iconReset, iconTarget } from '../../../shared/ui/icons.js';
 import { UI_FIELD_CLS, uiButton } from '../../../shared/ui/ui.js';
 import {
@@ -28,7 +28,8 @@ import {
 
 /** @param {HTMLElement | null} [targetEl] */
 async function renderShotChartPage(targetEl = null) {
-  const activeTeam = syncActiveTeam('');
+  const globalScope = getGlobalFilterScope();
+  const activeTeam = globalScope.team || '';
   const content = targetEl || document.getElementById('content');
   if (!content) return;
   content.innerHTML = '<div class="loading"><div class="spinner"></div> Loading…</div>';
@@ -367,7 +368,7 @@ async function renderShotChartPage(targetEl = null) {
     const finalName = seenComps.has(cleanName) ? '' : (dispName || cleanName);
     if (finalName && !seenComps.has(finalName)) {
       seenComps.add(finalName);
-      compOptions.push(`<option value="${c.replace(/"/g, '&quot;')}">${finalName}</option>`);
+      compOptions.push(`<option value="${c.replace(/"/g, '&quot;')}" ${globalScope.competition === c ? 'selected' : ''}>${finalName}</option>`);
     }
   }
 
@@ -398,14 +399,14 @@ async function renderShotChartPage(targetEl = null) {
       <div class="mt-2.5 pt-2.5 gap-2 ys-shared-filter-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 border-t border-subtle/80">
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Year</span>
-          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-year" onchange="onGlobalShotChartScopeChange()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-year" onchange="onGlobalShotChartScopeChange(true)">
             <option value="">All Years</option>
-            ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
+            ${years.map(y => `<option value="${y}" ${globalScope.year === y ? 'selected' : ''}>${y}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Competition</span>
-          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-comp" onchange="onGlobalShotChartScopeChange()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-comp" onchange="onGlobalShotChartScopeChange(true)">
             <option value="">All Competitions</option>
             ${compOptions.join('')}
           </select>
@@ -414,22 +415,22 @@ async function renderShotChartPage(targetEl = null) {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Level</span>
           <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-level" onchange="onGlobalShotChartLevelChange()">
             <option value="">All Levels</option>
-            ${BSM_LEVELS.map(lv => `<option value="${lv}">${lv}</option>`).join('')}
+            ${BSM_LEVELS.map(lv => `<option value="${lv}" ${globalScope.level === lv ? 'selected' : ''}>${lv}</option>`).join('')}
           </select>
         </label>
-        <label id="gsc-age-filter-wrap" class="flex flex-col gap-1.5" style="display:none">
+        <label id="gsc-age-filter-wrap" class="flex flex-col gap-1.5" style="display:${globalScope.level === 'Club' ? '' : 'none'}">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Age Group</span>
-          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-age" onchange="onGlobalShotChartScopeChange()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-age" onchange="onGlobalShotChartScopeChange(true)">
             <option value="">All U8–U18</option>
-            ${BSM_CLUB_AGES.map(a => `<option value="${a}">${a}</option>`).join('')}
+            ${BSM_CLUB_AGES.map(a => `<option value="${a}" ${globalScope.ageGroup === a ? 'selected' : ''}>${a}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
-          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-gender" onchange="onGlobalShotChartScopeChange()">
+          <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="gsc-gender" onchange="onGlobalShotChartScopeChange(true)">
             <option value="">All Genders</option>
-            <option value="Putra">Men</option>
-            <option value="Putri">Women</option>
+            <option value="Putra" ${globalScope.gender === 'Putra' ? 'selected' : ''}>Men</option>
+            <option value="Putri" ${globalScope.gender === 'Putri' ? 'selected' : ''}>Women</option>
           </select>
         </label>
         <label class="flex flex-col gap-1.5">

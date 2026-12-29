@@ -1,4 +1,4 @@
-import { isMixGenderAllowed } from '@/shared/config/constants.js';
+import { formatGenderLabel, isMixGenderAllowed } from '@/shared/config/constants.js';
 import type { ClubAgeGroup, FilterScope, Gender, Level } from '@/types';
 
 const FIELD_CLS =
@@ -22,9 +22,7 @@ interface FilterBarProps {
 }
 
 function genderLabel(value: string) {
-  if (value === 'Putra') return 'Men';
-  if (value === 'Putri') return 'Women';
-  return value;
+  return formatGenderLabel(value);
 }
 
 export function FilterBar({
@@ -35,6 +33,7 @@ export function FilterBar({
   teamPlaceholder = 'Select Team…',
 }: FilterBarProps) {
   const isClub = scope.level === 'Club';
+  const isLevelLocked = Boolean(scope.team) && options.levels.length === 1;
   const colClass = isClub
     ? (showTeam ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5')
     : (showTeam ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-2 sm:grid-cols-4');
@@ -72,11 +71,13 @@ export function FilterBar({
       <label className="flex flex-col gap-1.5">
         <span className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Level</span>
         <select
-          className={FIELD_CLS}
+          className={`${FIELD_CLS} disabled:cursor-not-allowed disabled:opacity-75`}
           value={scope.level}
+          disabled={isLevelLocked}
+          title={isLevelLocked ? 'Fixed level for the selected team' : undefined}
           onChange={e => onChange('level', e.target.value as Level | '')}
         >
-          <option value="">All Levels</option>
+          {!isLevelLocked && <option value="">All Levels</option>}
           {options.levels.map(lv => (
             <option key={lv} value={lv}>{lv}</option>
           ))}

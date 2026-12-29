@@ -1,4 +1,5 @@
 import {
+  formatGenderLabel,
   isMixGenderAllowed,
   normalizeGenderForLevel,
 } from '../../../shared/config/constants.js';
@@ -47,7 +48,7 @@ export function filterCompetitions(competitions = [], filters = {}) {
     if (filters.year && competitionYear(comp) !== String(filters.year)) return false;
     if (filters.competition && comp.name !== filters.competition) return false;
     if (filters.level && (comp.level || '') !== filters.level) return false;
-    if (filters.level === 'Club' && filters.ageGroup && (comp.ageGroup || '') !== filters.ageGroup) return false;
+    if (filters.level === 'Club' && filters.ageGroup && (comp.ageGroup || comp.age_group || '') !== filters.ageGroup) return false;
     if (filters.gender && (comp.gender || '') !== filters.gender) return false;
     return true;
   });
@@ -193,7 +194,7 @@ export function groupMatchesByCompetition(matches = [], metaByMatch = {}) {
 }
 
 export function competitionGroupLabel(group) {
-  const meta = [group?.level, group?.gender, group?.ageGroup].filter(Boolean);
+  const meta = [group?.level, formatGenderLabel(group?.gender), group?.ageGroup].filter(Boolean);
   const name = group?.competition || 'Other';
   return meta.length ? `${name} — ${meta.join(' · ')}` : name;
 }

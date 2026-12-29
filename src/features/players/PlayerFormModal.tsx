@@ -119,8 +119,8 @@ export function PlayerFormModal({ player, onSaved, onCancel, onError }: PlayerFo
           <label className={LABEL_CLS} htmlFor="p-gender">Gender</label>
           <select className={FIELD_CLS} id="p-gender" value={gender} onChange={e => setGender(e.target.value)}>
             <option value="">Select…</option>
-            <option value="Putra">Putra</option>
-            <option value="Putri">Putri</option>
+            <option value="Putra">Men</option>
+            <option value="Putri">Women</option>
             {isMixGenderAllowed(level) && <option value="MIX">MIX</option>}
           </select>
         </div>

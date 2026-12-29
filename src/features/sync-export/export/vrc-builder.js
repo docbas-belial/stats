@@ -1,3 +1,4 @@
+import { formatGenderLabel } from '../../../shared/config/constants.js';
 import {
   aggregatePlayerStats,
   aggregateTeamMatches,
@@ -249,7 +250,7 @@ export async function buildVrcReport({
     team,
     competition: vrcFilters.competition || 'All Competitions',
     level: vrcFilters.level === 'Club' && vrcFilters.ageGroup ? `Club (${vrcFilters.ageGroup})` : (vrcFilters.level || 'All Levels'),
-    gender: vrcFilters.gender || 'All Genders',
+    gender: formatGenderLabel(vrcFilters.gender) || 'All Genders',
     year: vrcFilters.year || new Date().getFullYear(),
     type: 'overview',
     games: matchRows,
