@@ -264,8 +264,10 @@ export const reportCss = String.raw`
 .ys-vrc-report .inline-flex { display: inline-flex; }
 .ys-vrc-report .flex-col { flex-direction: column; }
 .ys-vrc-report .flex-wrap { flex-wrap: wrap; }
+.ys-vrc-report .items-start { align-items: flex-start; }
 .ys-vrc-report .items-center { align-items: center; }
 .ys-vrc-report .items-baseline { align-items: baseline; }
+.ys-vrc-report .shrink-0 { flex-shrink: 0; }
 .ys-vrc-report .justify-between { justify-content: space-between; }
 .ys-vrc-report .justify-center { justify-content: center; }
 .ys-vrc-report .grid { display: grid; }
@@ -281,6 +283,7 @@ export const reportCss = String.raw`
   .ys-vrc-report .sm\:justify-between { justify-content: space-between; }
   .ys-vrc-report .sm\:text-right { text-align: right; }
   .ys-vrc-report .sm\:pt-0\.5 { padding-top: 2px; }
+  .ys-vrc-report .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ys-vrc-report .sm\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ys-vrc-report .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ys-vrc-report .sm\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -290,6 +293,7 @@ export const reportCss = String.raw`
 }
 @media (min-width: 1024px) {
   .ys-vrc-report .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ys-vrc-report .lg\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
 .ys-vrc-report .gap-1 { gap: 4px; }
@@ -307,6 +311,8 @@ export const reportCss = String.raw`
 .ys-vrc-report .mt-3 { margin-top: 12px; }
 .ys-vrc-report .mt-4 { margin-top: 16px; }
 .ys-vrc-report .mt-5 { margin-top: 20px; }
+.ys-vrc-report .mt-auto { margin-top: auto; }
+.ys-vrc-report .pt-2 { padding-top: 8px; }
 .ys-vrc-report .mb-2 { margin-bottom: 8px; }
 .ys-vrc-report .mb-2\.5 { margin-bottom: 10px; }
 
@@ -364,6 +370,8 @@ export const reportCss = String.raw`
 .ys-vrc-report .bg-slate-900\/70 { background-color: rgba(15, 23, 42, 0.7); }
 .ys-vrc-report .bg-slate-900\/90 { background-color: rgba(15, 23, 42, 0.9); }
 .ys-vrc-report .bg-blue-600 { background-color: #2563eb; }
+.ys-vrc-report .bg-amber-500 { background-color: #f59e0b; }
+.ys-vrc-report .bg-amber-600 { background-color: #d97706; }
 .ys-vrc-report .bg-blue-600\/20 { background-color: rgba(37, 99, 235, 0.2); }
 .ys-vrc-report .bg-blue-100\/90 { background-color: rgba(219, 234, 254, 0.9); }
 .ys-vrc-report .bg-blue-950\/40 { background-color: rgba(23, 37, 84, 0.4); }
@@ -381,6 +389,7 @@ export const reportCss = String.raw`
 .ys-vrc-report .text-xl { font-size: 20px; line-height: 28px; }
 .ys-vrc-report .text-2xl { font-size: 24px; line-height: 32px; }
 
+.ys-vrc-report .leading-tight { line-height: 1.25; }
 .ys-vrc-report .font-semibold { font-weight: 600; }
 .ys-vrc-report .font-bold { font-weight: 700; }
 .ys-vrc-report .font-extrabold { font-weight: 800; }
@@ -702,11 +711,15 @@ export const pdfA4Css = String.raw`
  * Injects the scoped Visual Report Cards stylesheet and Google Fonts once into <head>.
  */
 export function ensureReportStyles() {
-  if (!document.getElementById('ys-vrc-css')) {
-    const style = document.createElement('style');
+  const nextCss = css + reportCss + pdfA4Css;
+  let style = document.getElementById('ys-vrc-css');
+  if (!style) {
+    style = document.createElement('style');
     style.id = 'ys-vrc-css';
-    style.textContent = css + reportCss + pdfA4Css;
     document.head.append(style);
+  }
+  if (style.textContent !== nextCss) {
+    style.textContent = nextCss;
   }
   if (!document.getElementById('ys-vrc-font')) {
     const font = document.createElement('link');

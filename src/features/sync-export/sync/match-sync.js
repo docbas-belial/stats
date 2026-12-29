@@ -1,9 +1,11 @@
 import {
   fibaLiveStatsDataUrl,
+  hasTeamScoringBreakdown,
   parseMatchShots,
+  parseTeamScoringBreakdown,
   _fetchJson,
 } from '../competition-sync.js';
-import { saveMatchShots } from '../../../shared/db/index.js';
+import { saveMatchShots, saveTeamMatchStats } from '../../../shared/db/index.js';
 import { _scheduleCloudFlush } from './state.js';
 import {
   _fetchGeniusDoc,
@@ -11,14 +13,28 @@ import {
   _parseShotChartDoc,
 } from './parser.js';
 
-// Fetch & save shot chart data for a single match from FIBA LiveStats data.json.
-// Reused by _syncSingleMatch (per-match sync) and by the manual Sync Now backfill.
-// Never throws: a missing/empty payload or failed request is skipped gracefully.
-async function syncMatchShotsOnly(comp, mMeta) {
+// Fetch & save shot chart and team scoring breakdown for a single match from
+// FIBA LiveStats data.json in a single request. Never throws so a missing/empty
+// payload or failed request never breaks match/competition sync.
+async function syncMatchShotsOnly(comp, mMeta, {
+  matchId = null,
+  homeTeamName = null,
+  awayTeamName = null,
+  swapped = false,
+  saveShots = true,
+  saveTeamStats = true,
+} = {}) {
   try {
     const dataUrl = fibaLiveStatsDataUrl(mMeta.gsMatchId);
     const data = await _fetchJson(dataUrl);
-    if (data) {
+    if (!data) return { shotsSaved: false, teamStatsSaved: false };
+
+    let shotsSaved = false;
+    let teamStatsSaved = false;
+    const resolvedHome = homeTeamName || (swapped ? mMeta.awayName : mMeta.homeName) || 'Home';
+    const resolvedAway = awayTeamName || (swapped ? mMeta.homeName : mMeta.awayName) || 'Away';
+
+    if (saveShots) {
       const shots = parseMatchShots(data, {
         gsMatchId: mMeta.gsMatchId,
         competitionId: comp.id || comp.compId || '',
@@ -27,22 +43,77 @@ async function syncMatchShotsOnly(comp, mMeta) {
       });
       if (shots && shots.length) {
         await saveMatchShots(mMeta.gsMatchId, comp.id || comp.compId || '', shots);
-        _scheduleCloudFlush(true);
+        shotsSaved = true;
       }
     }
+
+    if (saveTeamStats && matchId) {
+      const teamStats = parseTeamScoringBreakdown(data, {
+        matchId,
+        homeName: resolvedHome,
+        awayName: resolvedAway,
+        swapped,
+      });
+      if (teamStats.length) {
+        await saveTeamMatchStats(matchId, teamStats);
+        teamStatsSaved = true;
+      }
+    }
+
+    if (shotsSaved || teamStatsSaved) _scheduleCloudFlush(true);
+    return { shotsSaved, teamStatsSaved };
   } catch (err) {
-    console.warn('[Shot Chart] shot extraction skipped for', mMeta.gsMatchId, err?.message || err);
+    console.warn('[Shot Chart] data.json extraction skipped for', mMeta.gsMatchId, err?.message || err);
+    return { shotsSaved: false, teamStatsSaved: false };
   }
 }
 
-// Backfill shot chart data for already-Final matches in a competition that
-// currently have 0 rows in match_shots (e.g. synced before this feature existed).
+async function _resolveLocalMatchForSync(gsMatchId, matchIndex, localMatches) {
+  const indexedId = matchIndex?.[gsMatchId] || null;
+  let localMatch = indexedId ? await txGet('matches', indexedId) : null;
+  if (!localMatch && Array.isArray(localMatches)) {
+    const sourceMarker = `Match #${String(gsMatchId)})`;
+    localMatch = localMatches.find(match => String(match.notes || '').includes(sourceMarker)) || null;
+  }
+  return localMatch;
+}
+
+// Backfill shot chart and team scoring breakdown data for already-Final matches
+// in a competition that are missing match_shots or team_match_stats breakdown.
 async function _backfillMissingMatchShots(comp, matches = []) {
+  const [matchIndexRaw, localMatches, teamAliasesRaw] = await Promise.all([
+    getSetting('gs_match_index', {}),
+    txGetAll('matches'),
+    getSetting('team_aliases', {}),
+  ]);
+  const matchIndex = matchIndexRaw || {};
+  const teamAliases = teamAliasesRaw || {};
+  const resolveTeamAlias = name => {
+    const n = String(name || '').trim();
+    return teamAliases[n] || n;
+  };
+
   let count = 0;
   for (const m of matches) {
     if (m.status !== 'completed' || !m.gsMatchId) continue;
-    const existing = await txGetAll('match_shots', 'gs_match_id', String(m.gsMatchId));
-    if (existing.length > 0) continue;
+    const localMatch = await _resolveLocalMatchForSync(m.gsMatchId, matchIndex, localMatches);
+    const matchId = localMatch?.id || null;
+    const [existingShots, existingTeamStats] = await Promise.all([
+      txGetAll('match_shots', 'gs_match_id', String(m.gsMatchId)),
+      matchId ? txGetAll('team_match_stats', 'match_id', String(matchId)) : Promise.resolve([]),
+    ]);
+    const needShots = existingShots.length === 0;
+    const needTeamStats = Boolean(matchId) && !hasTeamScoringBreakdown(existingTeamStats);
+    if (!needShots && !needTeamStats) continue;
+
+    const swapped = Boolean(
+      comp.myTeamId &&
+      m.awayTeamId === comp.myTeamId &&
+      m.homeTeamId !== comp.myTeamId
+    );
+    const homeTeamName = localMatch?.home_team || resolveTeamAlias(swapped ? m.awayName : m.homeName);
+    const awayTeamName = localMatch?.opponent || resolveTeamAlias(swapped ? m.homeName : m.awayName);
+
     await syncMatchShotsOnly(comp, {
       gsMatchId: m.gsMatchId,
       matchBaseUrl: m.matchBaseUrl,
@@ -51,6 +122,13 @@ async function _backfillMissingMatchShots(comp, matches = []) {
       homeName: m.homeName || 'Home',
       awayName: m.awayName || 'Away',
       status: m.status,
+    }, {
+      matchId,
+      homeTeamName,
+      awayTeamName,
+      swapped,
+      saveShots: needShots,
+      saveTeamStats: needTeamStats,
     });
     count++;
   }
@@ -257,11 +335,15 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
     syncedAt: timestamp,
   });
 
-  // --- FIBA LiveStats shot chart (data.json) ---
-  // Fetched for every completed match with a valid gsMatchId. A missing/empty
-  // shot payload or a failed request (e.g. 403/404/network) is skipped
-  // gracefully so the rest of the match/competition sync never fails.
-  await syncMatchShotsOnly(comp, mMeta);
+  // --- FIBA LiveStats shot chart & team scoring breakdown (data.json) ---
+  // Fetched once for every completed match with a valid gsMatchId. A missing/empty
+  // payload or failed request (e.g. 403/404/network) is skipped gracefully.
+  await syncMatchShotsOnly(comp, mMeta, {
+    matchId,
+    homeTeamName,
+    awayTeamName,
+    swapped,
+  });
 
   // Update index anti-duplikat
   matchIndex[mMeta.gsMatchId] = matchId;

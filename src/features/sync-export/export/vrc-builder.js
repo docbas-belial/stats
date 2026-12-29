@@ -8,6 +8,7 @@ import {
   rowsForMatch,
 } from '../../../shared/utils/match-utils.js';
 import { buildVrcShotChart } from './shot-court.js';
+import { buildScoringBreakdown } from '../../stats/team-analytics/data.js';
 
 export const vrcSections = ['Team Overview', 'Team Analytics', 'Player Analytics', 'Box Score', 'Shooting Chart', 'Team Trends'];
 export const vrcYear = (match, meta = {}) => String(meta.year || match.year || (match.date || '').slice(0, 4) || '');
@@ -242,6 +243,8 @@ export async function buildVrcReport({
     score: `${row.pts} - ${row.oppPts}`,
   }));
 
+  const scoringBreakdown = buildScoringBreakdown(agg.views, d.teamStatsList || [], team);
+
   const report = {
     team,
     competition: vrcFilters.competition || 'All Competitions',
@@ -256,6 +259,7 @@ export async function buildVrcReport({
     fourFactors: factors,
     efficiencyCards: efficiency,
     shootingBreakdown: shooting,
+    scoringBreakdown,
     netRtg: agg.adv.netRtg,
     offRtg: agg.adv.offRtg,
     defRtg: agg.adv.defRtg,

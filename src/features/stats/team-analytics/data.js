@@ -2,6 +2,105 @@ import { loadMatchMetaMap, aggregateTeamMatches, dedupeMatchesBySourceId } from 
 
 let _taBaseCache = { rev: -1, data: null };
 
+const SCORING_BREAKDOWN_DEFS = [
+  { key: 'pts_paint', label: 'Points in the Paint' },
+  { key: 'pts_from_tov', label: 'Points from Turnovers' },
+  { key: 'pts_fastbreak', label: 'Fastbreak Points' },
+  { key: 'pts_second_chance', label: 'Second Chance Points' },
+  { key: 'pts_bench', label: 'Bench Points' },
+];
+
+export function buildScoringBreakdown(views = [], teamStatsList = [], selectedTeam = '') {
+  const byMatch = new Map();
+  for (const row of teamStatsList || []) {
+    if (!row || row.match_id == null) continue;
+    const key = String(row.match_id);
+    const list = byMatch.get(key);
+    if (list) list.push(row);
+    else byMatch.set(key, [row]);
+  }
+
+  const normTeam = String(selectedTeam || '').trim().toLowerCase();
+  const buckets = SCORING_BREAKDOWN_DEFS.map(def => ({
+    ...def,
+    teamTotal: 0,
+    oppTotal: 0,
+    teamGames: 0,
+    oppGames: 0,
+    trackedPts: 0,
+  }));
+
+  let trackedGp = 0;
+  for (const v of views || []) {
+    const rows = byMatch.get(String(v.m?.id)) || [];
+    if (!rows.length) continue;
+
+    const myRow = rows.find(r => String(r.team_id || '') === v.mySide)
+      || (normTeam ? rows.find(r => String(r.team_name || '').trim().toLowerCase() === normTeam) : null)
+      || null;
+    const oppRow = rows.find(r => String(r.team_id || '') === v.oppSide)
+      || (myRow ? rows.find(r => r !== myRow) : null)
+      || null;
+
+    const hasAnyMy = myRow && SCORING_BREAKDOWN_DEFS.some(d => myRow[d.key] != null);
+    if (hasAnyMy) trackedGp++;
+
+    for (const b of buckets) {
+      const myVal = myRow?.[b.key];
+      if (myVal != null && Number.isFinite(Number(myVal))) {
+        b.teamTotal += Number(myVal);
+        b.teamGames++;
+        if (v.myScore != null && Number.isFinite(Number(v.myScore))) {
+          b.trackedPts += Number(v.myScore);
+        }
+      }
+      const oppVal = oppRow?.[b.key];
+      if (oppVal != null && Number.isFinite(Number(oppVal))) {
+        b.oppTotal += Number(oppVal);
+        b.oppGames++;
+      }
+    }
+  }
+
+  const cards = buckets.map(b => {
+    const hasTeam = b.teamGames > 0;
+    const hasOpp = b.oppGames > 0;
+    const tAvg = hasTeam ? b.teamTotal / b.teamGames : 0;
+    const oAvg = hasOpp ? b.oppTotal / b.oppGames : 0;
+    let barPct = 0;
+    if (hasTeam && hasOpp) {
+      barPct = (tAvg + oAvg) > 0
+        ? Math.max(8, Math.min(92, (tAvg / (tAvg + oAvg)) * 100))
+        : 50;
+    } else if (hasTeam) {
+      barPct = tAvg > 0 ? 100 : 0;
+    }
+
+    return {
+      key: b.key,
+      label: b.label,
+      teamAvg: hasTeam ? tAvg.toFixed(1) : 'N/A',
+      oppAvg: hasOpp ? oAvg.toFixed(1) : 'N/A',
+      teamTotal: b.teamTotal,
+      oppTotal: b.oppTotal,
+      teamGames: b.teamGames,
+      oppGames: b.oppGames,
+      share: hasTeam && b.trackedPts > 0
+        ? `${((b.teamTotal / b.trackedPts) * 100).toFixed(1)}%`
+        : null,
+      barPct,
+      better: hasTeam && hasOpp ? tAvg >= oAvg : true,
+      hasData: hasTeam,
+    };
+  });
+
+  return {
+    trackedGp,
+    totalGp: (views || []).length,
+    cards,
+  };
+}
+
 export async function getTeamAnalyticsBaseData() {
   const rev = (typeof window !== 'undefined' && typeof window.getDbRevision === 'function')
     ? window.getDbRevision()
@@ -10,16 +109,17 @@ export async function getTeamAnalyticsBaseData() {
     return _taBaseCache.data;
   }
 
-  const [matches, players, rosters, pmsList, defaultTeamName] = await Promise.all([
+  const [matches, players, rosters, pmsList, teamStatsList, defaultTeamName] = await Promise.all([
     txGetAll('matches'),
     txGetAll('players'),
     txGetAll('match_rosters'),
     txGetAll('player_match_stats'),
+    txGetAll('team_match_stats'),
     getSetting('team_name', 'My Team'),
   ]);
   const rawCompleted = matches.filter(m => m.status === 'completed' || m.status === 'archived');
   if (!rawCompleted.length) {
-    const empty = { empty: true, players, rosters, pmsList, defaultTeamName, gsMap: {}, metaByMatch: {}, completed: [], filterRows: [] };
+    const empty = { empty: true, players, rosters, pmsList, teamStatsList, defaultTeamName, gsMap: {}, metaByMatch: {}, completed: [], filterRows: [] };
     if (rev >= 0) _taBaseCache = { rev, data: empty };
     return empty;
   }
@@ -38,13 +138,13 @@ export async function getTeamAnalyticsBaseData() {
     return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(team => ({ ...base, team }));
   });
 
-  const data = { empty: false, players, rosters, pmsList, defaultTeamName, gsMap, metaByMatch, completed, filterRows };
+  const data = { empty: false, players, rosters, pmsList, teamStatsList, defaultTeamName, gsMap, metaByMatch, completed, filterRows };
   if (rev >= 0) _taBaseCache = { rev, data };
   return data;
 }
 
 export function buildTeamAnalyticsMetrics(filtered, selectedTeam, {
-  gsMap, defaultTeamName, rosters, pmsMap, metaByMatch, levelFilter, genderFilter,
+  gsMap, defaultTeamName, rosters, pmsMap, teamStatsList = [], metaByMatch, levelFilter, genderFilter,
 }) {
   const agg = aggregateTeamMatches(filtered, selectedTeam, {
     gsMap,
@@ -143,10 +243,13 @@ export function buildTeamAnalyticsMetrics(filtered, selectedTeam, {
     },
   ];
 
+  const scoringBreakdown = buildScoringBreakdown(views, teamStatsList, selectedTeam);
+
   return {
     ts, gp, adv, advOpp, oppPpg, views,
     wins, losses, subtitleLevel, subtitleGender,
     drbPct, spg, bpg, pfPg, netRtgLabel, netPositive,
     safeGp, totalPts, pctStr, shootingRows, fourFactorCards,
+    scoringBreakdown,
   };
 }

@@ -85,6 +85,34 @@ function renderAnalytics(d, isPdf) {
     </tr>
   `).join('');
 
+  const sb = d.scoringBreakdown;
+  const sbCards = (sb?.trackedGp > 0 ? sb.cards : []).map(c => reportCard(
+    isPdf,
+    `<div class="flex items-start justify-between gap-1.5">
+       <span class="text-[10px] leading-tight font-extrabold ${isPdf ? 'text-blue-700' : 'text-blue-400'}">${esc(c.label)}</span>
+       <span class="shrink-0 whitespace-nowrap text-[9px] font-mono-num ${isPdf ? 'text-slate-600' : 'text-slate-400'}">Opp ${esc(c.oppAvg)}</span>
+     </div>
+     <div class="mt-auto pt-2">
+       <div class="flex items-baseline gap-1 font-mono-num">
+         <span class="text-xl font-extrabold ${isPdf ? 'text-slate-900' : 'text-white'}">${esc(c.teamAvg)}</span>
+         ${c.hasData ? `<span class="text-[9px] font-semibold ${isPdf ? 'text-slate-600' : 'text-slate-400'}">PPG</span>` : ''}
+       </div>
+       <div class="w-full h-1.5 rounded-full ${isPdf ? 'bg-slate-300' : 'bg-slate-800'} mt-2 overflow-hidden">
+         <div class="h-full rounded-full ${c.better ? 'bg-blue-600' : (isPdf ? 'bg-amber-600' : 'bg-amber-500')}" style="width:${Math.max(0, Math.min(100, num(c.barPct)))}%"></div>
+       </div>
+       <div class="text-[9px] font-mono-num ${isPdf ? 'text-slate-600' : 'text-slate-400'} mt-1.5">${c.hasData ? `${esc(c.teamTotal)} tot${c.share ? ` · ${esc(c.share)}` : ''}` : 'Not synced'}</div>
+     </div>`,
+    'p-3 flex flex-col'
+  ));
+  const sbMeta = sb?.trackedGp > 0
+    ? (sb.trackedGp < sb.totalGp ? `${sb.trackedGp}/${sb.totalGp} Games · Per Game` : 'vs Opponents · Per Game')
+    : '';
+  const sbSection = sbCards.length ? `
+    <div class="mt-5">
+      ${sectionHeading('Scoring Breakdown', isPdf, sbMeta)}
+      <div data-vrc-scoring-breakdown class="grid grid-cols-1 sm:grid-cols-5 gap-2.5">${sbCards.join('')}</div>
+    </div>` : '';
+
   return `
     <div class="mt-5">
       ${sectionHeading('FIBA Four Factors', isPdf)}
@@ -117,6 +145,7 @@ function renderAnalytics(d, isPdf) {
         </div>
       </div>
     </div>
+    ${sbSection}
   `;
 }
 
