@@ -160,6 +160,21 @@ describe('FIBA official leaders (per game)', () => {
     expect(groups.map(g => g.label)).toEqual(['PTS', 'REB', 'AST', 'STL', 'BLK', 'EFF']);
     expect(groups.find(g => g.id === 'eff').rows[0].name).toBe('Charlie');
   });
+
+  it('ranks by season totals when mode is total', () => {
+    const totalPlayers = [
+      { name: 'Alpha', team: 'A', gp: 3, pts: 60, trb: 15, ast: 12, stl: 3, blk: 1, eff: 54, ppg: 20, rpg: 5, apg: 4, spg: 1, bpg: 0.3, effPg: 18 },
+      { name: 'Bravo', team: 'B', gp: 1, pts: 30, trb: 10, ast: 5, stl: 2, blk: 2, eff: 30, ppg: 30, rpg: 10, apg: 5, spg: 2, bpg: 2, effPg: 30 },
+    ];
+    const groups = buildCompetitionLeaders(totalPlayers, { minGp: 1, mode: 'total' });
+    const byId = Object.fromEntries(groups.map(g => [g.id, g]));
+
+    expect(byId.pts.rows.map(p => p.name)).toEqual(['Alpha', 'Bravo']);
+    expect(byId.pts.rows[0].valueText).toBe('60');
+    expect(byId.reb.rows[0].valueText).toBe('15');
+    expect(byId.blk.rows.map(p => p.name)).toEqual(['Bravo', 'Alpha']);
+    expect(byId.eff.rows[0].valueText).toBe('54');
+  });
 });
 
 describe('Competitions filters', () => {

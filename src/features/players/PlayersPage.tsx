@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { canWriteData } from '@/app/auth.js';
 import { formatGenderLabel, isMixGenderAllowed } from '@/shared/config/constants.js';
 import { state } from '@/shared/config/state.js';
-import { audit, now, txGet, txPut } from '@/shared/db/index.js';
 import { setActiveTeam, syncActiveTeam } from '@/shared/ui/active-team.js';
 import { getFacetedFilterOptions, pruneScopeForTeam, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
 import {
@@ -47,7 +46,6 @@ export function PlayersPage() {
   const [statMode, setStatMode] = useState<'average' | 'total'>('average');
   const [sortKey, setSortKey] = useState<PlayerSortKey>('number');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-  const [statusMenuPid, setStatusMenuPid] = useState<string | null>(null);
 
   const { scope, setScope, updateField, reset } = useFilterScope({
     storageKey: PLAYERS_FILTER_STORAGE_KEY,
@@ -73,16 +71,6 @@ export function PlayersPage() {
   useEffect(() => {
     void loadDirectory();
   }, [loadDirectory]);
-
-  useEffect(() => {
-    if (!statusMenuPid) return;
-    const onDocClick = () => setStatusMenuPid(null);
-    const id = window.setTimeout(() => document.addEventListener('click', onDocClick), 10);
-    return () => {
-      window.clearTimeout(id);
-      document.removeEventListener('click', onDocClick);
-    };
-  }, [statusMenuPid]);
 
   const derived = useMemo(() => {
     if (!dirData) return null;
@@ -312,16 +300,6 @@ export function PlayersPage() {
     });
   };
 
-  const handleSetStatus = async (playerId: string, nextStatus: 'active' | 'inactive') => {
-    setStatusMenuPid(null);
-    const player = await txGet('players', playerId);
-    if (!player || player.status === nextStatus) return;
-    await txPut('players', { ...player, status: nextStatus, updated_at: now() });
-    await audit('player', playerId, nextStatus, {});
-    pushToast(`${player.name} → ${nextStatus}`, 'success');
-    await loadDirectory();
-  };
-
   const handleOpenPlayerStats = (playerId: string) => {
     void import('@/features/players/directory/stats-modal.js').then(m => m.showPlayerStats(playerId));
   };
@@ -530,12 +508,9 @@ export function PlayersPage() {
           statMode={statMode}
           sortKey={sortKey}
           sortDir={sortDir}
-          statusMenuPid={statusMenuPid}
           onChangeStatMode={setStatMode}
           onSort={handleSort}
           onOpenPlayerStats={handleOpenPlayerStats}
-          onToggleStatusMenu={setStatusMenuPid}
-          onSetStatus={handleSetStatus}
           onAddPlayer={handleOpenAddPlayer}
         />
       ) : (
@@ -577,12 +552,9 @@ export function PlayersPage() {
                 statMode={statMode}
                 sortKey={sortKey}
                 sortDir={sortDir}
-                statusMenuPid={statusMenuPid}
                 onChangeStatMode={setStatMode}
                 onSort={handleSort}
                 onOpenPlayerStats={handleOpenPlayerStats}
-                onToggleStatusMenu={setStatusMenuPid}
-                onSetStatus={handleSetStatus}
                 onAddPlayer={handleOpenAddPlayer}
               />
             </div>

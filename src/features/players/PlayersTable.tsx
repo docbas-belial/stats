@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { computePlayerDerived } from '@/shared/utils/match-utils.js';
 import { _fmtMinutes } from '@/features/players/directory/data.js';
 import { canWriteData } from '@/app/auth.js';
-import { CheckIcon, PlusIcon, UsersIcon } from '@/components/ui';
+import { PlusIcon, UsersIcon } from '@/components/ui';
 import type { Player } from '@/types';
 
 export interface PlayerAggStats {
@@ -39,12 +39,9 @@ interface PlayersTableProps {
   statMode: 'average' | 'total';
   sortKey: PlayerSortKey;
   sortDir: 'asc' | 'desc';
-  statusMenuPid: string | null;
   onChangeStatMode: (mode: 'average' | 'total') => void;
   onSort: (key: PlayerSortKey) => void;
   onOpenPlayerStats: (playerId: string) => void;
-  onToggleStatusMenu: (playerId: string | null) => void;
-  onSetStatus: (playerId: string, nextStatus: 'active' | 'inactive') => void;
   onAddPlayer: () => void;
 }
 
@@ -92,12 +89,9 @@ export function PlayersTable({
   statMode,
   sortKey,
   sortDir,
-  statusMenuPid,
   onChangeStatMode,
   onSort,
   onOpenPlayerStats,
-  onToggleStatusMenu,
-  onSetStatus,
   onAddPlayer,
 }: PlayersTableProps) {
   const isTotal = statMode === 'total';
@@ -173,7 +167,6 @@ export function PlayersTable({
     <tr className="border-b border-border-subtle bg-surface/90 text-slate-400">
       <th className={`${HEAD_CELL_CLS} text-center`} title="Jersey Number" onClick={() => onSort('number')}>#{indicator('number')}</th>
       <th className={`${HEAD_CELL_CLS} sticky left-0 z-[3] border-r border-border-subtle bg-surface text-left`} title="Player Name" onClick={() => onSort('name')}>Player{indicator('name')}</th>
-      <th className="cursor-default px-2 py-[9px] text-center text-[10.5px] font-bold tracking-wider whitespace-nowrap uppercase">Status</th>
       <th className={`${HEAD_CELL_CLS} text-center`} onClick={() => onSort('gp')}>GP{indicator('gp')}</th>
       <th className={`${HEAD_CELL_CLS} text-center`} onClick={() => onSort('min')}>MIN{indicator('min')}</th>
       <th className={`${HEAD_CELL_CLS} text-center`} onClick={() => onSort('pts')}>{isTotal ? 'PTS' : 'PPG'}{indicator('pts')}</th>
@@ -209,7 +202,6 @@ export function PlayersTable({
     const effTotal = derived ? derived.eff : 0;
     const effColor = gp > 0 ? (effTotal >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-400';
     const teamSub = c && c.teams.size ? [...c.teams].join(', ') : (p.notes || '');
-    const isActive = p.status === 'active';
 
     return (
       <tr
@@ -234,44 +226,6 @@ export function PlayersTable({
               {teamSub && <div className="max-w-[190px] truncate text-[11px] text-slate-400">{teamSub}</div>}
             </div>
           </div>
-        </td>
-        <td className="relative px-2 py-[9px] text-center whitespace-nowrap" onClick={e => e.stopPropagation()}>
-          <button
-            type="button"
-            onClick={() => onToggleStatusMenu(statusMenuPid === p.id ? null : p.id)}
-            title="Change player status"
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold transition hover:brightness-110 ${
-              isActive
-                ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-400'
-                : 'border-slate-500/35 bg-slate-500/15 text-slate-400'
-            }`}
-          >
-            <span className={`h-1.5 w-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-slate-500'}`} />
-            <span>{isActive ? 'Active' : 'Inactive'}</span>
-          </button>
-          {statusMenuPid === p.id && (
-            <div className="absolute left-1/2 z-40 mt-1.5 min-w-[140px] -translate-x-1/2 rounded-[10px] border border-border-subtle bg-surface p-1.5 text-left shadow-2xl">
-              <div className="px-2 pt-1 pb-1.5 text-[10px] font-bold tracking-[0.06em] text-slate-400 uppercase">Change Status</div>
-              {(['active', 'inactive'] as const).map(st => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => onSetStatus(p.id, st)}
-                  className={`flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-[7px] text-[13px] text-slate-100 transition ${
-                    st === 'active' ? 'hover:bg-emerald-500/15' : 'hover:bg-slate-400/15'
-                  }`}
-                >
-                  <span className={`h-2 w-2 shrink-0 rounded-full ${st === 'active' ? 'bg-emerald-500' : 'bg-slate-500'}`} />
-                  <span>{st === 'active' ? 'Active' : 'Inactive'}</span>
-                  {(p.status || 'active') === st && (
-                    <span className={`ml-auto ${st === 'active' ? 'text-emerald-400' : 'text-slate-400'}`}>
-                      <CheckIcon size={12} />
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
         </td>
         <td className={`${BODY_CELL_CLS} text-slate-300`}>{gp || '—'}</td>
         <td className={`${BODY_CELL_CLS} text-slate-300`}>{c && c.minsGp > 0 ? _fmtMinutes(c.minsSum, isTotal ? 1 : c.minsGp) : '—'}</td>
@@ -327,11 +281,10 @@ export function PlayersTable({
         <tr>
           <td className={`${BODY_CELL_CLS} text-slate-400`}>—</td>
           <td className="sticky left-0 z-[2] border-r border-border-subtle bg-surface px-2 py-[9px] text-left text-[12.5px] whitespace-nowrap text-brand-light">
-            ROSTER TOTAL ({statsList.length} PL)
+            TOTAL
           </td>
-          <td className={BODY_CELL_CLS}>—</td>
           <td className={BODY_CELL_CLS}>{maxGp}</td>
-          <td className={BODY_CELL_CLS}>{_fmtMinutes(sum('minsSum'), 1)}</td>
+          <td className={BODY_CELL_CLS}>—</td>
           <td className={`${BODY_CELL_CLS} text-brand-light`}>{totPts}</td>
           <td className={BODY_CELL_CLS}>{totFgm}/{totFga}</td>
           <td className={BODY_CELL_CLS}>{derived.fgPctVal != null ? `${derived.fgPctVal.toFixed(1)}%` : '—'}</td>
@@ -393,11 +346,7 @@ export function PlayersTable({
       )}
 
       <section className="rounded-2xl border border-border-subtle bg-surface px-5.5 py-5">
-        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-extrabold tracking-wider text-slate-200 uppercase">Active ({active.length})</span>
-            <span className="hidden text-[11px] text-slate-500 sm:inline">• Click player to inspect stats · Click column header to sort</span>
-          </div>
+        <div className="mb-3.5 flex flex-wrap items-center justify-end gap-2">
           <div className="inline-flex gap-[3px] rounded-xl border border-border-subtle bg-card p-[3px]">
             {(['average', 'total'] as const).map(mode => (
               <button
@@ -419,7 +368,7 @@ export function PlayersTable({
               <thead>{renderHead()}</thead>
               <tbody className="divide-y divide-border-subtle/80">
                 {sortedActive.length ? sortedActive.map(renderRow) : (
-                  <tr><td colSpan={22} className="p-6 text-center text-slate-400">No players</td></tr>
+                  <tr><td colSpan={21} className="p-6 text-center text-slate-400">No players</td></tr>
                 )}
               </tbody>
               {renderFooter(sortedActive)}
