@@ -24,7 +24,7 @@ import {
 import { exportBoxScoreCSV } from '@/features/stats/boxscore/detail.js';
 import { useToast } from '@/components/shell';
 import { AlertIcon, EditIcon, StatsIcon, TargetIcon } from '@/components/ui';
-import type { Match, MatchRoster, Player, PlayerMatchStat } from '@/types';
+import type { Match, MatchRoster, Player, PlayerMatchStat, TeamMatchStat } from '@/types';
 
 interface BoxRowStats {
   pts: number;
@@ -69,9 +69,22 @@ interface PlayerStatItem {
 }
 
 const TH_CLS = 'px-2 py-2 text-[10.5px] font-bold tracking-wider uppercase whitespace-nowrap border-r border-border-subtle/90 last:border-r-0';
-const TD_CLS = 'p-2 border-r border-border-subtle/85 border-b border-border-subtle/70 font-mono text-right last:border-r-0';
+const TH_NUM_CLS = `${TH_CLS} text-center`;
+const TD_BASE_CLS = 'p-2 border-r border-border-subtle/85 border-b border-border-subtle/70 font-mono last:border-r-0';
+const TD_CLS = `${TD_BASE_CLS} text-center`;
 const STICKY_NO_CLS = 'sticky left-0 z-[2] min-w-[42px] text-center bg-elevated';
 const STICKY_NAME_CLS = 'sticky left-[42px] z-[2] bg-elevated shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] font-sans text-left px-2.5 sm:px-3 max-w-[115px] sm:max-w-none truncate whitespace-nowrap';
+
+const SCORING_BREAKDOWN_ITEMS: Array<{
+  key: keyof Pick<TeamMatchStat, 'pts_paint' | 'pts_from_tov' | 'pts_fastbreak' | 'pts_second_chance' | 'pts_bench'>;
+  label: string;
+}> = [
+  { key: 'pts_paint', label: 'Points in the Paint' },
+  { key: 'pts_from_tov', label: 'Points from Turnovers' },
+  { key: 'pts_fastbreak', label: 'Fastbreak Points' },
+  { key: 'pts_second_chance', label: 'Second Chance Points' },
+  { key: 'pts_bench', label: 'Bench Points' },
+];
 
 function pct(m: number, a: number) {
   return a > 0 ? `${((m / a) * 100).toFixed(1)}%` : '—';
@@ -93,14 +106,14 @@ function FibaHead({ first }: { first: React.ReactNode }) {
   return (
     <tr className="border-b border-border-subtle bg-surface/90 text-slate-400">
       {first}
-      <th className={TH_CLS}>PTS</th>
-      <th className={TH_CLS}>FGA</th><th className={TH_CLS}>FGM</th><th className={TH_CLS}>FG%</th>
-      <th className={TH_CLS}>2PT M</th><th className={TH_CLS}>2PT A</th><th className={TH_CLS}>2PT%</th>
-      <th className={TH_CLS}>3PT M</th><th className={TH_CLS}>3PT A</th><th className={TH_CLS}>3PT%</th>
-      <th className={TH_CLS}>FT A</th><th className={TH_CLS}>FT M</th><th className={TH_CLS}>FT%</th>
-      <th className={TH_CLS}>ORB</th><th className={TH_CLS}>DRB</th><th className={TH_CLS}>REB</th>
-      <th className={TH_CLS}>AST</th><th className={TH_CLS}>TO</th><th className={TH_CLS}>STL</th>
-      <th className={TH_CLS}>BLK</th><th className={TH_CLS}>PF</th><th className={TH_CLS}>EFF</th>
+      <th className={TH_NUM_CLS}>PTS</th>
+      <th className={TH_NUM_CLS}>FGA</th><th className={TH_NUM_CLS}>FGM</th><th className={TH_NUM_CLS}>FG%</th>
+      <th className={TH_NUM_CLS}>2PT M</th><th className={TH_NUM_CLS}>2PT A</th><th className={TH_NUM_CLS}>2PT%</th>
+      <th className={TH_NUM_CLS}>3PT M</th><th className={TH_NUM_CLS}>3PT A</th><th className={TH_NUM_CLS}>3PT%</th>
+      <th className={TH_NUM_CLS}>FT A</th><th className={TH_NUM_CLS}>FT M</th><th className={TH_NUM_CLS}>FT%</th>
+      <th className={TH_NUM_CLS}>ORB</th><th className={TH_NUM_CLS}>DRB</th><th className={TH_NUM_CLS}>REB</th>
+      <th className={TH_NUM_CLS}>AST</th><th className={TH_NUM_CLS}>TO</th><th className={TH_NUM_CLS}>STL</th>
+      <th className={TH_NUM_CLS}>BLK</th><th className={TH_NUM_CLS}>PF</th><th className={TH_NUM_CLS}>EFF</th>
     </tr>
   );
 }
@@ -123,20 +136,76 @@ function FibaCells({ s }: { s: BoxRowStats }) {
   );
 }
 
-function AvgCells({ s, div }: { s: BoxRowStats; div: number }) {
+function TeamScoringBreakdownCards({
+  teamStat,
+  oppStat,
+  teamTotalPts,
+  oppName,
+}: {
+  teamStat: TeamMatchStat | null;
+  oppStat: TeamMatchStat | null;
+  teamTotalPts: number;
+  oppName: string;
+}) {
+  const hasAny = Boolean(teamStat && SCORING_BREAKDOWN_ITEMS.some(item => teamStat[item.key] != null));
   return (
-    <>
-      <td className={TD_CLS}>{(s.fga / div).toFixed(1)}</td><td className={TD_CLS}>{(s.fgm / div).toFixed(1)}</td><td className={`${TD_CLS} text-brand-light`}>{pct(s.fgm, s.fga)}</td>
-      <td className={TD_CLS}>{(s.pm2 / div).toFixed(1)}</td><td className={TD_CLS}>{(s.pa2 / div).toFixed(1)}</td><td className={TD_CLS}>{pct(s.pm2, s.pa2)}</td>
-      <td className={TD_CLS}>{(s.pm3 / div).toFixed(1)}</td><td className={TD_CLS}>{(s.pa3 / div).toFixed(1)}</td><td className={TD_CLS}>{pct(s.pm3, s.pa3)}</td>
-      <td className={TD_CLS}>{(s.fta / div).toFixed(1)}</td><td className={TD_CLS}>{(s.ftm / div).toFixed(1)}</td><td className={TD_CLS}>{pct(s.ftm, s.fta)}</td>
-      <td className={TD_CLS}>{(s.orb / div).toFixed(1)}</td><td className={TD_CLS}>{(s.drb / div).toFixed(1)}</td><td className={TD_CLS}>{(s.trb / div).toFixed(1)}</td>
-      <td className={TD_CLS}>{(s.ast / div).toFixed(1)}</td>
-      <td className={TD_CLS}>{(s.tov / div).toFixed(1)}</td>
-      <td className={TD_CLS}>{(s.stl / div).toFixed(1)}</td><td className={TD_CLS}>{(s.blk / div).toFixed(1)}</td>
-      <td className={TD_CLS}>{(s.pf / div).toFixed(1)}</td>
-      <td className={`${TD_CLS} text-emerald-400`}>{(effOf(s) / div).toFixed(1)}</td>
-    </>
+    <div className="mt-4 border-t border-border-subtle pt-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-extrabold tracking-wider text-slate-200 uppercase">Scoring Breakdown</span>
+        <span className="font-mono text-[11px] text-slate-400">vs {oppName}</span>
+      </div>
+      {!hasAny ? (
+        <div className="rounded-xl border border-subtle bg-elevated px-4 py-4 text-center text-xs text-slate-400">
+          No scoring breakdown data synced for this match yet. Run <strong className="text-slate-200">Sync Now</strong> in Sync Competitions to populate Points in the Paint, Turnovers, Fastbreak, Second Chance, and Bench points.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {SCORING_BREAKDOWN_ITEMS.map(item => {
+            const rawTeam = teamStat?.[item.key];
+            const rawOpp = oppStat?.[item.key];
+            const hasTeam = rawTeam != null && Number.isFinite(Number(rawTeam));
+            const hasOpp = rawOpp != null && Number.isFinite(Number(rawOpp));
+            const teamVal = hasTeam ? Number(rawTeam) : 0;
+            const oppVal = hasOpp ? Number(rawOpp) : 0;
+            let barPct = 0;
+            if (hasTeam && hasOpp) {
+              barPct = (teamVal + oppVal) > 0
+                ? Math.max(8, Math.min(92, (teamVal / (teamVal + oppVal)) * 100))
+                : 50;
+            } else if (hasTeam) {
+              barPct = teamVal > 0 ? 100 : 0;
+            }
+            const better = hasTeam && hasOpp ? teamVal >= oppVal : true;
+            const share = hasTeam && teamTotalPts > 0
+              ? `${((teamVal / teamTotalPts) * 100).toFixed(1)}% of PTS`
+              : null;
+
+            return (
+              <div key={item.key} className="flex flex-col rounded-xl border border-subtle bg-elevated p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-xs leading-tight font-extrabold text-brand-light">{item.label}</span>
+                  <span className="shrink-0 font-mono text-[11px] whitespace-nowrap text-slate-400 tabular-nums">
+                    Opp <strong className="text-slate-200">{hasOpp ? oppVal : '—'}</strong>
+                  </span>
+                </div>
+                <div className="mt-auto pt-2.5">
+                  <div className="flex items-baseline gap-1 font-mono text-2xl font-extrabold text-white tabular-nums">
+                    <span>{hasTeam ? teamVal : '—'}</span>
+                    {hasTeam && <span className="text-xs font-semibold text-slate-400">PTS</span>}
+                  </div>
+                  <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                    <div className={`h-full rounded-full ${better ? 'bg-brand' : 'bg-amber-court'}`} style={{ width: `${barPct}%` }} />
+                  </div>
+                  <div className="mt-2 text-[11px] text-slate-400 tabular-nums">
+                    {hasTeam ? (share || 'Single match') : 'Not synced'}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -176,6 +245,7 @@ export function BoxScoreDetailPage() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [roster, setRoster] = useState<MatchRoster[]>([]);
   const [pmStats, setPmStats] = useState<PlayerMatchStat[]>([]);
+  const [teamStatsRows, setTeamStatsRows] = useState<TeamMatchStat[]>([]);
   const [gsData, setGsData] = useState<GsMatchData | null>(null);
   const [shotChartData, setShotChartData] = useState<unknown[]>([]);
   const [activeTab, setActiveTab] = useState<'boxscore' | 'shotchart'>(() => (
@@ -208,11 +278,12 @@ export function BoxScoreDetailPage() {
         await navigate('boxscore', { historyMode: 'replace' });
         return;
       }
-      const [allPlayers, matchRoster, gs, pms, defaultName] = await Promise.all([
+      const [allPlayers, matchRoster, gs, pms, tmsRows, defaultName] = await Promise.all([
         txGetAll('players') as Promise<Player[]>,
         txGetAll('match_rosters', 'match_id', m.id) as Promise<MatchRoster[]>,
         _getGsMatchData(m.id) as Promise<GsMatchData | null>,
         txGetAll('player_match_stats', 'match_id', m.id) as Promise<PlayerMatchStat[]>,
+        txGetAll('team_match_stats', 'match_id', m.id) as Promise<TeamMatchStat[]>,
         getSetting('team_name'),
       ]);
       const shots = await _getMatchShotChartData(m, allPlayers, gs);
@@ -242,6 +313,7 @@ export function BoxScoreDetailPage() {
       setPlayers(allPlayers);
       setRoster(matchRoster);
       setPmStats(pms);
+      setTeamStatsRows(Array.isArray(tmsRows) ? tmsRows : []);
       setGsData(gs);
       setShotChartData(Array.isArray(shots) ? shots : []);
     } finally {
@@ -392,29 +464,33 @@ export function BoxScoreDetailPage() {
       trb: (os.orb ?? 0) + (os.drb ?? 0),
     };
 
-    const activeCount = playerStats.filter(
-      x => x.stats.fga > 0 || x.stats.fta > 0 || x.stats.trb > 0 || x.stats.ast > 0 || (x.minutes != null && Number(x.minutes) > 0),
-    ).length || playerStats.length || 1;
-    const awayActiveCount = awayNormalizedList.filter(
-      x => x.s.fga > 0 || x.s.fta > 0 || x.s.trb > 0 || x.s.ast > 0 || (x.ap.minutes != null && Number(x.ap.minutes) > 0),
-    ).length || awayNormalizedList.length || 1;
+    const homeDisplay = match.home_team || teamName;
+    const normHome = homeDisplay.trim().toLowerCase();
+    const normAway = String(match.opponent || '').trim().toLowerCase();
+    const homeTeamStat = teamStatsRows.find(r => String(r.team_id || '') === 'home')
+      || teamStatsRows.find(r => String(r.team_name || '').trim().toLowerCase() === normHome)
+      || null;
+    const awayTeamStat = teamStatsRows.find(r => String(r.team_id || '') === 'away')
+      || teamStatsRows.find(r => r !== homeTeamStat && String(r.team_name || '').trim().toLowerCase() === normAway)
+      || (homeTeamStat ? teamStatsRows.find(r => r !== homeTeamStat) : null)
+      || null;
 
     return {
-      homeDisplay: match.home_team || teamName,
+      homeDisplay,
       playerStats,
       awayNormalizedList,
       ts,
       awayTotalS,
       oppS,
       oppStored,
+      homeTeamStat,
+      awayTeamStat,
       calcHomeScore,
       calcAwayScore,
       scoreMatch,
-      activeCount,
-      awayActiveCount,
       mergedGsForChart: { ...(gsData || {}), shotChart: shotChartData },
     };
-  }, [match, teamName, players, roster, pmStats, gsData, shotChartData]);
+  }, [match, teamName, players, roster, pmStats, teamStatsRows, gsData, shotChartData]);
 
   if (loading) {
     return (
@@ -429,7 +505,7 @@ export function BoxScoreDetailPage() {
 
   const {
     homeDisplay, playerStats, awayNormalizedList, ts, awayTotalS, oppS, oppStored,
-    calcHomeScore, calcAwayScore, scoreMatch, activeCount, awayActiveCount, mergedGsForChart,
+    homeTeamStat, awayTeamStat, calcHomeScore, calcAwayScore, scoreMatch, mergedGsForChart,
   } = computed;
   const homeWon = calcHomeScore > calcAwayScore;
   const awayWon = calcAwayScore > calcHomeScore;
@@ -581,14 +657,14 @@ export function BoxScoreDetailPage() {
                     <>
                       <th className={`${TH_CLS} sticky left-0 z-[3] min-w-[42px] bg-surface text-center`}>#</th>
                       <th className={`${TH_CLS} sticky left-[42px] z-[3] max-w-[115px] truncate bg-surface px-2.5 text-left font-sans shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)] sm:max-w-none sm:px-3`}>Player</th>
-                      <th className={TH_CLS}>MIN</th>
+                      <th className={TH_NUM_CLS}>MIN</th>
                     </>
                   } />
                 </thead>
                 <tbody>
                   {playerStats.map(({ p, matchNumber, stats: s, minutes, minsText, editableNumber }) => (
                     <tr key={p.id} className="even:bg-surface/35 hover:bg-brand/10">
-                      <td className={`${TD_CLS} ${STICKY_NO_CLS}`}>
+                      <td className={`${TD_BASE_CLS} ${STICKY_NO_CLS}`}>
                         {editableNumber ? (
                           <input
                             className="h-6 w-[34px] rounded-md border border-transparent bg-transparent px-0.5 text-center font-mono text-[11px] font-semibold text-slate-400 transition-all hover:border-slate-700 hover:bg-surface/70 hover:text-slate-50 focus:border-brand focus:bg-surface focus:text-white focus:outline-none"
@@ -615,7 +691,7 @@ export function BoxScoreDetailPage() {
                           <span className="font-semibold text-slate-400">{matchNumber ?? '—'}</span>
                         )}
                       </td>
-                      <td className={`${TD_CLS} ${STICKY_NAME_CLS} font-semibold text-slate-50`}>{p.name}</td>
+                      <td className={`${TD_BASE_CLS} ${STICKY_NAME_CLS} font-semibold text-slate-50`}>{p.name}</td>
                       <td className={`${TD_CLS} text-slate-400`}>{minsText || minFmt(minutes)}</td>
                       <td className={`${TD_CLS} font-extrabold text-white`}>{s.pts}</td>
                       <FibaCells s={s} />
@@ -624,22 +700,21 @@ export function BoxScoreDetailPage() {
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-border-subtle bg-surface font-extrabold text-white">
-                    <td className={`${TD_CLS} sticky left-0 z-[2] min-w-[42px] bg-surface text-center`} />
-                    <td className={`${TD_CLS} sticky left-[42px] z-[2] bg-surface px-3 text-left font-sans whitespace-nowrap shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)]`}>TEAM TOTAL</td>
+                    <td className={`${TD_BASE_CLS} sticky left-0 z-[2] min-w-[42px] bg-surface text-center`} />
+                    <td className={`${TD_BASE_CLS} sticky left-[42px] z-[2] bg-surface px-3 text-left font-sans whitespace-nowrap shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)]`}>TEAM TOTAL</td>
                     <td className={TD_CLS}>—</td>
                     <td className={TD_CLS}>{ts.pts}</td>
                     <FibaCells s={ts} />
                   </tr>
-                  <tr className="border-t border-border-subtle bg-brand/15 font-bold text-blue-100">
-                    <td className={`${TD_CLS} sticky left-0 z-[2] min-w-[42px] bg-surface text-center`} />
-                    <td className={`${TD_CLS} sticky left-[42px] z-[2] bg-surface px-3 text-left font-sans whitespace-nowrap shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)]`}>PLAYER AVG ({activeCount})</td>
-                    <td className={TD_CLS}>—</td>
-                    <td className={TD_CLS}>{(ts.pts / activeCount).toFixed(1)}</td>
-                    <AvgCells s={ts} div={activeCount} />
-                  </tr>
                 </tfoot>
               </table>
             </div>
+            <TeamScoringBreakdownCards
+              teamStat={homeTeamStat}
+              oppStat={awayTeamStat}
+              teamTotalPts={calcHomeScore}
+              oppName={match.opponent || 'Away'}
+            />
           </div>
 
           {awayNormalizedList.length > 0 ? (
@@ -662,8 +737,8 @@ export function BoxScoreDetailPage() {
                   <tbody>
                     {awayNormalizedList.map(({ ap, s }, idx) => (
                       <tr key={`${ap.name || 'away'}-${idx}`} className="even:bg-surface/35 hover:bg-brand/10">
-                        <td className={`${TD_CLS} ${STICKY_NO_CLS} font-semibold text-slate-400`}>{ap.number ?? '—'}</td>
-                        <td className={`${TD_CLS} ${STICKY_NAME_CLS} font-semibold text-slate-50`}>{ap.name}</td>
+                        <td className={`${TD_BASE_CLS} ${STICKY_NO_CLS} font-semibold text-slate-400`}>{ap.number ?? '—'}</td>
+                        <td className={`${TD_BASE_CLS} ${STICKY_NAME_CLS} font-semibold text-slate-50`}>{ap.name}</td>
                         <td className={`${TD_CLS} text-slate-400`}>{ap.minsText || minFmt(ap.minutes)}</td>
                         <td className={`${TD_CLS} font-extrabold text-white`}>{s.pts}</td>
                         <FibaCells s={s} />
@@ -672,22 +747,21 @@ export function BoxScoreDetailPage() {
                   </tbody>
                   <tfoot>
                     <tr className="border-t-2 border-border-subtle bg-surface font-extrabold text-white">
-                      <td className={`${TD_CLS} sticky left-0 z-[2] min-w-[42px] bg-surface text-center`} />
-                      <td className={`${TD_CLS} sticky left-[42px] z-[2] bg-surface px-3 text-left font-sans whitespace-nowrap shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)]`}>TEAM TOTAL</td>
+                      <td className={`${TD_BASE_CLS} sticky left-0 z-[2] min-w-[42px] bg-surface text-center`} />
+                      <td className={`${TD_BASE_CLS} sticky left-[42px] z-[2] bg-surface px-3 text-left font-sans whitespace-nowrap shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)]`}>TEAM TOTAL</td>
                       <td className={TD_CLS}>—</td>
                       <td className={TD_CLS}>{awayTotalS.pts}</td>
                       <FibaCells s={awayTotalS} />
                     </tr>
-                    <tr className="border-t border-border-subtle bg-brand/15 font-bold text-blue-100">
-                      <td className={`${TD_CLS} sticky left-0 z-[2] min-w-[42px] bg-surface text-center`} />
-                      <td className={`${TD_CLS} sticky left-[42px] z-[2] bg-surface px-3 text-left font-sans whitespace-nowrap shadow-[4px_0_10px_-4px_rgba(0,0,0,0.65)]`}>PLAYER AVG ({awayActiveCount})</td>
-                      <td className={TD_CLS}>—</td>
-                      <td className={TD_CLS}>{(awayTotalS.pts / awayActiveCount).toFixed(1)}</td>
-                      <AvgCells s={awayTotalS} div={awayActiveCount} />
-                    </tr>
                   </tfoot>
                 </table>
               </div>
+              <TeamScoringBreakdownCards
+                teamStat={awayTeamStat}
+                oppStat={homeTeamStat}
+                teamTotalPts={calcAwayScore}
+                oppName={homeDisplay}
+              />
             </div>
           ) : (
             <div className="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
@@ -702,7 +776,7 @@ export function BoxScoreDetailPage() {
                   </thead>
                   <tbody>
                     <tr className="text-rose-300">
-                      <td className={`${TD_CLS} px-3 text-left font-sans font-bold whitespace-nowrap text-rose-400`}>{match.opponent}</td>
+                      <td className={`${TD_BASE_CLS} px-3 text-left font-sans font-bold whitespace-nowrap text-rose-400`}>{match.opponent}</td>
                       <td className={`${TD_CLS} font-extrabold text-white`}>{oppS.pts}</td>
                       <FibaCells s={oppS} />
                     </tr>
@@ -714,6 +788,12 @@ export function BoxScoreDetailPage() {
                   Click <strong>Edit Stats</strong> → <strong>{match.opponent}</strong> tab to enter opponent stats manually.
                 </div>
               )}
+              <TeamScoringBreakdownCards
+                teamStat={awayTeamStat}
+                oppStat={homeTeamStat}
+                teamTotalPts={calcAwayScore}
+                oppName={homeDisplay}
+              />
             </div>
           )}
         </div>
