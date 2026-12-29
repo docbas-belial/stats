@@ -83,12 +83,12 @@ describe('FIBA team standings', () => {
     });
 
     expect(groups.map(g => competitionGroupLabel(g))).toEqual([
-      'Champion Hoops League — Junior High School · Putra',
-      'Champion Hoops League — Senior High School · Putra',
-      'Champion Hoops League — Senior High School · Putri',
+      'Champion Hoops League — Junior High School · Men',
+      'Champion Hoops League — Senior High School · Men',
+      'Champion Hoops League — Senior High School · Women',
       'DBL U12 — Club · MIX · U12',
       'DBL U12 — Club · MIX · U14',
-      'SD Cup — Elementary · Putra',
+      'SD Cup — Elementary · Men',
     ]);
     expect(groups.find(g => g.competition === 'SD Cup').matches).toHaveLength(2);
   });
@@ -206,5 +206,13 @@ describe('Competitions filters', () => {
     expect(filterCompetitions(competitions, { level: 'Club', ageGroup: 'U16' }).map(c => c.id)).toEqual(['c2']);
     expect(filterCompetitions(competitions, { gender: 'MIX' }).map(c => c.id)).toEqual(['c1']);
     expect(filterCompetitions(competitions, { competition: 'School Cup' }).map(c => c.id)).toEqual(['c3']);
+  });
+
+  it('matches Club competitions when age group uses snake_case age_group', () => {
+    const competitions = [
+      { id: 'c1', name: 'Club Cup', year: 2026, level: 'Club', age_group: 'U14', gender: 'Putra', status: 'ongoing' },
+    ];
+    expect(filterCompetitions(competitions, { level: 'Club', ageGroup: 'U14' }).map(c => c.id)).toEqual(['c1']);
+    expect(filterCompetitions(competitions, { level: 'Club', ageGroup: 'U16' })).toEqual([]);
   });
 });

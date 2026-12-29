@@ -1,3 +1,4 @@
+import { formatGenderLabel } from '../../../shared/config/constants.js';
 import { loadMatchMetaMap } from '../../../shared/utils/match-utils.js';
 import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
@@ -231,7 +232,7 @@ async function renderBoxScoreList(allMatches) {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
           <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changeBoxScoreFilter('gender', this.value)">
           <option value="">All Genders</option>
-          ${availableGenders.map(g => `<option value="${_escHtml(g)}" ${state.bsGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : _escHtml(g)}</option>`).join('')}
+          ${availableGenders.map(g => `<option value="${_escHtml(g)}" ${state.bsGender === g ? 'selected' : ''}>${_escHtml(formatGenderLabel(g))}</option>`).join('')}
           </select>
         </label>
         <label class="flex flex-col gap-1.5">

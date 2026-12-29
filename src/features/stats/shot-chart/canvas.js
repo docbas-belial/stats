@@ -85,11 +85,18 @@ function filterGlobalShotChart() {
   const resF = document.getElementById('gsc-result')?.value || '';
 
   if (!compF && !teamF && !matchF && !playerF) {
+    const hasSecondary = Boolean(yearF || levelF || ageF || genderF);
+    const msg = hasSecondary
+      ? 'Select a Competition, Team, Match, or Player above to display shots on the court.'
+      : 'Select a competition or team above to display shots on the court.';
+    const heatMsg = hasSecondary
+      ? 'Select a Competition, Team, Match, or Player above to display the shooting heatmap.'
+      : 'Select a competition or team above to display the shooting heatmap.';
     layer.innerHTML = '';
     if (badges) badges.innerHTML = '';
-    if (hoverInfo) hoverInfo.textContent = 'Select a competition or team above to display shots on the court.';
+    if (hoverInfo) hoverInfo.textContent = msg;
     if (heatWrap) {
-      heatWrap.innerHTML = `<div class="px-5 py-9 text-center text-slate-400 text-[13px]">Select a competition or team above to display the shooting heatmap.</div>`;
+      heatWrap.innerHTML = `<div class="px-5 py-9 text-center text-slate-400 text-[13px]">${heatMsg}</div>`;
     }
     return;
   }

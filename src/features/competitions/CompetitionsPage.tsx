@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { state } from '@/shared/config/state.js';
-import { BSM_CLUB_AGES, BSM_LEVELS } from '@/shared/config/constants.js';
+import { BSM_CLUB_AGES, BSM_LEVELS, formatGenderLabel } from '@/shared/config/constants.js';
 import { getSetting, txGetAll } from '@/shared/db/index.js';
 import { aggregatePlayerStats, filterMatchesByScope, loadMatchMetaMap } from '@/shared/utils/match-utils.js';
+import { getGlobalFilterScope, updateGlobalFilterScope } from '@/shared/ui/active-team.js';
 import { getFacetedFilterOptions, sortAgeGroups } from '@/shared/ui/filter-options.js';
 import { computeScheduleCounts } from '@/features/sync-export/competition-sync.js';
 import { countCompetitionMatches, deleteCompetitionCascade } from '@/features/matches/competitions/delete.js';
@@ -24,6 +25,7 @@ import {
   CheckIcon,
   ClockIcon,
   FlameIcon,
+  ResetIcon,
   SyncIcon,
   TrashIcon,
   TrophyIcon,
@@ -121,13 +123,16 @@ export function CompetitionsPage() {
   const [syncingCompId, setSyncingCompId] = useState<string | null>(null);
   const [syncingAll, setSyncingAll] = useState(false);
 
-  const [filters, setFilters] = useState<CompFilters>(() => ({
-    year: state.competitionsYear || '',
-    competition: state.competitionsCompetition || '',
-    level: state.competitionsLevel || '',
-    ageGroup: state.competitionsAgeGroup || '',
-    gender: state.competitionsGender || '',
-  }));
+  const [filters, setFilters] = useState<CompFilters>(() => {
+    const global = getGlobalFilterScope();
+    return {
+      year: global.year || state.competitionsYear || '',
+      competition: global.competition || state.competitionsCompetition || '',
+      level: global.level || state.competitionsLevel || '',
+      ageGroup: global.ageGroup || state.competitionsAgeGroup || '',
+      gender: global.gender || state.competitionsGender || '',
+    };
+  });
   const [minGpSetting, setMinGpSetting] = useState<number>(() => (
     Math.max(1, parseInt(String(state.competitionsMinGp || 1), 10) || 1)
   ));
@@ -308,7 +313,17 @@ export function CompetitionsPage() {
   }, [derived.effective, minGpSetting]);
 
   const handleFilterChange = (field: keyof CompFilters, value: string) => {
-    setFilters(prev => applyCompetitionFilterChange(prev, field, value) as CompFilters);
+    setFilters(prev => {
+      const next = applyCompetitionFilterChange(prev, field, value) as CompFilters;
+      updateGlobalFilterScope(next);
+      return next;
+    });
+  };
+
+  const handleResetFilters = () => {
+    const empty: CompFilters = { year: '', competition: '', level: '', ageGroup: '', gender: '' };
+    setFilters(empty);
+    updateGlobalFilterScope(empty);
   };
 
   const handleSyncAll = async () => {
@@ -460,6 +475,16 @@ export function CompetitionsPage() {
             <span className="text-xs text-slate-400 tabular-nums">
               {derived.ongoing.length} ongoing · {derived.scopedCount} matches in scope
             </span>
+            {derived.hasFilter && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border-subtle bg-elevated px-2.5 py-1.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-zinc-800"
+              >
+                <ResetIcon size={13} />
+                <span>Reset</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={syncingAll}
@@ -539,7 +564,7 @@ export function CompetitionsPage() {
                   <div className="min-w-0">
                     <div className="truncate text-sm font-bold text-slate-100">{comp.name || comp.compId}</div>
                     <div className="mt-0.5 text-[11px] text-slate-400">
-                      {[comp.level, comp.ageGroup, comp.gender, comp.year].filter(Boolean).join(' · ') || 'No metadata'}
+                      {[comp.level, comp.ageGroup, formatGenderLabel(comp.gender), comp.year].filter(Boolean).join(' · ') || 'No metadata'}
                     </div>
                   </div>
                   <StatusPill label="Ongoing" tone="brand" />

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatGenderLabel, isMixGenderAllowed } from '@/shared/config/constants.js';
 import { state } from '@/shared/config/state.js';
 import { normalizeGender } from '@/shared/utils/match-utils.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
+import { getFacetedFilterOptions, pruneScopeForTeam, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '@/shared/ui/active-team.js';
 import {
   buildTeamProfileData,
@@ -200,6 +201,10 @@ export function TeamsPage() {
     const selectedTeam = scope.team && teamMatchCounts.has(scope.team) ? scope.team : '';
     const effectiveComp = scope.competition && compSet.has(scope.competition) ? scope.competition : '';
     const effectiveYear = scope.year && yearSet.has(scope.year) ? scope.year : '';
+    const normGender = normalizeGender(scope.gender);
+    const effectiveGender = normGender && (filterOptions.gender.includes(normGender) || (normGender === 'MIX' && isMixGenderAllowed(effectiveLevel)))
+      ? normGender
+      : '';
 
     let teamMatches = [] as TeamsBaseData['uniqueCompleted'];
     if (selectedTeam) {
@@ -212,7 +217,7 @@ export function TeamsPage() {
       if (effectiveLevel === 'Club' && effectiveAge) teamMatches = teamMatches.filter(m => ageByMatch[m.id] === effectiveAge);
       if (effectiveYear) teamMatches = teamMatches.filter(m => yearByMatch[m.id] === effectiveYear);
       if (effectiveComp) teamMatches = teamMatches.filter(m => (metaByMatch[m.id]?.competition || m.competition) === effectiveComp);
-      if (scope.gender) teamMatches = teamMatches.filter(m => normalizeGender(metaByMatch[m.id]?.gender) === normalizeGender(scope.gender));
+      if (effectiveGender) teamMatches = teamMatches.filter(m => normalizeGender(metaByMatch[m.id]?.gender) === effectiveGender);
     }
 
     const teamLevelSet = new Set<string>();
@@ -229,7 +234,7 @@ export function TeamsPage() {
       competition: effectiveComp,
       level: effectiveLevel,
       ageGroup: effectiveAge as ClubAgeGroup | '',
-      gender: scope.gender,
+      gender: effectiveGender as Gender | '',
       team: selectedTeam,
     };
 
@@ -238,7 +243,7 @@ export function TeamsPage() {
       selectedTeam,
       teamMatches,
       subtitleLevel: effectiveLevel || ([...teamLevelSet].join(' / ') || 'All Levels'),
-      subtitleGender: scope.gender || ([...teamGenderSet].join(' / ') || 'All Genders'),
+      subtitleGender: formatGenderLabel(effectiveGender) || ([...teamGenderSet].map(formatGenderLabel).join(' / ') || 'All Genders'),
       quickPickTeams: [...teamMatchCounts.entries()]
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
         .slice(0, 6),
@@ -274,11 +279,7 @@ export function TeamsPage() {
   const handleFilterChange = <K extends keyof FilterScope>(field: K, value: FilterScope[K]) => {
     if (field === 'team') {
       const nextTeam = setActiveTeam(String(value || ''));
-      setScope(prev => ({
-        ...prev,
-        team: nextTeam,
-        ...(nextTeam ? { year: '', competition: '', level: '', ageGroup: '', gender: '' } : {}),
-      }));
+      setScope(prev => pruneScopeForTeam(baseData?.filterRows || [], prev, nextTeam) as FilterScope);
       return;
     }
     updateField(field, value);
@@ -297,6 +298,7 @@ export function TeamsPage() {
         year: activeScope.year,
         competition: activeScope.competition,
         level: activeScope.level,
+        ageGroup: activeScope.ageGroup,
         gender: activeScope.gender,
         team: activeScope.team || '',
       }));
@@ -623,7 +625,7 @@ export function TeamsPage() {
                               </span>
                             </td>
                             <td className="px-3.5 py-[11px] text-[13px] text-slate-400">
-                              {c.level}{c.gender !== '—' ? ` · ${c.gender}` : ''}
+                              {c.level}{c.gender !== '—' ? ` · ${formatGenderLabel(c.gender)}` : ''}
                             </td>
                             <td className="px-3.5 py-[11px] text-center font-mono text-[13px] text-slate-200 tabular-nums">{c.gp}</td>
                             <td className="px-3.5 py-[11px] text-center font-mono text-[13px] font-bold text-emerald-400 tabular-nums">{c.w}–{c.l}</td>

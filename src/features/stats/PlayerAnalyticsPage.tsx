@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatGenderLabel } from '@/shared/config/constants.js';
 import { state } from '@/shared/config/state.js';
 import { setActiveTeam, syncActiveTeam } from '@/shared/ui/active-team.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
+import { getFacetedFilterOptions, pruneScopeForTeam, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
 import { filterMatchesByScope, fmtMinutesAvg, fmtMinutesTotal, fmtPctStr } from '@/shared/utils/match-utils.js';
 import { buildPlayerAnalyticsRows, getPlayerAnalyticsBaseData } from '@/features/stats/player-analytics/data.js';
 import { showPlayerAnalyticsFibaModal } from '@/features/stats/player-analytics/modal.js';
@@ -191,7 +192,7 @@ export function PlayerAnalyticsPage() {
       s.competition,
       s.level,
       s.ageGroup,
-      s.gender === 'Putra' ? 'Men' : s.gender === 'Putri' ? 'Women' : s.gender,
+      formatGenderLabel(s.gender),
     ].filter(Boolean);
     (window as unknown as Record<string, unknown>)._paCtx = {
       rows: derived.built.rows,
@@ -203,11 +204,7 @@ export function PlayerAnalyticsPage() {
   const handleFilterChange = <K extends keyof FilterScope>(field: K, value: FilterScope[K]) => {
     if (field === 'team') {
       const nextTeam = setActiveTeam(String(value || ''));
-      setScope(prev => ({
-        ...prev,
-        team: nextTeam,
-        ...(nextTeam ? { year: '', competition: '', level: '', ageGroup: '', gender: '' } : {}),
-      }));
+      setScope(prev => pruneScopeForTeam(baseData?.filterRows || [], prev, nextTeam) as FilterScope);
       return;
     }
     updateField(field, value);

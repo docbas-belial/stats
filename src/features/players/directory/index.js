@@ -1,6 +1,6 @@
 import { state } from '../../../shared/config/state.js';
 import { canWriteData } from '../../../app/auth.js';
-import { BSM_CLUB_AGES, BSM_LEVELS, isMixGenderAllowed } from '../../../shared/config/constants.js';
+import { BSM_CLUB_AGES, BSM_LEVELS, formatGenderLabel, isMixGenderAllowed } from '../../../shared/config/constants.js';
 import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
 import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
 import { UI_FIELD_CLS, uiButton } from '../../../shared/ui/ui.js';
@@ -68,6 +68,7 @@ function exportActivePlayersBoxScore() {
       year: state.playersYear || '',
       competition: state.playersComp || '',
       level: state.playersLevel || '',
+      ageGroup: state.playersAgeGroup || '',
       gender: state.playersGender || '',
       team: state.playersTeam && state.playersTeam !== '__no_match__' ? state.playersTeam : '',
       section: 'Box Score',
@@ -99,7 +100,7 @@ function _updatePlayersHeroMeta() {
         : state.playersLevel);
     }
     if (state.playersGender) {
-      parts.push(state.playersGender === 'Putra' ? 'Men' : state.playersGender === 'Putri' ? 'Women' : state.playersGender);
+      parts.push(formatGenderLabel(state.playersGender));
     }
     if (state.playersYear) parts.push(state.playersYear);
 
@@ -357,7 +358,7 @@ async function filterPlayers() {
     const values = customValues || facetOptions[field].sort((a, b) => a.localeCompare(b));
     const active = values.includes(selected) ? selected : '';
     if (selected && !active) { select.value = ''; staleFacet = true; }
-    select.innerHTML = `<option value="">${label}</option>` + values.map(value => `<option value="${String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" ${active === value ? 'selected' : ''}>${value === 'Putra' ? 'Men' : value === 'Putri' ? 'Women' : safeHtml(value)}</option>`).join('');
+    select.innerHTML = `<option value="">${label}</option>` + values.map(value => `<option value="${String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" ${active === value ? 'selected' : ''}>${safeHtml(field === 'gender' ? formatGenderLabel(value) : value)}</option>`).join('');
   };
   refreshFacet('player-year-filter', 'year', year, 'All Years');
   refreshFacet('player-comp-filter', 'competition', comp, 'All Competitions');

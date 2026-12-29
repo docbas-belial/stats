@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { canWriteData } from '@/app/auth.js';
 import { openBoxScore, showManualStatsModal } from '@/app/router.js';
-import { BSM_LEVELS, isMixGenderAllowed, normalizeGenderForLevel } from '@/shared/config/constants.js';
+import { BSM_LEVELS, formatGenderLabel, isMixGenderAllowed, normalizeGenderForLevel } from '@/shared/config/constants.js';
 import { state } from '@/shared/config/state.js';
 import { audit, getSetting, txDelete, txGet, txGetAll, txPut } from '@/shared/db/index.js';
+import { getGlobalFilterScope, updateGlobalFilterScope } from '@/shared/ui/active-team.js';
 import { getFacetedFilterOptions, sortAgeGroups } from '@/shared/ui/filter-options.js';
 import {
   extractMatchAgeGroup,
@@ -53,11 +54,7 @@ const FIELD_CLS =
   'w-full min-h-[44px] sm:min-h-[36px] h-9 rounded-[10px] border border-border-subtle bg-elevated px-3 py-1.5 text-base sm:text-[13px] text-slate-100 outline-none transition-[border-color,box-shadow] focus:border-brand focus:ring-2 focus:ring-brand/25';
 
 function genderLabel(g?: string) {
-  const norm = normalizeGender(g);
-  if (norm === 'Putra') return 'Men';
-  if (norm === 'Putri') return 'Women';
-  if (norm === 'MIX') return 'MIX';
-  return g || '';
+  return formatGenderLabel(normalizeGender(g) || g);
 }
 
 function formatScopeBadge(scope: GamesScope) {
@@ -190,13 +187,16 @@ export function MatchesPage() {
   const [activeTab, setActiveTab] = useState<GamesTab>(() => (
     state.gamesTab === 'h2h' || state.gamesTab === 'leaderboard' ? state.gamesTab : 'matches'
   ));
-  const [scope, setScope] = useState<GamesScope>(() => ({
-    year: state.gamesScope?.year || '',
-    competition: state.gamesScope?.competition || '',
-    level: state.gamesScope?.level || '',
-    ageGroup: state.gamesScope?.ageGroup || '',
-    gender: state.gamesScope?.gender || '',
-  }));
+  const [scope, setScope] = useState<GamesScope>(() => {
+    const global = getGlobalFilterScope();
+    return {
+      year: global.year || state.gamesScope?.year || '',
+      competition: global.competition || state.gamesScope?.competition || '',
+      level: global.level || state.gamesScope?.level || '',
+      ageGroup: global.ageGroup || state.gamesScope?.ageGroup || '',
+      gender: global.gender || state.gamesScope?.gender || '',
+    };
+  });
 
   const [search, setSearch] = useState('');
   const [team, setTeam] = useState('');
@@ -236,7 +236,9 @@ export function MatchesPage() {
   }, [scope]);
 
   const facets = useMemo(() => {
-    const rows = matches.flatMap(m => {
+    const isCat = CATEGORY_KEYS.has(scope.competition);
+    const facetMatches = isCat ? matches.filter(m => String(m.category || '').trim() === scope.competition) : matches;
+    const rows = facetMatches.flatMap(m => {
       const meta = metaByMatch[m.id] || {};
       const base = {
         year: meta.year || extractMatchYear(m) || '',
@@ -247,7 +249,7 @@ export function MatchesPage() {
       };
       return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(tm => ({ ...base, team: tm }));
     });
-    const selectedComp = CATEGORY_KEYS.has(scope.competition) ? '' : scope.competition;
+    const selectedComp = isCat ? '' : scope.competition;
     const resultFacets = getFacetedFilterOptions(rows, {
       year: scope.year,
       competition: selectedComp,
@@ -279,7 +281,15 @@ export function MatchesPage() {
 
   const effectiveTeam = team && teamOptions.includes(team) ? team : '';
   const effectiveResult = effectiveTeam ? result : '';
-  const anyFilterActive = Boolean(hasActiveScope(scope) || search.trim() || effectiveTeam);
+  const anyFilterActive = Boolean(hasActiveScope(scope) || search.trim() || effectiveTeam || status !== 'all');
+  const hasAnyResettableFilter = Boolean(anyFilterActive || effectiveResult);
+
+  useEffect(() => {
+    if (team && !teamOptions.includes(team)) {
+      setTeam('');
+      setResult('');
+    }
+  }, [team, teamOptions]);
 
   const filteredMatches = useMemo(() => {
     if (!anyFilterActive) return [];
@@ -345,12 +355,22 @@ export function MatchesPage() {
         if (value !== 'Club') next.ageGroup = '';
         next.gender = normalizeGenderForLevel(value, next.gender);
       }
+      // Keep match-only category keys ('regular', 'friendly', etc.) local.
+      updateGlobalFilterScope({
+        year: next.year,
+        ...(CATEGORY_KEYS.has(next.competition) ? {} : { competition: next.competition }),
+        level: next.level,
+        ageGroup: next.ageGroup,
+        gender: next.gender,
+      });
       return next;
     });
   };
 
   const handleReset = () => {
-    setScope({ year: '', competition: '', level: '', ageGroup: '', gender: '' });
+    const empty = { year: '', competition: '', level: '', ageGroup: '', gender: '' };
+    setScope(empty);
+    updateGlobalFilterScope(empty);
     setTeam('');
     setSearch('');
     setStatus('all');
@@ -472,7 +492,7 @@ export function MatchesPage() {
             <StatusBadge label={formatScopeBadge(scope)} tone={hasActiveScope(scope) ? 'brand' : 'neutral'} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {hasActiveScope(scope) && (
+            {hasAnyResettableFilter && (
               <button
                 type="button"
                 onClick={handleReset}

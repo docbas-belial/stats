@@ -4,7 +4,7 @@ import {
   fmtMinutesTotal,
   fmtPctStr,
 } from '../../../shared/utils/match-utils.js';
-import { normalizeGenderForLevel } from '../../../shared/config/constants.js';
+import { formatGenderLabel, normalizeGenderForLevel } from '../../../shared/config/constants.js';
 import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '../../../shared/ui/filter-options.js';
 import { setActiveTeam, syncActiveTeam } from '../../../shared/ui/active-team.js';
 import { UI_FIELD_CLS, uiButton, closeModal } from '../../../shared/ui/ui.js';
@@ -224,8 +224,8 @@ async function renderPlayerAnalytics() {
   }
   const subtitleLevel = state.paLevel || ([...teamLevelSet].join(' / ') || 'All Levels');
   const subtitleGender = state.paGender
-    ? (state.paGender === 'Putra' ? 'Men' : state.paGender === 'Putri' ? 'Women' : state.paGender)
-    : ([...teamGenderSet].map(g => (g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : g)).join(' / ') || 'All Genders');
+    ? formatGenderLabel(state.paGender)
+    : ([...teamGenderSet].map(formatGenderLabel).join(' / ') || 'All Genders');
 
   const hasFilters = Boolean(
     state.paYear || state.paCompetition || state.paLevel || state.paAgeGroup || state.paGender || state.paTeam
@@ -299,7 +299,7 @@ async function renderPlayerAnalytics() {
           <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gender</span>
           <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changePlayerAnalyticsFilter('gender', this.value)">
             <option value="">All Genders</option>
-            ${availableGenders.map(g => `<option value="${g}" ${state.paGender === g ? 'selected' : ''}>${g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : g}</option>`).join('')}
+            ${availableGenders.map(g => `<option value="${g}" ${state.paGender === g ? 'selected' : ''}>${formatGenderLabel(g)}</option>`).join('')}
           </select>
         </label>
 
@@ -442,7 +442,7 @@ async function renderPlayerAnalytics() {
     state.paCompetition,
     state.paLevel,
     state.paAgeGroup,
-    state.paGender === 'Putra' ? 'Men' : state.paGender === 'Putri' ? 'Women' : state.paGender === 'MIX' ? 'MIX' : '',
+    formatGenderLabel(state.paGender),
   ].filter(Boolean);
   window._paCtx = { rows, team: state.paTeam, scopeLabel: scopeParts.join(' · ') };
 

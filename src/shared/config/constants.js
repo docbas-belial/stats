@@ -24,3 +24,13 @@ export function normalizeGenderForLevel(level, gender, fallback = '') {
   if (gender !== 'MIX') return gender;
   return isMixGenderAllowed(level) ? 'MIX' : fallback;
 }
+
+export function formatGenderLabel(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '';
+  const low = raw.toLowerCase();
+  if (/^(putra|men|man|male|boys?|boy|m)$/.test(low)) return 'Men';
+  if (/^(putri|women|woman|female|girls?|girl)$/.test(low)) return 'Women';
+  if (/^(mix|mixed|coed|co-ed)$/.test(low)) return 'MIX';
+  return raw;
+}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { openBoxScore } from '@/app/router.js';
 import { state } from '@/shared/config/state.js';
 import { setActiveTeam, syncActiveTeam } from '@/shared/ui/active-team.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
+import { getFacetedFilterOptions, pruneScopeForTeam, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
 import { filterMatchesByScope } from '@/shared/utils/match-utils.js';
 import { buildTeamLineupData } from '@/features/players/team-lineup.js';
 import { buildTeamAnalyticsMetrics, getTeamAnalyticsBaseData } from '@/features/stats/team-analytics/data.js';
@@ -245,11 +245,7 @@ export function TeamAnalyticsPage() {
   const handleFilterChange = <K extends keyof FilterScope>(field: K, value: FilterScope[K]) => {
     if (field === 'team') {
       const nextTeam = setActiveTeam(String(value || ''));
-      setScope(prev => ({
-        ...prev,
-        team: nextTeam,
-        ...(nextTeam ? { year: '', competition: '', level: '', ageGroup: '', gender: '' } : {}),
-      }));
+      setScope(prev => pruneScopeForTeam(baseData?.filterRows || [], prev, nextTeam) as FilterScope);
       return;
     }
     updateField(field, value);

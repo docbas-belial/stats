@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { canWriteData } from '@/app/auth.js';
+import { formatGenderLabel, isMixGenderAllowed } from '@/shared/config/constants.js';
 import { state } from '@/shared/config/state.js';
 import { audit, now, txGet, txPut } from '@/shared/db/index.js';
 import { setActiveTeam, syncActiveTeam } from '@/shared/ui/active-team.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
+import { getFacetedFilterOptions, pruneScopeForTeam, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
 import {
   _aggregateScopedEntries,
   _buildPlayerDirectoryData,
@@ -205,7 +206,7 @@ export function PlayersPage() {
     const subtitleParts: string[] = [];
     if (effectiveComp) subtitleParts.push(effectiveComp);
     if (effectiveLevel) subtitleParts.push(effectiveLevel === 'Club' && effectiveAge ? `Club (${effectiveAge})` : effectiveLevel);
-    if (effectiveGender) subtitleParts.push(effectiveGender === 'Putra' ? 'Men' : effectiveGender === 'Putri' ? 'Women' : effectiveGender);
+    if (effectiveGender) subtitleParts.push(formatGenderLabel(effectiveGender));
     if (effectiveYear) subtitleParts.push(effectiveYear);
 
     const effectiveScope: FilterScope = {
@@ -262,11 +263,17 @@ export function PlayersPage() {
         return;
       }
       const nextTeam = setActiveTeam(raw);
-      setScope(prev => ({
-        ...prev,
-        team: nextTeam,
-        ...(nextTeam ? { year: '', competition: '', level: '', ageGroup: '', gender: '' } : {}),
-      }));
+      const facetRows = dirData
+        ? dirData.players.flatMap(p => (dirData.careerByPid[p.id]?.entries || []).map(e => ({
+            year: e.year || '',
+            competition: e.competition || '',
+            level: e.level || '',
+            ageGroup: e.ageGroup || '',
+            gender: e.gender || '',
+            team: e.team || '',
+          })))
+        : [];
+      setScope(prev => pruneScopeForTeam(facetRows, prev, nextTeam) as FilterScope);
       return;
     }
     updateField(field, value);
@@ -326,6 +333,7 @@ export function PlayersPage() {
         year: s.year,
         competition: s.competition,
         level: s.level,
+        ageGroup: s.ageGroup,
         gender: s.gender,
         team: s.team && s.team !== '__no_match__' ? s.team : '',
         section: 'Box Score',
@@ -347,6 +355,11 @@ export function PlayersPage() {
 
   const { effectiveScope, subtitle, hasTableMode, visiblePlayers, unplayedPlayers, statsByPid, quickPickTeams, totalCount, filterOptions } = derived;
   const isClub = effectiveScope.level === 'Club';
+  const isUnplayedMode = effectiveScope.team === '__no_match__';
+  const isLevelLocked = Boolean(effectiveScope.team) && !isUnplayedMode && filterOptions.levels.length === 1;
+  const genderOptions = isMixGenderAllowed(effectiveScope.level) && !filterOptions.genders.includes('MIX')
+    ? [...filterOptions.genders, 'MIX']
+    : filterOptions.genders;
   const hasFilters = Boolean(search || effectiveScope.year || effectiveScope.competition || effectiveScope.level || effectiveScope.ageGroup || effectiveScope.gender || effectiveScope.team);
   const heroTitle = effectiveScope.team === '__no_match__'
     ? 'New Roster (Not Yet Playing)'
@@ -432,7 +445,13 @@ export function PlayersPage() {
 
           <label className="flex flex-col gap-1.5">
             <span className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Year</span>
-            <select className={SEARCH_FIELD_CLS} value={effectiveScope.year} onChange={e => handleFilterChange('year', e.target.value)}>
+            <select
+              className={`${SEARCH_FIELD_CLS} disabled:cursor-not-allowed disabled:opacity-60`}
+              disabled={isUnplayedMode}
+              title={isUnplayedMode ? 'Not applicable for players with no matches yet' : undefined}
+              value={isUnplayedMode ? '' : effectiveScope.year}
+              onChange={e => handleFilterChange('year', e.target.value)}
+            >
               <option value="">All Years</option>
               {filterOptions.years.map(y => <option key={y} value={y}>{y}</option>)}
             </select>
@@ -440,7 +459,13 @@ export function PlayersPage() {
 
           <label className="flex flex-col gap-1.5">
             <span className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Competition</span>
-            <select className={SEARCH_FIELD_CLS} value={effectiveScope.competition} onChange={e => handleFilterChange('competition', e.target.value)}>
+            <select
+              className={`${SEARCH_FIELD_CLS} disabled:cursor-not-allowed disabled:opacity-60`}
+              disabled={isUnplayedMode}
+              title={isUnplayedMode ? 'Not applicable for players with no matches yet' : undefined}
+              value={isUnplayedMode ? '' : effectiveScope.competition}
+              onChange={e => handleFilterChange('competition', e.target.value)}
+            >
               <option value="">All Competitions</option>
               {filterOptions.competitions.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
@@ -448,8 +473,14 @@ export function PlayersPage() {
 
           <label className="flex flex-col gap-1.5">
             <span className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Level</span>
-            <select className={SEARCH_FIELD_CLS} value={effectiveScope.level} onChange={e => handleFilterChange('level', e.target.value as Level | '')}>
-              <option value="">All Levels</option>
+            <select
+              className={`${SEARCH_FIELD_CLS} disabled:cursor-not-allowed disabled:opacity-75`}
+              disabled={isLevelLocked}
+              title={isLevelLocked ? 'Fixed level for the selected team' : undefined}
+              value={effectiveScope.level}
+              onChange={e => handleFilterChange('level', e.target.value as Level | '')}
+            >
+              {!isLevelLocked && <option value="">All Levels</option>}
               {filterOptions.levels.map(lv => <option key={lv} value={lv}>{lv}</option>)}
             </select>
           </label>
@@ -457,7 +488,13 @@ export function PlayersPage() {
           {isClub && (
             <label className="flex flex-col gap-1.5">
               <span className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Age Group</span>
-              <select className={SEARCH_FIELD_CLS} value={effectiveScope.ageGroup} onChange={e => handleFilterChange('ageGroup', e.target.value as ClubAgeGroup | '')}>
+              <select
+                className={`${SEARCH_FIELD_CLS} disabled:cursor-not-allowed disabled:opacity-60`}
+                disabled={isUnplayedMode}
+                title={isUnplayedMode ? 'Not applicable for players with no matches yet' : undefined}
+                value={isUnplayedMode ? '' : effectiveScope.ageGroup}
+                onChange={e => handleFilterChange('ageGroup', e.target.value as ClubAgeGroup | '')}
+              >
                 <option value="">U8–U18</option>
                 {filterOptions.ageGroups.map(a => <option key={a} value={a}>{a}</option>)}
               </select>
@@ -468,8 +505,8 @@ export function PlayersPage() {
             <span className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Gender</span>
             <select className={SEARCH_FIELD_CLS} value={effectiveScope.gender} onChange={e => handleFilterChange('gender', e.target.value as Gender | '')}>
               <option value="">All Genders</option>
-              {filterOptions.genders.map(g => (
-                <option key={g} value={g}>{g === 'Putra' ? 'Men' : g === 'Putri' ? 'Women' : g}</option>
+              {genderOptions.map(g => (
+                <option key={g} value={g}>{formatGenderLabel(g)}</option>
               ))}
             </select>
           </label>

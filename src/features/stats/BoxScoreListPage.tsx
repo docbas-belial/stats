@@ -3,7 +3,7 @@ import { openBoxScore } from '@/app/router.js';
 import { state } from '@/shared/config/state.js';
 import { getSetting, txGetAll } from '@/shared/db/index.js';
 import { setActiveTeam, syncActiveTeam } from '@/shared/ui/active-team.js';
-import { getFacetedFilterOptions, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
+import { getFacetedFilterOptions, pruneScopeForTeam, resolveAutoLevel, sortAgeGroups } from '@/shared/ui/filter-options.js';
 import { loadMatchMetaMap } from '@/shared/utils/match-utils.js';
 import {
   _clearSavedBoxScoreFilters,
@@ -69,19 +69,19 @@ export function BoxScoreListPage() {
     return () => { cancelled = true; };
   }, []);
 
-  const derived = useMemo(() => {
-    const filterRows = matches.flatMap(m => {
-      const meta = metaByMatch[m.id] || {};
-      const base = {
-        year: meta.year || '',
-        competition: meta.competition || m.competition || '',
-        level: meta.level || '',
-        ageGroup: meta.ageGroup || '',
-        gender: meta.gender || '',
-      };
-      return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(tm => ({ ...base, team: tm }));
-    });
+  const filterRows = useMemo(() => matches.flatMap(m => {
+    const meta = metaByMatch[m.id] || {};
+    const base = {
+      year: meta.year || '',
+      competition: meta.competition || m.competition || '',
+      level: meta.level || '',
+      ageGroup: meta.ageGroup || '',
+      gender: meta.gender || '',
+    };
+    return [...new Set([m.home_team, m.opponent].filter(Boolean))].map(tm => ({ ...base, team: tm }));
+  }), [matches, metaByMatch]);
 
+  const derived = useMemo(() => {
     const facets = getFacetedFilterOptions(filterRows, {
       year: scope.year,
       competition: scope.competition,
@@ -137,7 +137,7 @@ export function BoxScoreListPage() {
         teams: [...teamSet].sort((a, b) => a.localeCompare(b)),
       },
     };
-  }, [matches, metaByMatch, scope]);
+  }, [filterRows, matches, metaByMatch, scope]);
 
   useEffect(() => {
     const s = derived.effectiveScope;
@@ -153,11 +153,7 @@ export function BoxScoreListPage() {
   const handleFilterChange = <K extends keyof FilterScope>(field: K, value: FilterScope[K]) => {
     if (field === 'team') {
       const nextTeam = setActiveTeam(String(value || ''));
-      setScope(prev => ({
-        ...prev,
-        team: nextTeam,
-        ...(nextTeam ? { year: '', competition: '', level: '', ageGroup: '', gender: '' } : {}),
-      }));
+      setScope(prev => pruneScopeForTeam(filterRows, prev, nextTeam) as FilterScope);
       return;
     }
     updateField(field, value);
