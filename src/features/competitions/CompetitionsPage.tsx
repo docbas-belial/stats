@@ -133,9 +133,7 @@ export function CompetitionsPage() {
       gender: global.gender || state.competitionsGender || '',
     };
   });
-  const [minGpSetting, setMinGpSetting] = useState<number>(() => (
-    Math.max(1, parseInt(String(state.competitionsMinGp || 1), 10) || 1)
-  ));
+  const [leaderMode, setLeaderMode] = useState<'total' | 'average'>('total');
 
   const loadData = useCallback(async () => {
     try {
@@ -268,19 +266,13 @@ export function CompetitionsPage() {
           .filter(group => group.standings.length > 0)
       : [];
 
-    const maxGp = playersAgg.reduce((max, p) => Math.max(max, p.gp || 0), 0);
-    const effectiveMinGp = Math.min(minGpSetting, Math.max(1, maxGp));
     const leaderGroups = hasFilter
-      ? (buildCompetitionLeaders(playersAgg, { minGp: effectiveMinGp }) as Array<{
+      ? (buildCompetitionLeaders(playersAgg, { minGp: 1, mode: leaderMode }) as Array<{
           label: string;
           title: string;
           rows: Array<{ name: string; team?: string; gp: number; valueText: string }>;
         }>)
       : [];
-
-    const gpOptions = [...new Set([1, 2, 3, 5, 10].filter(n => n <= Math.max(1, maxGp)))];
-    if (!gpOptions.includes(effectiveMinGp)) gpOptions.push(effectiveMinGp);
-    gpOptions.sort((a, b) => a - b);
 
     return {
       years,
@@ -296,11 +288,9 @@ export function CompetitionsPage() {
       standingsGroups,
       showYearInStandings: new Set(standingsGroups.map(g => g.year).filter(Boolean)).size > 1,
       leaderGroups,
-      effectiveMinGp,
-      gpOptions,
       hasLeaderRows: leaderGroups.some(g => g.rows.length > 0),
     };
-  }, [comps, allMatches, players, rosters, pmsList, defaultTeamName, gsMap, metaByMatch, filters, minGpSetting]);
+  }, [comps, allMatches, players, rosters, pmsList, defaultTeamName, gsMap, metaByMatch, filters, leaderMode]);
 
   useEffect(() => {
     const e = derived.effective;
@@ -309,8 +299,7 @@ export function CompetitionsPage() {
     state.competitionsLevel = e.level;
     state.competitionsAgeGroup = e.ageGroup;
     state.competitionsGender = e.gender;
-    state.competitionsMinGp = minGpSetting;
-  }, [derived.effective, minGpSetting]);
+  }, [derived.effective]);
 
   const handleFilterChange = (field: keyof CompFilters, value: string) => {
     setFilters(prev => {
@@ -661,30 +650,30 @@ export function CompetitionsPage() {
                 <div className="overflow-x-auto border-t border-border-subtle">
                   <table className="w-full border-collapse text-xs tabular-nums">
                     <thead>
-                      <tr className="border-b border-border-subtle text-left text-[10.5px] tracking-wider text-slate-400 uppercase">
-                        <th className="py-2 pr-2">Rank</th>
-                        <th className="px-3 py-2">Team</th>
-                        <th className="px-2 py-2 text-right">GP</th>
-                        <th className="px-2 py-2 text-right">W</th>
-                        <th className="px-2 py-2 text-right">L</th>
-                        <th className="px-2 py-2 text-right">PTS</th>
-                        <th className="px-2 py-2 text-right">PF</th>
-                        <th className="px-2 py-2 text-right">PA</th>
-                        <th className="py-2 pl-2 text-right">+/-</th>
+                      <tr className="border-b border-border-subtle text-[10.5px] tracking-wider text-slate-400 uppercase">
+                        <th className="px-2 py-2 text-center">Rank</th>
+                        <th className="px-3 py-2 text-center">Team</th>
+                        <th className="px-2 py-2 text-center">GP</th>
+                        <th className="px-2 py-2 text-center">W</th>
+                        <th className="px-2 py-2 text-center">L</th>
+                        <th className="px-2 py-2 text-center">PTS</th>
+                        <th className="px-2 py-2 text-center">PF</th>
+                        <th className="px-2 py-2 text-center">PA</th>
+                        <th className="px-2 py-2 text-center">+/-</th>
                       </tr>
                     </thead>
                     <tbody>
                       {group.standings.map(row => (
                         <tr key={row.team} className="border-b border-border-subtle/60 hover:bg-elevated/40">
-                          <td className={`py-2 pr-2 font-bold ${row.rank <= 3 ? 'text-brand-light' : 'text-slate-400'}`}>{row.rank}</td>
-                          <td className="px-3 py-2 font-semibold text-slate-100">{row.team}</td>
-                          <td className="px-2 py-2 text-right font-mono">{row.gp}</td>
-                          <td className="px-2 py-2 text-right font-mono">{row.w}</td>
-                          <td className="px-2 py-2 text-right font-mono">{row.l}</td>
-                          <td className="px-2 py-2 text-right font-mono font-bold text-white">{row.pts}</td>
-                          <td className="px-2 py-2 text-right font-mono">{row.pf}</td>
-                          <td className="px-2 py-2 text-right font-mono">{row.pa}</td>
-                          <td className={`py-2 pl-2 text-right font-mono font-bold ${row.diff > 0 ? 'text-emerald-400' : row.diff < 0 ? 'text-rose-400' : 'text-slate-400'}`}>
+                          <td className={`px-2 py-2 text-center font-bold ${row.rank <= 3 ? 'text-brand-light' : 'text-slate-400'}`}>{row.rank}</td>
+                          <td className="px-3 py-2 text-left font-semibold text-slate-100">{row.team}</td>
+                          <td className="px-2 py-2 text-center font-mono">{row.gp}</td>
+                          <td className="px-2 py-2 text-center font-mono">{row.w}</td>
+                          <td className="px-2 py-2 text-center font-mono">{row.l}</td>
+                          <td className="px-2 py-2 text-center font-mono font-bold text-white">{row.pts}</td>
+                          <td className="px-2 py-2 text-center font-mono">{row.pf}</td>
+                          <td className="px-2 py-2 text-center font-mono">{row.pa}</td>
+                          <td className={`px-2 py-2 text-center font-mono font-bold ${row.diff > 0 ? 'text-emerald-400' : row.diff < 0 ? 'text-rose-400' : 'text-slate-400'}`}>
                             {row.diff > 0 ? '+' : ''}{row.diff}
                           </td>
                         </tr>
@@ -701,16 +690,19 @@ export function CompetitionsPage() {
               <span className="inline-flex items-center gap-2 text-sm font-extrabold text-white">
                 <FlameIcon size={16} /> Top Performances
               </span>
-              <div className="flex items-center gap-2">
-                <label className="text-xs text-slate-400">Min. games</label>
-                <select
-                  className={`${FIELD_CLS} h-8 !min-h-0 !w-auto min-w-[90px] rounded-lg !px-2.5 text-xs`}
-                  value={derived.effectiveMinGp}
-                  onChange={e => setMinGpSetting(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                  aria-label="Minimum games played"
-                >
-                  {derived.gpOptions.map(n => <option key={n} value={n}>{n} GP</option>)}
-                </select>
+              <div className="inline-flex gap-[3px] rounded-xl border border-border-subtle bg-card p-[3px]">
+                {([['total', 'Total'], ['average', 'Per Game']] as const).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setLeaderMode(mode)}
+                    className={`cursor-pointer rounded-lg px-3 py-[5px] text-xs font-semibold transition ${
+                      leaderMode === mode ? 'bg-brand text-white shadow' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -720,7 +712,9 @@ export function CompetitionsPage() {
                   <div key={group.label} className="min-w-0 overflow-hidden rounded-xl border border-border-subtle bg-elevated px-3.5 py-3">
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <StatusPill label={group.label} tone="brand" />
-                      <span className="text-[11px] whitespace-nowrap text-slate-400">{group.title} / game</span>
+                      <span className="text-[11px] whitespace-nowrap text-slate-400">
+                        {leaderMode === 'total' ? `${group.title} (total)` : `${group.title} / game`}
+                      </span>
                     </div>
                     {group.rows.length > 0 ? group.rows.map((p, idx) => (
                       <div key={`${group.label}-${p.name}-${idx}`} className={`flex items-baseline gap-2 py-1 ${idx === 0 ? '' : 'border-t border-border-subtle/70'}`}>
@@ -745,7 +739,7 @@ export function CompetitionsPage() {
               <div className="px-5 py-7 text-center">
                 <div className="text-sm font-bold text-slate-200">No Top Performer data yet</div>
                 <div className="mt-1 text-[13px] text-slate-400">
-                  Sync competition box scores or lower the minimum games to see leaders.
+                  Sync competition box scores to see leaders.
                 </div>
               </div>
             )}

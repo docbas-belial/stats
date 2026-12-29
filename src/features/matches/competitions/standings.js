@@ -5,12 +5,12 @@ import {
 } from '../../../shared/config/constants.js';
 
 export const LEADER_CATEGORIES = [
-  { id: 'pts', label: 'PTS', title: 'Points', key: 'ppg', fmt: p => p.ppg.toFixed(1) },
-  { id: 'reb', label: 'REB', title: 'Rebounds', key: 'rpg', fmt: p => p.rpg.toFixed(1) },
-  { id: 'ast', label: 'AST', title: 'Assists', key: 'apg', fmt: p => p.apg.toFixed(1) },
-  { id: 'stl', label: 'STL', title: 'Steals', key: 'spg', fmt: p => p.spg.toFixed(1) },
-  { id: 'blk', label: 'BLK', title: 'Blocks', key: 'bpg', fmt: p => p.bpg.toFixed(1) },
-  { id: 'eff', label: 'EFF', title: 'Efficiency', key: 'effPg', fmt: p => p.effPg.toFixed(1) },
+  { id: 'pts', label: 'PTS', title: 'Points', key: 'ppg', totalKey: 'pts', fmt: p => p.ppg.toFixed(1) },
+  { id: 'reb', label: 'REB', title: 'Rebounds', key: 'rpg', totalKey: 'trb', fmt: p => p.rpg.toFixed(1) },
+  { id: 'ast', label: 'AST', title: 'Assists', key: 'apg', totalKey: 'ast', fmt: p => p.apg.toFixed(1) },
+  { id: 'stl', label: 'STL', title: 'Steals', key: 'spg', totalKey: 'stl', fmt: p => p.spg.toFixed(1) },
+  { id: 'blk', label: 'BLK', title: 'Blocks', key: 'bpg', totalKey: 'blk', fmt: p => p.bpg.toFixed(1) },
+  { id: 'eff', label: 'EFF', title: 'Efficiency', key: 'effPg', totalKey: 'eff', fmt: p => p.effPg.toFixed(1) },
 ];
 
 export function dateValue(value) {
@@ -153,17 +153,22 @@ export function computeCompetitionStandings(matches = []) {
   return ranked.map((row, i) => ({ ...row, rank: i + 1 }));
 }
 
-export function buildCompetitionLeaders(playersAgg = [], { minGp = 1, limit = 5 } = {}) {
+export function buildCompetitionLeaders(playersAgg = [], { minGp = 1, limit = 5, mode = 'average' } = {}) {
+  const isTotal = mode === 'total';
   const eligible = playersAgg.filter(p => (p.gp || 0) >= minGp);
   return LEADER_CATEGORIES.map(category => {
+    const statKey = isTotal ? category.totalKey : category.key;
     const rows = [...eligible]
       .sort((a, b) => (
-        (b[category.key] || 0) - (a[category.key] || 0)
+        (Number(b[statKey]) || 0) - (Number(a[statKey]) || 0)
         || (b.gp || 0) - (a.gp || 0)
         || a.name.localeCompare(b.name)
       ))
       .slice(0, limit)
-      .map(p => ({ ...p, valueText: category.fmt(p) }));
+      .map(p => ({
+        ...p,
+        valueText: isTotal ? String(Math.round(Number(p[statKey]) || 0)) : category.fmt(p),
+      }));
     return { ...category, rows };
   });
 }
