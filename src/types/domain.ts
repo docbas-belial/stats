@@ -116,6 +116,11 @@ export interface TeamMatchStat {
   blk?: number | null;
   tov?: number | null;
   pf?: number | null;
+  pts_paint?: number | null;
+  pts_from_tov?: number | null;
+  pts_fastbreak?: number | null;
+  pts_second_chance?: number | null;
+  pts_bench?: number | null;
   created_at?: string;
   updated_at?: string;
 }
