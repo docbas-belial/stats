@@ -476,7 +476,7 @@ export async function renderPlayerReportPage(targetEl = null) {
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Player</span>
           <select class="${selectClass}" onchange="changePlayerReportFilter('player', this.value)" ${!teamPlayers.length ? 'disabled' : ''}>
-            <option value="">— Select Player —</option>
+            <option value="">Select Player</option>
             ${teamPlayers.map(p => `<option value="${encodeURIComponent(p.name)}" ${state.prPlayer.toLowerCase() === p.name.toLowerCase() ? 'selected' : ''}>${p.number != null ? `#${p.number} ` : ''}${escapeHtml(p.name)}</option>`).join('')}
           </select>
         </label>

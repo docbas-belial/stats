@@ -31,7 +31,7 @@ export function renderDetailTab(d) {
     </div>
 
     <div class="${UI_CARD_CLS} rounded-2xl bg-surface" style="margin-bottom:16px">
-      <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Game by Game — Points, Rebounds &amp; EFF</span></div>
+      <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Game by Game: Points, Rebounds &amp; EFF</span></div>
       ${renderGameByGameChart(gameRows)}
     </div>
 
@@ -285,7 +285,7 @@ export function renderTeamContributionTab(d) {
 
       <div class="${UI_CARD_CLS} rounded-2xl bg-surface">
         <div class="${UI_CARD_HEADER_CLS}">
-          <span class="${UI_CARD_TITLE_CLS}">PTS &amp; REB / G — ${escapeHtml(player.team)}</span>
+          <span class="${UI_CARD_TITLE_CLS}">PTS &amp; REB / G: ${escapeHtml(player.team)}</span>
           <span style="font-size:10.5px;color:#94a3b8">
             <span style="color:#60a5fa">■</span> PTS &nbsp;<span style="color:#fbbf24">■</span> REB
           </span>
@@ -404,7 +404,7 @@ export function renderRatingTab(d) {
     </div>
 
     <div class="${UI_CARD_CLS} rounded-2xl bg-surface">
-      <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">OVR Roster — ${escapeHtml(player.team)}</span></div>
+      <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">OVR Roster: ${escapeHtml(player.team)}</span></div>
       <div style="display:flex;flex-direction:column;gap:6px">
         ${ovrRoster.map((rp, idx) => {
     const isMe = rp.name.toLowerCase() === player.name.toLowerCase();
@@ -430,8 +430,8 @@ export function renderRecapTab(d) {
         <div class="${UI_CARD_HEADER_CLS}"><span class="${UI_CARD_TITLE_CLS}">Skill Profile</span></div>
         ${renderRadarSvg(stats.percentiles)}
       </div>
-      <div class="${UI_CARD_CLS} rounded-2xl bg-surface" style="display:flex;flex-direction:column;justify-content:center;background:linear-gradient(145deg,#0b1120 0%,#131c31 100%)">
-        <div style="font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#60a5fa;margin-bottom:6px">SCOUTING VERDICT</div>
+      <div class="${UI_CARD_CLS} rounded-2xl bg-surface" style="display:flex;flex-direction:column;justify-content:center;background:#0e1525">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#60a5fa;margin-bottom:6px">Scouting Verdict</div>
         <div style="font-size:26px;font-weight:900;line-height:1.18;color:#f8fafc;margin-bottom:12px">${escapeHtml(insights.verdictTitle)}</div>
         <div style="font-size:13px;color:#cbd5e1;line-height:1.6">${escapeHtml(insights.verdictDesc)}</div>
       </div>

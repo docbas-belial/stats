@@ -215,7 +215,7 @@ export function BoxScoreListPage() {
           scope={effectiveScope}
           options={filterOptions}
           onChange={handleFilterChange}
-          teamPlaceholder="— Select Team —"
+          teamPlaceholder="Select Team"
         />
       </section>
 

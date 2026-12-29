@@ -335,7 +335,7 @@ async function renderAnalytics() {
 
           <div class="px-4.5 py-4 rounded-xl bg-elevated border border-subtle">
             <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Pace</div>
-            <div class="mt-1.5 leading-tight text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-purple-400">${adv.pace}</div>
+            <div class="mt-1.5 leading-tight text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-slate-100">${adv.pace}</div>
             <div class="mt-1.5 text-xs text-slate-400">Possessions per 40 min</div>
           </div>
         </section>
@@ -425,8 +425,8 @@ async function renderAnalytics() {
         ['Forced TOV%', advOpp.tovPct !== 'N/A' ? `${advOpp.tovPct}%` : 'N/A', 'Opp turnovers / play', 'text-emerald-400'],
         ['DRB%', drbPct, 'Team DRB / (DRB + Opp ORB)', 'text-emerald-400'],
         ['Opp FT Rate', advOpp.ftRate, 'Opp FTA / Opp FGA', 'text-amber-court'],
-        ['SPG', spg, 'Steals per game', 'text-cyan-400'],
-        ['BPG', bpg, 'Blocks per game', 'text-purple-400'],
+        ['SPG', spg, 'Steals per game', 'text-brand-light'],
+        ['BPG', bpg, 'Blocks per game', 'text-slate-100'],
         ['PF/G', pfPg, 'Personal fouls / game', 'text-rose-400'],
       ].map(([label, val, sub, color]) => `
               <div class="px-3.5 py-3 rounded-xl bg-elevated border border-subtle">

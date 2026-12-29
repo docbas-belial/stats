@@ -199,7 +199,7 @@ export function renderPlayersGrid(active, inactive, careerByPid = {}, {
         <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums">${totTov}</td>
         <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-amber-court">${totPf}</td>
         <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-emerald-400">${totEff}</td>
-        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-cyan-400">${efgPct}</td>
+        <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-brand-light">${efgPct}</td>
       </tr>
     </tfoot>`;
   };
@@ -326,7 +326,7 @@ export function playerRow(p, c, statMode = 'average') {
     <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-slate-300">${tovVal}</td>
     <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums text-amber-court">${pfVal}</td>
     <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums font-bold ${effColorClass}">${effVal}</td>
-    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums font-semibold text-cyan-400">${efgPct}</td>
+    <td class="px-2 py-[9px] text-[12.5px] whitespace-nowrap text-center font-mono tabular-nums font-semibold text-brand-light">${efgPct}</td>
   </tr>`;
 }
 

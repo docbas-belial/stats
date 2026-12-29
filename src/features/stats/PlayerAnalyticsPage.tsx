@@ -300,8 +300,8 @@ export function PlayerAnalyticsPage() {
       )}
       {showShooting && (
         <>
-          <td className={`${TD_CLS} font-semibold text-cyan-400`}>{s.efgPctVal != null ? `${s.efgPctVal.toFixed(1)}%` : '—'}</td>
-          <td className={`${TD_CLS} font-semibold text-cyan-300`}>{s.tsPctVal != null ? `${s.tsPctVal.toFixed(1)}%` : '—'}</td>
+          <td className={`${TD_CLS} font-semibold text-brand-light`}>{s.efgPctVal != null ? `${s.efgPctVal.toFixed(1)}%` : '—'}</td>
+          <td className={`${TD_CLS} font-semibold text-slate-100`}>{s.tsPctVal != null ? `${s.tsPctVal.toFixed(1)}%` : '—'}</td>
           <td className={`${TD_CLS} font-bold text-amber-court`}>{s.pppVal != null ? s.pppVal.toFixed(2) : '—'}</td>
         </>
       )}
@@ -375,7 +375,7 @@ export function PlayerAnalyticsPage() {
           </div>
           <div className="rounded-xl border border-subtle bg-elevated px-4.5 py-4">
             <div className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">True Shooting</div>
-            <div className="mt-1.5 font-mono text-2xl leading-tight font-extrabold text-cyan-300 tabular-nums">
+            <div className="mt-1.5 font-mono text-2xl leading-tight font-extrabold text-brand-light tabular-nums">
               {topTs?.s.tsPctVal != null ? `${topTs.s.tsPctVal.toFixed(1)}%` : '—'}
             </div>
             <div className="mt-1 truncate text-xs text-slate-300">{topTs?.p.name || '—'}</div>

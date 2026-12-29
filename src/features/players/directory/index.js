@@ -270,7 +270,7 @@ async function renderPlayers() {
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Team</span>
           <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" id="player-team-filter" onchange="filterPlayers()">
-            <option value="">— Select Team —</option>
+            <option value="">Select Team</option>
             <option value="__no_match__" ${state.playersTeam === '__no_match__' ? 'selected' : ''}>Not Yet Playing (New Roster)</option>
             ${allTeams.map(t => `<option value="${escAttr(t)}" ${state.playersTeam === t ? 'selected' : ''}>${safeHtml(t)}</option>`).join('')}
           </select>
@@ -395,7 +395,7 @@ async function filterPlayers() {
   if (teamEl) {
     const scopedTeams = [...scopedTeamsSet].sort((a, b) => a.localeCompare(b));
     if (team && team !== '__no_match__' && !scopedTeamsSet.has(team)) team = '';
-    teamEl.innerHTML = `<option value="">— Select Team —</option>` +
+    teamEl.innerHTML = `<option value="">Select Team</option>` +
       `<option value="__no_match__" ${team === '__no_match__' ? 'selected' : ''}>Not Yet Playing (New Roster)</option>` +
       scopedTeams.map(t => `<option value="${t.replace(/"/g, '&quot;')}" ${team === t ? 'selected' : ''}>${safeHtml(t)}</option>`).join('');
   }

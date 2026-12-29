@@ -513,7 +513,7 @@ export function BoxScoreDetailPage() {
           </div>
 
           <div className="flex flex-col items-center gap-1 rounded-[10px] border border-border-subtle bg-surface/85 px-3 py-1.5">
-            <span className="text-[11px] font-extrabold tracking-widest text-slate-400">{match.status === 'live' ? 'LIVE' : 'FINAL'}</span>
+            <span className="text-[11px] font-extrabold tracking-wide text-slate-400">{match.status === 'live' ? 'LIVE' : 'FINAL'}</span>
             <span className="font-mono text-[10px] text-slate-500 tabular-nums">{diff !== 0 ? `${diff > 0 ? '+' : ''}${diff} PTS` : 'VS'}</span>
           </div>
 
@@ -692,7 +692,7 @@ export function BoxScoreDetailPage() {
           ) : (
             <div className="rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-extrabold text-white">{match.opponent} — Team Stats</span>
+                <span className="text-sm font-extrabold text-white">{match.opponent}: Team Stats</span>
                 <span className="text-[11px] text-slate-400">{oppStored ? 'Manual input' : 'No data yet'}</span>
               </div>
               <div className="overflow-x-auto border-t border-border-subtle">

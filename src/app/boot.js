@@ -214,7 +214,7 @@ async function bootAuthenticatedApp(storagePromise = null) {
 
   } catch (err) {
     console.error('[BSM] Init error:', err);
-    if (statusEl) statusEl.textContent = 'Error — ' + err.message;
+    if (statusEl) statusEl.textContent = 'Error: ' + err.message;
     if (progressEl) progressEl.style.background = '#ef4444';
     setTimeout(async () => {
       state.dbReady = true;

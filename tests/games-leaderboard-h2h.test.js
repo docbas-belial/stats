@@ -112,7 +112,7 @@ describe('Competition Leaderboard (Per Game vs Total & eFG% min FGA)', () => {
   it('switches between Per Game and Total modes with appropriate labels and totals', () => {
     const perGameHtml = renderLeaderboardTab(ctx);
     expect(perGameHtml).toContain('Stocks/G');
-    expect(perGameHtml).toContain('Competition Leaderboard — Points Per Game');
+    expect(perGameHtml).toContain('Competition Leaderboard: Points Per Game');
     // Budi: (28+14)/2 = 21.0 PPG, Adi: (24+12)/2 = 18.0 PPG
     expect(globalThis.window._lbRows[0].name).toBe('Budi');
     expect(globalThis.window._lbRows[0].ppg).toBeCloseTo(21.0);
@@ -121,7 +121,7 @@ describe('Competition Leaderboard (Per Game vs Total & eFG% min FGA)', () => {
     const totalHtml = tabContent.innerHTML;
     expect(totalHtml).toContain('PTS');
     expect(totalHtml).toContain('Total EFF');
-    expect(totalHtml).toContain('Competition Leaderboard — Total Points');
+    expect(totalHtml).toContain('Competition Leaderboard: Total Points');
     // Budi: 42 PTS, Adi: 36 PTS
     expect(globalThis.window._lbRows[0].pts).toBe(42);
     expect(totalHtml).toContain('>42<');
@@ -143,7 +143,7 @@ describe('Competition Leaderboard (Per Game vs Total & eFG% min FGA)', () => {
   it('supports TS% (min FGA qualified) and AST/TO categories, Gold/Silver/Bronze podium, and sticky Player column', () => {
     setLeaderboardField('category', 'ts');
     const tsHtml = tabContent.innerHTML;
-    expect(tsHtml).toContain('Competition Leaderboard — True Shooting %');
+    expect(tsHtml).toContain('Competition Leaderboard: True Shooting %');
     expect(tsHtml).toContain('Min. 10 FGA');
     expect(globalThis.window._lbRows.some(p => p.name === 'Bench1')).toBe(false);
     expect(tsHtml).toContain('sticky left-0');
@@ -154,7 +154,7 @@ describe('Competition Leaderboard (Per Game vs Total & eFG% min FGA)', () => {
 
     setLeaderboardField('category', 'ast_to');
     const astToHtml = tabContent.innerHTML;
-    expect(astToHtml).toContain('Competition Leaderboard — Assist-to-Turnover Ratio');
+    expect(astToHtml).toContain('Competition Leaderboard: Assist-to-Turnover Ratio');
     expect(astToHtml).toContain('AST/TO');
 
     // No duplicate stat columns when PPG is active
@@ -267,8 +267,8 @@ describe('Head-to-Head (Team filters in Compare Players & Match History in Compa
     const html = tabContent.innerHTML;
 
     expect(html).toContain('Direct Head-to-Head (1)');
-    expect(html).toContain('Match History — Team A (2)');
-    expect(html).toContain('Match History — Team B (2)');
+    expect(html).toContain('Match History: Team A (2)');
+    expect(html).toContain('Match History: Team B (2)');
     expect(html).toContain("openBoxScore('m1')");
     expect(html).toContain("openBoxScore('m2')");
     expect(html).toContain("openBoxScore('m3')");
@@ -279,8 +279,8 @@ describe('Head-to-Head (Team filters in Compare Players & Match History in Compa
     setH2hField('teamB', 'Team D');
     const noDirectHtml = tabContent.innerHTML;
     expect(noDirectHtml).not.toContain('Direct Head-to-Head');
-    expect(noDirectHtml).toContain('Match History — Team A (2)');
-    expect(noDirectHtml).toContain('Match History — Team D (1)');
+    expect(noDirectHtml).toContain('Match History: Team A (2)');
+    expect(noDirectHtml).toContain('Match History: Team D (1)');
   });
 
   it('pre-selects Team A & Team B in Compare Players and filters player dropdowns by team', () => {
@@ -326,7 +326,7 @@ describe('Head-to-Head (Team filters in Compare Players & Match History in Compa
 
     mod.swapH2hTeams();
     const swappedHtml = tabContent.innerHTML;
-    expect(swappedHtml).toContain('Match History — Team B (2)');
+    expect(swappedHtml).toContain('Match History: Team B (2)');
 
     // Switch to Compare Players with shot coordinates
     ctx.matchShots = [

@@ -277,7 +277,7 @@ function renderShotChart(d, isPdf) {
       <div class="flex items-center gap-4 text-[11px] ${isPdf ? 'text-slate-700' : 'text-slate-400'}">
         ${isDots
       ? `<span class="flex items-center gap-1.5"><span class="ys-dot-made"></span> Made</span>
-             <span class="flex items-center gap-1.5"><span class="text-rose-500 font-bold">✕</span> Missed</span>`
+             <span class="flex items-center gap-1.5"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#f43f5e" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg> Missed</span>`
       : `<span>10-Zone FIBA Hexbin Chart • FG%</span>`}
       </div>
     </div>

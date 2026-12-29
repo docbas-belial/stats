@@ -56,7 +56,7 @@ export function createExportController(ctx) {
       selected.some(c => (Number(ann.startTime) || 0) <= c.end && (Number(ann.endTime) || 0) >= c.start),
     );
     const payload = {
-      app: 'Your Stats — Video Analysis',
+      app: 'Your Stats: Video Analysis',
       exportedAt: new Date().toISOString(),
       youtubeUrl: vaState.youtubeUrl,
       cuts: selected,

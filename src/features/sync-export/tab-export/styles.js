@@ -159,10 +159,9 @@ export const reportCss = String.raw`
   max-width: 920px;
   width: 100%;
   margin: 0 auto;
-  background:
-    radial-gradient(circle at 90% 6%, rgba(59, 130, 246, 0.16), transparent 40%),
-    linear-gradient(165deg, #0b1120 0%, #0e1629 60%, #090e1c 100%);
+  background: #0b1120;
   border: 1px solid #1e293b;
+  border-top: 4px solid #2563eb;
   border-radius: 18px;
   box-shadow: 0 24px 50px -12px rgba(0, 0, 0, 0.75);
   color: #f8fafc;

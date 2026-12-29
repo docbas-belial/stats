@@ -255,7 +255,7 @@ export function createTimelineController(ctx) {
               data-id="${escapeHtml(cut.id)}"
               class="va-cut-card group rounded-lg border transition-colors p-2.5 cursor-pointer ${
                 isActive
-                  ? 'bg-elevated border-border-subtle border-l-2 border-l-amber-court'
+                  ? 'bg-elevated border-amber-court/60'
                   : 'bg-surface/70 hover:bg-elevated/70 border-border-subtle'
               }"
             >

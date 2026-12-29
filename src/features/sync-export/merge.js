@@ -143,14 +143,14 @@ async function showMergeTeamsModal() {
     <div class="${UI_FORM_GROUP_CLS}">
       <label class="${UI_LABEL_CLS}">Source Team (will be merged)</label>
       <select class="${UI_FIELD_CLS}" id="merge-team-src">
-        <option value="">— Select source team —</option>
+        <option value="">Select source team</option>
         ${opts}
       </select>
     </div>
     <div class="${UI_FORM_GROUP_CLS}">
       <label class="${UI_LABEL_CLS}">Target Team (primary name)</label>
       <select class="${UI_FIELD_CLS}" id="merge-team-dst">
-        <option value="">— Select target team —</option>
+        <option value="">Select target team</option>
         ${opts}
       </select>
     </div>
@@ -256,14 +256,14 @@ async function showMergePlayersModal() {
     <div class="${UI_FORM_GROUP_CLS}">
       <label class="${UI_LABEL_CLS}">Source Player (will be removed)</label>
       <select class="${UI_FIELD_CLS}" id="merge-player-src">
-        <option value="">— Select source player —</option>
+        <option value="">Select source player</option>
         ${opts}
       </select>
     </div>
     <div class="${UI_FORM_GROUP_CLS}">
       <label class="${UI_LABEL_CLS}">Target Player (will be kept)</label>
       <select class="${UI_FIELD_CLS}" id="merge-player-dst">
-        <option value="">— Select target player —</option>
+        <option value="">Select target player</option>
         ${opts}
       </select>
     </div>

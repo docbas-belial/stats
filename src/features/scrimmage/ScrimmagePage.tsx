@@ -370,7 +370,7 @@ export function ScrimmagePage() {
             </div>
             <div className="rounded-xl border border-border-subtle bg-card px-4 py-3.5">
               <div className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">AST/TO · TOV%</div>
-              <div className="mt-1.5 font-mono text-2xl font-extrabold text-purple-400 tabular-nums">
+              <div className="mt-1.5 font-mono text-2xl font-extrabold text-slate-100 tabular-nums">
                 {fmtNum(evalData.astTo, 2)} · {evalData.tovPct != null ? `${evalData.tovPct.toFixed(1)}%` : '—'}
               </div>
               <div className="mt-1 text-xs text-slate-400">{teamTotals.ast} AST · {teamTotals.tov} TOV</div>
@@ -612,7 +612,7 @@ export function ScrimmagePage() {
                         <td className="px-2.5 py-2.5 text-right text-slate-300">{p.blk}</td>
                         <td className="px-2.5 py-2.5 text-right text-rose-400">{p.tov}</td>
                         <td className="px-2.5 py-2.5 text-right text-slate-400">{p.pf}</td>
-                        <td className="px-2.5 py-2.5 text-right font-semibold text-cyan-400">{p.effTotal}</td>
+                        <td className="px-2.5 py-2.5 text-right font-semibold text-brand-light">{p.effTotal}</td>
                         {activeMatch && (
                           <td className="px-2.5 py-2.5 text-right">
                             <button

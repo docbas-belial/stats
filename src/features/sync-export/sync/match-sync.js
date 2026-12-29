@@ -196,7 +196,6 @@ async function _syncSingleMatch(comp, mMeta, { fetchDocFn = _fetchGeniusDoc } = 
     if (sc.player) sc.player = resolvePlayerName(sc.player);
   }
 
-  // Check if match was synced previously
   const matchIndex = (await getSetting('gs_match_index', {})) || {};
   const existingLocalId = matchIndex[mMeta.gsMatchId] || null;
   let existingMatch = existingLocalId ? await txGet('matches', existingLocalId) : null;

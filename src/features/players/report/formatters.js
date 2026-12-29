@@ -74,7 +74,7 @@ export function renderGameByGameChart(gameRows) {
     const shortOpp = g.opponent.length > 11 ? `${g.opponent.slice(0, 10)}…` : g.opponent;
     return `
             <g>
-              <title>${escapeHtml(g.gameLabel)} vs ${escapeHtml(g.opponent)} — ${g.pts} PTS, ${g.trb} REB, EFF ${g.eff}</title>
+              <title>${escapeHtml(g.gameLabel)} vs ${escapeHtml(g.opponent)}: ${g.pts} PTS, ${g.trb} REB, EFF ${g.eff}</title>
               <rect x="${cx - 18}" y="${barBase - ptsH}" width="15" height="${ptsH}" rx="3" fill="#3b82f6"/>
               <text x="${cx - 10.5}" y="${barBase - ptsH - 4}" text-anchor="middle" fill="#93c5fd" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">${g.pts}</text>
               <rect x="${cx + 3}" y="${barBase - rebH}" width="15" height="${rebH}" rx="3" fill="rgba(226,232,240,0.82)"/>

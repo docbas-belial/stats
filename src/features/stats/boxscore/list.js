@@ -167,7 +167,7 @@ async function renderBoxScoreList(allMatches) {
 
     const win = hs != null && as != null ? (hs > as ? 'home' : as > hs ? 'away' : '') : '';
     const sc = (v, side) => `<span class="${win && win !== side ? 'text-slate-500' : 'text-white'}">${v ?? '—'}</span>`;
-    return `<div class="cursor-pointer bg-elevated border border-border-subtle rounded-[14px] px-4 py-3.5 transition-all duration-150 hover:border-brand/60 hover:bg-elevated/90 hover:-translate-y-0.5" onclick="openBoxScore('${m.id}')">
+    return `<button type="button" class="block w-full text-left cursor-pointer bg-elevated border border-border-subtle rounded-[14px] px-4 py-3.5 transition-all duration-150 hover:border-brand/60 hover:bg-elevated/90 hover:-translate-y-0.5" onclick="openBoxScore('${m.id}')">
       <div class="flex justify-between items-center gap-2 text-xs text-slate-400">
         <span>${m.date ? m.date.split('T')[0] : '—'}${m.venue ? ' · ' + _escHtml(m.venue) : ''}</span>
         <span class="inline-flex items-center gap-1.5">
@@ -180,7 +180,7 @@ async function renderBoxScoreList(allMatches) {
         <div class="font-mono text-2xl font-extrabold tabular-nums whitespace-nowrap">${sc(hs, 'home')} <span class="text-slate-500 font-medium">–</span> ${sc(as, 'away')}</div>
         <div class="text-left font-bold text-sm ${isAwaySelected ? 'text-rose-400' : 'text-slate-300'}">${_escHtml(m.opponent)}</div>
       </div>
-    </div>`;
+    </button>`;
   }).join('');
 
   const filterColumnsClass = state.bsLevel === 'Club'
@@ -238,7 +238,7 @@ async function renderBoxScoreList(allMatches) {
         <label class="flex flex-col gap-1.5">
           <span class="text-[10px] font-bold uppercase tracking-wider text-brand-light">Team</span>
           <select class="${UI_FIELD_CLS} h-9 rounded-[10px]" onchange="changeBoxScoreFilter('team', this.value)">
-          <option value="" ${!state.bsTeam ? 'selected' : ''}>— Select Team —</option>
+          <option value="" ${!state.bsTeam ? 'selected' : ''}>Select Team</option>
           ${teams.map(t => `<option value="${_escHtml(t)}" ${state.bsTeam === t ? 'selected' : ''}>${_escHtml(t)}</option>`).join('')}
           </select>
         </label>

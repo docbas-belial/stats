@@ -160,9 +160,9 @@ async function renderSync(targetEl = null) {
         return `
         <div class="inline-flex flex-wrap items-center gap-1.5 rounded-lg border px-3 py-1.5 ${isActive ? 'border-blue-500/60 bg-brand/15' : 'border-border-subtle bg-elevated'}">
           <span class="inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${c.source === 'fotogrit' ? 'border-amber-500/30 bg-amber-500/15 text-amber-court' : 'border-slate-600/40 bg-slate-700/40 text-slate-300'}">${c.source === 'fotogrit' ? 'FG' : 'GS'}</span>
-          <span class="cursor-pointer text-[13px] font-semibold text-slate-100" onclick="selectSavedCompetition('${c.id}')">${c.name}</span>
+          <button type="button" class="cursor-pointer rounded bg-transparent border-0 p-0 text-left text-[13px] font-semibold text-slate-100 hover:text-brand-light transition-colors" onclick="selectSavedCompetition('${c.id}')">${c.name}</button>
           <span class="inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${isCompleted ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300' : 'border-blue-500/30 bg-brand/15 text-brand-light'}">${badgeText}</span>
-          ${allDone ? `<button type="button" class="cursor-pointer rounded-md border border-emerald-500/40 bg-emerald-600/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-600/30" onclick="markCompCompleted('${c.id}')" title="All matches finished">All finishes — Mark Completed?</button>` : ''}
+          ${allDone ? `<button type="button" class="cursor-pointer rounded-md border border-emerald-500/40 bg-emerald-600/20 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-600/30" onclick="markCompCompleted('${c.id}')" title="All matches finished">All finishes, mark completed?</button>` : ''}
           <button type="button" class="inline-flex cursor-pointer items-center justify-center rounded-md border border-border-subtle bg-card px-1.5 py-1 text-[11px] text-slate-300 transition hover:border-red-500/60 hover:bg-red-500/15 hover:text-red-300" onclick="deleteSavedCompetition('${c.id}')" title="Delete competition and all matches" aria-label="Delete competition">${iconTrash(12)}</button>
         </div>`;
       }).join('')}
@@ -243,7 +243,7 @@ function _renderFetchedScheduleCard(sched, activeComp, matchIndex) {
           <span>${sched.matches.length} matches found · ${sched.teams.length} teams</span>
           ${_isCompAllMatchesDone(activeComp, sched) ? `
             <button type="button" class="inline-flex cursor-pointer items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-600/20 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-600/30" onclick="markCompCompleted('${activeComp.id}')">
-              ${iconCheck(12)}<span>All finishes — Mark Completed?</span>
+              ${iconCheck(12)}<span>All finishes, mark completed?</span>
             </button>` : ''}
         </div>
       </div>
