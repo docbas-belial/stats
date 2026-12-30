@@ -2,7 +2,8 @@
 // VIDEO ANALYSIS — TELESTRATOR OVERLAY, FREEZE & AUTO-TRACK
 // ============================================================
 import { toast } from '../../shared/ui/ui.js';
-import { trackLocalPlayerWithAI } from './ai-tracker.js';
+import { txGetAll } from '../../shared/db/index.js';
+import { trackLocalPlayerWithAI, trackMultiplePlayersWithAI } from './ai-tracker.js';
 import {
   getCirclePositionAtTime,
   hitTestAnnotation,
@@ -21,6 +22,98 @@ export function createTelestratorController(ctx) {
   let trackAbortController = null;
   let drawStartPct = null;
   let activeHandleDrag = null; // { annId, handle: 'center' | 'p1' | 'p2' | 'curve' }
+  let cachedMatches = null;
+  let cachedPlayersById = null;
+  let activeRoster = []; // Array<{ name, number }>
+
+  function getLinkedMatchId() {
+    if (!vaState.videoKey) return '';
+    return vaState.linkedMatchByVideo?.[vaState.videoKey] || '';
+  }
+
+  function setLinkedMatchId(matchId) {
+    if (!vaState.videoKey) return;
+    if (!vaState.linkedMatchByVideo || typeof vaState.linkedMatchByVideo !== 'object') {
+      vaState.linkedMatchByVideo = {};
+    }
+    if (!matchId) {
+      delete vaState.linkedMatchByVideo[vaState.videoKey];
+    } else {
+      vaState.linkedMatchByVideo[vaState.videoKey] = matchId;
+    }
+    persistLocal();
+  }
+
+  function renderRosterDatalist() {
+    const dl = document.getElementById('va-ann-roster-list');
+    if (!dl) return;
+    dl.innerHTML = activeRoster
+      .map((p) => {
+        const safeName = String(p.name || '').replace(/"/g, '&quot;');
+        const label = p.number ? `#${p.number} ${safeName}` : safeName;
+        return `<option value="${safeName}">${label}</option>`;
+      })
+      .join('');
+  }
+
+  async function loadMatchOptions() {
+    const sel = document.getElementById('va-ann-match');
+    if (!sel) return;
+    try {
+      if (!cachedMatches) {
+        const all = await txGetAll('matches');
+        cachedMatches = (Array.isArray(all) ? all : [])
+          .filter(m => m?.id)
+          .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+          .slice(0, 60);
+      }
+      const linked = getLinkedMatchId();
+      sel.innerHTML = '<option value="">No match linked</option>' + cachedMatches.map((m) => {
+        const home = String(m.home_team || 'Team').replace(/</g, '&lt;');
+        const opp = String(m.opponent || 'Opp').replace(/</g, '&lt;');
+        const date = m.date ? ` (${String(m.date).slice(0, 10)})` : '';
+        return `<option value="${String(m.id).replace(/"/g, '&quot;')}">${home} vs ${opp}${date}</option>`;
+      }).join('');
+      sel.value = linked || '';
+      if (linked) {
+        await loadRosterForMatch(linked);
+      } else {
+        activeRoster = [];
+        renderRosterDatalist();
+      }
+    } catch {
+      activeRoster = [];
+      renderRosterDatalist();
+    }
+  }
+
+  async function loadRosterForMatch(matchId) {
+    if (!matchId) {
+      activeRoster = [];
+      renderRosterDatalist();
+      return;
+    }
+    try {
+      if (!cachedPlayersById) {
+        const players = await txGetAll('players');
+        cachedPlayersById = new Map((Array.isArray(players) ? players : []).map(p => [p.id, p]));
+      }
+      const rosters = await txGetAll('match_rosters', 'match_id', matchId);
+      activeRoster = (Array.isArray(rosters) ? rosters : [])
+        .map((r) => {
+          const p = cachedPlayersById.get(r.player_id);
+          const name = String(p?.name || r.player_name || '').trim();
+          const number = String(r.number ?? r.jersey_number ?? p?.number ?? '').trim();
+          return name ? { name, number } : null;
+        })
+        .filter(Boolean)
+        .sort((a, b) => (Number(a.number) || 999) - (Number(b.number) || 999) || a.name.localeCompare(b.name));
+      renderRosterDatalist();
+    } catch {
+      activeRoster = [];
+      renderRosterDatalist();
+    }
+  }
 
   function renderTelestratorOverlay() {
     const svg = document.getElementById('va-telestrator-svg');
@@ -31,6 +124,7 @@ export function createTelestratorController(ctx) {
       activeFreezeId: ctx.getActiveFreezeId?.() || null,
     };
     svg.innerHTML = renderTelestratorSvgMarkup(getAnnotations(), vaState.currentTime, previewAnnotation, selectedId, opts);
+    ctx.renderCourtOverlay?.();
   }
 
   function updateAnnotateToolbarUI() {
@@ -46,11 +140,48 @@ export function createTelestratorController(ctx) {
         ? 'va-ann-color-btn w-4 h-4 rounded-full border transition-transform border-white scale-110 ring-1 ring-white/60'
         : 'va-ann-color-btn w-4 h-4 rounded-full border transition-transform border-slate-600 hover:scale-110';
     });
+    const selAnn = getAnnotations().find(a => a.id === vaState.selectedAnnId);
+    const isCircleCtx = vaState.annotateTool === 'circle' || selAnn?.type === 'circle';
     const jerseyEl = document.getElementById('va-ann-jersey');
     if (jerseyEl) {
-      jerseyEl.classList.toggle('hidden', vaState.annotateTool !== 'circle');
+      jerseyEl.classList.toggle('hidden', !isCircleCtx);
+      if (selAnn?.type === 'circle' && document.activeElement !== jerseyEl) {
+        jerseyEl.value = selAnn.jersey || '';
+      }
     }
-    const selAnn = getAnnotations().find(a => a.id === vaState.selectedAnnId);
+    const nameEl = document.getElementById('va-ann-name');
+    if (nameEl) {
+      nameEl.classList.toggle('hidden', !isCircleCtx);
+      if (selAnn?.type === 'circle' && document.activeElement !== nameEl) {
+        nameEl.value = selAnn.name || '';
+      }
+    }
+    const roleGroup = document.getElementById('va-ann-role-group');
+    if (roleGroup) {
+      roleGroup.classList.toggle('hidden', !isCircleCtx);
+    }
+    const activeRole = selAnn?.type === 'circle'
+      ? (selAnn.role === 'defense' ? 'defense' : 'offense')
+      : (vaState.annotateRole === 'defense' ? 'defense' : 'offense');
+    document.querySelectorAll('.va-ann-role-btn').forEach((btn) => {
+      const isDef = btn.dataset.vaRole === 'defense';
+      const active = btn.dataset.vaRole === activeRole;
+      if (active) {
+        btn.className = isDef
+          ? 'va-ann-role-btn h-6 px-1.5 rounded text-[10px] font-semibold bg-rose-600 text-white transition-colors'
+          : 'va-ann-role-btn h-6 px-1.5 rounded text-[10px] font-semibold bg-blue-600 text-white transition-colors';
+      } else {
+        btn.className = 'va-ann-role-btn h-6 px-1.5 rounded text-[10px] font-semibold text-slate-400 hover:text-slate-200 transition-colors';
+      }
+    });
+    const matchSel = document.getElementById('va-ann-match');
+    if (matchSel) {
+      matchSel.classList.toggle('hidden', !isCircleCtx);
+      const linked = getLinkedMatchId();
+      if (matchSel.value !== linked && cachedMatches) {
+        matchSel.value = linked || '';
+      }
+    }
     const textEl = document.getElementById('va-ann-text');
     if (textEl) {
       const showTextInput = vaState.annotateTool === 'text' || selAnn?.type === 'text';
@@ -77,6 +208,21 @@ export function createTelestratorController(ctx) {
           : 'h-7 px-2 rounded bg-elevated border border-border-subtle text-[11px] font-medium text-slate-500 inline-flex items-center gap-1 transition-colors';
       }
     }
+    const trackAllBtn = document.getElementById('va-btn-ann-track-all');
+    if (trackAllBtn) {
+      const tNow = Number(vaState.currentTime) || 0;
+      const visibleCircles = getAnnotations().filter((a) => {
+        if (a?.type !== 'circle') return false;
+        const s = Number(a.startTime) || 0;
+        const e = Number(a.endTime) || s;
+        return tNow >= s - 0.1 && tNow <= e + 0.1;
+      });
+      const showAll = visibleCircles.length >= 2 && Boolean(vaState.localFile) && !vaState.isTracking;
+      trackAllBtn.classList.toggle('hidden', !showAll);
+      if (showAll) {
+        trackAllBtn.textContent = `Track All (${visibleCircles.length})`;
+      }
+    }
     const svg = document.getElementById('va-telestrator-svg');
     if (svg && vaState.annotateMode) {
       svg.classList.toggle('cursor-crosshair', vaState.annotateTool !== 'select');
@@ -86,6 +232,9 @@ export function createTelestratorController(ctx) {
 
   function setAnnotateMode(enabled) {
     vaState.annotateMode = Boolean(enabled);
+    if (vaState.annotateMode && vaState.courtMode) {
+      ctx.setCourtMode?.(false);
+    }
     if (!vaState.annotateMode) {
       vaState.selectedAnnId = null;
     }
@@ -103,7 +252,10 @@ export function createTelestratorController(ctx) {
       svg.classList.toggle('pointer-events-none', !vaState.annotateMode);
       svg.classList.toggle('pointer-events-auto', vaState.annotateMode);
     }
-    if (vaState.annotateMode) updateAnnotateToolbarUI();
+    if (vaState.annotateMode) {
+      updateAnnotateToolbarUI();
+      loadMatchOptions();
+    }
     renderTelestratorOverlay();
   }
 
@@ -122,12 +274,73 @@ export function createTelestratorController(ctx) {
       if (colorBtn) {
         vaState.annotateColor = colorBtn.dataset.vaColor;
         updateAnnotateToolbarUI();
+        return;
+      }
+      const roleBtn = e.target.closest('[data-va-role]');
+      if (roleBtn) {
+        const nextRole = roleBtn.dataset.vaRole === 'defense' ? 'defense' : 'offense';
+        vaState.annotateRole = nextRole;
+        const sel = getAnnotations().find(a => a.id === vaState.selectedAnnId && a.type === 'circle');
+        if (sel) {
+          setAnnotations(getAnnotations().map(a => (a.id === sel.id ? { ...a, role: nextRole } : a)));
+          persistLocal();
+          renderTelestratorOverlay();
+        }
+        updateAnnotateToolbarUI();
       }
     });
 
     $('va-ann-jersey')?.addEventListener('input', (e) => {
-      vaState.annotateJersey = e.target.value.replace(/[^0-9]/g, '').slice(0, 3);
-      e.target.value = vaState.annotateJersey;
+      const val = e.target.value.replace(/[^0-9]/g, '').slice(0, 3);
+      vaState.annotateJersey = val;
+      e.target.value = val;
+      const sel = getAnnotations().find(a => a.id === vaState.selectedAnnId && a.type === 'circle');
+      if (sel) {
+        setAnnotations(getAnnotations().map(a => (a.id === sel.id ? { ...a, jersey: val } : a)));
+        renderTelestratorOverlay();
+      }
+    });
+    $('va-ann-jersey')?.addEventListener('change', () => {
+      const sel = getAnnotations().find(a => a.id === vaState.selectedAnnId && a.type === 'circle');
+      if (sel) {
+        persistLocal();
+        ctx.renderCutList?.();
+      }
+    });
+
+    $('va-ann-name')?.addEventListener('input', (e) => {
+      const val = e.target.value.slice(0, 24);
+      vaState.annotateName = val;
+      const matched = activeRoster.find(p => p.name.toLowerCase() === val.trim().toLowerCase());
+      const nextJersey = matched?.number ? matched.number.slice(0, 3) : null;
+      if (nextJersey !== null) {
+        vaState.annotateJersey = nextJersey;
+        const jEl = $('va-ann-jersey');
+        if (jEl) jEl.value = nextJersey;
+      }
+      const sel = getAnnotations().find(a => a.id === vaState.selectedAnnId && a.type === 'circle');
+      if (sel) {
+        setAnnotations(getAnnotations().map(a => (a.id === sel.id
+          ? { ...a, name: val, ...(nextJersey !== null ? { jersey: nextJersey } : {}) }
+          : a)));
+        renderTelestratorOverlay();
+      }
+    });
+    $('va-ann-name')?.addEventListener('change', () => {
+      const sel = getAnnotations().find(a => a.id === vaState.selectedAnnId && a.type === 'circle');
+      if (sel) {
+        persistLocal();
+        ctx.renderCutList?.();
+      }
+    });
+
+    $('va-ann-match')?.addEventListener('change', async (e) => {
+      const matchId = e.target.value || '';
+      setLinkedMatchId(matchId);
+      await loadRosterForMatch(matchId);
+      if (matchId && activeRoster.length) {
+        toast(`Loaded ${activeRoster.length} roster players`, 'success');
+      }
     });
 
     $('va-ann-text')?.addEventListener('input', (e) => {
@@ -246,6 +459,7 @@ export function createTelestratorController(ctx) {
           startTime: startT,
           maxDurationSec: trackDuration,
           stepSec: 0.07,
+          calibration: ctx.getCalibration?.() || null,
           signal: trackAbortController.signal,
           onModelProgress: (progress) => {
             if (!trackBtn || !vaState.isTracking || progress?.fromCache) return;
@@ -260,7 +474,12 @@ export function createTelestratorController(ctx) {
           },
         });
         setAnnotations(getAnnotations().map(a =>
-          (a.id === targetAnn.id ? replaceCircleKeyframesFrom(a, startT, aiResult.keyframes) : a),
+          (a.id === targetAnn.id
+            ? {
+                ...replaceCircleKeyframesFrom(a, startT, aiResult.keyframes),
+                ...(aiResult.warnings?.length ? { trackWarnings: aiResult.warnings } : { trackWarnings: [] }),
+              }
+            : a),
         ));
         renderTelestratorOverlay();
         persistLocal();
@@ -268,6 +487,9 @@ export function createTelestratorController(ctx) {
         const modeLabel = (aiResult.provider || 'wasm').toUpperCase();
         if (aiResult.trackedCount <= 1) {
           toast(`AI locked start position only (${modeLabel}). Try placing the circle directly under the player's feet.`, 'info');
+        } else if (aiResult.warnings?.length) {
+          const times = aiResult.warnings.slice(0, 3).map(w => fmtTime(w.t)).join(', ');
+          toast(`Tracked ${aiResult.trackedCount} pts (${modeLabel}). Check overlap @ ${times}.`, 'warning');
         } else {
           toast(`AI tracked ${aiResult.trackedCount} keyframes (${modeLabel}). Drag any point to adjust.`, 'success');
         }
@@ -307,6 +529,119 @@ export function createTelestratorController(ctx) {
               toast(fallbackErr?.message || aiErr?.message || 'Auto-Track failed.', 'error');
             }
           }
+        }
+      } finally {
+        vaState.isTracking = false;
+        trackAbortController = null;
+        vaState.annotateTool = 'select';
+        ctx.seekTo?.(startT);
+        updateAnnotateToolbarUI();
+        renderTelestratorOverlay();
+      }
+    });
+
+    $('va-btn-ann-track-all')?.addEventListener('click', async () => {
+      if (vaState.isTracking) {
+        trackAbortController?.abort();
+        return;
+      }
+      if (!vaState.localFile) {
+        toast('Track All is only available for Local Video files.', 'error');
+        return;
+      }
+      const videoEl = $('va-local-video');
+      if (!videoEl || !videoEl.duration) {
+        toast('Local video is not ready yet.', 'error');
+        return;
+      }
+      const startT = Math.max(0, Math.floor(vaState.currentTime * 100) / 100);
+      const visibleCircles = getAnnotations().filter((a) => {
+        if (a?.type !== 'circle') return false;
+        const s = Number(a.startTime) || 0;
+        const e = Number(a.endTime) || s;
+        return startT >= s - 0.1 && startT <= e + 0.1;
+      });
+      if (visibleCircles.length < 2) {
+        toast('Place at least 2 Player Circles on this frame to use Track All.', 'info');
+        return;
+      }
+
+      const targets = visibleCircles.map((a) => {
+        const pos = getCirclePositionAtTime(a, startT);
+        return { id: a.id, startX: pos.x, startY: pos.y };
+      });
+      const trackDuration = Math.max(1, Number(vaState.annotateDuration) || 4);
+
+      vaState.isTracking = true;
+      trackAbortController = new AbortController();
+      const trackBtn = $('va-btn-ann-track');
+      if (trackBtn) trackBtn.textContent = 'AI Init...';
+      updateAnnotateToolbarUI();
+
+      setAnnotations(getAnnotations().map((a) => {
+        const hit = targets.some(t => t.id === a.id);
+        return hit ? replaceCircleKeyframesFrom(a, startT, []) : a;
+      }));
+
+      try {
+        const multiRes = await trackMultiplePlayersWithAI({
+          videoEl,
+          targets,
+          startTime: startT,
+          maxDurationSec: trackDuration,
+          stepSec: 0.06,
+          calibration: ctx.getCalibration?.() || null,
+          signal: trackAbortController.signal,
+          onModelProgress: (progress) => {
+            if (!trackBtn || !vaState.isTracking || progress?.fromCache) return;
+            trackBtn.textContent = progress?.ratio != null
+              ? `AI ${Math.round(progress.ratio * 100)}%`
+              : 'AI Load...';
+          },
+          onTargetKeyframe: (annId, kf) => {
+            setAnnotations(getAnnotations().map(a =>
+              (a.id === annId ? upsertCircleKeyframe(a, kf.t, kf.x, kf.y) : a),
+            ));
+            renderTelestratorOverlay();
+          },
+          onProgress: (ratio) => {
+            const pct = Math.round((Number(ratio) || 0) * 100);
+            if (trackBtn && vaState.isTracking) trackBtn.textContent = `Stop ${pct}%`;
+          },
+        });
+
+        const byId = new Map(multiRes.results.map(r => [r.id, r]));
+        setAnnotations(getAnnotations().map((a) => {
+          const res = byId.get(a.id);
+          if (!res) return a;
+          return {
+            ...replaceCircleKeyframesFrom(a, startT, res.keyframes),
+            trackWarnings: res.warnings || [],
+          };
+        }));
+        renderTelestratorOverlay();
+        persistLocal();
+        ctx.renderCutList?.();
+
+        const totalWarn = multiRes.results.reduce((sum, r) => sum + (r.warnings?.length || 0), 0);
+        const warnTimes = multiRes.results
+          .flatMap(r => (r.warnings || []).map(w => w.t))
+          .sort((a, b) => a - b)
+          .slice(0, 3)
+          .map(t => fmtTime(t));
+        const modeLabel = (multiRes.provider || 'wasm').toUpperCase();
+        if (totalWarn > 0) {
+          toast(`Tracked ${multiRes.results.length} players (${modeLabel}). Check overlap @ ${warnTimes.join(', ')}.`, 'warning');
+        } else {
+          toast(`Tracked ${multiRes.results.length} players in 1 pass (${modeLabel}).`, 'success');
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          persistLocal();
+          ctx.renderCutList?.();
+          toast('Multi-player tracking stopped. Partial keyframes saved.', 'info');
+        } else {
+          toast(err?.message || 'Multi-player tracking failed.', 'error');
         }
       } finally {
         vaState.isTracking = false;
@@ -442,11 +777,14 @@ export function createTelestratorController(ctx) {
         : Math.min(maxEnd, Math.round((startTime + vaState.annotateDuration) * 100) / 100);
 
       if (vaState.annotateTool === 'circle') {
+        const cleanName = String(vaState.annotateName || '').trim().slice(0, 24);
         previewAnnotation = {
           id: `ann_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           type: 'circle',
           color: vaState.annotateColor,
           jersey: vaState.annotateJersey,
+          ...(cleanName ? { name: cleanName } : {}),
+          role: vaState.annotateRole === 'defense' ? 'defense' : 'offense',
           startTime,
           endTime,
           ...(nearbyFreeze ? { freezeId: nearbyFreeze.id } : {}),

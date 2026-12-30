@@ -3,6 +3,7 @@ import {
   detectPeopleInFrame,
   loadPersonDetector,
 } from './ai-detector.js';
+import { getHomographyAtTime, projectScreenPctToFiba } from './court-homography.js';
 import {
   TELESTRATOR_VIEWBOX_H,
   TELESTRATOR_VIEWBOX_W,
@@ -181,8 +182,30 @@ export function extractJerseyHistogram(rgbaData, frameW, frameH, normBox) {
   return extractRegionHistogram(rgbaData, frameW, frameH, normBox, 0.2, 0.52, 0.28, 0.72);
 }
 
+function extractRegionMeanLuma(rgbaData, frameW, frameH, normBox, yStartFrac, yEndFrac, xStartFrac, xEndFrac) {
+  if (!rgbaData || !normBox || frameW <= 0 || frameH <= 0) return null;
+  const boxW = normBox.x2 - normBox.x1;
+  const boxH = normBox.y2 - normBox.y1;
+  if (boxW <= 0 || boxH <= 0) return null;
+  const sx1 = clamp(Math.floor((normBox.x1 + boxW * xStartFrac) * frameW), 0, frameW - 1);
+  const sx2 = clamp(Math.ceil((normBox.x1 + boxW * xEndFrac) * frameW), sx1 + 1, frameW);
+  const sy1 = clamp(Math.floor((normBox.y1 + boxH * yStartFrac) * frameH), 0, frameH - 1);
+  const sy2 = clamp(Math.ceil((normBox.y1 + boxH * yEndFrac) * frameH), sy1 + 1, frameH);
+
+  let sum = 0;
+  let count = 0;
+  for (let y = sy1; y < sy2; y += 1) {
+    for (let x = sx1; x < sx2; x += 1) {
+      const idx = (y * frameW + x) * 4;
+      sum += (0.299 * rgbaData[idx] + 0.587 * rgbaData[idx + 1] + 0.114 * rgbaData[idx + 2]) / 255;
+      count += 1;
+    }
+  }
+  return count > 0 ? sum / count : null;
+}
+
 /**
- * Extracts multi-zone appearance signature (jersey, shorts, shoes, aspect ratio) for Re-ID.
+ * Extracts multi-zone appearance signature (jersey, shorts, shoes, torso luma, aspect ratio) for Re-ID.
  * @param {Uint8ClampedArray|Uint8Array} rgbaData
  * @param {number} frameW
  * @param {number} frameH
@@ -193,12 +216,14 @@ export function extractPlayerSignature(rgbaData, frameW, frameH, normBox) {
   // Tighter torso crop avoids sampling background paint/court on distant camera angles.
   const jersey = extractRegionHistogram(rgbaData, frameW, frameH, normBox, 0.22, 0.46, 0.32, 0.68);
   if (!jersey) return null;
+  const jerseyLuma = extractRegionMeanLuma(rgbaData, frameW, frameH, normBox, 0.22, 0.46, 0.32, 0.68);
   const shorts = extractRegionHistogram(rgbaData, frameW, frameH, normBox, 0.52, 0.72, 0.3, 0.7);
   const shoes = extractRegionHistogram(rgbaData, frameW, frameH, normBox, 0.8, 0.96, 0.32, 0.68);
   const boxW = Math.max(1e-4, normBox.x2 - normBox.x1);
   const boxH = Math.max(1e-4, normBox.y2 - normBox.y1);
   return {
     jersey,
+    jerseyLuma,
     shorts,
     shoes,
     aspectRatio: boxW / boxH,
@@ -254,8 +279,12 @@ function blendHistograms(baseHist, nextHist, alpha = 0.2) {
 function blendSignatures(baseSig, nextSig, alpha = 0.2) {
   if (!baseSig) return nextSig;
   if (!nextSig) return baseSig;
+  const luma = Number.isFinite(baseSig.jerseyLuma) && Number.isFinite(nextSig.jerseyLuma)
+    ? (1 - alpha) * baseSig.jerseyLuma + alpha * nextSig.jerseyLuma
+    : (baseSig.jerseyLuma ?? nextSig.jerseyLuma ?? null);
   return {
     jersey: blendHistograms(baseSig.jersey, nextSig.jersey, alpha),
+    jerseyLuma: luma,
     shorts: blendHistograms(baseSig.shorts, nextSig.shorts, alpha),
     shoes: blendHistograms(baseSig.shoes, nextSig.shoes, alpha),
     aspectRatio: (1 - alpha) * baseSig.aspectRatio + alpha * nextSig.aspectRatio,
@@ -420,7 +449,7 @@ export function matchTargetDetection({
   if (!Array.isArray(detections) || detections.length === 0) return null;
 
   const refHeight = Math.max(60, lastBox?.h || 140);
-  const maxGateDist = Math.min(280, refHeight * (1.05 + missedFrames * 0.28));
+  const maxGateDist = Math.min(185, refHeight * (0.68 + Math.min(missedFrames, 3) * 0.16));
 
   let bestMatch = null;
   let bestScore = -1;
@@ -448,10 +477,18 @@ export function matchTargetDetection({
       if (refSignature) {
         detSignature = extractPlayerSignature(frameData, frameW, frameH, det.normBox);
         if (detSignature) {
+          // Hard gate on upper-torso brightness so dark jerseys (navy/black) never jump onto white jerseys.
+          if (
+            Number.isFinite(refSignature.jerseyLuma) &&
+            Number.isFinite(detSignature.jerseyLuma) &&
+            Math.abs(refSignature.jerseyLuma - detSignature.jerseyLuma) > 0.34
+          ) {
+            continue;
+          }
           // Hard gate on upper-torso jersey color alone so shared court/paint backgrounds
           // under shorts/shoes can never let an opponent jersey pass.
           const jerseySim = compareHistograms(refSignature.jersey, detSignature.jersey);
-          if (jerseySim < Math.max(0.45, minColorSimilarity * 0.9)) continue;
+          if (jerseySim < Math.max(0.5, minColorSimilarity * 0.92)) continue;
           colorSim = comparePlayerSignatures(refSignature, detSignature);
           if (colorSim < minColorSimilarity) continue;
         }
@@ -674,6 +711,26 @@ export function toPercentageCoords(pxX, pxY) {
 }
 
 /**
+ * Filter YOLO person detections using the calibrated FIBA court homography so bench/crowd
+ * detections far outside the playing area are ignored. Falls back to the full list when no
+ * calibration is present or if filtering would eliminate every detection.
+ */
+export function filterDetectionsByCourt(detections, calibration, time, margin = 20) {
+  if (!Array.isArray(detections) || !detections.length || !calibration) {
+    return Array.isArray(detections) ? detections : [];
+  }
+  const homography = getHomographyAtTime(calibration, time);
+  if (!homography?.screenToFiba) return detections;
+
+  const inside = detections.filter((det) => {
+    const footPct = toPercentageCoords(det.footX, det.footY);
+    const projected = projectScreenPctToFiba(homography.screenToFiba, footPct.x, footPct.y, margin);
+    return projected ? projected.insideCourt : true;
+  });
+  return inside.length > 0 ? inside : detections;
+}
+
+/**
  * Tracks a player in a local HTML5 video using YOLO person detection, team jersey color Re-ID,
  * and a 2D Kalman smoother. Accepts and emits `0..100` percentage `{ t, x, y }` keyframes.
  * @param {{
@@ -684,6 +741,7 @@ export function toPercentageCoords(pxX, pxY) {
  *   maxDurationSec?: number,
  *   stepSec?: number,
  *   maxMissedFrames?: number,
+ *   calibration?: object | null,
  *   signal?: AbortSignal,
  *   detector?: object,
  *   onKeyframe?: (kf: { t: number, x: number, y: number }) => void,
@@ -699,6 +757,7 @@ export async function trackLocalPlayerWithAI({
   maxDurationSec = 5,
   stepSec = 0.2,
   maxMissedFrames = 15,
+  calibration = null,
   signal,
   detector: providedDetector,
   onKeyframe,
@@ -722,6 +781,7 @@ export async function trackLocalPlayerWithAI({
 
   const startPx = toViewBoxCoords(startX, startY);
   const keyframes = [{ t: Math.round(safeStart * 100) / 100, x: startX, y: startY }];
+  const warnings = [];
   onKeyframe?.(keyframes[0]);
 
   await seekVideoToTime(videoEl, safeStart, signal);
@@ -731,7 +791,8 @@ export async function trackLocalPlayerWithAI({
     confThreshold: 0.25,
     signal,
   });
-  let initialDet = selectInitialTarget(initResult.detections, startPx.x, startPx.y, 240);
+  let initDets = filterDetectionsByCourt(initResult.detections, calibration, safeStart);
+  let initialDet = selectInitialTarget(initDets, startPx.x, startPx.y, 240);
 
   if (!initialDet) {
     // Retry initial lock with lower confidence for small/distant corner players.
@@ -740,7 +801,8 @@ export async function trackLocalPlayerWithAI({
       confThreshold: 0.12,
       signal,
     });
-    initialDet = selectInitialTarget(initResult.detections, startPx.x, startPx.y, 280);
+    initDets = filterDetectionsByCourt(initResult.detections, calibration, safeStart);
+    initialDet = selectInitialTarget(initDets, startPx.x, startPx.y, 280);
   }
 
   if (!initialDet) {
@@ -795,11 +857,12 @@ export async function trackLocalPlayerWithAI({
           }
         : null;
 
-      const { detections } = await detectPeopleInFrame(videoEl, {
+      const { detections: rawDets } = await detectPeopleInFrame(videoEl, {
         detector,
         confThreshold: BYTETRACK_LOW_CONF,
         signal,
       });
+      const detections = filterDetectionsByCourt(rawDets, calibration, t);
 
       const match = matchTargetByteTrack({
         detections,
@@ -811,23 +874,34 @@ export async function trackLocalPlayerWithAI({
         frameW: JERSEY_SAMPLE_W,
         frameH: JERSEY_SAMPLE_H,
         missedFrames,
+        minColorSimilarity: 0.56,
+        lowStageMinColorSimilarity: 0.72,
       });
 
-      const isSpike = match && (match.stage === 'low' || match.colorSim < 0.78) && isSuspiciousJumpOrOcclusion({
-        prevBox: lastBox,
-        nextDet: match.detection,
-        camShift,
-        stepSec,
-        missedFrames,
-      });
+      const stepJump = match
+        ? Math.hypot(match.detection.footX - lastFootX - camShift.dx, match.detection.footY - lastFootY - camShift.dy)
+        : 0;
+      const isSpike = match && (
+        ((match.stage === 'low' || match.colorSim < 0.78) && isSuspiciousJumpOrOcclusion({
+          prevBox: lastBox,
+          nextDet: match.detection,
+          camShift,
+          stepSec,
+          missedFrames,
+        })) ||
+        (missedFrames === 0 && stepJump > 115 && match.colorSim < 0.85)
+      );
 
       if (!match || isSpike) {
+        if (isSpike) {
+          warnings.push({ t: Math.round(t * 100) / 100, reason: 'occlusion' });
+        }
         missedFrames += 1;
         lastFootX = predictedX;
         lastFootY = predictedY;
         lastBox = shiftedLastBox;
-        velX *= 0.85;
-        velY *= 0.85;
+        velX *= 0.65;
+        velY *= 0.65;
         if (missedFrames > maxMissedFrames) break;
         onProgress?.(step / totalSteps);
         continue;
@@ -843,9 +917,9 @@ export async function trackLocalPlayerWithAI({
       lastFootY = rawFootY;
       lastBox = match.detection;
 
-      // Only update the appearance reference from high-confidence detections.
-      if (match.stage === 'high' && match.signature && match.colorSim >= 0.8 && initSignature) {
-        refSignature = blendSignatures(initSignature, match.signature, 0.25);
+      // Only update the appearance reference from high-confidence, strong-similarity detections.
+      if (match.stage === 'high' && match.signature && match.colorSim >= 0.85 && initSignature) {
+        refSignature = blendSignatures(initSignature, match.signature, 0.2);
       }
 
       const pctPos = toPercentageCoords(
@@ -870,7 +944,250 @@ export async function trackLocalPlayerWithAI({
   return {
     keyframes: smoothedKeyframes,
     trackedCount: smoothedKeyframes.length,
+    warnings,
     provider: initResult.provider,
     lockedBox: initialDet,
+  };
+}
+
+/**
+ * Tracks multiple Player Circles simultaneously in a single YOLO detection pass per frame.
+ * Reserves matched detections across targets so overlapping players resist ID collapse.
+ */
+export async function trackMultiplePlayersWithAI({
+  videoEl,
+  targets,
+  startTime,
+  maxDurationSec = 5,
+  stepSec = 0.06,
+  maxMissedFrames = 15,
+  calibration = null,
+  signal,
+  detector: providedDetector,
+  onTargetKeyframe,
+  onProgress,
+  onModelProgress,
+}) {
+  if (!videoEl || !videoEl.videoWidth || !videoEl.videoHeight) {
+    throw new Error('Local video must be loaded before AI tracking.');
+  }
+  if (!Array.isArray(targets) || !targets.length) {
+    throw new Error('No player circles selected for multi-player tracking.');
+  }
+
+  const detector =
+    providedDetector ||
+    (await loadPersonDetector({ onProgress: onModelProgress, signal }));
+
+  const safeStart = Math.max(0, startTime || 0);
+  const videoDur = Number.isFinite(videoEl.duration) ? videoEl.duration : safeStart + maxDurationSec;
+  const endTime = Math.min(videoDur, safeStart + Math.max(0.2, maxDurationSec));
+  const totalSteps = Math.max(1, Math.floor((endTime - safeStart) / stepSec));
+  const wasPlaying = !videoEl.paused;
+  if (wasPlaying) videoEl.pause();
+
+  await seekVideoToTime(videoEl, safeStart, signal);
+  const initFrameData = sampleJerseyFrameData(videoEl);
+  let initResult = await detectPeopleInFrame(videoEl, {
+    detector,
+    confThreshold: 0.2,
+    signal,
+  });
+  let initDets = filterDetectionsByCourt(initResult.detections, calibration, safeStart);
+
+  // Retry once at lower confidence if any target isn't matched on first pass.
+  const usedInit = new Set();
+  const trackStates = [];
+  const skippedIds = [];
+
+  for (const tgt of targets) {
+    const startPx = toViewBoxCoords(tgt.startX, tgt.startY);
+    const available = initDets.filter(d => !usedInit.has(d));
+    let initialDet = selectInitialTarget(available, startPx.x, startPx.y, 240);
+    if (!initialDet && available.length === 0) {
+      initialDet = selectInitialTarget(initDets, startPx.x, startPx.y, 240);
+    }
+    if (!initialDet) {
+      skippedIds.push(tgt.id);
+      continue;
+    }
+    usedInit.add(initialDet);
+    const initSig = extractPlayerSignature(initFrameData, JERSEY_SAMPLE_W, JERSEY_SAMPLE_H, initialDet.normBox);
+    const initKf = { t: Math.round(safeStart * 100) / 100, x: tgt.startX, y: tgt.startY };
+    onTargetKeyframe?.(tgt.id, initKf);
+    trackStates.push({
+      id: tgt.id,
+      initSignature: initSig,
+      refSignature: initSig,
+      lastBox: initialDet,
+      lastFootX: initialDet.footX,
+      lastFootY: initialDet.footY,
+      velX: 0,
+      velY: 0,
+      missedFrames: 0,
+      anchorOffsetX: clamp(startPx.x - initialDet.footX, -20, 20),
+      anchorOffsetY: clamp(startPx.y - initialDet.footY, -15, 15),
+      keyframes: [initKf],
+      warnings: [],
+    });
+  }
+
+  if (!trackStates.length) {
+    throw new Error(
+      `No players detected near the circles (${initResult.detections.length} people in frame).`
+    );
+  }
+
+  let prevFrameData = initFrameData;
+  try {
+    for (let step = 1; step <= totalSteps; step += 1) {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      const active = trackStates.filter(ts => ts.missedFrames <= maxMissedFrames);
+      if (!active.length) break;
+
+      const t = Math.min(endTime, safeStart + step * stepSec);
+      await seekVideoToTime(videoEl, t, signal);
+      const frameData = sampleJerseyFrameData(videoEl);
+      const camShift = estimateCameraShift(prevFrameData, frameData, JERSEY_SAMPLE_W, JERSEY_SAMPLE_H);
+      prevFrameData = frameData;
+
+      const { detections: rawDets } = await detectPeopleInFrame(videoEl, {
+        detector,
+        confThreshold: BYTETRACK_LOW_CONF,
+        signal,
+      });
+      const frameDets = filterDetectionsByCourt(rawDets, calibration, t);
+
+      // Compute predictions once per target, then perform globally scored 1-to-1 assignment
+      // so overlapping players claim their strongest jersey + motion match instead of stealing by list order.
+      const predictions = new Map();
+      const candidatePairs = [];
+      for (const ts of active) {
+        const predictedX = ts.lastFootX + camShift.dx + ts.velX * stepSec * 0.55;
+        const predictedY = ts.lastFootY + camShift.dy + ts.velY * stepSec * 0.55;
+        const shiftedLastBox = ts.lastBox
+          ? {
+              ...ts.lastBox,
+              x1: ts.lastBox.x1 + camShift.dx,
+              x2: ts.lastBox.x2 + camShift.dx,
+              y1: ts.lastBox.y1 + camShift.dy,
+              y2: ts.lastBox.y2 + camShift.dy,
+            }
+          : null;
+        predictions.set(ts.id, { predictedX, predictedY, shiftedLastBox });
+
+        const match = matchTargetByteTrack({
+          detections: frameDets,
+          predictedX,
+          predictedY,
+          lastBox: shiftedLastBox,
+          refSignature: ts.refSignature,
+          frameData,
+          frameW: JERSEY_SAMPLE_W,
+          frameH: JERSEY_SAMPLE_H,
+          missedFrames: ts.missedFrames,
+          minColorSimilarity: 0.56,
+          lowStageMinColorSimilarity: 0.72,
+        });
+        if (match) {
+          candidatePairs.push({ ts, match });
+        }
+      }
+
+      // Also fallback per unassigned target against remaining detections if its top choice was claimed.
+      candidatePairs.sort((a, b) => {
+        if (a.ts.missedFrames !== b.ts.missedFrames) return a.ts.missedFrames - b.ts.missedFrames;
+        return b.match.score - a.match.score;
+      });
+      const assignedByTarget = new Map();
+      const claimed = new Set();
+      for (const pair of candidatePairs) {
+        if (assignedByTarget.has(pair.ts.id) || claimed.has(pair.match.detection)) continue;
+        assignedByTarget.set(pair.ts.id, pair.match);
+        claimed.add(pair.match.detection);
+      }
+
+      for (const ts of active) {
+        const { predictedX, predictedY, shiftedLastBox } = predictions.get(ts.id);
+        let match = assignedByTarget.get(ts.id) || null;
+        if (!match) {
+          const remaining = frameDets.filter(d => !claimed.has(d));
+          match = matchTargetByteTrack({
+            detections: remaining,
+            predictedX,
+            predictedY,
+            lastBox: shiftedLastBox,
+            refSignature: ts.refSignature,
+            frameData,
+            frameW: JERSEY_SAMPLE_W,
+            frameH: JERSEY_SAMPLE_H,
+            missedFrames: ts.missedFrames,
+            minColorSimilarity: 0.56,
+            lowStageMinColorSimilarity: 0.72,
+          });
+        }
+
+        const stepJump = match
+          ? Math.hypot(match.detection.footX - ts.lastFootX - camShift.dx, match.detection.footY - ts.lastFootY - camShift.dy)
+          : 0;
+        const isSpike = match && (
+          ((match.stage === 'low' || match.colorSim < 0.78) && isSuspiciousJumpOrOcclusion({
+            prevBox: ts.lastBox,
+            nextDet: match.detection,
+            camShift,
+            stepSec,
+            missedFrames: ts.missedFrames,
+          })) ||
+          (ts.missedFrames === 0 && stepJump > 115 && match.colorSim < 0.85)
+        );
+
+        if (!match || isSpike) {
+          if (isSpike) {
+            ts.warnings.push({ t: Math.round(t * 100) / 100, reason: 'occlusion' });
+          }
+          ts.missedFrames += 1;
+          ts.lastFootX = predictedX;
+          ts.lastFootY = predictedY;
+          ts.lastBox = shiftedLastBox;
+          ts.velX *= 0.65;
+          ts.velY *= 0.65;
+          continue;
+        }
+
+        claimed.add(match.detection);
+        ts.missedFrames = 0;
+        const rawFootX = match.detection.footX;
+        const rawFootY = match.detection.footY;
+        ts.velX = clamp((rawFootX - ts.lastFootX - camShift.dx) / Math.max(0.02, stepSec), -900, 900);
+        ts.velY = clamp((rawFootY - ts.lastFootY - camShift.dy) / Math.max(0.02, stepSec), -700, 700);
+        ts.lastFootX = rawFootX;
+        ts.lastFootY = rawFootY;
+        ts.lastBox = match.detection;
+
+        if (match.stage === 'high' && match.signature && match.colorSim >= 0.85 && ts.initSignature) {
+          ts.refSignature = blendSignatures(ts.initSignature, match.signature, 0.2);
+        }
+
+        const pctPos = toPercentageCoords(rawFootX + ts.anchorOffsetX, rawFootY + ts.anchorOffsetY);
+        const kf = { t: Math.round(t * 100) / 100, x: pctPos.x, y: pctPos.y };
+        ts.keyframes.push(kf);
+        onTargetKeyframe?.(ts.id, kf);
+      }
+
+      onProgress?.(step / totalSteps);
+    }
+  } finally {
+    await seekVideoToTime(videoEl, safeStart).catch(() => {});
+  }
+
+  return {
+    provider: initResult.provider,
+    skippedIds,
+    results: trackStates.map(ts => ({
+      id: ts.id,
+      keyframes: smoothKeyframesZeroPhase(ts.keyframes),
+      trackedCount: ts.keyframes.length,
+      warnings: ts.warnings,
+    })),
   };
 }

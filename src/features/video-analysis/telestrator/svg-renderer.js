@@ -7,6 +7,7 @@ import {
   getCurveControlPct,
   sampleDribbleWavePoints,
   getTextBoxLayout,
+  getCircleBadgeLayout,
 } from './constants.js';
 import { getCirclePositionAtTime } from './keyframes.js';
 
@@ -61,12 +62,12 @@ function renderSingleAnnotationSvg(ann, currentTime, isPreview = false) {
     const cy = toPxY(pos.y);
     const rx = toPxX(ann.rx || 2.8);
     const ry = toPxY(ann.ry || 1.9);
-    const jersey = ann.jersey ? String(ann.jersey).trim() : '';
-    const badgeMarkup = jersey
+    const badge = getCircleBadgeLayout(ann);
+    const badgeMarkup = badge
       ? `
-        <g transform="translate(${cx.toFixed(1)}, ${(cy + ry + 18).toFixed(1)})">
-          <rect x="-22" y="-12" width="44" height="24" rx="12" fill="rgba(15,23,42,0.92)" stroke="${escapeSvgText(color)}" stroke-width="2.5"/>
-          <text x="0" y="5" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700">#${escapeSvgText(jersey)}</text>
+        <g transform="translate(${cx.toFixed(1)}, ${(cy + ry + (badge.isName ? 20 : 18)).toFixed(1)})">
+          <rect x="${(-badge.boxW / 2).toFixed(1)}" y="${(-badge.boxH / 2).toFixed(1)}" width="${badge.boxW}" height="${badge.boxH}" rx="${Math.round(badge.boxH / 2)}" fill="rgba(15,23,42,0.92)" stroke="${escapeSvgText(color)}" stroke-width="2.5"/>
+          <text x="0" y="5" text-anchor="middle" fill="#f8fafc" font-family="${badge.isName ? 'ui-sans-serif, system-ui, -apple-system, sans-serif' : 'ui-monospace, SFMono-Regular, Menlo, monospace'}" font-size="${badge.fontSize}" font-weight="700">${escapeSvgText(badge.text)}</text>
         </g>`
       : '';
     return `
@@ -283,8 +284,10 @@ export function hitTestAnnotation(annotations, pctX, pctY, currentTime, opts = {
       const rx = Math.max(4.5, Number(ann.rx) || 2.8);
       const ry = Math.max(3.5, Number(ann.ry) || 1.9);
       const norm = ((pctX - pos.x) / rx) ** 2 + ((pctY - pos.y) / ry) ** 2;
-      const inJerseyPill = ann.jersey && Math.abs(pctX - pos.x) <= 3.0 && pctY >= pos.y && pctY <= pos.y + ry + 3.5;
-      if (norm <= 2.2 || inJerseyPill) return ann;
+      const badge = getCircleBadgeLayout(ann);
+      const badgeHalfW = badge ? ((badge.boxW / TELESTRATOR_VIEWBOX_W) * 100) / 2 + 1.0 : 0;
+      const inBadgePill = Boolean(badge) && Math.abs(pctX - pos.x) <= badgeHalfW && pctY >= pos.y && pctY <= pos.y + ry + 4.2;
+      if (norm <= 2.2 || inBadgePill) return ann;
     } else if (ann.type === 'text') {
       const { boxW, boxH } = getTextBoxLayout(ann.text);
       const halfW = ((boxW / TELESTRATOR_VIEWBOX_W) * 100) / 2 + 1.5;

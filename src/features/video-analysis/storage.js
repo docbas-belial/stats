@@ -9,6 +9,8 @@ export async function loadVideoAnalysisStore() {
   const stored = (await idbGet(IDB_VIDEO_KEY)) || {};
   const cutsByVideo = stored.cutsByVideo && typeof stored.cutsByVideo === 'object' ? { ...stored.cutsByVideo } : {};
   const annotationsByVideo = stored.annotationsByVideo && typeof stored.annotationsByVideo === 'object' ? { ...stored.annotationsByVideo } : {};
+  const calibrationsByVideo = stored.calibrationsByVideo && typeof stored.calibrationsByVideo === 'object' ? { ...stored.calibrationsByVideo } : {};
+  const linkedMatchByVideo = stored.linkedMatchByVideo && typeof stored.linkedMatchByVideo === 'object' ? { ...stored.linkedMatchByVideo } : {};
   const history = stored.history && typeof stored.history === 'object' ? { ...stored.history } : {};
 
   // Migrate any legacy cutsByVideo keys (except old 'demo') into history
@@ -47,6 +49,8 @@ export async function loadVideoAnalysisStore() {
     exportMode: stored.exportMode === 'split' ? 'split' : 'merge',
     cutsByVideo,
     annotationsByVideo,
+    calibrationsByVideo,
+    linkedMatchByVideo,
     history,
   };
 }
@@ -93,6 +97,8 @@ export function persistLocal(vaState) {
     exportMode: vaState.exportMode,
     cutsByVideo: vaState.cutsByVideo,
     annotationsByVideo: vaState.annotationsByVideo,
+    calibrationsByVideo: vaState.calibrationsByVideo || {},
+    linkedMatchByVideo: vaState.linkedMatchByVideo || {},
     history: vaState.history,
   });
 }

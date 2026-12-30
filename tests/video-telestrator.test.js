@@ -86,6 +86,36 @@ describe('video-telestrator', () => {
     expect(hit?.id).toBe('c1');
   });
 
+  it('renders clean player name HUD on Circle without forcing jersey number', () => {
+    const namedCircle = {
+      id: 'cn1',
+      type: 'circle',
+      color: '#ef4444',
+      jersey: '7',
+      name: 'Rafi Pratama',
+      role: 'offense',
+      startTime: 10,
+      endTime: 14,
+      x: 50,
+      y: 50,
+      rx: 2.8,
+      ry: 1.9,
+    };
+    const svg = renderTelestratorSvgMarkup([namedCircle], 12);
+    expect(svg).toContain('Rafi Pratama');
+    expect(svg).not.toContain('#7');
+    expect(buildAnnotationBadgeLabel(namedCircle)).toBe('Circle: Rafi Pratama');
+
+    // Hit test on the wider name pill below the ring
+    const hit = hitTestAnnotation([namedCircle], 54, 53.5, 12);
+    expect(hit?.id).toBe('cn1');
+
+    // Fallback to #jersey when name is omitted
+    const unnamed = { ...namedCircle, name: '' };
+    expect(renderTelestratorSvgMarkup([unnamed], 12)).toContain('#7');
+    expect(buildAnnotationBadgeLabel(unnamed)).toBe('Circle #7');
+  });
+
   it('tracks a shifted colored patch in a synthetic frame buffer', () => {
     const w = 80;
     const h = 60;
