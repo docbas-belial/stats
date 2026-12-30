@@ -447,15 +447,15 @@ export const reportCss = String.raw`
 }
 .png-card.report-boxscore,
 .pdf-sheet.report-boxscore {
-  max-width: 1130px;
+  max-width: 1260px;
 }
 .png-card.report-boxscore.is-per-game,
 .pdf-sheet.report-boxscore.is-per-game {
-  max-width: 1300px;
+  max-width: 1420px;
 }
 .ys-vrc-report [data-vrc-box-score] table {
   width: 100%;
-  min-width: 1068px;
+  min-width: 1200px;
   table-layout: fixed;
 }
 .ys-vrc-report [data-vrc-box-score] th:nth-child(1),
@@ -468,14 +468,14 @@ export const reportCss = String.raw`
 }
 .ys-vrc-report [data-vrc-box-score] th:nth-child(n+3),
 .ys-vrc-report [data-vrc-box-score] td:nth-child(n+3) {
-  width: calc((100% - 252px) / 17);
+  width: calc((100% - 252px) / 20);
   padding-left: 3px;
   padding-right: 3px;
   font-size: 9.5px;
   letter-spacing: -0.02em;
 }
 .ys-vrc-report [data-vrc-box-score="Per Game"] table {
-  min-width: 1240px;
+  min-width: 1360px;
 }
 .ys-vrc-report [data-vrc-box-score="Per Game"] th:nth-child(2),
 .ys-vrc-report [data-vrc-box-score="Per Game"] td:nth-child(2) {
@@ -483,7 +483,7 @@ export const reportCss = String.raw`
 }
 .ys-vrc-report [data-vrc-box-score="Per Game"] th:nth-child(n+3),
 .ys-vrc-report [data-vrc-box-score="Per Game"] td:nth-child(n+3) {
-  width: calc((100% - 254px) / 17);
+  width: calc((100% - 254px) / 20);
   padding-left: 2px;
   padding-right: 2px;
   font-size: 9.5px;

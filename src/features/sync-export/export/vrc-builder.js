@@ -94,7 +94,7 @@ export async function buildVrcReport({
     return {
       ...p,
       name: p.name || profile.name || `Player${p.number != null ? ` #${p.number}` : ''}`,
-      no: p.number || profile.number || '',
+      no: p.number !== '' && p.number != null ? p.number : (profile.number ?? ''),
       pos: profile.position || profile.pos || '',
       min: p.minsSum || 0,
       reb: p.trb,
@@ -302,7 +302,7 @@ export async function buildVrcReport({
     report.paRows = enrichedPlayers.map(p => {
       const pGp = Math.max(1, p.gp || 1);
       return {
-        no: p.no || '—',
+        no: p.no !== '' && p.no != null ? p.no : '—',
         name: p.name,
         gp: p.gp || 0,
         minAvg: fmtMinSec(p.minsSum || 0, p.minsGp || 0),
@@ -315,7 +315,7 @@ export async function buildVrcReport({
         apg: ((p.ast || 0) / pGp).toFixed(1),
         spg: ((p.stl || 0) / pGp).toFixed(1),
         bpg: ((p.blk || 0) / pGp).toFixed(1),
-        astTov: p.tov > 0 ? (p.ast / p.tov).toFixed(2) : '—',
+        tov: ((p.tov || 0) / pGp).toFixed(1),
         efgPct: p.efgPctVal != null ? `${p.efgPctVal.toFixed(1)}%` : '—',
         tsPct: p.tsPctVal != null ? `${p.tsPctVal.toFixed(1)}%` : '—',
         ppp: p.pppVal != null ? p.pppVal.toFixed(2) : '—',
@@ -342,7 +342,7 @@ export async function buildVrcReport({
       apg: (agg.ts.ast / gp).toFixed(1),
       spg: (agg.ts.stl / gp).toFixed(1),
       bpg: (agg.ts.blk / gp).toFixed(1),
-      astTov: agg.ts.tov > 0 ? (agg.ts.ast / agg.ts.tov).toFixed(2) : '—',
+      tov: (agg.ts.tov / gp).toFixed(1),
       efgPct: totEfg,
       tsPct: totTs,
       ppp: totPoss > 0 ? (agg.ts.pts / totPoss).toFixed(2) : '—',
@@ -360,6 +360,7 @@ export async function buildVrcReport({
     const totMin = enrichedPlayers.reduce((s, p) => s + (Number(p.min) || 0), 0);
     const totOrb = agg.ts.orb ?? enrichedPlayers.reduce((s, p) => s + (p.orb || 0), 0);
     const totDrb = agg.ts.drb ?? enrichedPlayers.reduce((s, p) => s + (p.drb || 0), 0);
+    const totPf = agg.ts.pf ?? enrichedPlayers.reduce((s, p) => s + (p.pf || 0), 0);
     const totEff = enrichedPlayers.reduce((s, p) => s + (p.eff || 0), 0) || (agg.ts.pts + agg.ts.trb + agg.ts.ast + agg.ts.stl + agg.ts.blk - agg.ts.tov);
     report.type = 'boxscore';
     report.boxScorePlayers = enrichedPlayers.map(p => ({
@@ -371,6 +372,9 @@ export async function buildVrcReport({
       fgm: p.fgm,
       fga: p.fga,
       fgPct: p.fga ? (p.fgm / p.fga) * 100 : 0,
+      p2m: p.pm2,
+      p2a: p.pa2,
+      twoPct: p.pa2 ? (p.pm2 / p.pa2) * 100 : 0,
       tpm: p.pm3,
       tpa: p.pa3,
       threePct: p.pa3 ? (p.pm3 / p.pa3) * 100 : 0,
@@ -383,6 +387,7 @@ export async function buildVrcReport({
       stl: p.stl,
       blk: p.blk,
       tov: p.tov,
+      pf: p.pf || 0,
       eff: p.eff,
     }));
     report.total = {
@@ -390,6 +395,8 @@ export async function buildVrcReport({
       pts: agg.ts.pts,
       fg: `${agg.ts.fgm}/${agg.ts.fga}`,
       fgPct: pctFmt(agg.ts.fgm, agg.ts.fga),
+      two: `${agg.ts.pm2}/${agg.ts.pa2}`,
+      twoPct: pctFmt(agg.ts.pm2, agg.ts.pa2),
       three: `${agg.ts.pm3}/${agg.ts.pa3}`,
       threePct: pctFmt(agg.ts.pm3, agg.ts.pa3),
       ft: `${agg.ts.ftm}/${agg.ts.fta}`,
@@ -401,6 +408,7 @@ export async function buildVrcReport({
       stl: agg.ts.stl,
       blk: agg.ts.blk,
       tov: agg.ts.tov,
+      pf: totPf,
       eff: totEff,
     };
     report.average = {
@@ -408,6 +416,8 @@ export async function buildVrcReport({
       pts: (agg.ts.pts / gp).toFixed(1),
       fg: `${(agg.ts.fgm / gp).toFixed(1)}/${(agg.ts.fga / gp).toFixed(1)}`,
       fgPct: pctFmt(agg.ts.fgm, agg.ts.fga),
+      two: `${(agg.ts.pm2 / gp).toFixed(1)}/${(agg.ts.pa2 / gp).toFixed(1)}`,
+      twoPct: pctFmt(agg.ts.pm2, agg.ts.pa2),
       three: `${(agg.ts.pm3 / gp).toFixed(1)}/${(agg.ts.pa3 / gp).toFixed(1)}`,
       threePct: pctFmt(agg.ts.pm3, agg.ts.pa3),
       ft: `${(agg.ts.ftm / gp).toFixed(1)}/${(agg.ts.fta / gp).toFixed(1)}`,
@@ -419,6 +429,7 @@ export async function buildVrcReport({
       stl: (agg.ts.stl / gp).toFixed(1),
       blk: (agg.ts.blk / gp).toFixed(1),
       tov: (agg.ts.tov / gp).toFixed(1),
+      pf: (totPf / gp).toFixed(1),
       eff: (totEff / gp).toFixed(1),
     };
   }
