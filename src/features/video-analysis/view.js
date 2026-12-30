@@ -2,6 +2,7 @@
 // VIDEO ANALYSIS VIEW — ENTRY & CONTROLLER WIRING
 // ============================================================
 import { TELESTRATOR_COLORS } from './video-telestrator.js';
+import { createCourtController } from './court-calibration.js';
 import { createExportController } from './export.js';
 import { createPlayerController } from './player.js';
 import { loadVideoAnalysisStore, persistLocal } from './storage.js';
@@ -65,11 +66,17 @@ export async function renderVideoAnalysis(targetEl = null) {
     annotateColor: TELESTRATOR_COLORS[0].id,
     annotateDuration: 4,
     annotateJersey: '',
+    annotateName: '',
+    annotateRole: 'offense',
     annotateText: '',
     selectedAnnId: null,
     isTracking: false,
+    courtMode: false,
+    showMinimap: false,
     cutsByVideo: store.cutsByVideo,
     annotationsByVideo: store.annotationsByVideo,
+    calibrationsByVideo: store.calibrationsByVideo,
+    linkedMatchByVideo: store.linkedMatchByVideo,
     history: store.history,
   };
 
@@ -100,6 +107,7 @@ export async function renderVideoAnalysis(targetEl = null) {
   const timeline = createTimelineController(ctx);
   const player = createPlayerController(ctx);
   const telestrator = createTelestratorController(ctx);
+  const court = createCourtController(ctx);
   const exporter = createExportController(ctx);
 
   Object.assign(ctx, {
@@ -124,12 +132,17 @@ export async function renderVideoAnalysis(targetEl = null) {
     renderTelestratorOverlay: telestrator.renderTelestratorOverlay,
     updateAnnotateToolbarUI: telestrator.updateAnnotateToolbarUI,
     setAnnotateMode: telestrator.setAnnotateMode,
+    renderCourtOverlay: court.renderCourtOverlay,
+    updateCourtToolbarUI: court.updateCourtToolbarUI,
+    setCourtMode: court.setCourtMode,
+    getCalibration: court.getCalibration,
     updateExportUI: exporter.updateExportUI,
   });
 
   const cleanupTimeline = timeline.bindEvents();
   const cleanupPlayer = player.bindEvents();
   const cleanupTelestrator = telestrator.bindEvents();
+  const cleanupCourt = court.bindEvents();
   exporter.bindEvents();
 
   const onKeyDown = (e) => {
@@ -142,6 +155,11 @@ export async function renderVideoAnalysis(targetEl = null) {
         exporter.closeExportModal();
         timeline.closeEditModal();
       }
+      return;
+    }
+
+    if (e.key === 'Escape' && vaState.courtMode) {
+      court.setCourtMode(false);
       return;
     }
 
@@ -176,6 +194,7 @@ export async function renderVideoAnalysis(targetEl = null) {
 
   _cleanupActiveView = () => {
     window.removeEventListener('keydown', onKeyDown);
+    cleanupCourt?.();
     cleanupTelestrator?.();
     cleanupTimeline?.();
     cleanupPlayer?.();

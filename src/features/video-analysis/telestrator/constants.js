@@ -142,6 +142,21 @@ export function getToolIconSvg(type, size = 13) {
   }
 }
 
+/** Compute pill layout dimensions for a Circle player name or #jersey badge. */
+export function getCircleBadgeLayout(ann) {
+  const name = ann?.name ? String(ann.name).trim() : '';
+  const jersey = ann?.jersey ? String(ann.jersey).trim() : '';
+  if (name) {
+    const label = name.slice(0, 24);
+    const boxW = Math.max(54, Math.min(280, Math.round(label.length * 10.5 + 22)));
+    return { text: label, isName: true, boxW, boxH: 26, fontSize: 15 };
+  }
+  if (jersey) {
+    return { text: `#${jersey}`, isName: false, boxW: 44, boxH: 24, fontSize: 14 };
+  }
+  return null;
+}
+
 /** Concise human-readable label for clip notation badges. */
 export function buildAnnotationBadgeLabel(ann) {
   if (ann?.type === 'freeze') {
@@ -155,8 +170,14 @@ export function buildAnnotationBadgeLabel(ann) {
   }
   const tool = TELESTRATOR_TOOLS.find(t => t.id === ann?.type);
   const base = tool ? (tool.id === 'circle' ? 'Circle' : tool.label) : 'Note';
-  if (ann?.type === 'circle' && ann?.jersey) {
-    return `${base} #${ann.jersey}`;
+  if (ann?.type === 'circle') {
+    const name = String(ann.name || '').trim();
+    if (name) {
+      return `${base}: ${name.length > 14 ? `${name.slice(0, 14)}…` : name}`;
+    }
+    if (ann?.jersey) {
+      return `${base} #${ann.jersey}`;
+    }
   }
   return base;
 }

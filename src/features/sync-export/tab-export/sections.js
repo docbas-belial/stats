@@ -115,11 +115,11 @@ function renderAnalytics(d, isPdf) {
 
   return `
     <div class="mt-5">
-      ${sectionHeading('FIBA Four Factors', isPdf)}
+      ${sectionHeading('Four Factors', isPdf)}
       <div data-vrc-four-factors class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">${factors.join('')}</div>
     </div>
     <div class="mt-5">
-      ${sectionHeading('Efficiency & Tempo', isPdf)}
+      ${sectionHeading('Efficiency', isPdf)}
       <div data-vrc-efficiency class="grid grid-cols-2 sm:grid-cols-4 gap-3">${efficiency.join('')}</div>
     </div>
     <div class="mt-5">
@@ -166,7 +166,7 @@ function renderBoxScore(d, isPdf) {
   };
   const calcPct = (made, att) => (att ? `${((made / att) * 100).toFixed(1)}%` : '0.0%');
 
-  const headings = ['#', 'Player', 'GP', 'MIN', 'PTS', 'FG', 'FG%', '3P', '3P%', 'FT', 'FT%', 'ORB', 'DRB', 'REB', 'AST', 'STL', 'BLK', 'TOV', 'EFF'];
+  const headings = ['#', 'Player', 'GP', 'MIN', 'PTS', 'FG', 'FG%', '2P', '2P%', '3P', '3P%', 'FT', 'FT%', 'ORB', 'DRB', 'REB', 'AST', 'STL', 'BLK', 'TOV', 'PF', 'EFF'];
   const cellPad = 'px-1 py-2';
   const namePad = isPdf ? 'px-2 py-2' : 'px-2.5 py-2';
   const colBdr = isPdf ? 'border-r border-slate-300' : 'border-r border-slate-800/90';
@@ -180,6 +180,8 @@ function renderBoxScore(d, isPdf) {
       <td class="${cellPad} text-center font-mono-num font-bold ${colBdr}">${esc(fmt(p.pts, p.gp))}</td>
       <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(fmt(p.fgm, p.gp))}/${esc(fmt(p.fga, p.gp))}</td>
       <td class="${cellPad} text-center font-mono-num font-semibold ${isPdf ? 'text-blue-700' : 'text-blue-400'} ${colBdr}">${calcPct(p.fgm, p.fga)}</td>
+      <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(fmt(p.p2m, p.gp))}/${esc(fmt(p.p2a, p.gp))}</td>
+      <td class="${cellPad} text-center font-mono-num ${colBdr}">${calcPct(p.p2m, p.p2a)}</td>
       <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(fmt(p.tpm, p.gp))}/${esc(fmt(p.tpa, p.gp))}</td>
       <td class="${cellPad} text-center font-mono-num ${colBdr}">${calcPct(p.tpm, p.tpa)}</td>
       <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(fmt(p.ftm, p.gp))}/${esc(fmt(p.fta, p.gp))}</td>
@@ -191,6 +193,7 @@ function renderBoxScore(d, isPdf) {
       <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(fmt(p.stl, p.gp))}</td>
       <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(fmt(p.blk, p.gp))}</td>
       <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(fmt(p.tov, p.gp))}</td>
+      <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(fmt(p.pf, p.gp))}</td>
       <td class="${cellPad} text-center font-mono-num font-extrabold ${isPdf ? 'text-emerald-700' : 'text-emerald-400'}">${esc(fmt(p.eff, p.gp))}</td>
     </tr>
   `;
@@ -219,13 +222,15 @@ function renderBoxScore(d, isPdf) {
           </thead>
           <tbody class="divide-y ${isPdf ? 'divide-slate-300' : 'divide-slate-800/80'}">${players.map(row).join('')}</tbody>
           <tfoot class="border-t-2 ${isPdf ? 'border-slate-400' : 'border-slate-700'}">
-            <tr class="${isPdf ? 'bg-slate-200 text-slate-900' : 'bg-slate-900/90 text-white'} font-extrabold">
+            ${!isAvg ? `<tr class="${isPdf ? 'bg-slate-200 text-slate-900' : 'bg-slate-900/90 text-white'} font-extrabold">
               <td colspan="2" class="${namePad} text-left whitespace-nowrap ${colBdr}">TEAM TOTAL</td>
               <td class="${cellPad} text-center font-mono-num ${colBdr}"></td>
               <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}"></td>
               <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.pts)}</td>
               <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(tot.fg)}</td>
               <td class="${cellPad} text-center font-mono-num ${isPdf ? 'text-blue-700' : 'text-blue-400'} ${colBdr}">${esc(tot.fgPct || '')}</td>
+              <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(tot.two)}</td>
+              <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.twoPct || '')}</td>
               <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(tot.three)}</td>
               <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.threePct || '')}</td>
               <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(tot.ft)}</td>
@@ -237,15 +242,17 @@ function renderBoxScore(d, isPdf) {
               <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.stl)}</td>
               <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.blk)}</td>
               <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.tov)}</td>
+              <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.pf)}</td>
               <td class="${cellPad} text-center font-mono-num ${isPdf ? 'text-emerald-700' : 'text-emerald-400'}">${esc(tot.eff)}</td>
-            </tr>
-            <tr class="${isPdf ? 'bg-blue-100/90 text-slate-900 border-t border-slate-400' : 'bg-blue-950/40 text-blue-100 border-t border-slate-800'} font-bold">
+            </tr>` : `<tr class="${isPdf ? 'bg-blue-100/90 text-slate-900' : 'bg-blue-950/40 text-blue-100'} font-bold">
               <td colspan="2" class="${namePad} text-left whitespace-nowrap ${colBdr}">TEAM AVERAGE</td>
               <td class="${cellPad} text-center font-mono-num ${colBdr}"></td>
               <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}"></td>
               <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(avg.pts)}</td>
               <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(avg.fg)}</td>
               <td class="${cellPad} text-center font-mono-num ${isPdf ? 'text-blue-700' : 'text-blue-400'} ${colBdr}">${esc(avg.fgPct || tot.fgPct || '')}</td>
+              <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(avg.two)}</td>
+              <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(avg.twoPct || tot.twoPct || '')}</td>
               <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(avg.three)}</td>
               <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(avg.threePct || tot.threePct || '')}</td>
               <td class="${cellPad} text-center font-mono-num whitespace-nowrap ${colBdr}">${esc(avg.ft)}</td>
@@ -257,8 +264,9 @@ function renderBoxScore(d, isPdf) {
               <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(avg.stl)}</td>
               <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(avg.blk)}</td>
               <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(avg.tov)}</td>
+              <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(avg.pf)}</td>
               <td class="${cellPad} text-center font-mono-num ${isPdf ? 'text-emerald-700' : 'text-emerald-400'}">${esc(avg.eff)}</td>
-            </tr>
+            </tr>`}
           </tfoot>
         </table>
       </div>
@@ -339,7 +347,7 @@ function renderPlayerAnalyticsReport(d, isPdf) {
   const colBdr = isPdf ? 'border-r border-slate-300' : 'border-r border-slate-800/90';
   const cellPad = 'px-1.5 py-2';
   const namePad = 'px-2.5 py-2';
-  const headings = ['#', 'Player', 'GP', 'MIN/G', 'PPG', 'FG%', '2PT%', '3PT%', 'FT%', 'RPG', 'APG', 'SPG', 'BPG', 'AST/TOV', 'eFG%', 'TS%', 'PPP', 'EFF'];
+  const headings = ['#', 'Player', 'GP', 'MIN/G', 'PPG', 'FG%', '2PT%', '3PT%', 'FT%', 'RPG', 'APG', 'SPG', 'BPG', 'TOV/G', 'eFG%', 'TS%', 'PPP', 'EFF'];
 
   const rows = (d.paRows || []).map((r, i) => `
     <tr class="${i % 2 === 1 ? (isPdf ? 'bg-slate-100/75' : 'bg-slate-900/35') : ''}">
@@ -356,7 +364,7 @@ function renderPlayerAnalyticsReport(d, isPdf) {
       <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(r.apg)}</td>
       <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(r.spg)}</td>
       <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(r.bpg)}</td>
-      <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(r.astTov)}</td>
+      <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(r.tov)}</td>
       <td class="${cellPad} text-center font-mono-num font-semibold ${isPdf ? 'text-blue-700' : 'text-blue-400'} ${colBdr}">${esc(r.efgPct)}</td>
       <td class="${cellPad} text-center font-mono-num font-semibold ${colBdr}">${esc(r.tsPct)}</td>
       <td class="${cellPad} text-center font-mono-num font-bold ${isPdf ? 'text-amber-700' : 'text-amber-400'} ${colBdr}">${esc(r.ppp)}</td>
@@ -369,7 +377,6 @@ function renderPlayerAnalyticsReport(d, isPdf) {
   return `
     ${leaders.length ? `<div data-vrc-kpis class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">${leaders.join('')}</div>` : ''}
     <div class="mt-5">
-      ${sectionHeading(`Player Efficiency & Splits (${(d.paRows || []).length})`, isPdf, 'Per-Game Averages & Shooting Efficiency')}
       <div data-vrc-player-analytics class="rounded-xl overflow-hidden border ${isPdf ? 'border-slate-400' : 'border-slate-800 bg-[#131c31]'}">
         <div class="overflow-x-auto">
           <table class="w-full text-[10px] border-collapse">
@@ -382,7 +389,7 @@ function renderPlayerAnalyticsReport(d, isPdf) {
             ${tot.gp ? `
               <tfoot class="border-t-2 ${isPdf ? 'border-slate-400 bg-slate-200 text-slate-900' : 'border-slate-700 bg-slate-900/90 text-white'} font-extrabold">
                 <tr>
-                  <td colspan="2" class="${namePad} text-left whitespace-nowrap ${colBdr}">TEAM TOTAL (${(d.paRows || []).length} PL)</td>
+                  <td colspan="2" class="${namePad} text-left whitespace-nowrap ${colBdr}">TOTAL</td>
                   <td class="${cellPad} text-center font-mono-num ${colBdr}"></td>
                   <td class="${cellPad} text-center font-mono-num ${colBdr}"></td>
                   <td class="${cellPad} text-center font-mono-num ${isPdf ? 'text-blue-700' : 'text-blue-400'} ${colBdr}">${esc(tot.ppg)}</td>
@@ -394,7 +401,7 @@ function renderPlayerAnalyticsReport(d, isPdf) {
                   <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.apg)}</td>
                   <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.spg)}</td>
                   <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.bpg)}</td>
-                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.astTov)}</td>
+                  <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.tov)}</td>
                   <td class="${cellPad} text-center font-mono-num ${isPdf ? 'text-blue-700' : 'text-blue-400'} ${colBdr}">${esc(tot.efgPct)}</td>
                   <td class="${cellPad} text-center font-mono-num ${colBdr}">${esc(tot.tsPct)}</td>
                   <td class="${cellPad} text-center font-mono-num ${isPdf ? 'text-amber-700' : 'text-amber-400'} ${colBdr}">${esc(tot.ppp)}</td>

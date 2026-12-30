@@ -6,6 +6,7 @@ import {
   estimateCameraShift,
   extractJerseyHistogram,
   extractPlayerSignature,
+  filterDetectionsByCourt,
   isSuspiciousJumpOrOcclusion,
   matchTargetByteTrack,
   matchTargetDetection,
@@ -419,6 +420,54 @@ describe('video-ai-tracker', () => {
       lastBox: { x1: 640, y1: 180, x2: 800, y2: 720, w: 160, h: 540 },
       refSignature: whiteSig,
       frameData: redFrame,
+      frameW: w,
+      frameH: h,
+    });
+
+    expect(match).toBeNull();
+  });
+
+  it('filters out detections outside calibrated court while falling back if all would be dropped', () => {
+    const calibration = {
+      preset: 'half',
+      keyframes: [{
+        t: 0,
+        points: [
+          { x: 20, y: 20 },
+          { x: 80, y: 20 },
+          { x: 80, y: 80 },
+          { x: 20, y: 80 },
+        ],
+      }],
+    };
+    const onCourt = { footX: 800, footY: 450 }; // (50%, 50%)
+    const spectator = { footX: 50, footY: 50 }; // (3.1%, 5.5%) far outside
+
+    const filtered = filterDetectionsByCourt([onCourt, spectator], calibration, 0);
+    expect(filtered).toEqual([onCourt]);
+
+    // Safety fallback: if every detection is outside, return original list unchanged
+    const fallback = filterDetectionsByCourt([spectator], calibration, 0);
+    expect(fallback).toEqual([spectator]);
+  });
+
+  it('hard-blocks dark navy jersey from switching onto a bright white jersey', () => {
+    const w = 160;
+    const h = 90;
+    const normBox = { x1: 0.4, y1: 0.2, x2: 0.5, y2: 0.8 };
+    const navyFrame = createSolidBoxFrame(w, h, normBox, [22, 32, 58]);
+    const whiteFrame = createSolidBoxFrame(w, h, normBox, [235, 238, 242]);
+
+    const navySig = extractPlayerSignature(navyFrame, w, h, normBox);
+    const match = matchTargetDetection({
+      detections: [{
+        x1: 640, y1: 180, x2: 800, y2: 720, w: 160, h: 540, footX: 720, footY: 720, normBox,
+      }],
+      predictedX: 720,
+      predictedY: 720,
+      lastBox: { x1: 640, y1: 180, x2: 800, y2: 720, w: 160, h: 540 },
+      refSignature: navySig,
+      frameData: whiteFrame,
       frameW: w,
       frameH: h,
     });

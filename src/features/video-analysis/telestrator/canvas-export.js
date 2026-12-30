@@ -2,6 +2,7 @@ import {
   TELESTRATOR_VIEWBOX_W,
   sampleDribbleWavePoints,
   getTextBoxLayout,
+  getCircleBadgeLayout,
 } from './constants.js';
 import { getCirclePositionAtTime } from './keyframes.js';
 
@@ -25,7 +26,7 @@ function drawArrowHeadCanvas(ctx, fromX, fromY, toX, toY, color, headLen, headWi
   ctx.fill();
 }
 
-function drawCircleAtCanvas(ctx, cx, cy, rx, ry, color, jersey, scale) {
+function drawCircleAtCanvas(ctx, cx, cy, rx, ry, color, badgeOrJersey, scale) {
   ctx.save();
   ctx.shadowColor = 'rgba(2, 6, 23, 0.85)';
   ctx.shadowBlur = 4 * scale;
@@ -48,13 +49,23 @@ function drawCircleAtCanvas(ctx, cx, cy, rx, ry, color, jersey, scale) {
   ctx.lineWidth = 5 * scale;
   ctx.stroke();
 
-  const j = jersey ? String(jersey).trim() : '';
-  if (j) {
-    const bw = 44 * scale;
-    const bh = 24 * scale;
+  const badge = typeof badgeOrJersey === 'object' && badgeOrJersey !== null
+    ? badgeOrJersey
+    : getCircleBadgeLayout({ jersey: badgeOrJersey });
+
+  if (badge) {
+    const fontFamily = badge.isName
+      ? 'ui-sans-serif, system-ui, -apple-system, sans-serif'
+      : 'ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.font = `700 ${Math.round(badge.fontSize * scale)}px ${fontFamily}`;
+    const measuredW = badge.isName ? ctx.measureText(badge.text).width : 0;
+    const bw = badge.isName
+      ? Math.max(54 * scale, Math.min(320 * scale, measuredW + 22 * scale))
+      : badge.boxW * scale;
+    const bh = badge.boxH * scale;
     const bx = cx - bw / 2;
-    const by = cy + ry + 6 * scale;
-    const r = 12 * scale;
+    const by = cy + ry + (badge.isName ? 7 : 6) * scale;
+    const r = bh / 2;
     ctx.beginPath();
     ctx.roundRect(bx, by, bw, bh, r);
     ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
@@ -64,10 +75,9 @@ function drawCircleAtCanvas(ctx, cx, cy, rx, ry, color, jersey, scale) {
     ctx.stroke();
 
     ctx.fillStyle = '#f8fafc';
-    ctx.font = `700 ${Math.round(14 * scale)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`#${j}`, cx, by + bh / 2 + 0.5 * scale);
+    ctx.fillText(badge.text, cx, by + bh / 2 + 0.5 * scale);
   }
   ctx.restore();
 }
@@ -88,7 +98,7 @@ export function drawAnnotationToCanvasCtx(ctx, ann, width, height, currentTime) 
       pxX(ann.rx || 2.8),
       pxY(ann.ry || 1.9),
       color,
-      ann.jersey,
+      getCircleBadgeLayout(ann),
       scale,
     );
     return;
@@ -323,9 +333,12 @@ export async function renderCircleSpritePng(ann, outWidth, outHeight) {
   const scale = outWidth / TELESTRATOR_VIEWBOX_W;
   const rx = ((Number(ann.rx) || 2.8) / 100) * outWidth;
   const ry = ((Number(ann.ry) || 1.9) / 100) * outHeight;
+  const badge = getCircleBadgeLayout(ann);
+  const badgeHalfW = badge ? (badge.boxW * scale) / 2 + 18 * scale : 0;
   const pad = Math.round(52 * scale);
-  const spriteW = Math.ceil(rx * 2 + pad * 2);
-  const spriteH = Math.ceil(ry * 2 + pad * 2 + 32 * scale);
+  const halfW = Math.max(rx + pad, badgeHalfW);
+  const spriteW = Math.ceil(halfW * 2);
+  const spriteH = Math.ceil(ry * 2 + pad * 2 + (badge?.isName ? 40 : 32) * scale);
   const anchorX = Math.round(spriteW / 2);
   const anchorY = Math.round(ry + pad);
 
@@ -334,7 +347,7 @@ export async function renderCircleSpritePng(ann, outWidth, outHeight) {
   canvas.height = spriteH;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context unavailable.');
-  drawCircleAtCanvas(ctx, anchorX, anchorY, rx, ry, ann.color || '#f59e0b', ann.jersey, scale);
+  drawCircleAtCanvas(ctx, anchorX, anchorY, rx, ry, ann.color || '#f59e0b', badge, scale);
   return {
     bytes: await canvasToPngUint8Array(canvas),
     spriteW,

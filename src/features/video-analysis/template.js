@@ -4,6 +4,7 @@
 import {
   iconClock,
   iconCopy,
+  iconCourt,
   iconDownload,
   iconEdit,
   iconLink,
@@ -178,6 +179,20 @@ export function buildVideoAnalysisHTML(vaState) {
             class="absolute inset-0 w-full h-full z-[15] pointer-events-none touch-none"
           ></svg>
 
+          <!-- FIBA Court 4-Point Calibration SVG Overlay -->
+          <svg
+            id="va-court-svg"
+            viewBox="0 0 ${TELESTRATOR_VIEWBOX_W} ${TELESTRATOR_VIEWBOX_H}"
+            preserveAspectRatio="none"
+            class="hidden absolute inset-0 w-full h-full z-[16] pointer-events-none touch-none"
+          ></svg>
+
+          <!-- Live 2D Strategy Board Minimap Preview -->
+          <div
+            id="va-court-minimap"
+            class="hidden absolute top-3 right-3 z-[12] w-36 sm:w-44 aspect-[15/14] rounded-lg bg-slate-950/90 border border-cyan-500/40 p-1 shadow-lg pointer-events-none"
+          ></div>
+
           <!-- Fallback stage when workspace is open without a loaded video file -->
           <div id="va-no-source-stage" class="absolute inset-0 bg-slate-950 flex flex-col items-center justify-center text-center p-6 gap-3">
             <div class="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-elevated border border-border-subtle text-slate-400">
@@ -262,6 +277,38 @@ export function buildVideoAnalysisHTML(vaState) {
               class="h-7 w-11 px-1 rounded bg-surface border border-border-subtle text-[11px] font-mono text-center text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand"
             />
             <input
+              id="va-ann-name"
+              type="text"
+              maxlength="24"
+              list="va-ann-roster-list"
+              placeholder="Player name..."
+              title="Optional player name HUD for Circle (select from linked match roster or type freely)"
+              class="h-7 w-28 px-2 rounded bg-surface border border-border-subtle text-[11px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand"
+            />
+            <datalist id="va-ann-roster-list"></datalist>
+            <div id="va-ann-role-group" class="inline-flex items-center h-7 rounded bg-surface border border-border-subtle p-0.5 gap-0.5" title="Board token role (Offense / Defense)">
+              <button
+                type="button"
+                data-va-role="offense"
+                title="Offense token (blue circle on Board)"
+                class="va-ann-role-btn h-6 px-1.5 rounded text-[10px] font-semibold bg-blue-600 text-white transition-colors"
+              >Off</button>
+              <button
+                type="button"
+                data-va-role="defense"
+                title="Defense token (red silhouette on Board)"
+                class="va-ann-role-btn h-6 px-1.5 rounded text-[10px] font-semibold text-slate-400 hover:text-slate-200 transition-colors"
+              >Def</button>
+            </div>
+            <select
+              id="va-ann-match"
+              aria-label="Link match roster"
+              title="Optional: link a cached match to autocomplete player names & numbers (0 Supabase egress)"
+              class="h-7 max-w-[140px] px-1.5 rounded bg-surface border border-border-subtle text-[11px] text-slate-200 focus:outline-none focus:border-brand"
+            >
+              <option value="">No match linked</option>
+            </select>
+            <input
               id="va-ann-text"
               type="text"
               maxlength="120"
@@ -303,6 +350,14 @@ export function buildVideoAnalysisHTML(vaState) {
               <span>Auto-Track</span>
             </button>
             <button
+              id="va-btn-ann-track-all"
+              type="button"
+              title="Track all visible Player Circles together in 1 AI pass (Local Video only)"
+              class="hidden h-7 px-2 rounded bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-[11px] font-medium text-cyan-300 inline-flex items-center gap-1 transition-colors"
+            >
+              <span>Track All</span>
+            </button>
+            <button
               id="va-btn-ann-undo"
               type="button"
               title="Undo last annotation"
@@ -338,6 +393,73 @@ export function buildVideoAnalysisHTML(vaState) {
             >
               Done
             </button>
+          </div>
+        </div>
+
+        <!-- Court Calibration Toolbar (below video, shown only in Court mode) -->
+        <div
+          id="va-court-bar"
+          class="hidden bg-card border border-cyan-500/35 rounded-xl px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1.5"
+        >
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="flex items-center gap-0.5 pr-1.5 border-r border-border-subtle">
+              <button
+                type="button"
+                data-court-preset="paint"
+                title="Calibrate using the 4 corners of the FIBA paint / key"
+                class="va-court-preset-btn h-7 px-2.5 rounded text-[11px] font-semibold bg-cyan-500 text-slate-950 transition-colors"
+              >Paint</button>
+              <button
+                type="button"
+                data-court-preset="half"
+                title="Calibrate using the 4 corners of the FIBA half-court"
+                class="va-court-preset-btn h-7 px-2.5 rounded text-[11px] font-medium text-slate-300 hover:bg-elevated hover:text-slate-100 transition-colors"
+              >Half-Court</button>
+            </div>
+            <button
+              id="va-btn-court-pick"
+              type="button"
+              title="Click 4 court corners directly on the video frame"
+              class="h-7 px-2 rounded bg-elevated hover:bg-slate-800 border border-border-subtle text-[11px] font-medium text-slate-200 transition-colors"
+            >Pick 4 Pts</button>
+            <button
+              id="va-btn-court-pin"
+              type="button"
+              title="Pin a calibration keyframe at current video time for horizontal camera pans"
+              class="h-7 px-2 rounded bg-elevated hover:bg-slate-800 border border-border-subtle text-[11px] font-medium text-slate-200 transition-colors"
+            >Pin Pan Key</button>
+            <button
+              id="va-btn-court-del-key"
+              type="button"
+              title="Remove nearest pan keyframe"
+              class="hidden h-7 px-2 rounded bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-[11px] text-rose-300 transition-colors"
+            >Del Key</button>
+            <span id="va-court-hint" class="text-[11px] text-cyan-300/90 px-1">Select a preset to calibrate</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span id="va-court-kf-info" class="text-[10px] font-mono text-slate-400 px-1">Not calibrated</span>
+            <button
+              id="va-btn-court-minimap"
+              type="button"
+              aria-pressed="false"
+              title="Toggle live 2D FIBA minimap preview"
+              class="h-7 px-2 rounded bg-elevated hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed border border-border-subtle text-[11px] font-medium text-slate-200 transition-colors"
+            >Minimap</button>
+            <button
+              id="va-btn-court-reset"
+              type="button"
+              title="Clear court calibration on this video"
+              aria-label="Reset court calibration"
+              class="w-7 h-7 rounded bg-elevated hover:bg-rose-500/20 border border-border-subtle text-slate-300 hover:text-rose-300 inline-flex items-center justify-center transition-colors"
+            >
+              ${iconReset(13)}
+            </button>
+            <button
+              id="va-btn-court-done"
+              type="button"
+              class="h-7 px-2.5 rounded bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-[11px] font-medium text-cyan-300 transition-colors"
+            >Done</button>
           </div>
         </div>
 
@@ -386,6 +508,18 @@ export function buildVideoAnalysisHTML(vaState) {
             >
               ${iconEdit(13)}
               <span class="hidden sm:inline">Annotate</span>
+            </button>
+
+            <button
+              id="va-btn-court"
+              type="button"
+              title="Calibrate 4-point FIBA court overlay & live 2D minimap"
+              aria-pressed="false"
+              class="h-8 px-2.5 rounded-md bg-elevated hover:bg-slate-800 border border-border-subtle text-xs font-medium text-slate-200 transition-colors inline-flex items-center gap-1.5 relative"
+            >
+              ${iconCourt(13)}
+              <span class="hidden sm:inline">Court</span>
+              <span id="va-court-dot" class="hidden w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
             </button>
 
             <div class="ml-auto flex items-center gap-1 font-mono text-xs tabular-nums px-2.5 h-8 rounded-md bg-surface border border-border-subtle">

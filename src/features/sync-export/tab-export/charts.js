@@ -1,6 +1,7 @@
 import { formatGenderLabel } from '../../../shared/config/constants.js';
 
-export const logo = `<svg viewBox="0 0 180 124" width="38" height="28" xmlns="http://www.w3.org/2000/svg" aria-label="YS"><defs><linearGradient id="yr" x2="1" y2="1"><stop stop-color="#ef4444"/><stop offset="1" stop-color="#7f1d1d"/></linearGradient><linearGradient id="yg" x2="1" y2="1"><stop stop-color="#fef08a"/><stop offset=".5" stop-color="#f59e0b"/><stop offset="1" stop-color="#b45309"/></linearGradient></defs><path d="M76 18C110 8 152 24 166 56 148 34 114 20 76 18Z" fill="url(#yr)"/><path d="M68 22C114-4 174 18 174 66c0 16-8 28-20 36 8-12 12-24 12-38 0-40-50-58-98-42Z" fill="url(#yg)"/><polygon points="22,46 62,46 78,66 62,78" fill="url(#yr)"/><polygon points="128,46 106,46 62,78 34,116 74,86" fill="#b91c1c"/><path d="M168 62h-60c-14 0-24 6-34 18h48c12 0 14 10 0 14H64c-16 0-28 10-38 24 18-10 38-14 62-14h40c26 0 38-18 22-30h-46l10-6h46Z" fill="url(#yg)"/></svg>`;
+const logoUrl = () => (typeof window !== 'undefined' && window.location?.origin ? `${window.location.origin}/images/ys-mark.png` : '/images/ys-mark.png');
+export const logo = `<img src="${logoUrl()}" alt="YS Logo" style="height:21px;width:auto;display:inline-block;vertical-align:middle;object-fit:contain" />`;
 export const esc = value => String(value ?? '—').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const num = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 
@@ -126,7 +127,7 @@ export function sectionHeading(title, isPdf, sub = '') {
 }
 
 export function brandLogo(height = 22) {
-  return `<svg viewBox="0 0 180 124" style="height:${height}px;width:auto;display:inline-block;vertical-align:middle" xmlns="http://www.w3.org/2000/svg" aria-label="YS Logo"><defs><linearGradient id="ysRedGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ef4444"/><stop offset="55%" stop-color="#b91c1c"/><stop offset="100%" stop-color="#7f1d1d"/></linearGradient><linearGradient id="ysRedShadow" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#7f1d1d"/><stop offset="100%" stop-color="#dc2626"/></linearGradient><linearGradient id="ysGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fef08a"/><stop offset="45%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><path d="M 76 18 C 110 8, 152 24, 166 56 C 148 34, 114 20, 76 18 Z" fill="url(#ysRedGrad)"/><path d="M 88 46 C 114 28, 146 30, 166 46 C 146 38, 116 38, 88 46 Z" fill="url(#ysRedGrad)"/><path d="M 126 14 C 138 28, 142 46, 132 60 C 136 46, 132 30, 126 14 Z" fill="url(#ysRedShadow)"/><path d="M 146 20 C 156 34, 158 50, 150 62 C 152 48, 150 34, 146 20 Z" fill="url(#ysRedShadow)"/><path d="M 68 22 C 114 -4, 174 18, 174 66 C 174 82, 166 94, 154 102 C 162 90, 166 78, 166 64 C 166 24, 116 6, 68 22 Z" fill="url(#ysGoldGrad)"/><polygon points="22,46 62,46 78,66 62,78" fill="url(#ysRedGrad)"/><polygon points="128,46 106,46 62,78 34,116 74,86" fill="url(#ysRedShadow)"/><polygon points="62,46 78,66 72,71 56,50" fill="#fca5a5" fill-opacity=".35"/><path d="M 168 62 L 108 62 C 94 62 84 68 74 80 L 122 80 C 134 80 136 90 122 94 L 64 94 C 48 94 36 104 26 118 C 44 108 64 104 88 104 L 128 104 C 154 104 166 86 150 74 L 104 74 L 114 68 L 160 68 Z" fill="url(#ysGoldGrad)"/></svg>`;
+  return `<img src="${logoUrl()}" alt="YS Logo" style="height:${height}px;width:auto;display:inline-block;vertical-align:middle;object-fit:contain" />`;
 }
 
 export function renderHeader(isPdf, section, data) {
@@ -137,7 +138,7 @@ export function renderHeader(isPdf, section, data) {
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded bg-blue-600 text-white text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
+              ${brandLogo(22)}
               <span class="text-xs font-bold tracking-wider uppercase text-blue-300">${esc(section)} REPORT</span>
             </div>
             <h1 class="text-2xl font-extrabold tracking-tight text-white mt-1.5">${esc(data.team)}</h1>
@@ -161,7 +162,7 @@ export function renderHeader(isPdf, section, data) {
     <header class="ys-report-header">
       <div class="pb-5 border-b border-slate-800">
         <div class="flex items-center gap-2">
-          <span class="px-2 py-0.5 rounded-md bg-blue-600/20 border border-blue-500/40 text-blue-400 text-[10px] font-extrabold tracking-wider uppercase">YOUR STATS</span>
+          ${brandLogo(24)}
           <span class="text-xs font-extrabold tracking-wider uppercase text-slate-300">${esc(section)}</span>
         </div>
         <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1.5">${esc(data.team)}</h1>

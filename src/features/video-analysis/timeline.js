@@ -1,8 +1,9 @@
 // ============================================================
 // VIDEO ANALYSIS — TIMELINE, RANGE & CUT LIST CONTROLLER
 // ============================================================
-import { iconEdit, iconPlay, iconTrash, iconX } from '../../shared/ui/icons.js';
+import { iconCourt, iconEdit, iconPlay, iconTrash, iconX } from '../../shared/ui/icons.js';
 import { escapeHtml, toast } from '../../shared/ui/ui.js';
+import { buildBoardPlayFromCut, sendPlayToBoard } from './board-bridge.js';
 import { buildAnnotationBadgeLabel, getAnnotationsForCut, getToolIconSvg } from './video-telestrator.js';
 import {
   MARKER_COLORS,
@@ -287,6 +288,12 @@ export function createTimelineController(ctx) {
                       <span class="text-slate-300">${dur}s</span>
                     </div>
                     <div class="flex items-center gap-1 opacity-80 group-hover:opacity-100">
+                      ${(() => {
+                        const hasCal = Boolean(ctx.getCalibration?.()?.keyframes?.length);
+                        const hasCircle = cutAnns.some(a => a?.type === 'circle');
+                        const ready = hasCal && hasCircle;
+                        return `<button type="button" data-action="send-board" data-id="${escapeHtml(cut.id)}" title="${ready ? 'Send tracked players to Strategy Board' : 'Calibrate court & add a Player Circle to send to Board'}" class="p-1 rounded transition-colors ${ready ? 'text-cyan-300 hover:bg-cyan-500/20 hover:text-cyan-200' : 'text-slate-500 hover:bg-slate-700/70 hover:text-slate-300'}">${iconCourt(13)}</button>`;
+                      })()}
                       <button type="button" data-action="play" data-id="${escapeHtml(cut.id)}" title="Play cut" class="p-1 rounded hover:bg-slate-700/70 text-slate-300 hover:text-amber-court transition-colors">${iconPlay(13)}</button>
                       <button type="button" data-action="edit" data-id="${escapeHtml(cut.id)}" title="Edit cut" class="p-1 rounded hover:bg-slate-700/70 text-slate-400 hover:text-slate-100 transition-colors">${iconEdit(13)}</button>
                       <button type="button" data-action="delete" data-id="${escapeHtml(cut.id)}" title="Delete cut" class="p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-colors">${iconTrash(13)}</button>
@@ -499,6 +506,19 @@ export function createTimelineController(ctx) {
           renderCutList();
         } else if (action === 'play') {
           ctx.playCut?.(id);
+        } else if (action === 'send-board') {
+          const cut = getCuts().find(c => c.id === id);
+          const result = buildBoardPlayFromCut({
+            cut,
+            annotations: getAnnotations(),
+            calibration: ctx.getCalibration?.() || null,
+          });
+          if (!result.ok) {
+            toast(result.reason, 'warning');
+          } else {
+            toast(`Sending "${result.play.name}" (${result.play.frames.length} parts) to Board…`, 'success');
+            sendPlayToBoard(result.play);
+          }
         } else if (action === 'jump-ann') {
           const annId = actionEl.dataset.annId;
           const ann = getAnnotations().find(a => a.id === annId);
